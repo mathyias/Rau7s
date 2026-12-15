@@ -18,7 +18,7 @@ targets:
           - Info.plist
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.rau7s.app
+        PRODUCT_BUNDLE_IDENTIFIER: pl.rauls
         INFOPLIST_FILE: RAU7S/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "1"

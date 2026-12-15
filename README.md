@@ -26,7 +26,7 @@ xcodebuild -project RAU7S.xcodeproj -scheme RAU7S -configuration Debug \
   CODE_SIGNING_ALLOWED=NO clean build
 ```
 
-Źródłem konfiguracji jest [project.yml](project.yml). Pliki Xcode powstają lokalnie. Domyślny Bundle ID to `com.rau7s.app`, wersja marketingowa to `1.0`, a lokalny numer buildu to `1`. Zmień numer lokalnie parametrem `CURRENT_PROJECT_VERSION=42` w wywołaniu `xcodebuild`.
+Źródłem konfiguracji jest [project.yml](project.yml). Pliki Xcode powstają lokalnie. Domyślny Bundle ID to `pl.rauls`, wersja marketingowa to `1.0`, a lokalny numer buildu to `1`. Zmień numer lokalnie parametrem `CURRENT_PROJECT_VERSION=42` w wywołaniu `xcodebuild`.
 
 ### Uruchomienie na symulatorze
 
@@ -41,7 +41,7 @@ print(next(d["udid"] for osname, rows in devices.items()
            for d in rows if d["name"].startswith("iPhone")))')"
 xcrun simctl bootstatus "$DEVICE" -b
 xcrun simctl install "$DEVICE" build/Build/Products/Debug-iphonesimulator/RAU7S.app
-xcrun simctl launch "$DEVICE" com.rau7s.app
+xcrun simctl launch "$DEVICE" pl.rauls
 ```
 
 ## Zakres MVP

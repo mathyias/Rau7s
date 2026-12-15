@@ -49,7 +49,7 @@ final class CameraController: ObservableObject {
 // Configuration, capture, sampling and session teardown all run on the same queue.
 // Only standalone CGImages leave it. Holding CMSampleBuffers would starve the camera.
 private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
-    private let queue = DispatchQueue(label: "com.rau7s.app.capture", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "pl.rauls.capture", qos: .userInitiated)
     private let context = CIContext(options: [.cacheIntermediates: false])
     private var session: AVCaptureSession?
     private var output: AVCaptureVideoDataOutput?

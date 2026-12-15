@@ -4,7 +4,7 @@ Każdy push do `main` uruchamia [workflow TestFlight](../.github/workflows/testf
 
 ## Pierwsza konfiguracja
 
-1. W aktywnym zespole Apple Developer Program zarejestruj jawny identyfikator aplikacji iOS `com.rau7s.app`. Jeżeli jest zajęty, wybierz własny i ustaw go w `PRODUCT_BUNDLE_IDENTIFIER` w [project.yml](../project.yml). Skrypt odczytuje identyfikator z ustawień projektu.
+1. W aktywnym zespole Apple Developer Program zarejestruj jawny identyfikator aplikacji iOS `pl.rauls`. Jeżeli jest zajęty, wybierz własny i ustaw go w `PRODUCT_BUNDLE_IDENTIFIER` w [project.yml](../project.yml). Skrypt odczytuje identyfikator z ustawień projektu.
 2. W App Store Connect utwórz rekord aplikacji iOS z tym samym identyfikatorem. Upewnij się, że zespół zaakceptował wymagane umowy i ma wolne miejsce na jeden certyfikat **Apple Distribution**.
 3. W **Users and Access → Integrations → App Store Connect API → Team Keys** utwórz klucz zespołu z rolą **Admin**. Skrypt potrzebuje dostępu do certyfikatów i profili oraz prawa wysyłania buildów. Zachowaj pobrany plik `.p8` poza katalogiem repozytorium.
 4. W repozytorium GitHub otwórz **Settings → Secrets and variables → Actions** i dodaj trzy sekrety repozytorium. Chroń gałąź `main` przed niezaufanymi zmianami kodu i workflow.
