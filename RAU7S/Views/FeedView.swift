@@ -1,184 +1,193 @@
 import SwiftUI
 
-enum Destination: Identifiable {
-    case friends
+enum Route: Hashable {
     case profile(Person)
-    case comments(Post)
-    case film(Post)
-    case zoom(Post)
-
-    var id: String {
-        switch self {
-        case .friends: "friends"
-        case .profile(let person): "profile-" + person.id
-        case .comments(let post): "comments-" + post.id
-        case .film(let post): "film-" + post.id
-        case .zoom(let post): "zoom-" + post.id
-        }
-    }
+    case post(String)
+    case comments(String)
 }
+
+private enum SectionTab: Hashable { case feed, friends, saved, profile }
 
 struct FeedView: View {
     @EnvironmentObject private var store: SocialStore
-    @State private var page = 0
-    @State private var destination: Destination?
-    @State private var camera = false
-    @GestureState(resetTransaction: Transaction(animation: .snappy(duration: 0.32)))
-    private var translation: CGFloat = 0
-    @AppStorage("hasSwiped") private var hasSwiped = false
+    @State private var selected = SectionTab.feed
+    @State private var homePath: [Route] = []
+    @State private var friendsOnly = false
+    @State private var timelineID = UUID()
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            GeometryReader { proxy in
-                let size = proxy.size
-                let stride = size.width + 12
-                let indices = max(0, page - 1)...min(store.posts.count - 1, page + 1)
-                ZStack {
-                    ForEach(Array(indices), id: \.self) { i in
-                        PostCard(post: store.posts[i], show: { destination = $0 })
-                            .id(store.posts[i].id)
-                            .frame(width: size.width, height: size.height)
-                            // The next photo lives to the left of the current photo.
-                            .offset(x: CGFloat(page - i) * stride + dragOffset(stride))
-                            .accessibilityHidden(i != page)
-                            .allowsHitTesting(i == page)
-                    }
-                }
-                .contentShape(Rectangle())
-                .simultaneousGesture(swipe(width: size.width))
-                .accessibilityScrollAction { edge in
-                    if edge == .trailing { move(1) }
-                    if edge == .leading { move(-1) }
-                }
+        TabView(selection: $selected) {
+            NavigationStack(path: $homePath) {
+                Timeline(friendsOnly: $friendsOnly)
+                    .id(timelineID)
+                    .navigationDestination(for: Route.self, destination: destination)
             }
-            .padding(.horizontal, 12)
-            .clipped()
-            if !hasSwiped {
-                Label("Przesuń w prawo po kolejny post", systemImage: "hand.draw")
-                    .font(.footnote.weight(.medium)).foregroundStyle(.secondary)
-                    .padding(.top, 10)
+            .tabItem { Label("Główna", systemImage: "house") }
+            .tag(SectionTab.feed)
+
+            NavigationStack {
+                FriendsView().navigationDestination(for: Route.self, destination: destination)
             }
-            controls
+            .tabItem { Label("Znajomi", systemImage: "person.2") }
+            .badge(Person.allCases.filter { store.relation(to: $0) == .incoming }.count)
+            .tag(SectionTab.friends)
+
+            NavigationStack {
+                SavedView().navigationDestination(for: Route.self, destination: destination)
+            }
+            .tabItem { Label("Zapisane", systemImage: "bookmark") }
+            .tag(SectionTab.saved)
+
+            NavigationStack {
+                ProfileView(person: store.viewer)
+                    .navigationDestination(for: Route.self, destination: destination)
+            }
+            .tabItem { Label("Profil", systemImage: "person.crop.circle") }
+            .tag(SectionTab.profile)
         }
-        .background(Color.ink.ignoresSafeArea())
-        .foregroundStyle(Color.paper)
-        .buttonStyle(.plain)
-        .fullScreenCover(isPresented: $camera) {
+        .fullScreenCover(isPresented: $store.cameraPresented) {
             CameraView { main, film, caption in
                 try store.publish(main: main, film: film, caption: caption)
-                page = 0
+                friendsOnly = false
+                homePath = []
+                timelineID = UUID()
+                selected = .feed
             }
-        }
-        .sheet(item: $destination) { target in
-            Group {
-                switch target {
-                case .friends:
-                    SocialView(person: nil, select: select)
-                case .profile(let person):
-                    SocialView(person: person, select: select)
-                case .comments(let post):
-                    CommentsView(postID: post.id)
-                        .presentationDetents([.medium, .large])
-                case .film(let post):
-                    Viewer(post: post, withFilm: true)
-                case .zoom(let post):
-                    Viewer(post: post, withFilm: false)
-                }
-            }
-            .presentationBackground(Color.ink)
-            .modifier(SocialError())
         }
         .modifier(SocialError())
     }
 
-    private func select(_ post: Post) {
-        if let index = store.posts.firstIndex(where: { $0.id == post.id }) { page = index }
-        destination = nil
-    }
-
-    private func move(_ step: Int) {
-        guard store.posts.indices.contains(page + step) else { return }
-        withAnimation(.snappy(duration: 0.32)) {
-            page += step
-            hasSwiped = true
+    @ViewBuilder private func destination(_ route: Route) -> some View {
+        switch route {
+        case .profile(let person): ProfileView(person: person)
+        case .post(let id): PostDetail(id: id, jumpToComments: false)
+        case .comments(let id): PostDetail(id: id, jumpToComments: true)
         }
     }
+}
 
-    private func dragOffset(_ stride: CGFloat) -> CGFloat {
-        let blocked = translation > 0 ? page == store.posts.count - 1 : page == 0
-        return min(stride, max(-stride, translation)) * (blocked ? 0.12 : 1)
+private struct Timeline: View {
+    @EnvironmentObject private var store: SocialStore
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Binding var friendsOnly: Bool
+    @State private var switching = false
+
+    private var visible: [Post] {
+        friendsOnly ? store.posts.filter { store.relation(to: $0.author) == .friend } : store.posts
     }
 
-    private func swipe(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 14)
-            .updating($translation) { value, state, _ in
-                if abs(value.translation.width) > abs(value.translation.height) {
-                    state = value.translation.width
+    var body: some View {
+        GeometryReader { proxy in
+            let wide = proxy.size.width >= 680 && !typeSize.isAccessibilitySize
+            let columns = Array(repeating: GridItem(.flexible(), spacing: 28, alignment: .top), count: wide ? 2 : 1)
+            ScrollView {
+                if visible.isEmpty {
+                    empty.padding(.top, 60)
+                } else {
+                    LazyVGrid(columns: columns, alignment: .center, spacing: 0) {
+                        ForEach(visible) { post in
+                            VStack(spacing: 0) {
+                                PostContent(post: post, detail: false)
+                                Divider().padding(.top, 16)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: wide ? 1080 : 540)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 16)
                 }
             }
-            .onEnded { value in
-                let delta = value.translation.width
-                guard abs(delta) > abs(value.translation.height),
-                      abs(delta) > width * 0.2 || abs(value.predictedEndTranslation.width) > width * 0.45
-                else { return }
-                move(delta > 0 ? 1 : -1)
-            }
+            .id(friendsOnly)
+            .scrollIndicators(.hidden)
+            .safeAreaInset(edge: .top, spacing: 0) { header }
+        }
+        .background(Color.canvas)
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $switching) { AccountSwitcher() }
     }
 
     private var header: some View {
-        HStack {
-            Wordmark().frame(width: 108, height: 30)
-            Spacer()
-            HStack(spacing: 0) {
-                Button { move(-1) } label: {
-                    Image(systemName: "chevron.left").frame(width: 40, height: 44)
+        HStack(spacing: 6) {
+            Button { switching = true } label: {
+                HStack(spacing: 7) {
+                    Wordmark().frame(width: 105, height: 26.25)
+                    Image(systemName: "chevron.down").font(.caption2.weight(.bold))
                 }
-                .disabled(page == 0).opacity(page == 0 ? 0.3 : 1)
-                .accessibilityLabel("Poprzedni post")
-                Text(String(format: "%02d / %02d", page + 1, store.posts.count))
-                    .font(.system(.footnote, design: .monospaced, weight: .semibold))
-                    .contentTransition(.numericText())
-                Button { move(1) } label: {
-                    Image(systemName: "chevron.right").frame(width: 40, height: 44)
-                }
-                .disabled(page + 1 == store.posts.count)
-                .opacity(page + 1 == store.posts.count ? 0.3 : 1)
-                .accessibilityLabel("Następny post")
+                .frame(minHeight: 44)
             }
-            .font(.footnote.bold())
-            .background(Color.panel, in: Capsule())
+            .accessibilityLabel("RAU7S, przełącz profil. Teraz \(store.handle(store.viewer))")
+            Spacer()
+            Menu {
+                Picker("Wpisy", selection: $friendsOnly) {
+                    Text("Wszystkie posty").tag(false)
+                    Text("Tylko znajomi").tag(true)
+                }
+            } label: {
+                Image(systemName: friendsOnly ? "person.2.fill" : "line.3.horizontal.decrease")
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel(friendsOnly ? "Wpisy znajomych" : "Filtruj posty")
+            Button { store.openCamera() } label: {
+                Image(systemName: "camera").frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Zrób zdjęcie")
         }
-        .padding(.leading, 22).padding(.trailing, 14).padding(.vertical, 10)
+        .font(.title2.weight(.regular))
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.primary)
+        .padding(.leading, 17)
+        .padding(.trailing, 7)
+        .padding(.vertical, 5)
+        .frame(maxWidth: 1080)
+        .frame(maxWidth: .infinity)
+        .background(.regularMaterial)
+        .overlay(alignment: .bottom) { Divider() }
     }
 
-    private var controls: some View {
-        HStack(spacing: 0) {
-            Button { destination = .friends } label: {
-                VStack(spacing: 4) {
-                    Image(systemName: "person.2.fill").font(.title3)
-                        .overlay(alignment: .topTrailing) {
-                            if Person.allCases.contains(where: { store.library.relation(to: $0) == .incoming }) {
-                                Circle().fill(Color.lime).frame(width: 8, height: 8).offset(x: 4, y: -2)
-                            }
-                        }
-                    Text("Znajomi")
-                }.frame(maxWidth: .infinity, minHeight: 50)
-            }
-            Button { camera = true } label: {
-                Label("Aparat", systemImage: "camera.fill")
-                    .font(.system(.headline, design: .rounded, weight: .bold))
-                    .frame(minWidth: 132, minHeight: 52)
-                    .foregroundStyle(Color.ink).background(Color.lime, in: Capsule())
-            }
-            Button { destination = .profile(.me) } label: {
-                VStack(spacing: 4) {
-                    Image(systemName: "person.crop.circle").font(.title3)
-                    Text("Profil")
-                }.frame(maxWidth: .infinity, minHeight: 50)
+    private var empty: some View {
+        ContentUnavailableView {
+            Label(friendsOnly ? "Brak postów znajomych" : "Pierwsze zdjęcie", systemImage: "photo.on.rectangle")
+        } description: {
+            Text(friendsOnly ? "W zakładce Znajomi możesz przyjąć zaproszenie." : "Uchwyć chwilę i dodaj ją do swojego profilu.")
+        } actions: {
+            if friendsOnly {
+                Button("Pokaż wszystkie posty") { friendsOnly = false }
+            } else {
+                Button("Otwórz aparat") { store.openCamera() }
             }
         }
-        .font(.caption.weight(.semibold))
-        .padding(.vertical, 14)
+        .buttonStyle(.bordered)
+    }
+}
+
+private struct SavedView: View {
+    @EnvironmentObject private var store: SocialStore
+
+    var body: some View {
+        let saved = store.posts.filter { $0.saved(by: store.viewer) }
+        Group {
+            if saved.isEmpty {
+                ContentUnavailableView("Brak zapisanych zdjęć", systemImage: "bookmark",
+                    description: Text("Stuknij zakładkę pod zdjęciem, by móc do niego wrócić."))
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 146), spacing: 6)], spacing: 6) {
+                        ForEach(saved) { post in
+                            NavigationLink(value: Route.post(post.id)) {
+                                Photo(url: store.photo(post), maxSide: 600)
+                                    .aspectRatio(4/5, contentMode: .fit)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                            }
+                            .accessibilityLabel("Zdjęcie \(store.name(post.author)), \(post.caption)")
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: 900)
+                    .padding(12)
+                }
+            }
+        }
+        .navigationTitle("Zapisane")
+        .background(Color.canvas)
     }
 }

@@ -1,134 +1,139 @@
 import SwiftUI
-import CoreImage
 
-private enum FilmLook: String, CaseIterable {
-    case original = "Naturalny"
-    case chrome = "Chrom"
-    case instant = "Retro"
-    case noir = "Noir"
+@MainActor
+struct EditPostView: View {
+    let main: URL
+    let film: [URL]
+    let caption: String
+    let onSave: (_ replacement: Data?, _ caption: String) throws -> Void
 
-    var filter: String? {
-        switch self {
-        case .original: return nil
-        case .chrome: return "CIPhotoEffectChrome"
-        case .instant: return "CIPhotoEffectInstant"
-        case .noir: return "CIPhotoEffectNoir"
-        }
-    }
-}
+    @Environment(\.dismiss) private var dismiss
+    @State private var shot: ExistingShot?
+    @State private var failed = false
+    @State private var attempt = 0
 
-private struct Adjustments: Equatable {
-    var look = FilmLook.original
-    var contrast = 1.0
-
-    func apply(to frame: CGImage) -> CIImage {
-        var image = CIImage(cgImage: frame)
-        if let filter = look.filter { image = image.applyingFilter(filter) }
-        if contrast != 1 {
-            image = image.applyingFilter("CIColorControls", parameters: [kCIInputContrastKey: contrast])
-        }
-        return image
-    }
-}
-
-private actor PhotoProcessor {
-    private let context = CIContext(options: [.cacheIntermediates: false])
-
-    func preview(_ frame: CGImage, settings: Adjustments) -> CGImage? {
-        guard !Task.isCancelled else { return nil }
-        let image = settings.apply(to: frame)
-        return context.createCGImage(image, from: image.extent)
-    }
-
-    func encode(_ frames: [CGImage], settings: Adjustments) throws -> (main: Data, film: [Data]) {
-        let color = CGColorSpaceCreateDeviceRGB()
-        func jpeg(_ image: CIImage) throws -> Data {
-            guard let data = context.jpegRepresentation(of: image, colorSpace: color, options: [:]) else {
-                throw CocoaError(.fileWriteUnknown)
+    var body: some View {
+        Group {
+            if let shot {
+                PhotoEditor(shot: shot, caption: caption, cancel: { dismiss() }) { image, text in
+                    try onSave(image, text)
+                    dismiss()
+                }
+            } else {
+                VStack(spacing: 18) {
+                    if failed {
+                        Image(systemName: "photo.badge.exclamationmark").font(.largeTitle)
+                        Text("Nie udało się otworzyć tego ujęcia.").multilineTextAlignment(.center)
+                        Button("Spróbuj ponownie") { attempt += 1 }.buttonStyle(.bordered)
+                    } else {
+                        ProgressView().tint(.white)
+                    }
+                    Button("Anuluj") { dismiss() }
+                }
+                .padding()
             }
-            return data
         }
-        // Never derive film data from the public render, even for its middle frame.
-        let film = try frames.map { try jpeg(CIImage(cgImage: $0)) }
-        let main = try settings == Adjustments() ? film[2] : jpeg(settings.apply(to: frames[2]))
-        return (main, film)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .foregroundStyle(.white)
+        .background(Color.black.ignoresSafeArea())
+        .tint(.white)
+        .preferredColorScheme(.dark)
+        .task(id: attempt) {
+            guard shot == nil else { return }
+            failed = false
+            do {
+                let loaded = try await PhotoProcessor.shared.load(main: main, film: film)
+                if !Task.isCancelled { shot = loaded }
+            } catch {
+                if !Task.isCancelled { failed = true }
+            }
+        }
     }
 }
 
 @MainActor
 struct PhotoEditor: View {
-    let frames: [CGImage]
-    let retake: () -> Void
-    let publish: (Data, [Data], String) throws -> Void
+    private let frames: [CGImage]
+    private let published: CGImage?
+    private let cancel: () -> Void
+    private let commit: @MainActor (PhotoAdjustments, String) async throws -> Void
 
-    @State private var processor = PhotoProcessor()
-    @State private var adjustments = Adjustments()
+    @State private var adjustments: PhotoAdjustments
+    @State private var caption: String
     @State private var preview: CGImage?
-    @State private var caption = ""
     @State private var isSaving = false
     @State private var error: String?
     @FocusState private var writing: Bool
 
+    init(frames: [CGImage], retake: @escaping () -> Void,
+         publish: @escaping (Data, [Data], String) throws -> Void) {
+        self.frames = frames
+        published = nil
+        cancel = retake
+        _caption = State(initialValue: "")
+        _adjustments = State(initialValue: PhotoAdjustments())
+        commit = { settings, text in
+            let images = try await PhotoProcessor.shared.encode(frames, settings: settings)
+            try publish(images.main, images.film, text)
+        }
+    }
+
+    fileprivate init(shot: ExistingShot, caption: String, cancel: @escaping () -> Void,
+                     save: @escaping (Data?, String) throws -> Void) {
+        frames = shot.frames
+        published = shot.published
+        self.cancel = cancel
+        _caption = State(initialValue: caption)
+        _adjustments = State(initialValue: PhotoAdjustments(look: .published))
+        commit = { settings, text in
+            let image = try await PhotoProcessor.shared.replacement(for: shot, settings: settings)
+            try save(image, text)
+        }
+    }
+
+    private var isEditing: Bool { published != nil }
+
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button(action: retake) {
-                    Label("Powtórz", systemImage: "chevron.left")
-                }
-                .buttonStyle(.plain)
-                Spacer()
-                Button(action: save) {
-                    Group {
-                        if isSaving {
-                            ProgressView().tint(Color.ink)
-                        } else {
-                            Text("Opublikuj")
+        VStack(spacing: 8) {
+            header
+            GeometryReader { proxy in
+                let size = proxy.size
+                if size.width >= 660 || (size.width >= 490 && size.height < 415) {
+                    HStack(spacing: 24) {
+                        mainImage
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        ScrollView {
+                            tools.frame(minHeight: size.height)
                         }
+                        .frame(width: min(440, max(276, size.width * 0.44)))
                     }
-                    .frame(minWidth: 96, minHeight: 44)
-                    .padding(.horizontal, 12)
-                    .foregroundStyle(Color.ink)
-                    .background(Color.lime, in: Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-            .font(.system(.subheadline, design: .rounded, weight: .bold))
-            .padding(.vertical, 10)
-            ScrollView {
-                VStack(spacing: 18) {
-                    Image(decorative: preview ?? frames[2], scale: 1)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(maxHeight: 375)
-                        .clipShape(RoundedRectangle(cornerRadius: 22))
-                        .overlay(alignment: .bottomLeading) {
-                            Label("Publiczne", systemImage: "globe")
-                                .font(.caption.weight(.medium))
-                                .padding(.horizontal, 12).padding(.vertical, 7)
-                                .background(Color.ink.opacity(0.7), in: Capsule())
-                                .padding(12)
+                } else {
+                    ScrollView {
+                        VStack(spacing: 20) {
+                            mainImage.frame(maxHeight: min(490, max(240, size.height * 0.54)))
+                            tools
                         }
-                        .onTapGesture { writing = false }
-                    adjustmentControls
-                    TextField("Dodaj opis…", text: $caption, axis: .vertical)
-                        .lineLimit(1...4)
-                        .focused($writing)
-                        .padding(14)
-                        .background(Color.panel, in: RoundedRectangle(cornerRadius: 14))
-                    originals
+                        .frame(maxWidth: 480)
+                        .frame(maxWidth: .infinity)
+                    }
                 }
-                .padding(.vertical, 6)
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: 1090)
         .disabled(isSaving)
+        .interactiveDismissDisabled(isSaving)
         .task(id: adjustments) {
-            let image = await processor.preview(frames[2], settings: adjustments)
+            if adjustments.look == .published || adjustments == PhotoAdjustments() {
+                preview = nil
+                return
+            }
+            let image = await PhotoProcessor.shared.preview(frames[2], settings: adjustments)
             if !Task.isCancelled { preview = image }
         }
-        .alert("Nie udało się opublikować", isPresented: Binding(
+        .alert("Nie udało się zapisać zmian", isPresented: Binding(
             get: { error != nil }, set: { if !$0 { error = nil } }
         )) {
             Button("OK") { error = nil }
@@ -137,67 +142,126 @@ struct PhotoEditor: View {
         }
     }
 
-    private var adjustmentControls: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 6) {
-                ForEach(FilmLook.allCases, id: \.self) { look in
-                    let selected = adjustments.look == look
-                    Button { adjustments.look = look } label: {
-                        Text(look.rawValue)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1).minimumScaleFactor(0.76)
-                            .foregroundStyle(selected ? Color.ink : Color.paper)
-                            .frame(maxWidth: .infinity, minHeight: 40)
-                            .background(selected ? Color.paper : Color.panel, in: Capsule())
+    private var header: some View {
+        HStack {
+            Button(action: cancel) {
+                if isEditing {
+                    Text("Anuluj")
+                } else {
+                    Label("Powtórz", systemImage: "chevron.left")
+                }
+            }
+            .frame(minHeight: 44)
+            .buttonStyle(.plain)
+            Spacer()
+            Button(action: save) {
+                Group {
+                    if isSaving {
+                        ProgressView().tint(.black)
+                    } else {
+                        Text(isEditing ? "Zapisz" : "Opublikuj").fontWeight(.semibold)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+                .padding(.horizontal, 19)
+                .frame(minHeight: 42)
+                .foregroundStyle(.black)
+                .background(.white, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .font(.subheadline)
+        .padding(.vertical, 6)
+    }
+
+    private var mainImage: some View {
+        let photo = adjustments.look == .published ? published : preview
+        return Image(decorative: photo ?? frames[2], scale: 1)
+            .resizable()
+            .scaledToFit()
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .accessibilityLabel("Publiczne zdjęcie główne")
+            .onTapGesture { writing = false }
+    }
+
+    private var tools: some View {
+        VStack(spacing: 16) {
+            VStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    ForEach(FilmLook.allCases, id: \.self) { look in
+                        if look != .published || isEditing {
+                            LookButton(look: look,
+                                       original: look == .published ? published ?? frames[2] : frames[2],
+                                       selected: adjustments.look == look) {
+                                if look == .published { adjustments.contrast = 1 }
+                                adjustments.look = look
+                            }
+                        }
+                    }
+                }
+                contrast
+                if isEditing {
+                    Text("Filtry i kontrast są nakładane na oryginał.")
+                        .font(.footnote)
+                        .foregroundStyle(.white.opacity(0.65))
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            HStack(spacing: 12) {
-                Label("Kontrast", systemImage: "circle.lefthalf.filled")
-                    .font(.subheadline)
-                Slider(value: $adjustments.contrast, in: 0.6...1.4, step: 0.01)
-                    .accessibilityLabel("Kontrast")
-                Button {
-                    adjustments.contrast = 1
-                } label: {
-                    Text("\(Int((adjustments.contrast * 100).rounded()))%")
-                        .font(.system(.footnote, design: .monospaced))
-                        .frame(minWidth: 44, minHeight: 40)
+            TextField("Dodaj opis…", text: $caption, axis: .vertical)
+                .lineLimit(1...4)
+                .focused($writing)
+                .padding(14)
+                .background(Color(white: 0.105), in: RoundedRectangle(cornerRadius: 14))
+            Divider().overlay(.white.opacity(0.12))
+            originals
+        }
+        .padding(.vertical, 8)
+    }
+
+    private var contrast: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "circle.lefthalf.filled").accessibilityHidden(true)
+            Text("Kontrast").font(.subheadline)
+            Slider(value: Binding(
+                get: { adjustments.contrast },
+                set: { value in
+                    if adjustments.look == .published { adjustments.look = .original }
+                    adjustments.contrast = value
                 }
-                .accessibilityHint("Przywróć domyślny kontrast")
+            ), in: 0.6...1.4, step: 0.01)
+            .accessibilityLabel("Kontrast")
+            Button { adjustments.contrast = 1 } label: {
+                Text("\(Int((adjustments.contrast * 100).rounded()))%")
+                    .font(.footnote.monospacedDigit())
+                    .frame(minWidth: 44, minHeight: 44)
             }
+            .accessibilityHint("Przywróć domyślny kontrast")
         }
     }
 
     private var originals: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             HStack {
-                Text("RAULS").font(.system(.subheadline, design: .rounded, weight: .bold))
+                Text("Przed i po").font(.subheadline.weight(.semibold))
                 Spacer()
-                Label("Tylko znajomi", systemImage: "lock.fill")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(Color.lime)
+                Label(isEditing ? "Bez zmian" : "Tylko znajomi", systemImage: isEditing ? "checkmark" : "lock")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.7))
             }
-            HStack(spacing: 5) {
-                ForEach(frames.indices, id: \.self) { index in
-                    VStack(spacing: 5) {
-                        Image(decorative: frames[index], scale: 1)
+            HStack(spacing: 8) {
+                ForEach([-2, -1, 1, 2], id: \.self) { offset in
+                    VStack(spacing: 6) {
+                        Image(decorative: frames[2 + offset], scale: 1)
                             .resizable()
                             .scaledToFit()
-                            .clipShape(RoundedRectangle(cornerRadius: 5))
-                        Text(["−2", "−1", "0", "+1", "+2"][index])
-                            .font(.system(.caption2, design: .monospaced, weight: .medium))
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                        Text(offset < 0 ? "−\(-offset)" : "+\(offset)")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.white.opacity(0.7))
                     }
                 }
             }
-            Text("Te kadry pozostaną bez zmian.")
-                .font(.footnote)
-                .foregroundStyle(Color.paper.opacity(0.7))
         }
-        .padding(14)
-        .background(Color.panel, in: RoundedRectangle(cornerRadius: 18))
+        .padding(.bottom, 12)
     }
 
     private func save() {
@@ -206,12 +270,52 @@ struct PhotoEditor: View {
         isSaving = true
         Task {
             do {
-                let images = try await processor.encode(frames, settings: adjustments)
-                try publish(images.main, images.film, caption.trimmingCharacters(in: .whitespacesAndNewlines))
+                try await commit(adjustments, caption.trimmingCharacters(in: .whitespacesAndNewlines))
             } catch {
                 isSaving = false
                 self.error = error.localizedDescription
             }
+        }
+    }
+}
+
+private struct LookButton: View {
+    let look: FilmLook
+    let original: CGImage
+    let selected: Bool
+    let action: () -> Void
+    @State private var thumbnail: CGImage?
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Color.clear
+                    .aspectRatio(1, contentMode: .fit)
+                    .overlay {
+                        Image(decorative: thumbnail ?? original, scale: 1)
+                            .resizable()
+                            .scaledToFill()
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 9))
+                    .padding(3)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 12)
+                            .strokeBorder(.white.opacity(selected ? 1 : 0), lineWidth: 1.5)
+                    }
+                Text(look.rawValue)
+                    .font(.caption.weight(selected ? .semibold : .regular))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.76)
+                    .foregroundStyle(.white.opacity(selected ? 1 : 0.67))
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .task {
+            thumbnail = await PhotoProcessor.shared.preview(original,
+                                                           settings: PhotoAdjustments(look: look),
+                                                           thumbnail: true)
         }
     }
 }

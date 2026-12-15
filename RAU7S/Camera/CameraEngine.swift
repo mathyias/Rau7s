@@ -53,6 +53,9 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private let context = CIContext(options: [.cacheIntermediates: false])
     private var session: AVCaptureSession?
     private var output: AVCaptureVideoDataOutput?
+    private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
+    private var rotationObservation: NSKeyValueObservation?
+    private var rotatedAt: Double?
     private var callback: (@MainActor @Sendable (CameraPhase) -> Void)?
     private var buffer = ShutterBuffer<CGImage>()
     private var latestTimestamp: Double?
@@ -103,6 +106,10 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private func cleanUp() {
         runID = UUID()
         callback = nil
+        rotationObservation?.invalidate()
+        rotationObservation = nil
+        rotationCoordinator = nil
+        rotatedAt = nil
         output?.setSampleBufferDelegate(nil, queue: nil)
         output = nil
         session?.stopRunning()
@@ -129,7 +136,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
     }
 
     private func permissionDenied() {
-        finish(.unavailable("Włącz dostęp do aparatu w ustawieniach prywatności iPhone’a i spróbuj ponownie."))
+        finish(.unavailable("Włącz dostęp do aparatu w ustawieniach prywatności i spróbuj ponownie."))
     }
 
     private func configure(position: AVCaptureDevice.Position) {
@@ -150,21 +157,49 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
             return
         }
         session.addOutput(output)
+        let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
+        let angle = coordinator.videoRotationAngleForHorizonLevelCapture
         guard let connection = output.connection(with: .video),
-              connection.isVideoRotationAngleSupported(90) else {
-            finish(.unavailable("Pionowy tryb aparatu jest niedostępny."))
+              connection.isVideoRotationAngleSupported(angle) else {
+            finish(.unavailable("Nie można ustawić orientacji aparatu."))
             return
         }
-        connection.videoRotationAngle = 90
+        connection.videoRotationAngle = angle
         if connection.isVideoMirroringSupported {
             connection.automaticallyAdjustsVideoMirroring = false
             connection.isVideoMirrored = position == .front
         }
         self.session = session
         self.output = output
+        rotationCoordinator = coordinator
+        let id = runID
+        rotationObservation = coordinator.observe(
+            \.videoRotationAngleForHorizonLevelCapture, options: [.initial, .new]
+        ) { [weak self] _, change in
+            guard let self, let angle = change.newValue else { return }
+            self.queue.async { self.rotate(to: angle, for: id) }
+        }
         output.setSampleBufferDelegate(self, queue: queue)
         session.startRunning()
         monitor(runID, previous: nil)
+    }
+
+    private func rotate(to angle: CGFloat, for id: UUID) {
+        // Once the shutter fires, keep the same orientation until all five frames arrive.
+        guard runID == id, callback != nil, !buffer.capturing,
+              let connection = output?.connection(with: .video),
+              connection.videoRotationAngle != angle else { return }
+        guard connection.isVideoRotationAngleSupported(angle) else {
+            finish(.unavailable("Nie można ustawić orientacji aparatu."))
+            return
+        }
+        connection.videoRotationAngle = angle
+        // Old samples may still be in flight on the output queue. Discard both those
+        // and the rolling history before enabling another shutter press.
+        let clock = session?.synchronizationClock ?? CMClockGetHostTimeClock()
+        rotatedAt = CMClockGetTime(clock).seconds
+        buffer = ShutterBuffer()
+        show(.starting)
     }
 
     private func monitor(_ id: UUID, previous: Double?) {
@@ -183,6 +218,10 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         guard output === self.output, callback != nil else { return }
         let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
         guard time.isFinite else { return }
+        if let rotatedAt {
+            guard time > rotatedAt else { return }
+            self.rotatedAt = nil
+        }
         if let latestTimestamp, time >= latestTimestamp, time - latestTimestamp < 0.08 { return }
         guard let pixels = CMSampleBufferGetImageBuffer(sampleBuffer),
               let frame = portrait(CIImage(cvPixelBuffer: pixels)) else { return }

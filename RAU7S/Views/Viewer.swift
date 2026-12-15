@@ -1,89 +1,89 @@
 import SwiftUI
 
+struct FrameStrip: View {
+    let frames: [URL]
+    let selected: Int?
+    let choose: (Int) -> Void
+    private let labels = ["−2", "−1", "+1", "+2"]
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(frames.indices, id: \.self) { i in
+                Button { choose(i) } label: {
+                    Photo(url: frames[i], maxSide: 350)
+                        .aspectRatio(1, contentMode: .fit)
+                        .overlay(alignment: .bottomLeading) {
+                            Text(labels[i])
+                                .font(.caption2.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 5).padding(.vertical, 3)
+                                .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 4))
+                                .padding(5)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 7))
+                        .overlay {
+                            if selected == i {
+                                RoundedRectangle(cornerRadius: 7).strokeBorder(.white, lineWidth: 2)
+                            }
+                        }
+                        .opacity(selected == nil || selected == i ? 1 : 0.62)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Klatka \(labels[i])")
+                .accessibilityAddTraits(selected == i ? .isSelected : [])
+            }
+        }
+        .frame(maxWidth: 420)
+    }
+}
+
 struct Viewer: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.dismiss) private var dismiss
-    let post: Post
-    let withFilm: Bool
-    @State private var selected = 2
-    private let labels = ["−2", "−1", "0", "+1", "+2"]
+    let id: String
+    @State private var selected: Int
+
+    init(id: String, initialFrame: Int) {
+        self.id = id
+        _selected = State(initialValue: initialFrame)
+    }
 
     var body: some View {
-        VStack(spacing: 12) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(withFilm ? "RAULS" : post.author.handle)
-                        .font(.system(.title3, design: .rounded, weight: .bold))
-                    if withFilm {
-                        Label("Oryginały bez filtrów", systemImage: "lock.fill")
-                            .font(.caption).foregroundStyle(Color.lime)
-                    }
-                }
-                Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark").frame(width: 44, height: 44)
-                        .background(Color.panel, in: Circle())
-                }
-                .accessibilityLabel("Zamknij")
-            }.padding(.horizontal, 20)
-            if withFilm {
+        Group {
+            if let post = store.library.post(id) {
                 let frames = store.film(post)
-                if frames.count == labels.count {
-                    ZoomPhoto(url: frames[selected])
-                        .id(selected)
-                        .accessibilityLabel("Klatka \(labels[selected])")
-                    strip(frames)
-                } else {
-                    ContentUnavailableView("Klisza niedostępna", systemImage: "lock")
-                }
-            } else {
-                ZoomPhoto(url: store.photo(post)).accessibilityLabel("Opublikowane zdjęcie")
-            }
-            Text("Stuknij dwukrotnie lub rozsuń palce, aby powiększyć.")
-                .font(.footnote).foregroundStyle(.secondary)
-                .multilineTextAlignment(.center).padding(.horizontal)
-        }
-        .padding(.vertical, 18)
-        .foregroundStyle(Color.paper)
-        .buttonStyle(.plain)
-        .background(Color.ink)
-    }
-
-    private func strip(_ frames: [URL]) -> some View {
-        VStack(spacing: 9) {
-            sprockets
-            HStack(spacing: 6) {
-                ForEach(frames.indices, id: \.self) { i in
-                    let current = selected == i
-                    Button { selected = i } label: {
-                        VStack(spacing: 6) {
-                            Photo(url: frames[i], maxSide: 250)
-                                .aspectRatio(4/5, contentMode: .fit)
-                                .clipShape(RoundedRectangle(cornerRadius: 4))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 4)
-                                        .strokeBorder(current ? Color.lime : .clear, lineWidth: 2)
-                                }
-                            Text(labels[i])
-                                .font(.system(.caption, design: .monospaced, weight: .bold))
-                                .foregroundStyle(current ? Color.lime : Color.paper)
+                let isFrame = frames.indices.contains(selected)
+                GeometryReader { proxy in
+                    VStack(spacing: 8) {
+                        HStack {
+                            Text(isFrame ? "RAULS" : store.handle(post.author))
+                                .font(.headline).lineLimit(1)
+                            Spacer()
+                            Button { dismiss() } label: {
+                                Image(systemName: "xmark").frame(width: 44, height: 44)
+                                    .background(.thinMaterial, in: Circle())
+                            }
+                            .accessibilityLabel("Zamknij")
+                        }
+                        .padding(.horizontal, 16)
+                        ZoomPhoto(url: isFrame ? frames[selected] : store.photo(post))
+                            .id(selected)
+                            .accessibilityLabel(isFrame ? "Oryginalna klatka" : "Opublikowane zdjęcie")
+                        if isFrame {
+                            FrameStrip(frames: frames, selected: selected) { selected = $0 }
+                                .frame(width: min(proxy.size.width - 30, proxy.size.height * 0.85, 390))
                         }
                     }
-                    .accessibilityLabel("Klatka \(labels[i])")
-                    .accessibilityAddTraits(current ? .isSelected : [])
+                    .padding(.vertical, 10)
                 }
+            } else {
+                Button("Zamknij") { dismiss() }
             }
-            sprockets
         }
-        .padding(10).background(Color.black).padding(.horizontal, 10)
-    }
-
-    private var sprockets: some View {
-        HStack(spacing: 6) {
-            ForEach(0..<20, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: 1.5).fill(Color.paper.opacity(0.35)).frame(height: 7)
-            }
-        }.accessibilityHidden(true)
+        .background(Color.black.ignoresSafeArea())
+        .foregroundStyle(.white)
+        .buttonStyle(.plain)
+        .preferredColorScheme(.dark)
     }
 }
 

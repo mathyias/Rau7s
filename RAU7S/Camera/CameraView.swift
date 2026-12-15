@@ -5,7 +5,7 @@ struct CameraView: View {
     let onPublish: (_ main: Data, _ film: [Data], _ caption: String) throws -> Void
 
     @StateObject private var camera = CameraController()
-    @State private var showsGrid = false
+    @AppStorage("showCameraGrid") private var showsGrid = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scene
 
@@ -21,26 +21,35 @@ struct CameraView: View {
                     dismiss()
                 }
             } else {
-                VStack(spacing: 12) {
+                VStack(spacing: 8) {
                     header
-                    Spacer(minLength: 0)
-                    viewfinder
-                    Spacer(minLength: 0)
-                    controls
-                    Text("Zdjęcie główne widzą wszyscy. Pięć oryginalnych kadrów zobaczą tylko znajomi.")
-                        .font(.footnote)
-                        .foregroundStyle(Color.paper.opacity(0.7))
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 24)
-                        .padding(.bottom, 8)
+                    if case .unavailable(let message) = camera.phase {
+                        unavailable(message)
+                    } else {
+                        GeometryReader { proxy in
+                            if proxy.size.height < 210 {
+                                ScrollView {
+                                    finderAndShutter(in: CGSize(width: proxy.size.width, height: 280))
+                                }
+                            } else {
+                                finderAndShutter(in: proxy.size)
+                            }
+                        }
+                        Label("Klatki przed i po zobaczą tylko znajomi.", systemImage: "lock")
+                            .font(.footnote)
+                            .foregroundStyle(.white.opacity(0.7))
+                            .multilineTextAlignment(.center)
+                            .padding(.bottom, 8)
+                    }
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: 950)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .foregroundStyle(Color.paper)
-        .background(Color.ink.ignoresSafeArea())
-        .tint(Color.lime)
+        .foregroundStyle(.white)
+        .background(Color.black.ignoresSafeArea())
+        .tint(.white)
         .preferredColorScheme(.dark)
         .onChange(of: scene, initial: true) { _, scene in
             if scene == .active { camera.resume() }
@@ -51,64 +60,91 @@ struct CameraView: View {
 
     private var header: some View {
         ZStack {
-            Wordmark().frame(width: 92, height: 25)
+            Wordmark()
+                .frame(width: 84, height: 21)
+                .foregroundStyle(.white)
             HStack {
                 Button { dismiss() } label: {
                     Image(systemName: "xmark")
+                        .font(.body.weight(.medium))
                         .frame(width: 44, height: 44)
-                        .background(Color.panel, in: Circle())
+                        .background(.ultraThinMaterial, in: Circle())
                 }
                 .accessibilityLabel("Zamknij aparat")
                 Spacer()
-                Text("BUILD \(build)")
-                    .font(.system(.caption2, design: .monospaced, weight: .semibold))
-                    .foregroundStyle(Color.paper.opacity(0.7))
+                Text("Build \(build)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.68))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                    .frame(maxWidth: 90, alignment: .trailing)
             }
         }
         .buttonStyle(.plain)
-        .padding(.top, 6)
+        .padding(.horizontal, 4)
+        .padding(.top, 4)
+    }
+
+    private func unavailable(_ message: String) -> some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                Image(systemName: "camera").font(.largeTitle)
+                Text(message).multilineTextAlignment(.center)
+                Button("Spróbuj ponownie") { camera.restart() }
+                    .buttonStyle(.bordered)
+            }
+            .padding(24)
+            .frame(maxWidth: 380)
+            .containerRelativeFrame(.vertical) { height, _ in max(240, height) }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    // Keep the entire 4:5 sensor crop visible. In wide windows the shutter sits to its right.
+    private func finderAndShutter(in size: CGSize) -> some View {
+        let rail = size.width > size.height && size.width >= 360
+        let layout = rail ? AnyLayout(HStackLayout(spacing: 18)) : AnyLayout(VStackLayout(spacing: 18))
+        let width = max(0, min(size.width - (rail ? 100 : 0), (size.height - (rail ? 0 : 100)) * 0.8))
+        return layout {
+            viewfinder.frame(width: width, height: width * 1.25)
+            controls(vertical: rail, compact: rail && size.height < 232)
+                .frame(width: rail ? 80 : min(360, size.width),
+                       height: rail ? min(360, size.height) : 80)
+        }
+        .frame(width: size.width, height: size.height)
     }
 
     private var viewfinder: some View {
-        Color.panel
-            .aspectRatio(4 / 5, contentMode: .fit)
+        Color(white: 0.095)
             .overlay {
-                switch camera.phase {
-                case .starting, .review:
-                    ProgressView().tint(Color.lime)
-                case .unavailable(let message):
-                    VStack(spacing: 16) {
-                        Image(systemName: "camera.fill").font(.largeTitle)
-                        Text(message).multilineTextAlignment(.center)
-                        Button("Spróbuj ponownie") { camera.restart() }
-                            .buttonStyle(.bordered)
-                    }
-                    .padding(24)
-                case .preview(let frame, _, let capturing):
+                if case .preview(let frame, _, let capturing) = camera.phase {
                     Image(decorative: frame, scale: 1)
                         .resizable()
-                        .scaledToFill()
+                        .scaledToFit()
                         .overlay { if showsGrid { grid } }
                         .overlay(alignment: .topLeading) {
                             #if targetEnvironment(simulator)
-                            Text("SYMULATOR")
-                                .font(.system(.caption2, design: .monospaced, weight: .bold))
+                            Text("Symulator")
+                                .font(.caption.weight(.medium))
                                 .padding(.horizontal, 12).padding(.vertical, 7)
-                                .background(Color.ink.opacity(0.72), in: Capsule())
+                                .background(.ultraThinMaterial, in: Capsule())
                                 .padding(14)
                             #endif
                         }
                         .overlay {
                             if capturing {
-                                ProgressView("Zapisuję ujęcie…")
-                                    .tint(Color.lime)
-                                    .padding(18)
-                                    .background(Color.ink.opacity(0.85), in: RoundedRectangle(cornerRadius: 18))
+                                ProgressView()
+                                    .tint(.white)
+                                    .frame(width: 56, height: 56)
+                                    .background(.ultraThinMaterial, in: Circle())
+                                    .accessibilityLabel("Zapisywanie ujęcia")
                             }
                         }
+                } else {
+                    ProgressView().tint(.white)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 24))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private var grid: some View {
@@ -127,48 +163,48 @@ struct CameraView: View {
         }
     }
 
-    private var canShoot: Bool {
-        if case .preview(_, true, false) = camera.phase { return true }
-        return false
-    }
-
-    private var controls: some View {
-        ZStack {
-            HStack {
-                Button { showsGrid.toggle() } label: {
-                    Image(systemName: "grid")
-                        .foregroundStyle(showsGrid ? Color.lime : Color.paper)
-                        .frame(width: 48, height: 48)
-                        .background(Color.panel, in: Circle())
-                }
-                .accessibilityLabel(showsGrid ? "Ukryj siatkę" : "Pokaż siatkę")
-                Spacer()
-                #if !targetEnvironment(simulator)
-                Button { camera.restart(flip: true) } label: {
-                    Image(systemName: "arrow.triangle.2.circlepath.camera")
-                        .frame(width: 48, height: 48)
-                        .background(Color.panel, in: Circle())
-                }
-                .accessibilityLabel("Zmień obiektyw")
-                .disabled(isCapturing)
-                #endif
+    private func controls(vertical: Bool, compact: Bool) -> some View {
+        let axis = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        return axis {
+            Button { showsGrid.toggle() } label: {
+                Image(systemName: "grid")
+                    .foregroundStyle(showsGrid ? Color.black : Color.white)
+                    .frame(width: 44, height: 44)
+                    .background { if showsGrid { Circle().fill(.white) } }
+                    .background(.ultraThinMaterial, in: Circle())
             }
-            .padding(.horizontal, 22)
-            .font(.title2)
+            .accessibilityLabel(showsGrid ? "Ukryj siatkę" : "Pokaż siatkę")
+            Spacer(minLength: 0)
             Button { camera.shoot() } label: {
                 Circle()
-                    .fill(canShoot ? Color.lime : Color.panel)
+                    .fill(.white.opacity(canShoot ? 1 : 0.28))
                     .padding(6)
-                    .overlay { Circle().stroke(Color.paper, lineWidth: 2) }
-                    .frame(width: 76, height: 76)
+                    .overlay { Circle().strokeBorder(.white, lineWidth: 2) }
+                    .frame(width: compact ? 62 : 76, height: compact ? 62 : 76)
             }
             .accessibilityLabel("Zrób zdjęcie")
             .disabled(!canShoot)
-            .sensoryFeedback(.impact(weight: .medium), trigger: canShoot) { old, new in
-                old && !new && isCapturing
+            .sensoryFeedback(.impact(weight: .medium), trigger: isCapturing) { _, capturing in capturing }
+            Spacer(minLength: 0)
+            #if targetEnvironment(simulator)
+            Color.clear.frame(width: 44, height: 44)
+            #else
+            Button { camera.restart(flip: true) } label: {
+                Image(systemName: "arrow.triangle.2.circlepath.camera")
+                    .frame(width: 44, height: 44)
+                    .background(.ultraThinMaterial, in: Circle())
             }
+            .accessibilityLabel("Zmień obiektyw")
+            .disabled(isCapturing)
+            #endif
         }
+        .font(.title3)
         .buttonStyle(.plain)
+    }
+
+    private var canShoot: Bool {
+        if case .preview(_, true, false) = camera.phase { return true }
+        return false
     }
 
     private var isCapturing: Bool {

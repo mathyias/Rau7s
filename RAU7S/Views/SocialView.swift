@@ -1,204 +1,439 @@
 import SwiftUI
 
-struct SocialView: View {
+struct AccountSwitcher: View {
+    @EnvironmentObject private var store: SocialStore
     @Environment(\.dismiss) private var dismiss
-    let person: Person?
-    let select: (Post) -> Void
 
     var body: some View {
         NavigationStack {
-            Group {
-                if let person {
-                    Profile(person: person, select: select)
-                } else {
-                    Friends(select: select)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Profile są lokalne. Przełącz profil na tym urządzeniu, żeby odpowiedzieć na zaproszenie jako inna osoba.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .padding(.bottom, 8)
+                    ForEach(Person.allCases) { person in
+                        let selected = store.viewer == person
+                        Button {
+                            if !selected { store.switchAccount(to: person) }
+                            dismiss()
+                        } label: {
+                            HStack {
+                                IdentityRow(person: person)
+                                if selected {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.title3)
+                                }
+                            }
+                            .padding(.vertical, 4)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
                 }
+                .frame(maxWidth: 520)
+                .padding(20)
             }
-            .navigationTitle(person == nil ? "Znajomi" : "Profil")
+            .background(Color.canvas)
+            .navigationTitle("Przełącz profil")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Gotowe") { dismiss() }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Anuluj") { dismiss() }
                 }
             }
         }
+        .tint(Color.primary)
+        .presentationDetents([.height(460), .large])
+        .presentationDragIndicator(.visible)
     }
 }
 
-private struct Friends: View {
-    let select: (Post) -> Void
+private struct IdentityRow: View {
+    @EnvironmentObject private var store: SocialStore
+    let person: Person
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Avatar(person: person, size: 46)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(store.name(person)).font(.headline)
+                Text(store.handle(person)).font(.subheadline).foregroundStyle(.secondary)
+            }
+            .multilineTextAlignment(.leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct FriendsView: View {
+    @EnvironmentObject private var store: SocialStore
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Text("Po zaakceptowaniu zaproszenia znajomy może zobaczyć klisze RAULS przy Twoich zdjęciach.")
-                    .foregroundStyle(.secondary).font(.subheadline)
-                ForEach(Person.allCases.filter { $0 != .me }) { person in
-                    HStack {
-                        NavigationLink {
-                            Profile(person: person, select: select)
-                                .navigationTitle("Profil")
-                        } label: {
-                            HStack {
-                                Avatar(person: person)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(person.name).font(.headline)
-                                    Text(person.handle).font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        Spacer()
-                        Relationship(person: person)
-                    }
-                    Divider()
+            VStack(alignment: .leading, spacing: 28) {
+                people(.incoming, title: "Zaproszenia")
+                people(.friend, title: "Twoi znajomi")
+                people(.sent, title: "Wysłane zaproszenia")
+                people(.stranger, title: "Pozostałe osoby")
+                Label {
+                    Text("Znajomi domyślnie widzą Twoje klisze RAULS. Możesz zmienić dostęp dla każdej osoby. Prywatne klisze widzisz tylko Ty.")
+                } icon: {
+                    Image(systemName: "lock")
                 }
-                Text("To konta przykładowe. Zaproszenia są zapisywane lokalnie. Przełącznik na zdjęciach zmienia tylko podgląd.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
+            .frame(maxWidth: 600, alignment: .leading)
             .padding(20)
         }
-        .background(Color.ink)
+        .background(Color.canvas)
+        .navigationTitle("Znajomi")
+        .tint(Color.primary)
+    }
+
+    @ViewBuilder
+    private func people(_ relation: Relation, title: String) -> some View {
+        let people = Person.allCases.filter { $0 != store.viewer && store.relation(to: $0) == relation }
+        if !people.isEmpty {
+            VStack(alignment: .leading, spacing: 16) {
+                SectionTitle(title: title, count: people.count)
+                ForEach(people) { person in
+                    VStack(alignment: .leading, spacing: 10) {
+                        NavigationLink(value: Route.profile(person)) {
+                            HStack {
+                                IdentityRow(person: person)
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        RelationshipControls(person: person)
+                    }
+                    if person != people.last { Divider() }
+                }
+            }
+        }
     }
 }
 
-private struct Relationship: View {
+private struct SectionTitle: View {
+    let title: String
+    let count: Int
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title).font(.headline)
+            Text(count, format: .number)
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct RelationshipControls: View {
     @EnvironmentObject private var store: SocialStore
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var removing = false
     let person: Person
-    @State private var confirming = false
 
     var body: some View {
         Group {
-            switch store.library.relation(to: person) {
+            switch store.relation(to: person) {
             case .stranger:
-                Button("Zaproś") { store.setRelation(.sent, to: person) }
-                    .buttonStyle(.bordered)
-            case .incoming:
-                Button("Akceptuj") { store.setRelation(.friend, to: person) }
-                    .buttonStyle(.borderedProminent).foregroundStyle(Color.ink)
+                Button("Zaproś do znajomych") { store.setRelation(.sent, to: person) }
             case .sent:
                 Button("Cofnij zaproszenie") { store.setRelation(.stranger, to: person) }
-                    .buttonStyle(.bordered)
+            case .incoming:
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+                layout {
+                    Button("Akceptuj") { store.setRelation(.friend, to: person) }
+                    Button("Odrzuć") { store.setRelation(.stranger, to: person) }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                }
             case .friend:
-                Button { confirming = true } label: {
-                    Label("Znajomi", systemImage: "checkmark")
-                }
-                .buttonStyle(.bordered)
-                .confirmationDialog("Usunąć z grona znajomych?", isPresented: $confirming, titleVisibility: .visible) {
-                    Button("Usuń", role: .destructive) { store.setRelation(.stranger, to: person) }
-                    Button("Anuluj", role: .cancel) {}
-                }
+                friendMenu
             }
         }
         .font(.subheadline.weight(.semibold))
+        .buttonStyle(.bordered)
         .buttonBorderShape(.capsule)
+        .controlSize(.regular)
+        .frame(minHeight: 44)
+    }
+
+    private var friendMenu: some View {
+        let shares = store.sharesFilm(with: person)
+        return Menu {
+            Button {
+                store.shareFilm(!shares, with: person)
+            } label: {
+                Label(shares ? "Ukryj moje klisze RAULS" : "Udostępnij moje klisze RAULS",
+                      systemImage: shares ? "lock" : "film")
+            }
+            Divider()
+            Button(role: .destructive) { removing = true } label: {
+                Label("Usuń ze znajomych", systemImage: "person.badge.minus")
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: shares ? "film" : "lock")
+                Text(shares ? "Widzi Twoje RAULS" : "Twoje RAULS ukryte")
+                Image(systemName: "chevron.down").font(.caption)
+            }
+        }
+        .accessibilityHint("Zmień dostęp do swoich klisz lub usuń ze znajomych")
+        .confirmationDialog("Usunąć \(store.handle(person)) ze znajomych?",
+                            isPresented: $removing, titleVisibility: .visible) {
+            Button("Usuń ze znajomych", role: .destructive) {
+                store.setRelation(.stranger, to: person)
+            }
+            Button("Anuluj", role: .cancel) {}
+        } message: {
+            Text("Oboje stracicie dostęp do swoich klisz RAULS.")
+        }
     }
 }
 
-private struct Profile: View {
+struct ProfileView: View {
     @EnvironmentObject private var store: SocialStore
+    @State private var switching = false
     let person: Person
-    let select: (Post) -> Void
+
+    private var isOwn: Bool { person == store.viewer }
 
     var body: some View {
         let posts = store.posts.filter { $0.author == person }
         ScrollView {
-            VStack(spacing: 12) {
-                Avatar(person: person, size: 78)
-                Text(person.name).font(.system(.title2, design: .rounded, weight: .bold))
-                Text(person.handle).font(.system(.subheadline, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                if person != .me {
-                    Relationship(person: person)
-                } else {
-                    Label("Wersja testowa • dane na tym urządzeniu", systemImage: "iphone")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                Divider().padding(.vertical, 8)
+            VStack(spacing: 24) {
+                header
                 if posts.isEmpty {
-                    ContentUnavailableView("Brak zdjęć", systemImage: "camera",
-                                           description: Text("Zrób zdjęcie w aparacie RAU7S i opublikuj je tutaj."))
+                    ContentUnavailableView {
+                        Label("Brak zdjęć", systemImage: "photo.on.rectangle")
+                    } description: {
+                        if isOwn { Text("Po publikacji Twoje zdjęcia pojawią się tutaj.") }
+                    } actions: {
+                        if isOwn {
+                            Button("Zrób pierwsze zdjęcie") { store.openCamera() }
+                                .buttonStyle(.bordered)
+                                .buttonBorderShape(.capsule)
+                        }
+                    }
                 } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), spacing: 8)], spacing: 8) {
-                        ForEach(posts) { post in
-                            Button { select(post) } label: {
-                                Photo(url: store.photo(post), maxSide: 560)
-                                    .aspectRatio(4/5, contentMode: .fit)
-                                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(post.caption.isEmpty ? "Otwórz zdjęcie" : post.caption)
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionTitle(title: "Zdjęcia", count: posts.count)
+                        PhotoGrid(posts: posts) { post, thumbnail in
+                            NavigationLink(value: Route.post(post.id)) { thumbnail }
+                                .accessibilityLabel(post.caption.isEmpty ? "Otwórz zdjęcie" : post.caption)
                         }
                     }
                 }
-            }.padding(16)
+            }
+            .frame(maxWidth: 760)
+            .padding(16)
         }
-        .background(Color.ink)
+        .background(Color.canvas)
+        .navigationTitle(isOwn ? "Twój profil" : "Profil")
+        .navigationBarTitleDisplayMode(.inline)
+        .tint(Color.primary)
+        .sheet(isPresented: $switching) { AccountSwitcher() }
+    }
+
+    private var header: some View {
+        VStack(spacing: 8) {
+            Avatar(person: person, size: 92).padding(.bottom, 6)
+            Text(store.name(person)).font(.title2.bold())
+            Text(store.handle(person)).font(.subheadline).foregroundStyle(.secondary)
+            let bio = store.bio(person)
+            if !bio.isEmpty {
+                Text(bio).font(.body).padding(.top, 4).textSelection(.enabled)
+            }
+            if isOwn {
+                ViewThatFits(in: .horizontal) {
+                    HStack { profileActions }.fixedSize(horizontal: true, vertical: false)
+                    VStack { profileActions }
+                }
+                .padding(.top, 8)
+                .font(.subheadline.weight(.semibold))
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+            } else {
+                RelationshipControls(person: person).padding(.top, 8)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .multilineTextAlignment(.center)
+    }
+
+    @ViewBuilder
+    private var profileActions: some View {
+        NavigationLink("Edytuj profil") {
+            ProfileEditor(name: store.name(person), handle: String(store.handle(person).dropFirst()),
+                          bio: store.bio(person), avatarPostID: store.avatarPostID(person))
+        }
+        Button("Przełącz profil") { switching = true }
     }
 }
 
-struct CommentsView: View {
+private struct PhotoGrid<Content: View>: View {
     @EnvironmentObject private var store: SocialStore
-    @Environment(\.dismiss) private var dismiss
-    @State private var draft = ""
-    let postID: String
+    let posts: [Post]
+    let cell: (Post, Photo) -> Content
 
     var body: some View {
-        if let post = store.posts.first(where: { $0.id == postID }) {
-            VStack(spacing: 0) {
-                HStack {
-                    Text("Komentarze · \(post.comments.count)").font(.headline)
-                    Spacer()
-                    Button("Gotowe") { dismiss() }
-                }.padding()
-                Divider()
-                ScrollViewReader { reader in
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 18) {
-                            if !post.caption.isEmpty {
-                                row(post.author, text: post.caption)
-                                Divider()
-                            }
-                            if post.comments.isEmpty {
-                                Text("Dodaj pierwszy komentarz").foregroundStyle(.secondary)
-                            }
-                            ForEach(post.comments) { item in
-                                row(item.author, text: item.text).id(item.id)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding()
-                    }
-                    .scrollDismissesKeyboard(.interactively)
-                    .onChange(of: post.comments.count) { _, _ in
-                        if let last = post.comments.last { reader.scrollTo(last.id, anchor: .bottom) }
-                    }
-                }
-                HStack {
-                    TextField("Twój komentarz…", text: $draft, axis: .vertical)
-                        .lineLimit(1...4).padding(12)
-                        .background(Color.panel, in: RoundedRectangle(cornerRadius: 18))
-                    Button {
-                        if store.update({ $0.comment(draft, on: postID) }) { draft = "" }
-                    } label: {
-                        Image(systemName: "arrow.up.circle.fill").font(.largeTitle).frame(width: 44, height: 44)
-                    }
-                    .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityLabel("Wyślij")
-                }
-                .padding()
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 6)], spacing: 6) {
+            ForEach(posts) { post in
+                cell(post, Photo(url: store.photo(post), maxSide: 600))
+                    .aspectRatio(4 / 5, contentMode: .fit)
+                    .background(Color.surface)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
-            .background(Color.ink)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct ProfileEditor: View {
+    @EnvironmentObject private var store: SocialStore
+    @Environment(\.dismiss) private var dismiss
+    @State var name: String
+    @State var handle: String
+    @State var bio: String
+    @State var avatarPostID: String?
+    @State private var error: String?
+
+    private var posts: [Post] { store.posts.filter { $0.author == store.viewer } }
+
+    var body: some View {
+        Form {
+            avatarSection
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Nazwa profilu").font(.caption).foregroundStyle(.secondary)
+                    TextField("Imię i nazwisko", text: $name)
+                        .textInputAutocapitalization(.words)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Nazwa użytkownika").font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 2) {
+                        Text("@").foregroundStyle(.secondary)
+                        TextField("Nazwa użytkownika", text: $handle)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                    }
+                }
+            } footer: {
+                Text("Nazwa profilu może mieć 50 znaków. W nazwie użytkownika możesz użyć do 30 liter, cyfr, kropek i podkreśleń.")
+            }
+            Section {
+                TextField("Napisz coś o sobie", text: $bio, axis: .vertical)
+                    .lineLimit(3...6)
+            } header: {
+                Text("O mnie")
+            } footer: {
+                Text("\(bio.count) / 160")
+                    .monospacedDigit()
+                    .foregroundStyle(bio.count > 160 ? Color.red : Color.secondary)
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle("Edytuj profil")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Zapisz", action: save)
+            }
+        }
+        .alert("Nie udało się zapisać profilu", isPresented: Binding(
+            get: { error != nil }, set: { if !$0 { error = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(error ?? "")
         }
     }
 
-    private func row(_ person: Person, text: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Avatar(person: person, size: 34)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(person.handle).font(.subheadline.weight(.bold)).foregroundStyle(Color.lime)
-                Text(text).font(.subheadline)
+    private var avatarSection: some View {
+        Section {
+            if posts.isEmpty {
+                Text("Po publikacji możesz wybrać zdjęcie profilowe ze swoich postów.")
+                    .foregroundStyle(.secondary)
+            } else {
+                NavigationLink {
+                    AvatarPicker(posts: posts, selection: $avatarPostID)
+                } label: {
+                    HStack(spacing: 16) {
+                        if let selected = posts.first(where: { $0.id == avatarPostID }) {
+                            Photo(url: store.photo(selected), maxSide: 200)
+                                .frame(width: 56, height: 56)
+                                .clipShape(Circle())
+                        } else {
+                            Image(systemName: "person.fill")
+                                .font(.title2)
+                                .frame(width: 56, height: 56)
+                                .background(Color.surface, in: Circle())
+                        }
+                        Text("Wybierz z postów")
+                    }
+                }
             }
+            if avatarPostID != nil {
+                Button("Usuń zdjęcie profilowe", role: .destructive) { avatarPostID = nil }
+            }
+        } header: {
+            Text("Zdjęcie profilowe")
         }
+    }
+
+    private func save() {
+        do {
+            try store.updateProfile(name: name, handle: handle, bio: bio, avatarPostID: avatarPostID)
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+private struct AvatarPicker: View {
+    @Environment(\.dismiss) private var dismiss
+    let posts: [Post]
+    @Binding var selection: String?
+
+    var body: some View {
+        ScrollView {
+            PhotoGrid(posts: posts) { post, thumbnail in
+                Button {
+                    selection = post.id
+                    dismiss()
+                } label: {
+                    thumbnail.overlay(alignment: .topTrailing) {
+                        if selection == post.id {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.title2)
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(.white, .black)
+                                .padding(8)
+                        }
+                    }
+                }
+                .accessibilityLabel(post.caption.isEmpty ? "Ustaw zdjęcie profilowe" : post.caption)
+                .accessibilityAddTraits(selection == post.id ? .isSelected : [])
+            }
+            .frame(maxWidth: 760)
+            .padding(16)
+        }
+        .background(Color.canvas)
+        .navigationTitle("Wybierz zdjęcie")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
