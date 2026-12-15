@@ -1,0 +1,226 @@
+import SwiftUI
+import AVFoundation
+import CoreImage
+
+enum CameraPhase {
+    case starting
+    case unavailable(String)
+    case preview(CGImage, ready: Bool, capturing: Bool)
+    case review([CGImage])
+}
+
+@MainActor
+final class CameraController: ObservableObject {
+    @Published private(set) var phase: CameraPhase = .starting
+    private let worker = CameraEngine()
+    private var activeID: UUID?
+    private var position: AVCaptureDevice.Position = .back
+
+    func resume() {
+        if case .review = phase { return }
+        guard activeID == nil else { return }
+        restart()
+    }
+
+    func pause() {
+        activeID = nil
+        worker.stop()
+        if case .review = phase { return }
+        phase = .starting
+    }
+
+    func restart(flip: Bool = false) {
+        if flip { position = position == .back ? .front : .back }
+        phase = .starting
+        let id = UUID()
+        activeID = id
+        worker.start(position: position) { [weak self] event in
+            guard let self, self.activeID == id else { return }
+            self.phase = event
+        }
+    }
+
+    func shoot() {
+        guard case .preview(_, true, false) = phase else { return }
+        worker.press()
+    }
+}
+
+// Configuration, capture, sampling and session teardown all run on the same queue.
+// Only standalone CGImages leave it. Holding CMSampleBuffers would starve the camera.
+private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
+    private let queue = DispatchQueue(label: "com.rau7s.app.capture", qos: .userInitiated)
+    private let context = CIContext(options: [.cacheIntermediates: false])
+    private var session: AVCaptureSession?
+    private var output: AVCaptureVideoDataOutput?
+    private var callback: (@MainActor @Sendable (CameraPhase) -> Void)?
+    private var buffer = ShutterBuffer<CGImage>()
+    private var latestTimestamp: Double?
+    private var simulatorFrames: [CGImage] = []
+    private var runID = UUID()
+
+    func start(position: AVCaptureDevice.Position,
+               onEvent: @escaping @MainActor @Sendable (CameraPhase) -> Void) {
+        queue.async {
+            self.cleanUp()
+            self.callback = onEvent
+            #if targetEnvironment(simulator)
+            self.loadExample()
+            #else
+            switch AVCaptureDevice.authorizationStatus(for: .video) {
+            case .authorized:
+                self.configure(position: position)
+            case .notDetermined:
+                let id = self.runID
+                AVCaptureDevice.requestAccess(for: .video) { granted in
+                    self.queue.async {
+                        guard id == self.runID else { return }
+                        if granted { self.configure(position: position) }
+                        else { self.permissionDenied() }
+                    }
+                }
+            default:
+                self.permissionDenied()
+            }
+            #endif
+        }
+    }
+
+    func stop() {
+        queue.async { self.cleanUp() }
+    }
+
+    func press() {
+        queue.async {
+            if self.simulatorFrames.count == 5 {
+                self.finish(.review(self.simulatorFrames))
+            } else {
+                _ = self.buffer.press()
+            }
+        }
+    }
+
+    private func cleanUp() {
+        runID = UUID()
+        callback = nil
+        output?.setSampleBufferDelegate(nil, queue: nil)
+        output = nil
+        session?.stopRunning()
+        session = nil
+        latestTimestamp = nil
+        buffer = ShutterBuffer()
+        simulatorFrames.removeAll()
+    }
+
+    private func show(_ event: CameraPhase) {
+        guard let callback else { return }
+        DispatchQueue.main.async { callback(event) }
+    }
+
+    private func finish(_ event: CameraPhase) {
+        show(event)
+        callback = nil
+        let id = runID
+        // Leave the delegate callback before waiting on stopRunning().
+        queue.async {
+            guard self.runID == id else { return }
+            self.cleanUp()
+        }
+    }
+
+    private func permissionDenied() {
+        finish(.unavailable("Włącz dostęp do aparatu w ustawieniach prywatności iPhone’a i spróbuj ponownie."))
+    }
+
+    private func configure(position: AVCaptureDevice.Position) {
+        let session = AVCaptureSession()
+        let output = AVCaptureVideoDataOutput()
+        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position),
+              let input = try? AVCaptureDeviceInput(device: device),
+              session.canAddInput(input) else {
+            finish(.unavailable("Nie można uruchomić obiektywu."))
+            return
+        }
+        session.addInput(input)
+        if session.canSetSessionPreset(.hd1920x1080) { session.sessionPreset = .hd1920x1080 }
+        output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+        output.alwaysDiscardsLateVideoFrames = true
+        guard session.canAddOutput(output) else {
+            finish(.unavailable("Aparat nie może przekazać obrazu."))
+            return
+        }
+        session.addOutput(output)
+        guard let connection = output.connection(with: .video),
+              connection.isVideoRotationAngleSupported(90) else {
+            finish(.unavailable("Pionowy tryb aparatu jest niedostępny."))
+            return
+        }
+        connection.videoRotationAngle = 90
+        if connection.isVideoMirroringSupported {
+            connection.automaticallyAdjustsVideoMirroring = false
+            connection.isVideoMirrored = position == .front
+        }
+        self.session = session
+        self.output = output
+        output.setSampleBufferDelegate(self, queue: queue)
+        session.startRunning()
+        monitor(runID, previous: nil)
+    }
+
+    private func monitor(_ id: UUID, previous: Double?) {
+        queue.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self, self.runID == id, self.callback != nil else { return }
+            guard self.latestTimestamp != previous else {
+                self.finish(.unavailable("Aparat przestał przesyłać obraz. Spróbuj ponownie."))
+                return
+            }
+            self.monitor(id, previous: self.latestTimestamp)
+        }
+    }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
+                       from connection: AVCaptureConnection) {
+        guard output === self.output, callback != nil else { return }
+        let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
+        guard time.isFinite else { return }
+        if let latestTimestamp, time >= latestTimestamp, time - latestTimestamp < 0.08 { return }
+        guard let pixels = CMSampleBufferGetImageBuffer(sampleBuffer),
+              let frame = portrait(CIImage(cvPixelBuffer: pixels)) else { return }
+
+        latestTimestamp = time
+        let wasCapturing = buffer.capturing
+        if let frames = buffer.append(frame, at: time) {
+            finish(.review(frames))
+        } else if wasCapturing && !buffer.capturing {
+            finish(.unavailable("Przerwano ujęcie. Zrób zdjęcie ponownie."))
+        } else {
+            show(.preview(frame, ready: buffer.ready, capturing: buffer.capturing))
+        }
+    }
+
+    private func portrait(_ image: CIImage) -> CGImage? {
+        // Same optical framing for the live preview, main image and all five originals.
+        let bounds = image.extent
+        let unit = floor(min(bounds.width / 4, bounds.height / 5))
+        guard unit > 0 else { return nil }
+        let crop = CGRect(x: floor(bounds.midX - 2 * unit), y: floor(bounds.midY - 2.5 * unit),
+                          width: 4 * unit, height: 5 * unit)
+        return context.createCGImage(image, from: crop)
+    }
+
+    #if targetEnvironment(simulator)
+    private func loadExample() {
+        simulatorFrames = (0...4).compactMap { index -> CGImage? in
+            guard let url = Bundle.main.url(forResource: "coast\(index)", withExtension: "jpg"),
+                  let image = CIImage(contentsOf: url, options: [.applyOrientationProperty: true])
+            else { return nil }
+            return portrait(image)
+        }
+        guard simulatorFrames.count == 5 else {
+            finish(.unavailable("Nie udało się odczytać przykładowego ujęcia."))
+            return
+        }
+        show(.preview(simulatorFrames[2], ready: true, capturing: false))
+    }
+    #endif
+}

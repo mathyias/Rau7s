@@ -1,0 +1,22 @@
+name: iOS Simulator
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: command -v xcodegen >/dev/null || brew install xcodegen
+      - run: ./tools/test.sh
+      - run: ./tools/build.sh
