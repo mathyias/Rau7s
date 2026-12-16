@@ -299,6 +299,7 @@ struct PostContent: View {
                     if !compact { count(post.likeCount) }
                 }
                 .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .accessibilityLabel(liked ? "Cofnij polubienie" : "Polub")
             .accessibilityValue("\(post.likeCount)")
@@ -308,7 +309,7 @@ struct PostContent: View {
                     HStack(spacing: 6) {
                         Image(systemName: "bubble.left")
                         if !compact { count(post.comments.count) }
-                    }.frame(minWidth: 44, minHeight: 44)
+                    }.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Komentarze, \(post.comments.count)")
             }

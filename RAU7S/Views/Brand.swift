@@ -90,6 +90,7 @@ extension Photo {
             }
         }
         .clipped()
+        .contentShape(Rectangle())
         .onDisappear { bitmap = nil }
         .task(id: url) {
             failed = false

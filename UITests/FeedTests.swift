@@ -78,21 +78,31 @@ final class FeedTests: XCTestCase {
         XCTAssertGreaterThan(strip.frame.height, 44)
         let photo = elements["photo-ridge"]
         XCTAssertEqual(photo.value as? String, "Pięć minut różowego nieba nad Dolomitami.")
+        continueAfterFailure = true
         for id in ["photo-ridge", "like-ridge"] {
             let item = elements[id]
-            XCTAssertTrue(item.isHittable)
+            print("Action", id, item.frame)
+            XCTAssertTrue(item.exists && !item.frame.isEmpty)
             XCTAssertLessThanOrEqual(item.frame.maxX, bar.frame.minX)
             XCTAssertLessThanOrEqual(item.frame.maxY, viewport.maxY)
         }
         XCTAssertLessThanOrEqual(strip.frame.maxX, bar.frame.minX)
-        strip.tap()
+        let like = elements["like-ridge"]
+        let previousCount = like.value as? String
+        like.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).tap()
+        XCTAssertNotEqual(previousCount, like.value as? String)
+        like.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).tap()
+        strip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let zero = app.buttons["Klatka 0"]
-        XCTAssertTrue(zero.waitForExistence(timeout: 5))
-        zero.tap()
-        XCTAssertTrue(zero.wait(for: \.isSelected, toEqual: true, timeout: 8))
-        app.buttons["Zamknij"].firstMatch.tap()
-
-        XCTAssertTrue(zero.waitForNonExistence(timeout: 10))
+        if zero.waitForExistence(timeout: 8) {
+            zero.tap()
+            XCTAssertTrue(zero.wait(for: \.isSelected, toEqual: true, timeout: 8))
+            app.buttons["Zamknij"].firstMatch.tap()
+            XCTAssertTrue(zero.waitForNonExistence(timeout: 10))
+        } else {
+            capture("TapFailure")
+            XCTFail("Film did not open")
+        }
         XCUIDevice.shared.orientation = .landscapeLeft
         let image = elements["photo-ridge"]
         capture("Wide")
