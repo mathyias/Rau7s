@@ -38,6 +38,25 @@ final class FeedTests: XCTestCase {
         XCTAssertTrue(bar.waitForExistence(timeout: 10))
         let create = app.buttons["create-post"]
         XCTAssertTrue(create.waitForExistence(timeout: 10))
+        // Rotating the Duo simulator cannot unfold it. The second destination
+        // provides a real regular-width scene for an independent layout check.
+        if app.frame.width >= 700 {
+            let author = app.buttons["Najnowszy post @igawedruje"]
+            XCTAssertTrue(author.waitForExistence(timeout: 12))
+            author.tap()
+            let image = elements["photo-ridge"]
+            let strip = app.buttons["Klatka −2"].firstMatch
+            XCTAssertTrue(image.wait(for: \.isHittable, toEqual: true, timeout: 12))
+            XCTAssertTrue(strip.waitForExistence(timeout: 10))
+            capture("Wide")
+            print("Wide", app.frame, "Photo", image.frame, "Film", strip.frame)
+            XCTAssertGreaterThan(image.frame.width, 200)
+            XCTAssertGreaterThan(strip.frame.width, 44)
+            XCTAssertLessThanOrEqual(image.frame.maxX, strip.frame.minX)
+            XCTAssertLessThanOrEqual(strip.frame.maxX, bar.frame.minX)
+            XCTAssertTrue(app.buttons["Klatka 0"].exists)
+            return
+        }
         capture("Outer")
         print("Outer", app.frame, "Home", bar.frame, "Camera", create.frame)
         XCTAssertGreaterThan(bar.frame.minY, create.frame.maxY)
@@ -103,14 +122,5 @@ final class FeedTests: XCTestCase {
             capture("TapFailure")
             XCTFail("Film did not open")
         }
-        XCUIDevice.shared.orientation = .landscapeLeft
-        let image = elements["photo-ridge"]
-        capture("Wide")
-        XCTAssertTrue(image.wait(for: \.isHittable, toEqual: true, timeout: 8))
-        print("Wide", app.frame, "Photo", image.frame, "Film", strip.frame)
-        XCTAssertGreaterThan(app.frame.width, app.frame.height)
-        XCTAssertGreaterThan(image.frame.width, 100)
-        XCTAssertGreaterThan(strip.frame.width, 0)
-        XCTAssertLessThanOrEqual(image.frame.maxX, strip.frame.minX)
     }
 }
