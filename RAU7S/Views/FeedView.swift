@@ -117,14 +117,24 @@ struct FeedView: View {
                 .padding(3).glassPanel(radius: 26)
                 Spacer(minLength: 8)
             }
-            group {
-                tab(.feed, "Główna", "house")
-                tab(.friends, "Znajomi", "person.2", count: requests)
-                if !side { create }
-                tab(.saved, "Zapisane", "bookmark")
-                tab(.profile, "Profil", "person")
+            if side {
+                group {
+                    tab(.feed, "Główna", "house", labeled: false)
+                    tab(.friends, "Znajomi", "person.2", count: requests, labeled: false)
+                    tab(.saved, "Zapisane", "bookmark", labeled: false)
+                    tab(.profile, "Profil", "person", labeled: false)
+                }
+                .padding(3).glassPanel(radius: 26)
+            } else {
+                // Phone and tablet bottom bar: five equal slots, the camera in the middle.
+                group {
+                    tab(.feed, "Główna", "house", labeled: true)
+                    tab(.friends, "Znajomi", "person.2", count: requests, labeled: true)
+                    create.frame(maxWidth: .infinity)
+                    tab(.saved, "Zapisane", "bookmark", labeled: true)
+                    tab(.profile, "Profil", "person", labeled: true)
+                }
             }
-            .padding(3).glassPanel(radius: 26)
         }
         .font(.system(size: 20, weight: .medium))
         .buttonStyle(.plain)
@@ -140,18 +150,28 @@ struct FeedView: View {
         }
         .frame(width: side ? 60 : nil, height: side ? height : 64)
         .frame(maxWidth: side ? 60 : .infinity)
+        .background {
+            if !side {
+                // A solid bar that continues under the home indicator.
+                Color.surface.ignoresSafeArea(edges: .bottom)
+                    .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 0.5) }
+            }
+        }
     }
 
     private var create: some View {
         Button { store.openCamera() } label: {
-            Image(systemName: "plus").font(.title2.weight(.medium))
-                .frame(width: 44, height: 44).contentShape(Rectangle()).foregroundStyle(Color.volt)
+            Image(systemName: "plus").font(.title2.weight(.semibold))
+                .frame(width: 44, height: 44).foregroundStyle(Color.canvas)
+                .background(Color.volt, in: Circle())
+                .contentShape(Circle())
         }
         .accessibilityLabel("Utwórz")
         .accessibilityIdentifier("create-post")
     }
 
-    private func tab(_ tab: SectionTab, _ title: String, _ symbol: String, count: Int = 0) -> some View {
+    private func tab(_ tab: SectionTab, _ title: String, _ symbol: String, count: Int = 0,
+                     labeled: Bool) -> some View {
         let active = selected == tab
         return Button {
             if active {
@@ -164,23 +184,29 @@ struct FeedView: View {
             }
             selected = tab
         } label: {
-            Group {
-                if tab == .profile {
-                    Avatar(person: store.viewer, size: 31)
-                } else {
-                    Image(systemName: active ? symbol + ".fill" : symbol)
+            VStack(spacing: 2) {
+                Group {
+                    if tab == .profile {
+                        Avatar(person: store.viewer, size: labeled ? 26 : 31)
+                    } else {
+                        Image(systemName: active ? symbol + ".fill" : symbol)
+                    }
+                }
+                .frame(width: 44, height: labeled ? 30 : 44)
+                .background(active && !labeled ? Color.volt.opacity(0.16) : .clear, in: Circle())
+                .overlay(alignment: .topTrailing) {
+                    if count > 0 {
+                        Text("\(count)").font(.caption2.bold()).padding(4)
+                            .foregroundStyle(Color.canvas).background(Color.volt, in: Circle())
+                    }
+                }
+                if labeled {
+                    Text(title).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
                 }
             }
-            .frame(width: 44, height: 44)
+            .frame(maxWidth: labeled ? .infinity : 44, minHeight: 44)
             .contentShape(Rectangle())
-            .foregroundStyle(active ? Color.volt : .white)
-            .background(active ? Color.volt.opacity(0.16) : .clear, in: Circle())
-            .overlay(alignment: .topTrailing) {
-                if count > 0 {
-                    Text("\(count)").font(.caption2.bold()).padding(4)
-                        .foregroundStyle(Color.canvas).background(Color.volt, in: Circle())
-                }
-            }
+            .foregroundStyle(active ? Color.volt : (labeled ? Color.textSecondary : .white))
         }
         .accessibilityLabel(title)
         .accessibilityIdentifier("navigation-\(tab)")
