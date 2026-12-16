@@ -5,6 +5,7 @@ struct PostDetail: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var draft = ""
+    @State private var sending = false
     @FocusState private var writing: Bool
     let id: String
     let jumpToComments: Bool
@@ -91,7 +92,7 @@ struct PostDetail: View {
             if item.author == store.viewer || post.author == store.viewer {
                 Menu {
                     Button(role: .destructive) {
-                        store.update { $0.removeComment(item.id, on: post.id) }
+                        store.removeComment(item.id, on: post.id)
                     } label: {
                         Label("Usuń komentarz", systemImage: "trash")
                     }
@@ -113,15 +114,24 @@ struct PostDetail: View {
                 .padding(.horizontal, 14).padding(.vertical, 11)
                 .background(Color.surface, in: RoundedRectangle(cornerRadius: 20))
             Button {
-                if store.update({ $0.comment(draft, on: id) }) {
-                    draft = ""
-                    writing = false
+                guard !sending else { return }
+                let text = draft
+                sending = true
+                Task {
+                    defer { sending = false }
+                    if await store.comment(text, on: id), draft == text {
+                        draft = ""
+                        writing = false
+                    }
                 }
             } label: {
-                Image(systemName: "arrow.up.circle.fill")
-                    .font(.system(size: 30)).frame(width: 44, height: 44)
+                Group {
+                    if sending { ProgressView() }
+                    else { Image(systemName: "arrow.up.circle.fill").font(.system(size: 30)) }
+                }
+                .frame(width: 44, height: 44)
             }
-            .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(sending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .accessibilityLabel("Wyślij komentarz")
         }
         .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 10)

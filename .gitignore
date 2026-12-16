@@ -13,3 +13,12 @@ build/
 *.cer
 .env*
 __pycache__/
+GoogleService-Info*.plist
+*.plist.b64
+*firebase-adminsdk*.json
+service-account*.json
+.firebase/
+firebase-debug*.log
+firestore-debug*.log
+storage-debug*.log
+node_modules/

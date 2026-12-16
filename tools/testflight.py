@@ -168,9 +168,11 @@ def install_profile(work, profile, certificate, bundle_id, stack):
 
 def export_ipa(work, bundle_id, build, team, profile_name, fingerprint):
     archive = work / "RAU7S.xcarchive"
+    # Only the app target maps these to Xcode signing settings. Swift package resource
+    # bundles must not inherit the app's provisioning profile or distribution identity.
     run(*PROJECT, "-archivePath", archive, "archive", f"CURRENT_PROJECT_VERSION={build}",
-        f"DEVELOPMENT_TEAM={team}", "CODE_SIGN_STYLE=Manual", "CODE_SIGN_IDENTITY=Apple Distribution",
-        f"PROVISIONING_PROFILE_SPECIFIER={profile_name}", capture=False)
+        f"RAU7S_TEAM={team}", "RAU7S_SIGN_STYLE=Manual", "RAU7S_SIGN_IDENTITY=Apple Distribution",
+        f"RAU7S_PROFILE={profile_name}", capture=False)
     options = work / "ExportOptions.plist"
     options.write_bytes(plistlib.dumps({
         "method": "app-store-connect", "teamID": team, "destination": "export",
@@ -183,6 +185,13 @@ def export_ipa(work, bundle_id, build, team, profile_name, fingerprint):
     ipa, = output.glob("*.ipa")
     with zipfile.ZipFile(ipa) as package:
         info = plistlib.loads(package.read("Payload/RAU7S.app/Info.plist"))
+        source = Path("RAU7S/GoogleService-Info.plist")
+        resource = "Payload/RAU7S.app/GoogleService-Info.plist"
+        if source.is_file() != (resource in package.namelist()):
+            raise RuntimeError("Exported IPA Firebase configuration does not match the build mode")
+        if source.is_file() and plistlib.loads(package.read(resource)) != plistlib.loads(source.read_bytes()):
+            raise RuntimeError("Unexpected Firebase configuration in the exported IPA")
+        print("Exported IPA SDK:", info.get("DTSDKName", "unknown"))
     if info["CFBundleIdentifier"] != bundle_id or info["CFBundleVersion"] != build:
         raise RuntimeError("Unexpected bundle identifier or build number in exported IPA")
     return ipa, info["CFBundleShortVersionString"]

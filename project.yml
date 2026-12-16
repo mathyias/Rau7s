@@ -8,10 +8,23 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk.git
+    exactVersion: "13.3.0"
 targets:
   RAU7S:
     type: application
     platform: iOS
+    dependencies:
+      - package: Firebase
+        product: FirebaseCore
+      - package: Firebase
+        product: FirebaseAuth
+      - package: Firebase
+        product: FirebaseFirestore
+      - package: Firebase
+        product: FirebaseStorage
     sources:
       - path: RAU7S
         excludes:
@@ -19,12 +32,18 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: pl.rauls
+        OTHER_LDFLAGS: "$(inherited) -ObjC"
         INFOPLIST_FILE: RAU7S/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        CODE_SIGN_STYLE: Automatic
+        RAU7S_SIGN_STYLE: Automatic
+        RAU7S_SIGN_IDENTITY: Apple Development
+        CODE_SIGN_STYLE: $(RAU7S_SIGN_STYLE)
+        "CODE_SIGN_IDENTITY[sdk=iphoneos*]": $(RAU7S_SIGN_IDENTITY)
+        DEVELOPMENT_TEAM: $(RAU7S_TEAM)
+        PROVISIONING_PROFILE_SPECIFIER: $(RAU7S_PROFILE)
 schemes:
   RAU7S:
     build:

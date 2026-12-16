@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# No credentials, real project or deployment. The emulator configuration binds to loopback.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+cp firebase.json firestore.rules storage.rules Tests/Firebase/rules.mjs "$work/"
+cd "$work"
+npm install --prefix "$work" --ignore-scripts --no-save --no-audit --no-fund \
+  firebase-tools@14.27.0 firebase@12.19.0 @firebase/rules-unit-testing@5.0.2
+CI=1 ./node_modules/.bin/firebase emulators:exec --project demo-rau7s \
+  --only firestore,storage 'node rules.mjs'

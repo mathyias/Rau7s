@@ -12,7 +12,34 @@ struct LibraryTests {
             defer { try? files.removeItem(at: root) }
             try test(PhotoDisk(root: root))
         }
+        try cloudProjection()
         print("LibraryTests passed")
+    }
+
+    private static func cloudProjection() throws {
+        let author = Person(rawValue: "user-001")
+        let reader = Person(rawValue: "user-002")
+        let post = Post(id: UUID().uuidString, author: author, caption: "Kadr", sample: nil)
+        let profile = ProfileData(name: "Ania", handle: "a.nia", bio: "", avatarPostID: nil)
+        func state(_ status: Relation, grant: Bool, privatePost: Bool = false) -> Library {
+            var value = post
+            value.privateFilm = privatePost
+            return Library(viewer: reader, profiles: [author: profile], posts: [value],
+                           edges: [author: status], sharing: [], allowedBy: grant ? [author] : [])
+        }
+        check(!state(.incoming, grant: true).canViewFilm(of: post.id))
+        check(!state(.sent, grant: true).canViewFilm(of: post.id))
+        check(!state(.friend, grant: false).canViewFilm(of: post.id))
+        check(!state(.friend, grant: true, privatePost: true).canViewFilm(of: post.id))
+        let open = state(.friend, grant: true)
+        check(open.canViewFilm(of: post.id) && !open.sharesFilm(with: author))
+        check(open.posts.count == 1 && open.viewer == reader && open.profile(author).handle == "a.nia")
+        check(try Library.decode(JSONEncoder().encode(open)).viewer == reader)
+        let name = normalizedHandle(" @A.nia_27 ")
+        check(name == "a.nia_27" && validCloudHandle(name))
+        for bad in ["", ".", "..", "a/b", "__admin__", "A!", String(repeating: "a", count: 31)] {
+            check(!validCloudHandle(bad))
+        }
     }
 
     private static func check(_ condition: Bool, file: StaticString = #file, line: UInt = #line) {

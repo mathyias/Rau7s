@@ -12,7 +12,7 @@ struct AccountSwitcher: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .padding(.bottom, 8)
-                    ForEach(Person.allCases) { person in
+                    ForEach(store.people) { person in
                         let selected = store.viewer == person
                         Button {
                             if !selected { store.switchAccount(to: person) }
@@ -70,51 +70,74 @@ private struct IdentityRow: View {
 
 struct FriendsView: View {
     @EnvironmentObject private var store: SocialStore
+    @State private var search = ""
+
+    private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var results: [Person] {
+        let term = query
+        return store.people.filter { person in
+            person != store.viewer && (term.isEmpty ||
+                store.name(person).localizedCaseInsensitiveContains(term) ||
+                store.handle(person).localizedCaseInsensitiveContains(term))
+        }
+    }
 
     var body: some View {
+        let matches = results
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                people(.incoming, title: "Zaproszenia")
-                people(.friend, title: "Twoi znajomi")
-                people(.sent, title: "Wysłane zaproszenia")
-                people(.stranger, title: "Pozostałe osoby")
-                Label {
-                    Text("Znajomi domyślnie widzą Twoje klisze RAULS. Możesz zmienić dostęp dla każdej osoby. Prywatne klisze widzisz tylko Ty.")
-                } icon: {
-                    Image(systemName: "lock")
+            LazyVStack(alignment: .leading, spacing: 26) {
+                if matches.isEmpty {
+                    if query.isEmpty {
+                        ContentUnavailableView("Brak innych profili", systemImage: "person.2",
+                            description: Text("Gdy inne osoby dołączą do RAU7S, znajdziesz je tutaj."))
+                    } else {
+                        ContentUnavailableView.search(text: query)
+                    }
+                } else {
+                    people(matches, relation: .incoming, title: "Zaproszenia")
+                    people(matches, relation: .friend, title: "Twoi znajomi")
+                    people(matches, relation: .sent, title: "Wysłane zaproszenia")
+                    people(matches, relation: .stranger, title: "Pozostałe osoby")
+                    Label {
+                        Text("Znajomi domyślnie widzą Twoje klisze RAULS. Możesz zmienić dostęp dla każdej osoby. Prywatne klisze widzisz tylko Ty.")
+                    } icon: {
+                        Image(systemName: "lock")
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 }
-                .font(.footnote)
-                .foregroundStyle(.secondary)
             }
             .frame(maxWidth: 600, alignment: .leading)
             .padding(20)
         }
         .background(Color.canvas)
         .navigationTitle("Znajomi")
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
+                    prompt: "Wyszukaj po nazwie lub @loginie")
+        .scrollDismissesKeyboard(.interactively)
         .tint(Color.primary)
     }
 
     @ViewBuilder
-    private func people(_ relation: Relation, title: String) -> some View {
-        let people = Person.allCases.filter { $0 != store.viewer && store.relation(to: $0) == relation }
-        if !people.isEmpty {
-            VStack(alignment: .leading, spacing: 16) {
-                SectionTitle(title: title, count: people.count)
-                ForEach(people) { person in
-                    VStack(alignment: .leading, spacing: 10) {
-                        NavigationLink(value: Route.profile(person)) {
-                            HStack {
-                                IdentityRow(person: person)
-                                Image(systemName: "chevron.right")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
-                            }
-                            .contentShape(Rectangle())
+    private func people(_ matches: [Person], relation: Relation, title: String) -> some View {
+        let group = matches.filter { store.relation(to: $0) == relation }
+        if !group.isEmpty {
+            SectionTitle(title: title, count: group.count)
+            ForEach(group) { person in
+                VStack(alignment: .leading, spacing: 10) {
+                    NavigationLink(value: Route.profile(person)) {
+                        HStack {
+                            IdentityRow(person: person)
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.tertiary)
                         }
-                        .buttonStyle(.plain)
-                        RelationshipControls(person: person)
+                        .contentShape(Rectangle())
                     }
-                    if person != people.last { Divider() }
+                    .buttonStyle(.plain)
+                    RelationshipControls(person: person)
+                    if person != group.last { Divider() }
                 }
             }
         }
@@ -206,7 +229,10 @@ private struct RelationshipControls: View {
 
 struct ProfileView: View {
     @EnvironmentObject private var store: SocialStore
+    @EnvironmentObject private var session: AppSession
     @State private var switching = false
+    @State private var signingOut = false
+    @State private var signOutError: String?
     let person: Person
 
     private var isOwn: Bool { person == store.viewer }
@@ -245,8 +271,35 @@ struct ProfileView: View {
         .navigationTitle(isOwn ? "Twój profil" : "Profil")
         .navigationBarTitleDisplayMode(.inline)
         .tint(Color.primary)
-        .sheet(isPresented: $switching) { AccountSwitcher() }
+        .sheet(isPresented: $switching) {
+            if !store.isCloud { AccountSwitcher() }
+        }
+        .toolbar {
+            if isOwn {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { signingOut = true } label: {
+                        Image(systemName: "rectangle.portrait.and.arrow.right")
+                    }
+                    .accessibilityLabel(exitLabel)
+                    .confirmationDialog(store.isCloud ? "Wylogować się z konta?" : "Opuścić tryb lokalny?",
+                                        isPresented: $signingOut, titleVisibility: .visible) {
+                        Button(exitLabel, role: .destructive) {
+                            do { try session.signOut() }
+                            catch { signOutError = error.localizedDescription }
+                        }
+                        Button("Anuluj", role: .cancel) {}
+                    }
+                }
+            }
+        }
+        .alert("Nie udało się wylogować", isPresented: Binding(
+            get: { signOutError != nil }, set: { if !$0 { signOutError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(signOutError ?? "") }
     }
+
+    private var exitLabel: String { store.isCloud ? "Wyloguj się" : "Opuść tryb lokalny" }
 
     private var header: some View {
         VStack(spacing: 8) {
@@ -280,7 +333,9 @@ struct ProfileView: View {
             ProfileEditor(name: store.name(person), handle: String(store.handle(person).dropFirst()),
                           bio: store.bio(person), avatarPostID: store.avatarPostID(person))
         }
-        Button("Przełącz profil") { switching = true }
+        if !store.isCloud {
+            Button("Przełącz profil") { switching = true }
+        }
     }
 }
 
@@ -310,6 +365,7 @@ private struct ProfileEditor: View {
     @State var bio: String
     @State var avatarPostID: String?
     @State private var error: String?
+    @State private var saving = false
 
     private var posts: [Post] { store.posts.filter { $0.author == store.viewer } }
 
@@ -332,7 +388,7 @@ private struct ProfileEditor: View {
                     }
                 }
             } footer: {
-                Text("Nazwa profilu może mieć 50 znaków. W nazwie użytkownika możesz użyć do 30 liter, cyfr, kropek i podkreśleń.")
+                Text("Nazwa profilu może mieć 50 znaków. W nazwie użytkownika możesz użyć do 30 znaków z literami a–z, cyframi, kropkami i podkreśleniami.")
             }
             Section {
                 TextField("Napisz coś o sobie", text: $bio, axis: .vertical)
@@ -345,12 +401,18 @@ private struct ProfileEditor: View {
                     .foregroundStyle(bio.count > 160 ? Color.red : Color.secondary)
             }
         }
+        .disabled(saving)
+        .navigationBarBackButtonHidden(saving)
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Edytuj profil")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Zapisz", action: save)
+                if saving {
+                    ProgressView().accessibilityLabel("Zapisywanie profilu")
+                } else {
+                    Button("Zapisz", action: save)
+                }
             }
         }
         .alert("Nie udało się zapisać profilu", isPresented: Binding(
@@ -395,11 +457,21 @@ private struct ProfileEditor: View {
     }
 
     private func save() {
-        do {
-            try store.updateProfile(name: name, handle: handle, bio: bio, avatarPostID: avatarPostID)
-            dismiss()
-        } catch {
-            self.error = error.localizedDescription
+        guard !saving else { return }
+        let username = normalizedHandle(handle)
+        if store.isCloud && !validCloudHandle(username) {
+            error = "Użyj od 1 do 30 liter a–z, cyfr, kropek lub podkreśleń."
+            return
+        }
+        saving = true
+        Task {
+            defer { saving = false }
+            do {
+                try await store.updateProfile(name: name, handle: username, bio: bio, avatarPostID: avatarPostID)
+                dismiss()
+            } catch {
+                self.error = error.localizedDescription
+            }
         }
     }
 }

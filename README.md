@@ -2,11 +2,15 @@
 
 ![Logo RAU7S](RAU7S/Assets.xcassets/Wordmark.imageset/Wordmark.png)
 
-Aplikacja fotograficzna na iPhone’a i iPada z iOS lub iPadOS 17+. Pionowy feed prezentuje publikacje z opisami, reakcjami i komentarzami. Po jednym naciśnięciu migawki autor może edytować zdjęcie główne. Znajomi, którym udostępnił RAULS, zobaczą także cztery nieedytowane kadry z chwili przed i po zdjęciu.
+Aplikacja społecznościowa na iPhone’a i iPada. Feed przewija się **poziomo**. Przesunięcie palcem w prawo pokazuje następny post, w lewo poprzedni. Jedno naciśnięcie migawki rejestruje zdjęcie główne i cztery sąsiednie klatki RAULS.
+
+**[Połączenie z Firebase krok po kroku](FIREBASE_SETUP.md)** · **[Konfiguracja TestFlight](docs/TestFlight.md)**
+
+Wersja z Firebase korzysta z logowania e-mailem, Cloud Firestore i Cloud Storage. GitHub Actions wybiera stabilny Xcode 27 z iOS SDK 27 lub nowszym, o ile obraz runnera go udostępnia. Inaczej raportuje i wykorzystuje najnowszy dostępny stabilny zestaw. Zachowano minimalną wersję systemu 17 dla dotychczasowych testerów.
 
 ## Budowanie w Terminalu na macOS
 
-Potrzebujesz pełnej instalacji Xcode z SDK iOS i narzędziem `xcodebuild`. Użyj aktualnego stabilnego Xcode 26 lub nowszego dla TestFlight. Sam pakiet Command Line Tools nie zawiera SDK. Jeżeli masz kilka instalacji, wskaż odpowiednią przez `DEVELOPER_DIR`. Na świeżej maszynie po zaakceptowaniu licencji Apple wykonaj jednorazową konfigurację `sudo xcodebuild -runFirstLaunch`.
+Potrzebujesz pełnej instalacji Xcode z SDK iOS i narzędziem `xcodebuild`. Użyj aktualnego stabilnego Xcode 26.2 lub nowszego dla TestFlight. Sam pakiet Command Line Tools nie zawiera SDK. Jeżeli masz kilka instalacji, wskaż odpowiednią przez `DEVELOPER_DIR`. Na świeżej maszynie po zaakceptowaniu licencji Apple wykonaj jednorazową konfigurację `sudo xcodebuild -runFirstLaunch`.
 
 W katalogu z `project.yml` uruchom
 
@@ -17,7 +21,7 @@ brew install xcodegen
 ./tools/build.sh
 ```
 
-[Skrypt kompilacji](tools/build.sh) generuje `RAU7S.xcodeproj`, sprawdza współdzielony schemat, wykonuje czystą kompilację bez podpisu i sprawdza zasoby w pliku aplikacji. Projekt nie używa Swift Package Managera, CocoaPods ani zewnętrznych bibliotek. Polecenia samej kompilacji to
+[Skrypt kompilacji](tools/build.sh) generuje `RAU7S.xcodeproj`, sprawdza współdzielony schemat, wykonuje czystą kompilację bez podpisu i sprawdza zasoby w pliku aplikacji. XcodeGen deklaruje Firebase Apple SDK 13.3.0 przez Swift Package Manager. Pierwsze budowanie wymaga internetu. Przed generowaniem projektu umieść plik klienta w `RAU7S/GoogleService-Info.plist` lub uruchom bez pliku w trybie lokalnym. Polecenia samej kompilacji to
 
 ```bash
 xcodegen generate
@@ -47,17 +51,17 @@ xcrun simctl launch "$DEVICE" pl.rauls
 ## Obsługa
 
 - **Główna** pokazuje wszystkie wpisy w kolejności publikacji. Filtr w nagłówku ogranicza widok do zdjęć znajomych. Stuknij zdjęcie, żeby otworzyć post, lub ikonę dymku, żeby przejść do dyskusji. W szczegółach stuknij zdjęcie jeszcze raz, aby je powiększyć. Przycisk udostępniania przekazuje wyłącznie zdjęcie główne.
-- **Znajomi** pozwalają wysyłać, wycofywać, akceptować i odrzucać zaproszenia. Menu pod nazwą znajomego reguluje, czy widzi Twoje RAULS. Możesz również zakończyć znajomość. Zablokowany wcześniej dostęp do klatek pozostaje zablokowany po ponownym dodaniu tej samej osoby.
+- **Znajomi** pozwalają wysyłać, wycofywać, akceptować i odrzucać zaproszenia. Menu pod nazwą znajomego reguluje, czy widzi Twoje RAULS. Możesz również zakończyć znajomość. Po ponownym zaakceptowaniu zaproszenia w Firebase powstaje nowa relacja z domyślną zgodą.
 - **Zapisane** przechowuje zakładki bieżącego profilu. Zapisanie posta nie przyznaje dostępu do klatek.
 - **Profil** umożliwia zmianę nazwy, identyfikatora, biogramu i awatara. Stuknij miniaturę, a następnie menu ••• własnego posta. Możesz zmienić opis i obraz, ograniczyć widoczność kliszy do siebie lub usunąć publikację. Ponowne nakładanie filtrów korzysta z oryginalnego kadru środkowego. Zmiana samego tekstu zachowuje dotychczasowe zdjęcie.
 
-Wąski ekran korzysta z jednej kolumny. Przy szerokości co najmniej 680 punktów feed ma dwie kolumny, a w szczegółach dyskusja znajduje się obok zdjęcia. Układ reaguje na bieżący rozmiar okna, obrót i wielkość tekstu. Przy rozmiarach dostępności wraca do jednej kolumny. Aparat i edytor również zmieniają układ. Aplikacja nie zakłada konkretnej nazwy modelu urządzenia ani fizycznej pozycji zawiasu.
+Jeden post zajmuje jedną stronę. Na wąskim ekranie opis i reakcje znajdują się pod zdjęciem, na szerokim obok niego. W oknach o małej wysokości można przewijać długi opis i kliszę w obrębie jednego posta. Obszar nawigacji systemowej ma zarezerwowaną przestrzeń. Układ dopasowuje się do dostępnego miejsca w trybie złożonym i rozłożonym, orientacji, wielkości tekstu oraz bezpiecznych stref. Nie wymaga rozpoznawania nazwy urządzenia ani zakładania konkretnej pozycji zawiasu.
 
 ## Profile i prywatność
 
-Profile i ich dane działają lokalnie w jednej instalacji aplikacji. Stuknij napis RAU7S lub **Profil → Przełącz profil**, aby odpowiedzieć na zaproszenie z innego profilu. Na początku aktywny jest profil @ja, Iga jest znajomą, Leo oczekuje na akceptację, a Maks nie jest znajomym. Po aktualizacji z pierwszej wersji aplikacja odczytuje dotychczasowe dane z `Application Support/RAU7S`.
+Przy konfiguracji Firebase zarejestruj konto e-mailem i hasłem. Wyszukaj znajomego w katalogu profili. Wylogowanie jest dostępne w zakładce Profil. Zasady dostępu i instrukcję testu z dwoma użytkownikami zawiera [FIREBASE_SETUP.md](FIREBASE_SETUP.md).
 
-Każda osoba z dostępem do odblokowanej aplikacji może przełączyć profil. W tej wersji „publiczne” oznacza widoczność dla pozostałych lokalnych profili. Nie ma synchronizacji między telefonami ani zdalnego uwierzytelniania. Dostęp między urządzeniami wymagałby serwera kontrolującego sesje oraz prawo odczytu każdego pliku.
+Bez pliku klienta dostępny jest jawny tryb lokalny z czterema profilami z poprzednich buildów. Stuknij napis RAU7S lub **Profil → Przełącz profil**, aby odpowiedzieć na zaproszenie z innego profilu na tym samym urządzeniu. Pliki w `Application Support/RAU7S` nie są wysyłane do Firebase. Profile lokalne nie zapewniają uwierzytelnienia.
 
 ## Aparat i zasoby
 
@@ -68,6 +72,8 @@ Na dysku pozostaje pięć nieedytowanych plików JPEG po systemowym przetwarzani
 Symulator korzysta z sekwencji samochodu w [Samples](RAU7S/Samples). Aplikacja nie wymaga uprawnień do mikrofonu ani biblioteki zdjęć. W [katalogu zasobów](RAU7S/Assets.xcassets) znajdują się znak i ikona 1024 × 1024. Opcjonalne odtworzenie ich z obrysów przez `python3 tools/draw_brand.py` wymaga Pillow.
 
 ## Sprawdzenie wydania
+
+Dla kont Firebase wykonaj [scenariusz dwóch kont](FIREBASE_SETUP.md#7-sprawdzenie). Poniższe kroki dotyczą trybu lokalnego.
 
 1. Na profilu @ja sprawdź brak klatek u Leo. Przyjmij jego zaproszenie i otwórz każdą z czterech klatek. Usuń go ze znajomych i sprawdź, czy klisza zniknęła.
 2. Zaproś Maksa, przełącz profil na jego konto i zaakceptuj. Wróć do @ja, wyłącz Maksowi dostęp do własnych RAULS i sprawdź asymetrię po przełączeniu profilu.

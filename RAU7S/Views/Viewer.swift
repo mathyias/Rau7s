@@ -53,6 +53,7 @@ struct Viewer: View {
             if let post = store.library.post(id) {
                 let frames = store.film(post)
                 let isFrame = frames.indices.contains(selected)
+                let source = isFrame ? frames[selected] : store.photo(post)
                 GeometryReader { proxy in
                     VStack(spacing: 8) {
                         HStack {
@@ -66,12 +67,13 @@ struct Viewer: View {
                             .accessibilityLabel("Zamknij")
                         }
                         .padding(.horizontal, 16)
-                        ZoomPhoto(url: isFrame ? frames[selected] : store.photo(post))
-                            .id(selected)
+                        // Changing access must immediately discard the old image and zoom.
+                        ZoomPhoto(url: source)
+                            .id(source)
                             .accessibilityLabel(isFrame ? "Oryginalna klatka" : "Opublikowane zdjęcie")
                         if isFrame {
                             FrameStrip(frames: frames, selected: selected) { selected = $0 }
-                                .frame(width: min(proxy.size.width - 30, proxy.size.height * 0.85, 390))
+                                .frame(width: max(0, min(proxy.size.width - 30, proxy.size.height * 0.85, 390)))
                         }
                     }
                     .padding(.vertical, 10)

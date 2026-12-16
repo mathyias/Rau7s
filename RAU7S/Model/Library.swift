@@ -4,8 +4,14 @@ import SwiftUI
 import Foundation
 #endif
 
-enum Person: String, CaseIterable, Codable, Identifiable {
-    case leo, iga, max, me
+// Single-value Codable preserves accounts, posts and reactions from the offline builds.
+struct Person: RawRepresentable, Hashable, Codable, Identifiable {
+    let rawValue: String
+    static let leo = Person(rawValue: "leo")
+    static let iga = Person(rawValue: "iga")
+    static let max = Person(rawValue: "max")
+    static let me = Person(rawValue: "me")
+    static let localAccounts: [Person] = [.leo, .iga, .max, .me]
     var id: String { rawValue }
 
     var initialProfile: ProfileData {
@@ -14,6 +20,7 @@ enum Person: String, CaseIterable, Codable, Identifiable {
         case .iga: ProfileData(name: "Iga Lis", handle: "igawedruje", bio: "Najchętniej w górach.", avatarPostID: "ridge")
         case .max: ProfileData(name: "Maks Nowak", handle: "maxanalog", bio: "Podróże na kliszy.", avatarPostID: "coast")
         case .me: ProfileData(name: "Alex", handle: "ja", bio: "", avatarPostID: nil)
+        default: ProfileData(name: "Użytkownik", handle: "…", bio: "", avatarPostID: nil)
         }
     }
 }
@@ -106,6 +113,19 @@ struct Library: Codable {
         connect(.incoming, to: .leo)
     }
 
+    // A cloud projection starts empty. No samples or offline permissions cross this boundary.
+    init(viewer: Person, profiles: [Person: ProfileData], posts: [Post],
+         edges: [Person: Relation], sharing: Set<Person>, allowedBy: Set<Person>) {
+        self.viewer = viewer
+        self.profiles = profiles
+        self.posts = posts
+        for (person, state) in edges where person != viewer {
+            connect(state, to: person)
+            if !sharing.contains(person) { excluded.insert(Link(from: viewer, to: person)) }
+            if !allowedBy.contains(person) { excluded.insert(Link(from: person, to: viewer)) }
+        }
+    }
+
     // Build 1 kept a single account's reactions and relationships. Never reset its media.
     static func decode(_ data: Data) throws -> Library {
         struct Schema: Decodable { let version: Int? }
@@ -141,7 +161,7 @@ struct Library: Codable {
         guard (1...30).contains(user.count),
               user.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "." || $0 == "_" })
         else { throw LibraryError.handle }
-        guard !Person.allCases.contains(where: { $0 != viewer && profile($0).handle == user })
+        guard !Person.localAccounts.contains(where: { $0 != viewer && profile($0).handle == user })
         else { throw LibraryError.duplicate }
         guard bio.count <= 160 else { throw LibraryError.bio }
         if let avatarPostID, post(avatarPostID)?.author != viewer { throw LibraryError.forbidden }

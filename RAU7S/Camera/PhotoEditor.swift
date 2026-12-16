@@ -5,7 +5,7 @@ struct EditPostView: View {
     let main: URL
     let film: [URL]
     let caption: String
-    let onSave: (_ replacement: Data?, _ caption: String) throws -> Void
+    let onSave: @MainActor (_ replacement: Data?, _ caption: String) async throws -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var shot: ExistingShot?
@@ -16,7 +16,7 @@ struct EditPostView: View {
         Group {
             if let shot {
                 PhotoEditor(shot: shot, caption: caption, cancel: { dismiss() }) { image, text in
-                    try onSave(image, text)
+                    try await onSave(image, text)
                     dismiss()
                 }
             } else {
@@ -66,7 +66,7 @@ struct PhotoEditor: View {
     @FocusState private var writing: Bool
 
     init(frames: [CGImage], retake: @escaping () -> Void,
-         publish: @escaping (Data, [Data], String) throws -> Void) {
+         publish: @escaping @MainActor (Data, [Data], String) async throws -> Void) {
         self.frames = frames
         published = nil
         cancel = retake
@@ -74,12 +74,12 @@ struct PhotoEditor: View {
         _adjustments = State(initialValue: PhotoAdjustments())
         commit = { settings, text in
             let images = try await PhotoProcessor.shared.encode(frames, settings: settings)
-            try publish(images.main, images.film, text)
+            try await publish(images.main, images.film, text)
         }
     }
 
     fileprivate init(shot: ExistingShot, caption: String, cancel: @escaping () -> Void,
-                     save: @escaping (Data?, String) throws -> Void) {
+                     save: @escaping @MainActor (Data?, String) async throws -> Void) {
         frames = shot.frames
         published = shot.published
         self.cancel = cancel
@@ -87,7 +87,7 @@ struct PhotoEditor: View {
         _adjustments = State(initialValue: PhotoAdjustments(look: .published))
         commit = { settings, text in
             let image = try await PhotoProcessor.shared.replacement(for: shot, settings: settings)
-            try save(image, text)
+            try await save(image, text)
         }
     }
 
@@ -158,6 +158,7 @@ struct PhotoEditor: View {
                 Group {
                     if isSaving {
                         ProgressView().tint(.black)
+                            .accessibilityLabel(isEditing ? "Zapisywanie zmian" : "Publikowanie zdjęcia")
                     } else {
                         Text(isEditing ? "Zapisz" : "Opublikuj").fontWeight(.semibold)
                     }

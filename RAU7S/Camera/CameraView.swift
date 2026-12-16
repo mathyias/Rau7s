@@ -2,7 +2,7 @@ import SwiftUI
 
 @MainActor
 struct CameraView: View {
-    let onPublish: (_ main: Data, _ film: [Data], _ caption: String) throws -> Void
+    let onPublish: @MainActor (_ main: Data, _ film: [Data], _ caption: String) async throws -> Void
 
     @StateObject private var camera = CameraController()
     @AppStorage("showCameraGrid") private var showsGrid = false
@@ -17,7 +17,7 @@ struct CameraView: View {
         Group {
             if case .review(let frames) = camera.phase {
                 PhotoEditor(frames: frames, retake: { camera.restart() }) { main, originals, caption in
-                    try onPublish(main, originals, caption)
+                    try await onPublish(main, originals, caption)
                     dismiss()
                 }
             } else {

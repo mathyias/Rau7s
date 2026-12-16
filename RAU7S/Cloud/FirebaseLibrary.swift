@@ -1,0 +1,241 @@
+import SwiftUI
+import FirebaseFirestore
+import FirebaseAuth
+import FirebaseStorage
+
+/// One instance per authenticated session. There is no shared cache of private frames.
+@MainActor
+final class FirebaseLibrary {
+    let viewer: Person
+    let db = Firestore.firestore()
+    weak var owner: SocialStore?
+    private var listeners: [ListenerRegistration] = []
+    private var peerListeners: [Person: ListenerRegistration] = [:]
+    private var commentListeners: [String: ListenerRegistration] = [:]
+    private var commentViews: [String: Int] = [:]
+    private var profiles: [Person: ProfileData] = [:]
+    private var relationships: [Person: Relation] = [:]
+    private var sharing: Set<Person> = []
+    private var allowedBy: Set<Person> = []
+    private var saved: Set<String> = []
+    private var timeline: [Post] = []
+    private var threads: [String: [Comment]] = [:]
+
+    init(uid: String) { viewer = Person(rawValue: uid) }
+
+    var people: [Person] {
+        profiles.keys.sorted { (profiles[$0]?.handle ?? "") < (profiles[$1]?.handle ?? "") }
+    }
+    var posts: CollectionReference { db.collection("posts") }
+    var users: CollectionReference { db.collection("users") }
+    var user: DocumentReference { users.document(viewer.id) }
+
+    func start(_ store: SocialStore) {
+        owner = store
+        observe(users) { cloud, rows in
+            var profiles: [Person: ProfileData] = [:]
+            for row in rows {
+                let data = row.data()
+                guard let name = data["name"] as? String, let handle = data["handle"] as? String else { continue }
+                let avatar = data["avatarPostID"] as? String ?? ""
+                profiles[Person(rawValue: row.documentID)] = ProfileData(
+                    name: name, handle: handle, bio: data["bio"] as? String ?? "",
+                    avatarPostID: avatar.isEmpty ? nil : avatar
+                )
+            }
+            cloud.profiles = profiles
+        }
+        observe(user.collection("saved")) { cloud, rows in
+            cloud.saved = Set(rows.map(\.documentID))
+        }
+        observe(user.collection("edges")) { cloud, rows in cloud.replaceEdges(rows) }
+        observe(posts.order(by: "published", descending: true)) { cloud, rows in
+            cloud.timeline = rows.compactMap { row -> Post? in
+                let data = row.data()
+                guard let author = data["author"] as? String,
+                      let revision = UUID(uuidString: data["revision"] as? String ?? ""),
+                      UUID(uuidString: row.documentID) != nil else { return nil }
+                let liked = (data["likedBy"] as? [String] ?? []).map { Person(rawValue: $0) }
+                return Post(id: row.documentID, author: Person(rawValue: author),
+                            caption: data["caption"] as? String ?? "", sample: nil,
+                            published: (data["published"] as? Timestamp)?.dateValue(),
+                            revision: revision, likedBy: Set(liked),
+                            privateFilm: data["privateFilm"] as? Bool ?? true)
+            }
+        }
+    }
+
+    private func observe(_ query: Query, action: @escaping @MainActor (FirebaseLibrary, [QueryDocumentSnapshot]) -> Void) {
+        let registration = query.addSnapshotListener { [weak self] snapshot, error in
+            Task { @MainActor in
+                guard let self, self.owner != nil else { return }
+                if let error { self.owner?.problem = CloudFailure.describe(error); return }
+                guard let snapshot else { return }
+                action(self, snapshot.documents)
+                self.emit()
+            }
+        }
+        listeners.append(registration)
+    }
+
+    private func replaceEdges(_ rows: [QueryDocumentSnapshot]) {
+        relationships = [:]
+        sharing = []
+        for row in rows {
+            let other = Person(rawValue: row.documentID)
+            let data = row.data()
+            guard let status = Relation(rawValue: data["status"] as? String ?? "") else { continue }
+            relationships[other] = status
+            if status == .friend && data["share"] as? Bool == true { sharing.insert(other) }
+        }
+        let friends = Set(relationships.compactMap { $0.value == .friend ? $0.key : nil })
+        for person in Set(peerListeners.keys).subtracting(friends) {
+            peerListeners.removeValue(forKey: person)?.remove()
+            allowedBy.remove(person)
+        }
+        for person in friends.subtracting(peerListeners.keys) {
+            let grant = users.document(person.id).collection("edges").document(viewer.id)
+            // Read only the grant addressed to me. A cached or optimistic acceptance
+            // cannot by itself unlock another user's frames.
+            peerListeners[person] = grant.addSnapshotListener(includeMetadataChanges: true) { [weak self] snap, _ in
+                Task { @MainActor in
+                    guard let self, self.owner != nil, self.relationships[person] == .friend else { return }
+                    if let snap, !snap.metadata.isFromCache, !snap.metadata.hasPendingWrites,
+                       snap.data()?["status"] as? String == "friend",
+                       snap.data()?["share"] as? Bool == true {
+                        self.allowedBy.insert(person)
+                    } else { self.allowedBy.remove(person) }
+                    self.emit()
+                }
+            }
+        }
+    }
+
+    // Only keep listeners for onscreen threads (including a detail pushed over a page).
+    func showComments(_ id: String) {
+        commentViews[id, default: 0] += 1
+        guard commentListeners[id] == nil else { return }
+        let query = posts.document(id).collection("comments").order(by: "created")
+        commentListeners[id] = query.addSnapshotListener { [weak self] snapshot, error in
+            Task { @MainActor in
+                guard let self, self.owner != nil, self.commentViews[id] != nil else { return }
+                if let error {
+                    if self.timeline.contains(where: { $0.id == id }) {
+                        self.owner?.problem = CloudFailure.describe(error)
+                    }
+                    return
+                }
+                guard let snapshot else { return }
+                self.threads[id] = snapshot.documents.compactMap { row -> Comment? in
+                    guard let uuid = UUID(uuidString: row.documentID),
+                          let author = row.data()["author"] as? String,
+                          let text = row.data()["text"] as? String else { return nil }
+                    return Comment(id: uuid, author: Person(rawValue: author), text: text)
+                }
+                self.emit()
+            }
+        }
+    }
+
+    func hideComments(_ id: String) {
+        guard let count = commentViews[id] else { return }
+        if count > 1 { commentViews[id] = count - 1; return }
+        commentViews[id] = nil
+        commentListeners.removeValue(forKey: id)?.remove()
+        threads[id] = nil
+    }
+
+    private func emit() {
+        let items = timeline.map { item -> Post in
+            var post = item
+            post.comments = threads[item.id] ?? []
+            post.savedBy = saved.contains(item.id) ? [viewer] : []
+            return post
+        }
+        owner?.receive(Library(viewer: viewer, profiles: profiles, posts: items, edges: relationships,
+                               sharing: sharing, allowedBy: allowedBy))
+    }
+
+    func stop() {
+        owner = nil
+        for registration in listeners { registration.remove() }
+        for registration in peerListeners.values { registration.remove() }
+        for registration in commentListeners.values { registration.remove() }
+        listeners = []
+        peerListeners = [:]
+        commentListeners = [:]
+    }
+
+    func confirmPublished(_ post: Post) {
+        if !timeline.contains(where: { $0.id == post.id }) { timeline.insert(post, at: 0) }
+        emit()
+    }
+
+    func requireSession() throws {
+        guard owner != nil, Auth.auth().currentUser?.uid == viewer.id else { throw LibraryError.forbidden }
+    }
+
+    static func saveProfile(uid: String, name: String, handle: String, bio: String, avatarPostID: String?,
+                            previous: String?) async throws {
+        guard Auth.auth().currentUser?.uid == uid else { throw LibraryError.forbidden }
+        let db = Firestore.firestore()
+        let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let username = normalizedHandle(handle)
+        guard (1...50).contains(title.count), !title.contains(where: { $0.isNewline }) else { throw LibraryError.name }
+        guard validCloudHandle(username) else { throw LibraryError.handle }
+        guard bio.count <= 160 else { throw LibraryError.bio }
+        let batch = db.batch()
+        let index = db.collection("handles")
+        if username != previous {
+            let reservation = index.document(username)
+            let document = try await reservation.getDocument(source: .server)
+            guard !document.exists else { throw LibraryError.duplicate }
+            // Even if two clients race, rules prohibit overwriting an existing handle.
+            batch.setData(["uid": uid], forDocument: reservation)
+            if let previous { batch.deleteDocument(index.document(previous)) }
+        }
+        batch.setData(["name": title, "handle": username, "bio": bio, "avatarPostID": avatarPostID ?? ""],
+                      forDocument: db.collection("users").document(uid))
+        try await batch.commit()
+    }
+
+    func relation(_ status: Relation, to person: Person) async throws {
+        try requireSession()
+        let myEdge = user.collection("edges").document(person.id)
+        let otherEdge = users.document(person.id).collection("edges").document(viewer.id)
+        let batch = db.batch()
+        switch (relationships[person] ?? .stranger, status) {
+        case (.stranger, .sent):
+            batch.setData(["status": "sent", "share": true], forDocument: myEdge)
+            batch.setData(["status": "incoming", "share": true], forDocument: otherEdge)
+        case (.incoming, .friend):
+            for edge in [myEdge, otherEdge] {
+                batch.updateData(["status": "friend", "share": true], forDocument: edge)
+            }
+        case (_, .stranger):
+            batch.deleteDocument(myEdge)
+            batch.deleteDocument(otherEdge)
+        default: throw LibraryError.forbidden
+        }
+        try await batch.commit()
+    }
+
+    func grant(_ allowed: Bool, to person: Person) async throws {
+        try await user.collection("edges").document(person.id).updateData(["share": allowed])
+    }
+
+    func like(_ value: Bool, id: String) async throws {
+        let update = value ? FieldValue.arrayUnion([viewer.id]) : FieldValue.arrayRemove([viewer.id])
+        try await posts.document(id).updateData(["likedBy": update])
+    }
+
+    func bookmark(_ value: Bool, id: String) async throws {
+        let ref = user.collection("saved").document(id)
+        if value { try await ref.setData(["postID": id]) } else { try await ref.delete() }
+    }
+
+    func comment(_ text: String, on id: String) async throws {
+        let ref = posts.document(id).collection("comments").document(UUID().uuidString)
+        try await ref.setData(["author": viewer.id, "text": text, "created": FieldValue.serverTimestamp()])
+    }
+}

@@ -17,6 +17,7 @@ struct PostContent: View {
     let post: Post
     let detail: Bool
     @State private var selection: ImageSelection?
+    @State private var shareImage: (url: URL, image: Image)?
     @State private var editing = false
     @State private var deleting = false
 
@@ -25,31 +26,43 @@ struct PostContent: View {
     private var saved: Bool { post.saved(by: store.viewer) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            byline
-            image
-            actions
-            if !post.caption.isEmpty { caption }
-            let frames = store.film(post)
-            if frames.count == 4 { film(frames) }
-            if !detail && !post.comments.isEmpty {
-                NavigationLink(value: Route.comments(post.id)) {
-                    Text("Zobacz komentarze (\(post.comments.count))")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .frame(minHeight: 36)
-                        .padding(.horizontal, 16)
+        let frames = store.film(post)
+        Group {
+            if detail {
+                VStack(alignment: .leading, spacing: 0) {
+                    byline
+                    image
+                    actions
+                    if !post.caption.isEmpty { caption }
+                    if frames.count == 4 { film(frames) }
+                }
+            } else {
+                GeometryReader { proxy in
+                    page(size: proxy.size, frames: frames)
                 }
             }
         }
         .buttonStyle(.plain)
+        .onAppear { store.showComments(post.id) }
+        .onDisappear {
+            store.hideComments(post.id)
+            shareImage = nil
+        }
         .fullScreenCover(item: $selection) { item in
             Viewer(id: post.id, initialFrame: item.id)
         }
         .fullScreenCover(isPresented: $editing) {
             if let url = store.photo(post), mine {
                 EditPostView(main: url, film: store.originals(post), caption: post.caption) { data, caption in
-                    try store.edit(post.id, replacement: data, caption: caption)
+                    try await store.edit(post.id, replacement: data, caption: caption)
+                }
+            } else {
+                ContentUnavailableView {
+                    Label("Zdjęcie niedostępne", systemImage: "photo")
+                } description: {
+                    Text("Nie można otworzyć tego posta do edycji.")
+                } actions: {
+                    Button("Zamknij") { editing = false }
                 }
             }
         }
@@ -57,6 +70,71 @@ struct PostContent: View {
             Button("Usuń post", role: .destructive) { store.remove(post.id) }
             Button("Anuluj", role: .cancel) {}
         } message: { Text("Usuniesz też komentarze i polubienia. Tej operacji nie można cofnąć.") }
+    }
+
+    // One post always occupies one viewport. In a short or accessibility-sized
+    // window only its text and controls may need extra vertical space.
+    @ViewBuilder private func page(size: CGSize, frames: [URL]) -> some View {
+        let wide = size.width >= 680 || (size.width >= 490 && size.width > size.height)
+        let short = size.height < 440 || typeSize.isAccessibilitySize
+        if wide {
+            HStack(spacing: 24) {
+                image
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        byline
+                        Divider().padding(.horizontal, 16)
+                        discussionPreview(frames: frames, stripWidth: 420)
+                        if !post.comments.isEmpty {
+                            NavigationLink(value: Route.comments(post.id)) {
+                                Text("Zobacz komentarze (\(post.comments.count))")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .frame(minHeight: 44)
+                                    .padding(.horizontal, 16)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: max(0, size.height - 24), alignment: .center)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(maxWidth: .infinity)
+            }
+            .padding(.horizontal, size.width >= 680 ? 18 : 8)
+            .padding(.vertical, 12)
+            .frame(maxWidth: 1120)
+            .frame(width: size.width, height: size.height)
+        } else {
+            VStack(spacing: 0) {
+                byline
+                image
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .layoutPriority(-1)
+                if short {
+                    ScrollView {
+                        discussionPreview(frames: frames, stripWidth: 300)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(height: max(0, size.height - 64) * 0.53)
+                } else {
+                    discussionPreview(frames: frames, stripWidth: min(420, size.height * 0.59))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: 540)
+            .frame(width: size.width, height: size.height)
+        }
+    }
+
+    private func discussionPreview(frames: [URL], stripWidth: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            actions
+            if !post.caption.isEmpty { caption }
+            if frames.count == 4 { film(frames, maxWidth: stripWidth) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var byline: some View {
@@ -78,14 +156,14 @@ struct PostContent: View {
                     .lineLimit(1).font(.caption).foregroundStyle(.secondary)
             }
             Menu {
-                Button { store.update { $0.toggleSave(post.id) } } label: {
+                Button { store.toggleSave(post.id) } label: {
                     Label(saved ? "Usuń z zapisanych" : "Zapisz post", systemImage: saved ? "bookmark.slash" : "bookmark")
                 }
                 Button { selection = .photo } label: { Label("Powiększ", systemImage: "arrow.up.left.and.arrow.down.right") }
                 if mine {
                     Button { editing = true } label: { Label("Edytuj post", systemImage: "pencil") }
                     Button {
-                        store.update { $0.setFilmPrivate(post.privateFilm != true, on: post.id) }
+                        store.setFilmPrivate(post.privateFilm != true, on: post.id)
                     } label: {
                         if post.privateFilm == true {
                             Label("Pokaż RAULS uprawnionym znajomym", systemImage: "person.2")
@@ -107,11 +185,15 @@ struct PostContent: View {
     }
 
     @ViewBuilder private var image: some View {
-        let photo = Photo(url: store.photo(post))
-            .aspectRatio(4/5, contentMode: .fit)
-            .contentShape(Rectangle())
+        let photo = Photo(url: store.photo(post), fill: false, onReady: { url, bitmap in
+            shareImage = (url, Image(decorative: bitmap, scale: 1))
+        })
+        .background(Color.surface).contentShape(Rectangle())
         if detail {
-            Button { selection = .photo } label: { photo }.accessibilityLabel("Powiększ zdjęcie")
+            Button { selection = .photo } label: {
+                photo.aspectRatio(4/5, contentMode: .fit)
+            }
+            .accessibilityLabel("Powiększ zdjęcie")
         } else {
             NavigationLink(value: Route.post(post.id)) { photo }
                 .accessibilityLabel("Otwórz zdjęcie i dyskusję")
@@ -119,15 +201,22 @@ struct PostContent: View {
     }
 
     private var actions: some View {
-        HStack(spacing: 9) {
+        GeometryReader { proxy in
+            actionList(compact: proxy.size.width < 310 || typeSize.isAccessibilitySize)
+        }
+        .frame(height: 52)
+    }
+
+    private func actionList(compact: Bool) -> some View {
+        HStack(spacing: compact ? 2 : 9) {
             Button {
-                store.update { $0.toggleLike(post.id) }
+                store.toggleLike(post.id)
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: liked ? "heart.fill" : "heart")
                         .foregroundStyle(liked ? Color(red: 0.85, green: 0.25, blue: 0.29) : Color.primary)
                         .symbolEffect(.bounce, value: liked)
-                    count(post.likeCount)
+                    if !compact { count(post.likeCount) }
                 }
                 .frame(minWidth: 44, minHeight: 44, alignment: .leading)
             }
@@ -137,19 +226,17 @@ struct PostContent: View {
                 NavigationLink(value: Route.comments(post.id)) {
                     HStack(spacing: 6) {
                         Image(systemName: "bubble.left")
-                        count(post.comments.count)
+                        if !compact { count(post.comments.count) }
                     }.frame(minWidth: 44, minHeight: 44)
                 }
                 .accessibilityLabel("Komentarze, \(post.comments.count)")
             }
             if let url = store.photo(post) {
-                ShareLink(item: url, preview: SharePreview("Zdjęcie • \(store.handle(post.author))")) {
-                    Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("Udostępnij zdjęcie główne")
+                PhotoShareButton(url: url, rendered: shareImage)
+                    .accessibilityLabel("Udostępnij zdjęcie główne")
             }
             Spacer(minLength: 0)
-            Button { store.update { $0.toggleSave(post.id) } } label: {
+            Button { store.toggleSave(post.id) } label: {
                 Image(systemName: saved ? "bookmark.fill" : "bookmark")
                     .frame(width: 44, height: 44)
             }
@@ -160,11 +247,10 @@ struct PostContent: View {
         .padding(.vertical, 4)
     }
 
-    @ViewBuilder private func count(_ value: Int) -> some View {
-        if !typeSize.isAccessibilitySize {
-            Text(value, format: .number).font(.subheadline.weight(.medium))
-                .monospacedDigit().contentTransition(.numericText()).lineLimit(1)
-        }
+    private func count(_ value: Int) -> some View {
+        Text(value, format: .number.notation(.compactName))
+            .font(.subheadline.weight(.medium))
+            .monospacedDigit().contentTransition(.numericText()).lineLimit(1)
     }
 
     @ViewBuilder private var caption: some View {
@@ -180,7 +266,7 @@ struct PostContent: View {
         }
     }
 
-    private func film(_ frames: [URL]) -> some View {
+    private func film(_ frames: [URL], maxWidth: CGFloat = 420) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Text("RAULS").tracking(1.2).font(.caption.weight(.semibold))
@@ -190,6 +276,7 @@ struct PostContent: View {
                 }
             }
             FrameStrip(frames: frames, selected: nil) { selection = .frame($0) }
+                .frame(maxWidth: maxWidth)
         }
         .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 5)
     }

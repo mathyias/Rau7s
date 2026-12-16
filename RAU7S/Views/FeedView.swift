@@ -29,7 +29,7 @@ struct FeedView: View {
                 FriendsView().navigationDestination(for: Route.self, destination: destination)
             }
             .tabItem { Label("Znajomi", systemImage: "person.2") }
-            .badge(Person.allCases.filter { store.relation(to: $0) == .incoming }.count)
+            .badge(store.people.filter { store.relation(to: $0) == .incoming }.count)
             .tag(SectionTab.friends)
 
             NavigationStack {
@@ -47,7 +47,7 @@ struct FeedView: View {
         }
         .fullScreenCover(isPresented: $store.cameraPresented) {
             CameraView { main, film, caption in
-                try store.publish(main: main, film: film, caption: caption)
+                try await store.publish(main: main, film: film, caption: caption)
                 friendsOnly = false
                 homePath = []
                 timelineID = UUID()
@@ -68,55 +68,101 @@ struct FeedView: View {
 
 private struct Timeline: View {
     @EnvironmentObject private var store: SocialStore
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.layoutDirection) private var contentDirection
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var friendsOnly: Bool
     @State private var switching = false
+    @State private var pageID: String?
 
     private var visible: [Post] {
         friendsOnly ? store.posts.filter { store.relation(to: $0.author) == .friend } : store.posts
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            let wide = proxy.size.width >= 680 && !typeSize.isAccessibilitySize
-            let columns = Array(repeating: GridItem(.flexible(), spacing: 28, alignment: .top), count: wide ? 2 : 1)
-            ScrollView {
-                if visible.isEmpty {
-                    empty.padding(.top, 60)
-                } else {
-                    LazyVGrid(columns: columns, alignment: .center, spacing: 0) {
-                        ForEach(visible) { post in
-                            VStack(spacing: 0) {
+        let posts = visible
+        let ids = posts.map(\.id)
+        VStack(spacing: 0) {
+            header(ids)
+            if posts.isEmpty {
+                empty
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                // Both the header and the native tab bar reserve their own room.
+                // Only the remaining content rectangle is divided into pages.
+                GeometryReader { proxy in
+                    ScrollView(.horizontal) {
+                        LazyHStack(spacing: 0) {
+                            ForEach(posts) { post in
                                 PostContent(post: post, detail: false)
-                                Divider().padding(.top, 16)
+                                    .environment(\.layoutDirection, contentDirection)
+                                    .frame(width: proxy.size.width, height: proxy.size.height)
+                                    .id(post.id)
                             }
                         }
+                        .scrollTargetLayout()
                     }
-                    .frame(maxWidth: wide ? 1080 : 540)
-                    .frame(maxWidth: .infinity)
-                    .padding(.bottom, 16)
+                    .scrollTargetBehavior(.paging)
+                    .scrollIndicators(.hidden)
+                    .scrollPosition(id: $pageID, anchor: .center)
+                    // Swiping right advances. Only page order is reversed.
+                    .environment(\.layoutDirection, .rightToLeft)
                 }
+                .clipped()
+                .padding(.bottom, 12)
             }
-            .id(friendsOnly)
-            .scrollIndicators(.hidden)
-            .safeAreaInset(edge: .top, spacing: 0) { header }
         }
         .background(Color.canvas)
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $switching) { AccountSwitcher() }
+        .sheet(isPresented: $switching) {
+            if !store.isCloud { AccountSwitcher() }
+        }
+        .onChange(of: friendsOnly) { _, _ in pageID = visible.first?.id }
+        .onChange(of: ids, initial: true) { previous, current in
+            guard let pageID else { self.pageID = current.first; return }
+            guard !current.contains(pageID) else { return }
+            // Deletions and access changes can remove the open page.
+            let index = previous.firstIndex(of: pageID) ?? 0
+            self.pageID = current.isEmpty ? nil : current[min(index, current.count - 1)]
+        }
     }
 
-    private var header: some View {
-        HStack(spacing: 6) {
-            Button { switching = true } label: {
-                HStack(spacing: 7) {
-                    Wordmark().frame(width: 105, height: 26.25)
-                    Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+    private func header(_ ids: [String]) -> some View {
+        HStack(spacing: 0) {
+            if store.isCloud {
+                logo
+            } else {
+                Button { switching = true } label: {
+                    HStack(spacing: 4) {
+                        logo
+                        Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+                    }
                 }
-                .frame(minHeight: 44)
+                .accessibilityLabel("RAU7S, przełącz profil. Teraz \(store.handle(store.viewer))")
             }
-            .accessibilityLabel("RAU7S, przełącz profil. Teraz \(store.handle(store.viewer))")
-            Spacer()
+            Spacer(minLength: 4)
+            if ids.count > 1 {
+                let current = pageID.flatMap { ids.firstIndex(of: $0) } ?? 0
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 0) {
+                        stepButton(-1, current: current, ids: ids)
+                        marker(current, count: ids.count)
+                        stepButton(1, current: current, ids: ids)
+                    }
+                    marker(current, count: ids.count)
+                }
+                .font(.footnote.weight(.medium).monospacedDigit())
+                .foregroundStyle(.secondary)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Post \(current + 1) z \(ids.count)")
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: move(to: current + 1, ids: ids)
+                    case .decrement: move(to: current - 1, ids: ids)
+                    @unknown default: break
+                    }
+                }
+                Spacer(minLength: 4)
+            }
             Menu {
                 Picker("Wpisy", selection: $friendsOnly) {
                     Text("Wszystkie posty").tag(false)
@@ -135,13 +181,41 @@ private struct Timeline: View {
         .font(.title2.weight(.regular))
         .buttonStyle(.plain)
         .foregroundStyle(Color.primary)
-        .padding(.leading, 17)
+        .padding(.leading, 16)
         .padding(.trailing, 7)
-        .padding(.vertical, 5)
-        .frame(maxWidth: 1080)
+        .padding(.vertical, 3)
+        .frame(maxWidth: 1120)
         .frame(maxWidth: .infinity)
         .background(.regularMaterial)
         .overlay(alignment: .bottom) { Divider() }
+    }
+
+    private var logo: some View {
+        Wordmark()
+            .frame(width: 94, height: 23.5)
+            .frame(minHeight: 44)
+    }
+
+    private func marker(_ current: Int, count: Int) -> some View {
+        Text("\(current + 1) / \(count)")
+            .lineLimit(1)
+            .minimumScaleFactor(0.65)
+            .contentTransition(.numericText())
+    }
+
+    private func stepButton(_ step: Int, current: Int, ids: [String]) -> some View {
+        let enabled = ids.indices.contains(current + step)
+        return Button { move(to: current + step, ids: ids) } label: {
+            Image(systemName: step > 0 ? "chevron.right" : "chevron.left")
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .disabled(!enabled).opacity(enabled ? 1 : 0.3)
+        .accessibilityLabel(step > 0 ? "Następny post" : "Poprzedni post")
+    }
+
+    private func move(to index: Int, ids: [String]) {
+        guard ids.indices.contains(index) else { return }
+        withAnimation(reduceMotion ? nil : .snappy) { pageID = ids[index] }
     }
 
     private var empty: some View {

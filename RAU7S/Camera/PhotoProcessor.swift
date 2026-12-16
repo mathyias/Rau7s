@@ -42,7 +42,7 @@ actor PhotoProcessor {
     static let shared = PhotoProcessor()
     private let context = CIContext(options: [.cacheIntermediates: false])
 
-    func load(main: URL, film: [URL]) throws -> ExistingShot {
+    func load(main: URL, film: [URL]) async throws -> ExistingShot {
         guard film.count == 5 else { throw CocoaError(.fileReadCorruptFile) }
         func read(_ data: Data) throws -> CGImage {
             guard let source = CIImage(data: data, options: [.applyOrientationProperty: true]),
@@ -50,11 +50,16 @@ actor PhotoProcessor {
             else { throw CocoaError(.fileReadCorruptFile) }
             return image
         }
-        let center = try Data(contentsOf: film[2])
-        let frames = try film.enumerated().map { index, url in
-            try read(index == 2 ? center : Data(contentsOf: url))
+        let current = try await MediaLoader.data(main)
+        var frames: [CGImage] = []
+        var center = Data()
+        for (index, url) in film.enumerated() {
+            try Task.checkCancellation()
+            let data = try await MediaLoader.data(url)
+            if index == 2 { center = data }
+            frames.append(try read(data))
         }
-        return try ExistingShot(published: read(Data(contentsOf: main)), frames: frames, centerJPEG: center)
+        return try ExistingShot(published: read(current), frames: frames, centerJPEG: center)
     }
 
     func preview(_ frame: CGImage, settings: PhotoAdjustments, thumbnail: Bool = false) -> CGImage? {
