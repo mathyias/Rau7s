@@ -26,13 +26,10 @@ targets:
       - package: Firebase
         product: FirebaseStorage
     sources:
+      # XcodeGen discovers the Firebase plist here only if installed before generation.
       - path: RAU7S
         excludes:
           - Info.plist
-          - GoogleService-Info.plist
-      - path: RAU7S/GoogleService-Info.plist
-        optional: true
-        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: pl.rauls
