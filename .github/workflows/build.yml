@@ -50,6 +50,8 @@ jobs:
         # file written for the build above must not be in the checkout.
         run: |
           rm -f RAU7S/GoogleService-Info.plist
+          # An incremental build would keep the plist copied into the earlier app bundle.
+          rm -rf build
           ./tools/ui-test.sh
       - name: Export simulator screenshots
         if: always()
