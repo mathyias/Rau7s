@@ -30,6 +30,18 @@ jobs:
           echo "$xcode · iOS SDK $sdk · Simulator SDK $simulator" | tee -a "$GITHUB_STEP_SUMMARY"
           [[ "$xcode" == "Xcode 27" || "$xcode" == "Xcode 27."* ]]
           [[ "$sdk" == 27.* && "$simulator" == "$sdk" ]]
+      - name: Write GoogleService-Info.plist from the Firebase XML secret
+        # Secrets are unavailable to fork pull requests. Without one the app builds in local mode.
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${GOOGLE_SERVICE_INFO_PLIST}" ]]; then
+            python3 tools/configure_firebase.py
+            plutil -lint RAU7S/GoogleService-Info.plist
+          else
+            echo "GOOGLE_SERVICE_INFO_PLIST not available; building without Firebase client file." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       - run: command -v xcodegen >/dev/null || brew install xcodegen
       - run: ./tools/test.sh
       - run: ./tools/build.sh
