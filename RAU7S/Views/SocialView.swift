@@ -100,7 +100,7 @@ struct FriendsView: View {
                     people(matches, relation: .sent, title: "Wysłane zaproszenia")
                     people(matches, relation: .stranger, title: "Pozostałe osoby")
                     Label {
-                        Text("Znajomi domyślnie widzą Twoje klisze RAULS. Możesz zmienić dostęp dla każdej osoby. Prywatne klisze widzisz tylko Ty.")
+                        Text("Po wzajemnej akceptacji zaproszenia znajomi widzą klatki przed i po. Usunięcie znajomego odbiera ten dostęp.")
                     } icon: {
                         Image(systemName: "lock")
                     }
@@ -197,26 +197,18 @@ private struct RelationshipControls: View {
     }
 
     private var friendMenu: some View {
-        let shares = store.sharesFilm(with: person)
-        return Menu {
-            Button {
-                store.shareFilm(!shares, with: person)
-            } label: {
-                Label(shares ? "Ukryj moje klisze RAULS" : "Udostępnij moje klisze RAULS",
-                      systemImage: shares ? "lock" : "film")
-            }
-            Divider()
+        Menu {
             Button(role: .destructive) { removing = true } label: {
                 Label("Usuń ze znajomych", systemImage: "person.badge.minus")
             }
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: shares ? "film" : "lock")
-                Text(shares ? "Widzi Twoje RAULS" : "Twoje RAULS ukryte")
+                Image(systemName: "person.crop.circle.badge.checkmark")
+                Text("Znajomy")
                 Image(systemName: "chevron.down").font(.caption)
             }
         }
-        .accessibilityHint("Zmień dostęp do swoich klisz lub usuń ze znajomych")
+        .accessibilityHint("Usuń ze znajomych")
         .confirmationDialog("Usunąć \(store.handle(person)) ze znajomych?",
                             isPresented: $removing, titleVisibility: .visible) {
             Button("Usuń ze znajomych", role: .destructive) {

@@ -15,7 +15,7 @@ final class SocialStore: ObservableObject {
     init(cloud: FirebaseLibrary? = nil) {
         self.cloud = cloud
         if let cloud {
-            library = Library(viewer: cloud.viewer, profiles: [:], posts: [], edges: [:], sharing: [], allowedBy: [])
+            library = Library(viewer: cloud.viewer, profiles: [:], posts: [], edges: [:], allowedBy: [])
             loading = true
             cloud.start(self)
         } else {
@@ -41,7 +41,7 @@ final class SocialStore: ObservableObject {
         self.cloud = replacement
         loading = true
         syncError = nil
-        library = Library(viewer: viewer, profiles: [:], posts: [], edges: [:], sharing: [], allowedBy: [])
+        library = Library(viewer: viewer, profiles: [:], posts: [], edges: [:], allowedBy: [])
         replacement.start(self)
     }
 
@@ -73,7 +73,6 @@ final class SocialStore: ObservableObject {
     }
 
     func relation(to person: Person) -> Relation { library.relation(to: person) }
-    func sharesFilm(with person: Person) -> Bool { library.sharesFilm(with: person) }
 
     private func save(_ change: (inout Library) throws -> Void) throws {
         guard loaded, !isCloud else { throw CocoaError(.fileWriteNoPermission) }
@@ -118,10 +117,6 @@ final class SocialStore: ObservableObject {
         apply({ $0.setRelation(relation, to: person) }) { try await $0.relation(relation, to: person) }
     }
 
-    func shareFilm(_ allowed: Bool, with person: Person) {
-        apply({ $0.shareFilm(allowed, with: person) }) { try await $0.grant(allowed, to: person) }
-    }
-
     func toggleLike(_ id: String) {
         guard let post = library.post(id) else { return }
         let value = !post.liked(by: viewer)
@@ -132,13 +127,6 @@ final class SocialStore: ObservableObject {
         guard let post = library.post(id) else { return }
         let value = !post.saved(by: viewer)
         apply({ $0.toggleSave(id) }) { try await $0.bookmark(value, id: id) }
-    }
-
-    func setFilmPrivate(_ value: Bool, on id: String) {
-        guard library.post(id)?.author == viewer else { return }
-        apply({ $0.setFilmPrivate(value, on: id) }) {
-            try await $0.posts.document(id).updateData(["privateFilm": value])
-        }
     }
 
     func removeComment(_ commentID: UUID, on id: String) {
@@ -165,13 +153,13 @@ final class SocialStore: ObservableObject {
 
     func openCamera() { cameraPresented = true }
 
-    func publish(main: Data, film: [Data], caption: String, privateFilm: Bool) async throws {
+    func publish(main: Data, film: [Data], caption: String) async throws {
         if let cloud {
-            do { try await cloud.publish(main: main, film: film, caption: caption, privateFilm: privateFilm) }
+            do { try await cloud.publish(main: main, film: film, caption: caption) }
             catch { throw CloudFailure(CloudFailure.describe(error)) }
         } else {
             guard loaded else { throw CocoaError(.fileWriteNoPermission) }
-            library = try disk.publish(main: main, film: film, caption: caption, privateFilm: privateFilm, into: library)
+            library = try disk.publish(main: main, film: film, caption: caption, into: library)
         }
     }
 

@@ -216,15 +216,6 @@ struct PostContent: View {
                 Button { selection = .photo } label: { Label("Powiększ", systemImage: "arrow.up.left.and.arrow.down.right") }
                 if mine {
                     Button { editing = true } label: { Label("Edytuj post", systemImage: "pencil") }
-                    Button {
-                        store.setFilmPrivate(post.privateFilm != true, on: post.id)
-                    } label: {
-                        if post.privateFilm == true {
-                            Label("Pokaż RAULS uprawnionym znajomym", systemImage: "person.2")
-                        } else {
-                            Label("Zachowaj RAULS tylko dla siebie", systemImage: "lock")
-                        }
-                    }
                     Divider()
                     Button(role: .destructive) { deleting = true } label: { Label("Usuń post", systemImage: "trash") }
                 }
@@ -354,10 +345,6 @@ struct PostContent: View {
             HStack(spacing: 6) {
                 Text("RAULS").foregroundStyle(Color.volt).tracking(1.8).font(.caption.weight(.semibold))
                 Spacer()
-                if mine {
-                    Text(post.privateFilm == true ? "Tylko Ty" : "Dla znajomych")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
             }
             FrameStrip(frames: frames, selected: nil, published: includeCenter ? store.photo(post) : nil) { index in
                 selection = index < 0 ? .photo : .frame(index)

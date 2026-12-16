@@ -57,7 +57,6 @@ struct Post: Identifiable, Codable {
     var revision: UUID?
     var likedBy: Set<Person>?
     var savedBy: Set<Person>?
-    var privateFilm: Bool?
 
     var likeCount: Int { likes + (likedBy?.count ?? 0) }
     func liked(by person: Person) -> Bool { likedBy?.contains(person) == true }
@@ -106,6 +105,8 @@ struct Library: Codable {
     private(set) var posts = Post.examples
     private var profiles: [Person: ProfileData] = [:]
     private var relationships: [Link: Relation] = [:]
+    /// Friendships the other side has not confirmed (cloud projection). The name is kept so that
+    /// libraries saved by earlier builds still decode.
     private var excluded: Set<Link> = []
 
     init() {
@@ -115,13 +116,12 @@ struct Library: Codable {
 
     // A cloud projection starts empty. No samples or offline permissions cross this boundary.
     init(viewer: Person, profiles: [Person: ProfileData], posts: [Post],
-         edges: [Person: Relation], sharing: Set<Person>, allowedBy: Set<Person>) {
+         edges: [Person: Relation], allowedBy: Set<Person>) {
         self.viewer = viewer
         self.profiles = profiles
         self.posts = posts
         for (person, state) in edges where person != viewer {
             connect(state, to: person)
-            if !sharing.contains(person) { excluded.insert(Link(from: viewer, to: person)) }
             if !allowedBy.contains(person) { excluded.insert(Link(from: person, to: viewer)) }
         }
     }
@@ -137,7 +137,10 @@ struct Library: Codable {
         let decoder = JSONDecoder()
         if let version = try decoder.decode(Schema.self, from: data).version {
             guard version == 2 else { throw CocoaError(.fileReadCorruptFile) }
-            return try decoder.decode(Self.self, from: data)
+            var value = try decoder.decode(Self.self, from: data)
+            // Earlier builds let people hide their film from a friend. That switch no longer exists.
+            value.excluded.removeAll()
+            return value
         }
         let legacy = try decoder.decode(Legacy.self, from: data)
         let reactions = try decoder.decode(Reactions.self, from: data)
@@ -186,26 +189,11 @@ struct Library: Codable {
         }
     }
 
-    func sharesFilm(with person: Person) -> Bool {
-        relation(to: person) == .friend && !excluded.contains(Link(from: viewer, to: person))
-    }
-
-    mutating func shareFilm(_ allowed: Bool, with person: Person) {
-        guard relation(to: person) == .friend else { return }
-        let link = Link(from: viewer, to: person)
-        if allowed { excluded.remove(link) } else { excluded.insert(link) }
-    }
-
     func canViewFilm(of id: String) -> Bool {
         guard let post = post(id) else { return false }
         if viewer == post.author { return true }
-        return post.privateFilm != true && relation(to: post.author) == .friend &&
-            !excluded.contains(Link(from: post.author, to: viewer))
-    }
-
-    mutating func setFilmPrivate(_ isPrivate: Bool, on id: String) {
-        guard let i = posts.firstIndex(where: { $0.id == id && $0.author == viewer }) else { return }
-        posts[i].privateFilm = isPrivate
+        // Accepting an invitation unlocks the film for both sides; removing the friend locks it again.
+        return relation(to: post.author) == .friend && !excluded.contains(Link(from: post.author, to: viewer))
     }
 
     mutating func toggleLike(_ id: String) {
@@ -273,7 +261,7 @@ struct PhotoDisk {
         try JSONEncoder().encode(value).write(to: index, options: .atomic)
     }
 
-    func publish(main: Data, film: [Data], caption: String, privateFilm: Bool = false, into value: Library) throws -> Library {
+    func publish(main: Data, film: [Data], caption: String, into value: Library) throws -> Library {
         guard film.count == 5, !main.isEmpty, film.allSatisfy({ !$0.isEmpty }) else { throw LibraryError.incomplete }
         let id = UUID().uuidString
         let dir = folder(id)
@@ -285,7 +273,6 @@ struct PhotoDisk {
             }
             var next = value
             next.publish(id, caption: caption.trimmingCharacters(in: .whitespacesAndNewlines))
-            next.setFilmPrivate(privateFilm, on: id)
             try write(next)
             return next
         } catch {

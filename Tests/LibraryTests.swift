@@ -21,18 +21,15 @@ struct LibraryTests {
         let reader = Person(rawValue: "user-002")
         let post = Post(id: UUID().uuidString, author: author, caption: "Kadr", sample: nil)
         let profile = ProfileData(name: "Ania", handle: "a.nia", bio: "", avatarPostID: nil)
-        func state(_ status: Relation, grant: Bool, privatePost: Bool = false) -> Library {
-            var value = post
-            value.privateFilm = privatePost
-            return Library(viewer: reader, profiles: [author: profile], posts: [value],
-                           edges: [author: status], sharing: [], allowedBy: grant ? [author] : [])
+        func state(_ status: Relation, grant: Bool) -> Library {
+            Library(viewer: reader, profiles: [author: profile], posts: [post],
+                    edges: [author: status], allowedBy: grant ? [author] : [])
         }
         check(!state(.incoming, grant: true).canViewFilm(of: post.id))
         check(!state(.sent, grant: true).canViewFilm(of: post.id))
         check(!state(.friend, grant: false).canViewFilm(of: post.id))
-        check(!state(.friend, grant: true, privatePost: true).canViewFilm(of: post.id))
         let open = state(.friend, grant: true)
-        check(open.canViewFilm(of: post.id) && !open.sharesFilm(with: author))
+        check(open.canViewFilm(of: post.id))
         check(open.posts.count == 1 && open.viewer == reader && open.profile(author).handle == "a.nia")
         check(try Library.decode(JSONEncoder().encode(open)).viewer == reader)
         let name = normalizedHandle(" @A.nia_27 ")
@@ -148,14 +145,13 @@ struct LibraryTests {
     }
 
     private static func invitationsAndAccess(_ disk: PhotoDisk) throws {
-        var state = try disk.publish(main: publicImage, film: frames, caption: "Pierwszy", privateFilm: true, into: Library())
+        var state = try disk.publish(main: publicImage, film: frames, caption: "Pierwszy", into: Library())
         let id = state.posts[0].id
         state = try reload(state, on: disk)
         check(state.canViewFilm(of: id))
         state.switchAccount(to: .iga)
-        check(state.relation(to: .me) == .friend && disk.film(for: id, in: state).isEmpty)
+        check(state.relation(to: .me) == .friend && disk.film(for: id, in: state).count == 4)
         state.switchAccount(to: .me)
-        state.setFilmPrivate(false, on: id)
         state.setRelation(.sent, to: .me)
         check(state.relation(to: .me) == .stranger)
         state.setRelation(.friend, to: .max)
@@ -177,33 +173,21 @@ struct LibraryTests {
         state.switchAccount(to: .max)
         check(state.relation(to: .me) == .incoming && !state.canViewFilm(of: id))
         state.setRelation(.friend, to: .me)
-        state.setFilmPrivate(true, on: id) // only the owner may change this
+        // Accepting the invitation is the only requirement: the film is open at once.
         try checkPhotos(id, on: disk, in: state)
-
         state.switchAccount(to: .me)
-        check(state.sharesFilm(with: .max) && state.canViewFilm(of: "coast"))
-        state.shareFilm(false, with: .max)
-        check(!state.sharesFilm(with: .max) && state.canViewFilm(of: "coast"))
-        state.switchAccount(to: .max)
-        state = try reload(state, on: disk)
-        check(state.sharesFilm(with: .me) && disk.film(for: id, in: state).isEmpty)
+        check(state.canViewFilm(of: "coast"))
         state.switchAccount(to: .iga)
-        try checkPhotos(id, on: disk, in: state) // exclusion applies only to Max
+        try checkPhotos(id, on: disk, in: state)
         state.switchAccount(to: .me)
-        state.shareFilm(true, with: .max)
         state = try disk.publish(main: publicImage, film: frames, caption: "Drugi", into: state)
         let second = state.posts[0].id
-        state.setFilmPrivate(true, on: id)
         try checkPhotos(id, on: disk, in: state)
         state.switchAccount(to: .max)
         state = try reload(state, on: disk)
-        state.setFilmPrivate(false, on: id)
-        check(disk.film(for: id, in: state).isEmpty && !state.canViewFilm(of: id))
-        try checkPhotos(second, on: disk, in: state)
-        state.switchAccount(to: .me)
-        state.setFilmPrivate(false, on: id)
-        state.switchAccount(to: .max)
+        // Every publication has its film; there is no per-post or per-friend switch.
         try checkPhotos(id, on: disk, in: state)
+        try checkPhotos(second, on: disk, in: state)
         state.setRelation(.stranger, to: .me)
         check(disk.film(for: id, in: state).isEmpty)
         state.switchAccount(to: .me)

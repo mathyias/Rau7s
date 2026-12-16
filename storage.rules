@@ -7,14 +7,13 @@ service firebase.storage {
       }
       function sharedWithViewer() {
         let edge = firestore.get(/databases/(default)/documents/users/$(owner)/edges/$(request.auth.uid)).data;
-        return edge.status == 'friend' && edge.share == true;
+        return edge.status == 'friend';
       }
       function published() {
         let post = firestore.get(/databases/(default)/documents/posts/$(id)).data;
         return post.author == owner && (
           file == 'public_' + post.revision + '.jpg' ||
-          (file in ['frame0.jpg', 'frame1.jpg', 'frame3.jpg', 'frame4.jpg']
-            && post.privateFilm == false && sharedWithViewer())
+          (file in ['frame0.jpg', 'frame1.jpg', 'frame3.jpg', 'frame4.jpg'] && sharedWithViewer())
         );
       }
 

@@ -56,26 +56,25 @@ struct PhotoEditor: View {
     private let frames: [CGImage]
     private let published: CGImage?
     private let cancel: () -> Void
-    private let commit: @MainActor (PhotoAdjustments, String, Bool) async throws -> Void
+    private let commit: @MainActor (PhotoAdjustments, String) async throws -> Void
 
     @State private var adjustments: PhotoAdjustments
     @State private var caption: String
-    @State private var privateFilm = false
     @State private var preview: CGImage?
     @State private var isSaving = false
     @State private var error: String?
     @FocusState private var writing: Bool
 
     init(frames: [CGImage], retake: @escaping () -> Void,
-         publish: @escaping @MainActor (Data, [Data], String, Bool) async throws -> Void) {
+         publish: @escaping @MainActor (Data, [Data], String) async throws -> Void) {
         self.frames = frames
         published = nil
         cancel = retake
         _caption = State(initialValue: "")
         _adjustments = State(initialValue: PhotoAdjustments())
-        commit = { settings, text, isPrivate in
+        commit = { settings, text in
             let images = try await PhotoProcessor.shared.encode(frames, settings: settings)
-            try await publish(images.main, images.film, text, isPrivate)
+            try await publish(images.main, images.film, text)
         }
     }
 
@@ -86,7 +85,7 @@ struct PhotoEditor: View {
         self.cancel = cancel
         _caption = State(initialValue: caption)
         _adjustments = State(initialValue: PhotoAdjustments(look: .published))
-        commit = { settings, text, _ in
+        commit = { settings, text in
             let image = try await PhotoProcessor.shared.replacement(for: shot, settings: settings)
             try await save(image, text)
         }
@@ -214,13 +213,6 @@ struct PhotoEditor: View {
                 .padding(14)
                 .background(Color(white: 0.105), in: RoundedRectangle(cornerRadius: 14))
             Divider().overlay(.white.opacity(0.12))
-            if !isEditing {
-                Toggle(isOn: $privateFilm) {
-                    Text("Zachowaj RAULS tylko dla siebie").font(.subheadline.weight(.medium))
-                    Text("Zdjęcie główne będzie publiczne.").font(.footnote).foregroundStyle(.secondary)
-                }
-                .tint(.indigo)
-            }
             originals
         }
         .padding(.vertical, 8)
@@ -252,7 +244,7 @@ struct PhotoEditor: View {
             HStack {
                 Text("Przed i po").font(.subheadline.weight(.semibold))
                 Spacer()
-                Label(isEditing ? "Bez zmian" : (privateFilm ? "Tylko Ty" : "Dla znajomych"), systemImage: isEditing ? "checkmark" : "lock")
+                Label(isEditing ? "Bez zmian" : "Dla znajomych", systemImage: isEditing ? "checkmark" : "lock")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.7))
             }
@@ -279,7 +271,7 @@ struct PhotoEditor: View {
         isSaving = true
         Task {
             do {
-                try await commit(adjustments, caption.trimmingCharacters(in: .whitespacesAndNewlines), privateFilm)
+                try await commit(adjustments, caption.trimmingCharacters(in: .whitespacesAndNewlines))
             } catch {
                 isSaving = false
                 self.error = error.localizedDescription

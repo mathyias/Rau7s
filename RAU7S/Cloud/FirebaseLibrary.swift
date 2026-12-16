@@ -15,7 +15,6 @@ final class FirebaseLibrary {
     private var commentViews: [String: Int] = [:]
     private var profiles: [Person: ProfileData] = [:]
     private var relationships: [Person: Relation] = [:]
-    private var sharing: Set<Person> = []
     private var allowedBy: Set<Person> = []
     private var saved: Set<String> = []
     private var awaitingFirstSnapshot: Set<String> = []
@@ -65,8 +64,7 @@ final class FirebaseLibrary {
                 return Post(id: row.documentID, author: Person(rawValue: author),
                             caption: data["caption"] as? String ?? "", sample: nil,
                             published: (data["published"] as? Timestamp)?.dateValue(),
-                            revision: revision, likedBy: Set(liked),
-                            privateFilm: data["privateFilm"] as? Bool ?? true)
+                            revision: revision, likedBy: Set(liked))
             }
         }
     }
@@ -100,13 +98,11 @@ final class FirebaseLibrary {
 
     private func replaceEdges(_ rows: [QueryDocumentSnapshot]) {
         relationships = [:]
-        sharing = []
         for row in rows {
             let other = Person(rawValue: row.documentID)
             let data = row.data()
             guard let status = Relation(rawValue: data["status"] as? String ?? "") else { continue }
             relationships[other] = status
-            if status == .friend && data["share"] as? Bool == true { sharing.insert(other) }
         }
         let friends = Set(relationships.compactMap { $0.value == .friend ? $0.key : nil })
         for person in Set(peerListeners.keys).subtracting(friends) {
@@ -121,8 +117,7 @@ final class FirebaseLibrary {
                 Task { @MainActor in
                     guard let self, self.owner != nil, self.relationships[person] == .friend else { return }
                     if let snap, !snap.metadata.isFromCache, !snap.metadata.hasPendingWrites,
-                       snap.data()?["status"] as? String == "friend",
-                       snap.data()?["share"] as? Bool == true {
+                       snap.data()?["status"] as? String == "friend" {
                         self.allowedBy.insert(person)
                     } else { self.allowedBy.remove(person) }
                     self.emit()
@@ -173,7 +168,7 @@ final class FirebaseLibrary {
             return post
         }
         owner?.receive(Library(viewer: viewer, profiles: profiles, posts: items, edges: relationships,
-                               sharing: sharing, allowedBy: allowedBy))
+                               allowedBy: allowedBy))
     }
 
     func stop() {
@@ -226,11 +221,11 @@ final class FirebaseLibrary {
         let batch = db.batch()
         switch (relationships[person] ?? .stranger, status) {
         case (.stranger, .sent):
-            batch.setData(["status": "sent", "share": true], forDocument: myEdge)
-            batch.setData(["status": "incoming", "share": true], forDocument: otherEdge)
+            batch.setData(["status": "sent"], forDocument: myEdge)
+            batch.setData(["status": "incoming"], forDocument: otherEdge)
         case (.incoming, .friend):
             for edge in [myEdge, otherEdge] {
-                batch.updateData(["status": "friend", "share": true], forDocument: edge)
+                batch.updateData(["status": "friend"], forDocument: edge)
             }
         case (_, .stranger):
             batch.deleteDocument(myEdge)
@@ -238,10 +233,6 @@ final class FirebaseLibrary {
         default: throw LibraryError.forbidden
         }
         try await batch.commit()
-    }
-
-    func grant(_ allowed: Bool, to person: Person) async throws {
-        try await user.collection("edges").document(person.id).updateData(["share": allowed])
     }
 
     func like(_ value: Bool, id: String) async throws {

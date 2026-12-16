@@ -43,26 +43,24 @@ service cloud.firestore {
             !existsAfter(handleIndex(resource.data.handle)));
 
       // An invitation creates two directed edges in one batch. Only its recipient
-      // can convert both into a friendship. Subsequent sharing is per owner.
+      // can convert both into a friendship. A friendship always unlocks RAULS frames.
       match /edges/{other} {
         function participant() {
           return self(uid) || self(other);
         }
         function validEdge() {
           let d = request.resource.data;
-          return d.keys().hasOnly(['status', 'share']) && d.share is bool;
+          return d.keys().hasOnly(['status']);
         }
         function invite() {
           let ours = request.resource.data;
           let theirs = getAfter(edge(other, uid)).data;
-          return ours.share == true && theirs.share == true
-            && ((self(uid) && ours.status == 'sent' && theirs.status == 'incoming') ||
+          return ((self(uid) && ours.status == 'sent' && theirs.status == 'incoming') ||
                 (self(other) && ours.status == 'incoming' && theirs.status == 'sent'));
         }
         function accept() {
           let theirs = getAfter(edge(other, uid)).data;
           return request.resource.data.status == 'friend' && theirs.status == 'friend'
-            && request.resource.data.share == true && theirs.share == true
             && ((self(uid) && resource.data.status == 'incoming') ||
                 (self(other) && resource.data.status == 'sent'));
         }
@@ -70,9 +68,7 @@ service cloud.firestore {
         allow get: if participant();
         allow create: if uid != other && participant() && validEdge()
           && exists(profile(uid)) && exists(profile(other)) && invite();
-        allow update: if participant() && validEdge()
-          && ((self(uid) && resource.data.status == 'friend' && request.resource.data.status == 'friend')
-              || accept());
+        allow update: if participant() && validEdge() && accept();
         allow delete: if participant() && !existsAfter(edge(other, uid));
       }
 
@@ -97,13 +93,12 @@ service cloud.firestore {
     match /posts/{id} {
       function validFields() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['author', 'caption', 'published', 'revision', 'privateFilm', 'likedBy'])
-          && d.caption is string && d.caption.size() <= 5000 && uuid(d.revision)
-          && d.privateFilm is bool;
+        return d.keys().hasOnly(['author', 'caption', 'published', 'revision', 'likedBy'])
+          && d.caption is string && d.caption.size() <= 5000 && uuid(d.revision);
       }
       function edit() {
         return self(resource.data.author)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'revision', 'privateFilm'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'revision'])
           && validFields();
       }
       function react() {

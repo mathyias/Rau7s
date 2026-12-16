@@ -68,8 +68,8 @@ struct FeedView: View {
         }
         .tint(Color.volt)
         .fullScreenCover(isPresented: $store.cameraPresented) {
-            CameraView { main, film, caption, privateFilm in
-                try await store.publish(main: main, film: film, caption: caption, privateFilm: privateFilm)
+            CameraView { main, film, caption in
+                try await store.publish(main: main, film: film, caption: caption)
                 friendsOnly = false
                 homePath = []
                 activeID = store.posts.first?.id
