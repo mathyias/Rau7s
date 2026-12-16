@@ -7,7 +7,7 @@ struct FeedLayoutTests {
                                          (520, 670, false, false), (624, 720, true, true),
                                          (680, 660, false, true), (810, 280, false, true),
                                          (960, 840, true, true), (1366, 810, true, true)] {
-            let size = CGSize(width: w, height: h)
+            let size = CGSize(width: CGFloat(w), height: CGFloat(h))
             let layout = FeedLayout(size: size, regular: regular, accessibility: false)
             precondition(layout.split == expected)
             if expected {
