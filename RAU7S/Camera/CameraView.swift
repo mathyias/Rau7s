@@ -91,7 +91,7 @@ struct CameraView: View {
                 Image(systemName: "camera").font(.largeTitle)
                 Text(message).multilineTextAlignment(.center)
                 Button("Spróbuj ponownie") { camera.restart() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SilkButton())
             }
             .padding(24)
             .frame(maxWidth: 380)

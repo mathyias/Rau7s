@@ -23,4 +23,4 @@ test -n "$device"
 xcodegen generate --spec project-ui.yml
 xcodebuild test -project RAU7S.xcodeproj -scheme RAU7SUI \
   -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
-  -derivedDataPath "$PWD/build"
+  -resultBundlePath "$PWD/build/Feed-$(date +%s).xcresult" -derivedDataPath "$PWD/build"

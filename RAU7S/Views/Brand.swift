@@ -145,3 +145,67 @@ struct SocialError: ViewModifier {
         } message: { Text(store.problem ?? "") }
     }
 }
+
+extension Color {
+    static let silk = Color(red: 1, green: 0.87, blue: 0.73)
+    static let hairline = Color.white.opacity(0.13)
+}
+
+struct NightBackdrop: View {
+    var body: some View {
+        Color.canvas.overlay {
+            RadialGradient(colors: [Color(red: 0.23, green: 0.19, blue: 0.23).opacity(0.6), .clear],
+                           center: .topLeading, startRadius: 0, endRadius: 560)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+}
+
+extension View {
+    func glassPanel(radius: CGFloat = 22) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return background(.ultraThinMaterial, in: shape)
+            .overlay {
+                shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.20), .white.opacity(0.05), .hairline],
+                                                  startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .allowsHitTesting(false)
+            }
+    }
+}
+
+struct SilkButton: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 18)
+            .frame(minHeight: 44)
+            .foregroundStyle(Color.canvas)
+            .background(LinearGradient(colors: [.white, .silk], startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.42)
+    }
+}
+
+struct LaunchMark: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var revealed = false
+
+    var body: some View {
+        ZStack {
+            Color.canvas.ignoresSafeArea()
+            RadialGradient(colors: [.silk.opacity(0.09), .clear], center: .center,
+                           startRadius: 0, endRadius: 260)
+                .opacity(revealed ? 1 : 0)
+                .ignoresSafeArea()
+            Image("LaunchLogo")
+                .scaleEffect(revealed && !reduceMotion ? 1.14 : 1)
+                .accessibilityLabel("RAU7S")
+                .accessibilityIdentifier("launch-mark")
+        }
+        .onAppear {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 1.16)) { revealed = true }
+        }
+    }
+}

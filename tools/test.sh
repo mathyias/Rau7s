@@ -7,3 +7,5 @@ swiftc -swift-version 5 -warnings-as-errors RAU7S/Camera/ShutterBuffer.swift Tes
 "$temp/shutter"
 swiftc -swift-version 5 -warnings-as-errors RAU7S/Model/Library.swift RAU7S/Model/Handle.swift Tests/LibraryTests.swift -o "$temp/library"
 "$temp/library"
+swiftc -swift-version 5 -warnings-as-errors RAU7S/Model/FeedLayout.swift Tests/FeedLayoutTests.swift -o "$temp/layout"
+"$temp/layout"

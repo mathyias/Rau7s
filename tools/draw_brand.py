@@ -95,7 +95,7 @@ if __name__ == "__main__":
     folder.mkdir(exist_ok=True)
     images = []
     mask = draw(False).getchannel("A")
-    for dark, ink in [(False, INK), (True, PAPER)]:
+    for dark, ink in [(False, PAPER), (True, PAPER)]:
         for scale in (1, 2, 3):
             logo = Image.new("RGB", (148 * scale, 37 * scale), ink)
             logo.putalpha(mask.resize(logo.size, Image.Resampling.LANCZOS))

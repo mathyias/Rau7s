@@ -37,22 +37,24 @@ struct RAU7SApp: App {
             .accessibilityHidden(launching)
             .overlay {
                 if launching {
-                    ZStack {
-                        Color.canvas.ignoresSafeArea()
-                        Image("LaunchLogo").accessibilityLabel("RAU7S")
-                    }
-                    .transition(.opacity)
+                    LaunchMark().transition(.opacity)
                 }
             }
-            .task(id: session.restoring) {
-                guard launching else { return }
-                // A slow profile request gives way to an accessible progress indicator.
-                try? await Task.sleep(for: .milliseconds(session.restoring ? 1600 : 280))
-                guard !Task.isCancelled else { return }
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { launching = false }
+            .task {
+                // Run once per cold launch. Auth callbacks never reset this clock.
+                do {
+                    try await Task.sleep(for: .milliseconds(1350))
+                    for _ in 0..<20 {
+                        if !session.restoring && session.store?.loading != true { break }
+                        try await Task.sleep(for: .milliseconds(100))
+                    }
+                    try Task.checkCancellation()
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.34)) { launching = false }
+                } catch { return }
             }
+            .preferredColorScheme(.dark)
             .environmentObject(session)
-            .tint(Color.primary)
+            .tint(Color.silk)
             .alert("Nie udało się otworzyć konta", isPresented: Binding(
                 get: { session.problem != nil },
                 set: { if !$0 { session.problem = nil } }

@@ -26,6 +26,8 @@
     <false/>
     <key>NSCameraUsageDescription</key>
     <string>Aparat zapisuje zdjęcie oraz klatki z chwili przed i po naciśnięciu migawki. Klatki RAULS są przeznaczone tylko dla Ciebie i znajomych.</string>
+    <key>UIUserInterfaceStyle</key>
+    <string>Dark</string>
     <key>UILaunchScreen</key>
     <dict>
         <key>UIColorName</key>

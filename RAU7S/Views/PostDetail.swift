@@ -30,7 +30,7 @@ struct PostDetail: View {
                 Color.clear.onAppear { dismiss() }
             }
         }
-        .background(Color.canvas)
+        .background(NightBackdrop())
         .navigationTitle("Post")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
@@ -84,7 +84,7 @@ struct PostDetail: View {
             .accessibilityLabel("Profil \(store.name(item.author))")
             VStack(alignment: .leading, spacing: 3) {
                 NavigationLink(value: Route.profile(item.author)) {
-                    Text(store.handle(item.author)).font(.subheadline.weight(.semibold))
+                    Text(store.handle(item.author)).font(.subheadline.weight(.semibold)).foregroundStyle(Color.silk)
                 }
                 Text(item.text).font(.subheadline).textSelection(.enabled)
             }
@@ -112,7 +112,7 @@ struct PostDetail: View {
             TextField("Dodaj komentarz…", text: $draft, axis: .vertical)
                 .lineLimit(1...4).focused($writing)
                 .padding(.horizontal, 14).padding(.vertical, 11)
-                .background(Color.surface, in: RoundedRectangle(cornerRadius: 20))
+                .glassPanel(radius: 20)
             Button {
                 guard !sending else { return }
                 let text = draft

@@ -6,7 +6,7 @@ enum Route: Hashable {
     case comments(String)
 }
 
-private enum SectionTab: Hashable { case feed, friends, saved, profile }
+private enum SectionTab: Hashable { case feed, friends, capture, saved, profile }
 
 struct FeedView: View {
     @EnvironmentObject private var store: SocialStore
@@ -16,9 +16,12 @@ struct FeedView: View {
     @State private var timelineID = UUID()
 
     var body: some View {
-        TabView(selection: $selected) {
+        TabView(selection: Binding(get: { selected }, set: { tab in
+            if tab == .capture { store.openCamera() }
+            else { selected = tab }
+        })) {
             NavigationStack(path: $homePath) {
-                Timeline(friendsOnly: $friendsOnly)
+                Timeline(friendsOnly: $friendsOnly, openFriends: { selected = .friends }, openProfile: { selected = .profile })
                     .id(timelineID)
                     .navigationDestination(for: Route.self, destination: destination)
             }
@@ -31,6 +34,11 @@ struct FeedView: View {
             .tabItem { Label("Znajomi", systemImage: "person.2") }
             .badge(store.people.filter { store.relation(to: $0) == .incoming }.count)
             .tag(SectionTab.friends)
+
+            FirstCapture()
+                .accessibilityHidden(selected != .capture)
+                .tabItem { Label("Utwórz", systemImage: "plus.circle.fill") }
+                .tag(SectionTab.capture)
 
             NavigationStack {
                 SavedView().navigationDestination(for: Route.self, destination: destination)
@@ -45,6 +53,7 @@ struct FeedView: View {
             .tabItem { Label("Profil", systemImage: "person.crop.circle") }
             .tag(SectionTab.profile)
         }
+        .tint(Color.silk)
         .fullScreenCover(isPresented: $store.cameraPresented) {
             CameraView { main, film, caption, privateFilm in
                 try await store.publish(main: main, film: film, caption: caption, privateFilm: privateFilm)
@@ -71,6 +80,8 @@ private struct Timeline: View {
     @Environment(\.layoutDirection) private var contentDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var friendsOnly: Bool
+    let openFriends: () -> Void
+    let openProfile: () -> Void
     @State private var switching = false
     @State private var pageID: String?
 
@@ -127,7 +138,7 @@ private struct Timeline: View {
                 }
             }
         }
-        .background(Color.canvas)
+        .background(NightBackdrop())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $switching) {
             if !store.isCloud { AccountSwitcher() }
@@ -189,12 +200,18 @@ private struct Timeline: View {
                     .frame(width: 44, height: 44)
             }
             .accessibilityLabel(friendsOnly ? "Wpisy znajomych" : "Filtruj posty")
-            Button { store.openCamera() } label: {
-                Image(systemName: "camera").frame(width: 44, height: 44)
+            Button(action: openFriends) {
+                Image(systemName: "magnifyingglass").frame(width: 44, height: 44)
             }
-            .accessibilityLabel("Zrób zdjęcie")
+            .accessibilityLabel("Znajdź znajomych")
+            Button(action: openProfile) {
+                Avatar(person: store.viewer, size: 32)
+                    .overlay { Circle().strokeBorder(Color.silk.opacity(0.65)) }
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Twój profil")
         }
-        .font(.title2.weight(.regular))
+        .font(.title3.weight(.medium))
         .buttonStyle(.plain)
         .foregroundStyle(Color.primary)
         .padding(.leading, 16)
@@ -202,8 +219,7 @@ private struct Timeline: View {
         .padding(.vertical, 3)
         .frame(maxWidth: 1120)
         .frame(maxWidth: .infinity)
-        .background(.regularMaterial)
-        .overlay(alignment: .bottom) { Divider() }
+        .background(Color.canvas.opacity(0.32))
     }
 
     private var logo: some View {
@@ -234,19 +250,72 @@ private struct Timeline: View {
         withAnimation(reduceMotion ? nil : .snappy) { pageID = ids[index] }
     }
 
-    private var empty: some View {
-        ContentUnavailableView {
-            Label(friendsOnly ? "Brak postów znajomych" : "Pierwsze zdjęcie", systemImage: "photo.on.rectangle")
-        } description: {
-            Text(friendsOnly ? "W zakładce Znajomi możesz przyjąć zaproszenie." : "Uchwyć chwilę i dodaj ją do swojego profilu.")
-        } actions: {
-            if friendsOnly {
+    @ViewBuilder private var empty: some View {
+        if friendsOnly {
+            ContentUnavailableView {
+                Label("Brak postów znajomych", systemImage: "person.2")
+            } actions: {
                 Button("Pokaż wszystkie posty") { friendsOnly = false }
-            } else {
-                Button("Otwórz aparat") { store.openCamera() }
+            }
+            .buttonStyle(SilkButton())
+        } else {
+            FirstCapture()
+        }
+    }
+}
+
+/// A clearly labelled interactive example, separate from the Firestore timeline.
+private struct FirstCapture: View {
+    @EnvironmentObject private var store: SocialStore
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var offset = 0
+
+    var body: some View {
+        GeometryReader { proxy in
+            let wide = proxy.size.width >= 630 && !typeSize.isAccessibilitySize
+            let layout = wide ? AnyLayout(HStackLayout(spacing: 28)) : AnyLayout(VStackLayout(spacing: 20))
+            ScrollView {
+                layout {
+                    Photo(url: Bundle.main.url(forResource: "ridge\(offset + 2)", withExtension: "jpg"))
+                        .id(offset)
+                        .frame(height: max(160, min(470, proxy.size.height - (wide ? 48 : 300))))
+                        .overlay(alignment: .bottomLeading) {
+                            Text("Przykładowe ujęcie").font(.caption.weight(.medium))
+                                .padding(10).glassPanel(radius: 12).padding(14)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 24))
+                    VStack(spacing: 16) {
+                        HStack(spacing: 4) {
+                            ForEach(-2...2, id: \.self) { i in
+                                Button { offset = i } label: {
+                                    Text(i > 0 ? "+\(i)" : "\(i)")
+                                        .font(.subheadline.monospacedDigit().weight(.medium))
+                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                        .foregroundStyle(i == offset ? Color.canvas : .white)
+                                        .background(i == offset ? Color.silk : .clear, in: Capsule())
+                                }
+                                .accessibilityLabel("Klatka \(i)")
+                                .accessibilityAddTraits(i == offset ? .isSelected : [])
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .glassPanel()
+                        Text("Twoje pierwsze ujęcie").font(.title2.bold())
+                        Text("Naciśnij migawkę raz. Zdjęcie zobaczą wszyscy, a cztery sąsiednie klatki możesz pokazać znajomym.")
+                            .foregroundStyle(.secondary).font(.subheadline)
+                        Button { store.openCamera() } label: {
+                            Label("Zrób zdjęcie", systemImage: "camera.fill").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(SilkButton())
+                    }
+                    .frame(maxWidth: 380)
+                    .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: wide ? 950 : 460)
+                .padding(18)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
         }
-        .buttonStyle(.bordered)
     }
 }
 
@@ -278,6 +347,6 @@ private struct SavedView: View {
             }
         }
         .navigationTitle("Zapisane")
-        .background(Color.canvas)
+        .background(NightBackdrop())
     }
 }

@@ -18,6 +18,7 @@ struct AuthView: View {
     @EnvironmentObject private var session: AppSession
     @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var focus: Field?
+    @State private var entering = false
     @State private var mode = Mode.signIn
     @State private var name = ""
     @State private var handle = ""
@@ -31,14 +32,31 @@ struct AuthView: View {
     var body: some View {
         GeometryReader { proxy in
             let wide = proxy.size.width >= 760 && !typeSize.isAccessibilitySize
-            let layout = wide ? AnyLayout(HStackLayout(spacing: 64)) : AnyLayout(VStackLayout(spacing: 36))
+            let welcome = session.configured && !entering
+            let layout = wide ? AnyLayout(HStackLayout(spacing: 64)) : AnyLayout(VStackLayout(spacing: welcome ? min(152, proxy.size.height * 0.18) : 36))
             ScrollView {
                 layout {
-                    Wordmark()
-                        .frame(width: wide ? 212 : 148, height: wide ? 53 : 37)
-                        .frame(maxWidth: wide ? 340 : .infinity, alignment: wide ? .center : .leading)
+                    VStack(alignment: welcome ? .center : .leading, spacing: 16) {
+                        Wordmark().frame(width: wide || welcome ? 212 : 148, height: wide || welcome ? 53 : 37)
+                        if welcome {
+                            Text("Jedno zdjęcie. Pięć klatek.")
+                                .font(.subheadline.weight(.medium)).foregroundStyle(Color.silk)
+                        }
+                    }
+                    .frame(maxWidth: wide ? 340 : .infinity, alignment: wide || welcome ? .center : .leading)
                     VStack(alignment: .leading, spacing: 18) {
-                        if session.configured {
+                        if welcome {
+                            primaryButton("Zaloguj się") { changeMode(.signIn); entering = true }
+                            Button {
+                                changeMode(.register)
+                                entering = true
+                            } label: {
+                                Text("Utwórz konto").font(.headline)
+                                    .frame(maxWidth: .infinity, minHeight: 50)
+                                    .glassPanel(radius: 15)
+                            }
+                            .buttonStyle(.plain)
+                        } else if session.configured {
                             credentials
                         } else {
                             #if DEBUG || targetEnvironment(simulator)
@@ -57,8 +75,8 @@ struct AuthView: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .background(Color.canvas.ignoresSafeArea())
-        .tint(Color.primary)
+        .background(NightBackdrop())
+        .tint(Color.silk)
         .alert("Nie udało się dokończyć", isPresented: Binding(
             get: { problem != nil }, set: { if !$0 { problem = nil } }
         )) {
@@ -181,7 +199,7 @@ struct AuthView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                .background(Color.surface, in: RoundedRectangle(cornerRadius: 12))
+                .glassPanel(radius: 14)
                 .accessibilityLabel(title)
         }
     }
@@ -196,10 +214,9 @@ struct AuthView: View {
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: 50)
             .foregroundStyle(Color.canvas)
-            .background(Color.primary, in: RoundedRectangle(cornerRadius: 14))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SilkButton())
         .disabled(isWorking)
     }
 

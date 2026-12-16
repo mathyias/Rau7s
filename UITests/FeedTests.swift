@@ -2,6 +2,14 @@ import XCTest
 
 final class FeedTests: XCTestCase {
     @MainActor
+    private func capture(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    @MainActor
     func testPagingAccessAndSafeArea() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -15,6 +23,13 @@ final class FeedTests: XCTestCase {
         let elements = app.descendants(matching: .any)
         let bar = app.tabBars.firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 10))
+        let create = bar.buttons["Utwórz"]
+        XCTAssertTrue(create.waitForExistence(timeout: 10))
+        create.tap()
+        let closeCamera = app.buttons["Zamknij aparat"]
+        XCTAssertTrue(closeCamera.waitForExistence(timeout: 15))
+        closeCamera.tap()
+        XCTAssertTrue(closeCamera.waitForNonExistence(timeout: 10))
         let first = elements["photo-night"]
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         XCTAssertTrue(first.isHittable)
@@ -35,6 +50,7 @@ final class FeedTests: XCTestCase {
             XCTAssertLessThanOrEqual(item.frame.maxY, bar.frame.minY)
         }
         XCTAssertLessThanOrEqual(strip.frame.maxY, bar.frame.minY)
+        capture("Narrow")
         strip.tap()
         let zero = app.buttons["Klatka 0"]
         XCTAssertTrue(zero.waitForExistence(timeout: 5))
@@ -46,6 +62,7 @@ final class FeedTests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let image = elements["photo-ridge"]
         XCTAssertTrue(image.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        capture("Wide")
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
         XCTAssertGreaterThan(image.frame.width, 100)
         XCTAssertGreaterThan(strip.frame.width, 0)

@@ -72,60 +72,116 @@ struct PostContent: View {
         } message: { Text("Usuniesz też komentarze i polubienia. Tej operacji nie można cofnąć.") }
     }
 
-    // One post always occupies one viewport. In a short or accessibility-sized
-    // window only its text and controls may need extra vertical space.
+    @Environment(\.horizontalSizeClass) private var horizontalClass
+
     @ViewBuilder private func page(size: CGSize, frames: [URL]) -> some View {
-        let wide = size.width >= 680 || (size.width >= 490 && size.width > size.height)
-        let short = size.height < 440 || typeSize.isAccessibilitySize
-        if wide {
-            HStack(spacing: 24) {
-                image
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        let layout = FeedLayout(size: size, regular: horizontalClass == .regular,
+                                accessibility: typeSize.isAccessibilitySize)
+        if layout.split {
+            HStack(spacing: layout.gap) {
+                hero
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         byline
                         Divider().padding(.horizontal, 16)
-                        discussionPreview(frames: frames, stripWidth: 420)
-                        if !post.comments.isEmpty {
-                            NavigationLink(value: Route.comments(post.id)) {
-                                Text("Zobacz komentarze (\(post.comments.count))")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                    .frame(minHeight: 44)
-                                    .padding(.horizontal, 16)
-                            }
-                        }
+                        actions
+                        if !post.caption.isEmpty { caption }
+                        if frames.count == 4 { film(frames, includeCenter: true) }
+                        conversation
                     }
-                    .frame(maxWidth: .infinity, minHeight: max(0, size.height - 24), alignment: .center)
+                    .padding(.bottom, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .frame(maxWidth: .infinity)
+                .frame(width: layout.panel)
+                .glassPanel()
             }
-            .padding(.horizontal, size.width >= 680 ? 18 : 8)
-            .padding(.vertical, 12)
-            .frame(maxWidth: 1120)
+            .padding(.horizontal, layout.inset)
+            .padding(.vertical, 10)
+            .frame(width: layout.width)
             .frame(width: size.width, height: size.height)
         } else {
             VStack(spacing: 0) {
-                byline
-                image
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .layoutPriority(-1)
-                if short {
+                if layout.scrollDetails {
+                    byline
+                    hero.layoutPriority(-1)
                     ScrollView {
-                        discussionPreview(frames: frames, stripWidth: 300)
+                        discussionPreview(frames: frames, stripWidth: 310)
                     }
                     .scrollBounceBehavior(.basedOnSize)
-                    .frame(height: max(0, size.height - 64) * 0.53)
+                    .frame(height: max(0, size.height - 70) * 0.54)
                 } else {
-                    discussionPreview(frames: frames, stripWidth: min(420, size.height * 0.59))
-                        .fixedSize(horizontal: false, vertical: true)
+                    hero
+                        .overlay(alignment: .top) {
+                            byline
+                                .padding(.bottom, 30)
+                                .background(LinearGradient(colors: [.black.opacity(0.82), .clear],
+                                                           startPoint: .top, endPoint: .bottom))
+                        }
+                        .overlay(alignment: .bottom) {
+                            if !post.caption.isEmpty {
+                                caption.padding(.bottom, 10).padding(.top, 40)
+                                    .background(LinearGradient(colors: [.clear, .black.opacity(0.88)],
+                                                               startPoint: .top, endPoint: .bottom))
+                            }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .layoutPriority(-1)
+                    actions
+                    if frames.count == 4 {
+                        film(frames, maxWidth: min(440, size.height * 0.61))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
-            .frame(maxWidth: 540)
+            .glassPanel(radius: 24)
+            .padding(.horizontal, layout.inset)
+            .padding(.top, 6)
+            .frame(maxWidth: 590)
             .frame(width: size.width, height: size.height)
         }
+    }
+
+    private var hero: some View {
+        image
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 19, style: .continuous)
+                    .strokeBorder(Color.hairline).allowsHitTesting(false)
+            }
+    }
+
+    private var conversation: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Divider()
+            ForEach(post.comments.suffix(3)) { item in
+                HStack(alignment: .top, spacing: 10) {
+                    NavigationLink(value: Route.profile(item.author)) {
+                        Avatar(person: item.author, size: 32)
+                    }
+                    .accessibilityLabel(store.handle(item.author))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(store.handle(item.author)).font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.silk)
+                        Text(item.text).font(.subheadline).lineLimit(3)
+                    }
+                }
+            }
+            NavigationLink(value: Route.comments(post.id)) {
+                HStack {
+                    Text(post.comments.isEmpty ? "Dodaj komentarz" : "Komentarze (\(post.comments.count))")
+                    Spacer()
+                    Image(systemName: "arrow.up.right")
+                }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color.silk)
+                .padding(.horizontal, 14).frame(minHeight: 46)
+                .glassPanel(radius: 15)
+            }
+        }
+        .padding(16)
     }
 
     private func discussionPreview(frames: [URL], stripWidth: CGFloat) -> some View {
@@ -143,7 +199,7 @@ struct PostContent: View {
                 HStack(spacing: 10) {
                     Avatar(person: post.author, size: 38)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(store.name(post.author)).font(.subheadline.weight(.semibold))
+                        Text(store.name(post.author)).font(.headline)
                         Text(store.handle(post.author)).font(.caption).foregroundStyle(.secondary)
                     }
                     .multilineTextAlignment(.leading)
@@ -193,7 +249,17 @@ struct PostContent: View {
         let photo = Photo(url: store.photo(post), fill: false, onReady: { url, bitmap in
             shareImage = (url, Image(decorative: bitmap, scale: 1))
         })
-        .background(Color.surface).contentShape(Rectangle())
+        .background {
+            if let rendered = shareImage, rendered.url == store.photo(post) {
+                GeometryReader { proxy in
+                    rendered.image.resizable().scaledToFill()
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .blur(radius: 26).opacity(0.31).clipped()
+                }
+                .allowsHitTesting(false)
+            }
+        }
+        .contentShape(Rectangle())
         if detail {
             Button { selection = .photo } label: {
                 photo.aspectRatio(4/5, contentMode: .fit)
@@ -262,7 +328,7 @@ struct PostContent: View {
 
     @ViewBuilder private var caption: some View {
         let content = Text(post.caption)
-            .font(.subheadline).lineSpacing(2)
+            .font(.body.weight(.medium)).lineSpacing(2)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16).padding(.bottom, 4)
@@ -274,18 +340,21 @@ struct PostContent: View {
         }
     }
 
-    private func film(_ frames: [URL], maxWidth: CGFloat = 420) -> some View {
+    private func film(_ frames: [URL], maxWidth: CGFloat = 440, includeCenter: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Text("RAULS").tracking(1.2).font(.caption.weight(.semibold))
+                Text("RAULS").foregroundStyle(Color.silk).tracking(1.8).font(.caption.weight(.semibold))
+                Spacer()
                 if mine {
                     Text(post.privateFilm == true ? "Tylko Ty" : "Dla znajomych")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            FrameStrip(frames: frames, selected: nil) { selection = .frame($0) }
+            FrameStrip(frames: frames, selected: nil, published: includeCenter ? store.photo(post) : nil) { index in
+                selection = index < 0 ? .photo : .frame(index)
+            }
                 .frame(maxWidth: maxWidth)
         }
-        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 5)
+        .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 12)
     }
 }

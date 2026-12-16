@@ -50,12 +50,15 @@ xcrun simctl launch "$DEVICE" pl.rauls
 
 ## Obsługa
 
+Przy zimnym starcie logo pozostaje na ekranie przez minimum 1,35 s. Jeśli trwa przywracanie sesji lub pobieranie pierwszych postów, animacja czeka do 2 s dłużej. Przy pustej bazie można przejrzeć przykładową sekwencję klatek przed otwarciem aparatu. Przykład nie jest postem i nie trafia do Firestore.
+
 - **Główna** pokazuje wszystkie wpisy w kolejności publikacji. Filtr w nagłówku ogranicza widok do zdjęć znajomych. Stuknij zdjęcie, żeby otworzyć post, lub ikonę dymku, żeby przejść do dyskusji. W szczegółach stuknij zdjęcie jeszcze raz, aby je powiększyć. Przycisk udostępniania przekazuje wyłącznie zdjęcie główne.
+- **Utwórz (+)** otwiera aparat z każdej zakładki.
 - **Znajomi** pozwalają wysyłać, wycofywać, akceptować i odrzucać zaproszenia. Menu pod nazwą znajomego reguluje, czy widzi Twoje RAULS. Możesz również zakończyć znajomość. Po ponownym zaakceptowaniu zaproszenia w Firebase powstaje nowa relacja z domyślną zgodą.
 - **Zapisane** przechowuje zakładki bieżącego profilu. Zapisanie posta nie przyznaje dostępu do klatek.
 - **Profil** umożliwia zmianę nazwy, identyfikatora, biogramu i awatara. Stuknij miniaturę, a następnie menu ••• własnego posta. Możesz zmienić opis i obraz, ograniczyć widoczność kliszy do siebie lub usunąć publikację. Ponowne nakładanie filtrów korzysta z oryginalnego kadru środkowego. Zmiana samego tekstu zachowuje dotychczasowe zdjęcie.
 
-Jeden post zajmuje jedną stronę. Na wąskim ekranie opis i reakcje znajdują się pod zdjęciem, na szerokim obok niego. W oknach o małej wysokości można przewijać długi opis i kliszę w obrębie jednego posta. Obszar nawigacji systemowej ma zarezerwowaną przestrzeń. Układ dopasowuje się do dostępnego miejsca w trybie złożonym i rozłożonym, orientacji, wielkości tekstu oraz bezpiecznych stref. Nie wymaga rozpoznawania nazwy urządzenia ani zakładania konkretnej pozycji zawiasu.
+Jeden post zajmuje jedną stronę. Na wąskim ekranie autor i podpis znajdują się na gradiencie zdjęcia, a reakcje i klisza pod nim. Szeroki układ pokazuje obok zdjęcia także trzy ostatnie komentarze oraz wszystkie dostępne klatki z publicznym środkiem 0. W oknach o małej wysokości można przewijać długi opis i kliszę w obrębie jednego posta. Obszar nawigacji systemowej ma zarezerwowaną przestrzeń. Układ dopasowuje się do dostępnego miejsca w trybie złożonym i rozłożonym, orientacji, wielkości tekstu oraz bezpiecznych stref. Nie wymaga rozpoznawania nazwy urządzenia ani zakładania konkretnej pozycji zawiasu.
 
 ## Profile i prywatność
 
@@ -78,7 +81,7 @@ Dla kont Firebase wykonaj [scenariusz dwóch kont](FIREBASE_SETUP.md#7-sprawdzen
 1. Na profilu @ja sprawdź brak klatek u Leo. Przyjmij jego zaproszenie i otwórz każdą z czterech klatek. Usuń go ze znajomych i sprawdź, czy klisza zniknęła.
 2. Zaproś Maksa, przełącz profil na jego konto i zaakceptuj. Wróć do @ja, wyłącz Maksowi dostęp do własnych RAULS i sprawdź asymetrię po przełączeniu profilu.
 3. Zrób zdjęcie, ustaw Noir i zmień kontrast. Sprawdź niezmienione klatki. Edytuj post, wybierz nowy awatar z siatki zdjęć, dodaj komentarz i zakładkę. Uruchom ponownie aplikację i sprawdź zapis.
-4. Sprawdź pion, poziom, wąskie i szerokie okno, tryb jasny i ciemny oraz duży tekst. Na urządzeniu sprawdź oba obiektywy na ruchomym obiekcie, odmowę uprawnień i powrót z tła.
+4. Sprawdź pion, poziom, wąskie i szerokie okno, ciemny motyw oraz duży tekst. Na urządzeniu sprawdź oba obiektywy na ruchomym obiekcie, odmowę uprawnień i powrót z tła.
 
 [Tests](Tests) zawiera testy kolejności i przerwań przechwytywania oraz trwałości, widoczności i rozdzielenia plików. Uruchamia je `./tools/test.sh`. [Workflow iOS Simulator](.github/workflows/build.yml) uruchamia testy i kompilację na macOS przy pull requestach, każdym pushu i ręcznie. W czystej kopii bez pliku Firebase uruchom `./tools/ui-test.sh`, aby sprawdzić w symulatorze iOS 27 poziome przewijanie, dolny pasek, dostęp do klatek i zmianę układu po obrocie. Osobna specyfikacja `project-ui.yml` dodaje tylko cel testowy.
 

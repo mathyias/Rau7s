@@ -34,3 +34,15 @@ jobs:
       - run: ./tools/build.sh
       - name: Verify horizontal paging and safe areas on iOS 27
         run: ./tools/ui-test.sh
+      - name: Export simulator screenshots
+        if: always()
+        continue-on-error: true
+        run: xcrun xcresulttool export attachments --path build/Feed-*.xcresult --output-path screenshots
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: feed-ios27
+          path: screenshots/*.png
+          retention-days: 7
+          if-no-files-found: warn
