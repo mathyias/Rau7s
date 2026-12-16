@@ -19,10 +19,16 @@ final class FeedTests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         XCTAssertTrue(first.isHittable)
         let hidden = app.buttons["Klatka −2"].firstMatch
-        XCTAssertFalse(hidden.exists && hidden.isHittable)
+        // LazyHStack may prepare the next page offscreen. XCTest cannot
+        // compute an activation point for it until the swipe completes.
+        if hidden.exists {
+            XCTAssertTrue(hidden.frame.intersection(app.frame).isEmpty)
+        }
         first.swipeRight()
         let strip = app.buttons["Klatka −2"].firstMatch
-        XCTAssertTrue(strip.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        XCTAssertTrue(strip.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.frame.contains(strip.frame))
+        XCTAssertTrue(strip.isHittable)
         for id in ["caption-ridge", "like-ridge"] {
             let item = elements[id]
             XCTAssertTrue(item.isHittable)
@@ -33,9 +39,10 @@ final class FeedTests: XCTestCase {
         let zero = app.buttons["Klatka 0"]
         XCTAssertTrue(zero.waitForExistence(timeout: 5))
         zero.tap()
-        XCTAssertTrue(zero.isSelected)
+        XCTAssertTrue(zero.wait(for: \.isSelected, toEqual: true, timeout: 8))
         app.buttons["Zamknij"].firstMatch.tap()
 
+        XCTAssertTrue(zero.waitForNonExistence(timeout: 10))
         XCUIDevice.shared.orientation = .landscapeLeft
         let image = elements["photo-ridge"]
         XCTAssertTrue(image.wait(for: \.isHittable, toEqual: true, timeout: 8))
