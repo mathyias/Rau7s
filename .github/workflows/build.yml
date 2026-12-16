@@ -23,7 +23,7 @@ jobs:
           set -euo pipefail
           xcodebuild -version
           xcodebuild -showsdks
-          xcode="$(xcodebuild -version | head -n 1)"
+          xcode="$(xcodebuild -version | sed -n '1p')"
           sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
           simulator="$(xcrun --sdk iphonesimulator --show-sdk-version)"
           echo "$xcode · iOS SDK $sdk · Simulator SDK $simulator" | tee -a "$GITHUB_STEP_SUMMARY"
