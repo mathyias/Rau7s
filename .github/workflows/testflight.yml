@@ -58,9 +58,12 @@ jobs:
 
       - run: ./tools/test.sh
 
-      - name: Provision, archive, export IPA and upload to TestFlight
+      - name: Sign with the fixed Distribution certificate, export IPA and upload to TestFlight
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          DISTRIBUTION_CERT_P12: ${{ secrets.DISTRIBUTION_CERT_P12 }}
+          DISTRIBUTION_CERT_PASSWORD: ${{ secrets.DISTRIBUTION_CERT_PASSWORD }}
+          DISTRIBUTION_PROFILE: ${{ secrets.DISTRIBUTION_PROFILE }}
         run: python3 -u tools/testflight.py

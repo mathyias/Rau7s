@@ -124,15 +124,31 @@ def next_build(builds):
     return str(1 + max((int(row["attributes"]["version"].split(".")[0]) for row in builds), default=0))
 
 
-def install_identity(work, certificate, private, stack):
+def load_identity(work):
+    """Read the fixed Apple Distribution identity (PKCS#12) from GitHub Secrets."""
+    encoded = os.environ.pop("DISTRIBUTION_CERT_P12", "").strip()
+    password = os.environ.pop("DISTRIBUTION_CERT_PASSWORD", "")
+    if not (encoded and password):
+        raise RuntimeError("Set DISTRIBUTION_CERT_P12 and DISTRIBUTION_CERT_PASSWORD in GitHub Secrets")
+    try:
+        raw = base64.b64decode("".join(encoded.split()), validate=True)
+    except ValueError:
+        raise RuntimeError("DISTRIBUTION_CERT_P12 must be the .p12 file encoded as Base64") from None
+    p12 = work / "distribution.p12"
+    p12.touch(mode=0o600)
+    p12.write_bytes(raw)
+    try:
+        pem = run("openssl", "pkcs12", "-in", p12, "-clcerts", "-nokeys", "-passin", "env:P12_PASSWORD",
+                  env={**os.environ, "P12_PASSWORD": password})
+        certificate = run("openssl", "x509", "-outform", "der", input=pem)
+    except RuntimeError:
+        raise RuntimeError("Could not read the certificate. Check DISTRIBUTION_CERT_P12 and its password") from None
+    return p12, password, certificate
+
+
+def install_identity(work, p12, p12_password, certificate, stack):
     keychain = work / "ci.keychain-db"
     password = secrets.token_hex(24)
-    p12 = work / "identity.p12"
-    pem = run("openssl", "x509", "-inform", "der", input=certificate)
-    # Use a transient PKCS#12 container compatible with macOS Security.framework.
-    run("openssl", "pkcs12", "-export", "-inkey", private, "-out", p12,
-        "-certpbe", "PBE-SHA1-3DES", "-keypbe", "PBE-SHA1-3DES", "-macalg", "sha1",
-        "-passout", "env:CI_PASSWORD", env={**os.environ, "CI_PASSWORD": password}, input=pem)
     previous = shlex.split(run("security", "list-keychains", "-d", "user").decode())
     run("security", "create-keychain", "-p", password, keychain)
     stack.callback(run, "security", "delete-keychain", keychain)
@@ -140,7 +156,7 @@ def install_identity(work, certificate, private, stack):
     run("security", "list-keychains", "-d", "user", "-s", keychain, *previous)
     run("security", "set-keychain-settings", "-lut", "7200", keychain)
     run("security", "unlock-keychain", "-p", password, keychain)
-    run("security", "import", p12, "-P", password, "-k", keychain, "-T", "/usr/bin/codesign")
+    run("security", "import", p12, "-P", p12_password, "-k", keychain, "-T", "/usr/bin/codesign")
     run("security", "set-key-partition-list", "-S", "apple-tool:,apple:,codesign:", "-s",
         "-k", password, keychain)
     fingerprint = hashlib.sha1(certificate).hexdigest().upper()
@@ -149,8 +165,40 @@ def install_identity(work, certificate, private, stack):
     return fingerprint
 
 
-def install_profile(work, profile, certificate, bundle_id, stack):
-    raw = base64.b64decode(profile["attributes"]["profileContent"])
+def find_certificate_id(api, certificate):
+    rows = api.request("GET", "certificates", query={
+        "filter[certificateType]": "DISTRIBUTION,IOS_DISTRIBUTION", "limit": "200"})
+    for row in rows:
+        if base64.b64decode(row["attributes"]["certificateContent"]) == certificate:
+            return row["id"]
+    raise RuntimeError("The certificate in DISTRIBUTION_CERT_P12 is not an active Distribution "
+                       "certificate of this team")
+
+
+def profile_bytes(api, bundle_id, certificate, owned):
+    """Use the fixed profile from Secrets, or create a temporary one for the fixed certificate."""
+    fixed = os.environ.pop("DISTRIBUTION_PROFILE", "").strip()
+    if fixed:
+        try:
+            return base64.b64decode("".join(fixed.split()), validate=True)
+        except ValueError:
+            raise RuntimeError("DISTRIBUTION_PROFILE must be the .mobileprovision file encoded as Base64") from None
+    certificate_id = find_certificate_id(api, certificate)
+    profile = api.request("POST", "profiles", data={
+        "type": "profiles",
+        "attributes": {"name": "RAU7S CI " + secrets.token_hex(8), "profileType": "IOS_APP_STORE"},
+        "relationships": {
+            "bundleId": {"data": {"type": "bundleIds", "id": bundle_id}},
+            "certificates": {"data": [{"type": "certificates", "id": certificate_id}]}
+        }
+    })
+    # Only this temporary profile is ever deleted. The certificate is never touched.
+    owned.append("profiles/" + profile["id"])
+    print("Created", owned[-1])
+    return base64.b64decode(profile["attributes"]["profileContent"])
+
+
+def install_profile(work, raw, certificate, bundle_id, stack):
     file_path = work / "distribution.mobileprovision"
     file_path.write_bytes(raw)
     info = plistlib.loads(run("security", "cms", "-D", "-i", file_path))
@@ -209,33 +257,15 @@ def publish(work):
     bundle_id = api.lookup("bundleIds", "identifier", bundle)
     number = next_build(api.builds(app_id, limit=200))
     print(f"Preparing {bundle} build {number}")
-    private = work / "distribution.key"
-    csr = run("openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes", "-sha256",
-              "-subj", "/CN=RAU7S CI", "-keyout", private)
-    # Remember only identifiers returned by this invocation's successful POSTs.
+    p12, p12_password, certificate = load_identity(work)
+    # Temporary profiles created by this invocation are the only thing cleaned up afterwards.
     owned = []
     in_flight = False
     try:
-        cert = api.request("POST", "certificates", data={
-            "type": "certificates", "attributes": {"certificateType": "DISTRIBUTION",
-                                                   "csrContent": csr.decode()}
-        })
-        owned.append("certificates/" + cert["id"])
-        print("Created", owned[-1])
-        certificate = base64.b64decode(cert["attributes"]["certificateContent"])
-        profile = api.request("POST", "profiles", data={
-            "type": "profiles",
-            "attributes": {"name": "RAU7S CI " + secrets.token_hex(8), "profileType": "IOS_APP_STORE"},
-            "relationships": {
-                "bundleId": {"data": {"type": "bundleIds", "id": bundle_id}},
-                "certificates": {"data": [{"type": "certificates", "id": cert["id"]}]}
-            }
-        })
-        owned.append("profiles/" + profile["id"])
-        print("Created", owned[-1])
+        raw_profile = profile_bytes(api, bundle_id, certificate, owned)
         with ExitStack() as stack:
-            fingerprint = install_identity(work, certificate, private, stack)
-            team, name = install_profile(work, profile, certificate, bundle, stack)
+            fingerprint = install_identity(work, p12, p12_password, certificate, stack)
+            team, name = install_profile(work, raw_profile, certificate, bundle, stack)
             ipa, marketing = export_ipa(work, bundle, number, team, name, fingerprint)
         in_flight = True
         run("xcrun", "altool", "--upload-app", "--type", "ios", "-f", ipa,
@@ -248,8 +278,8 @@ def publish(work):
             raise RuntimeError(f"TestFlight processing status: {state}")
         print(f"TestFlight accepted {marketing} ({number})")
     finally:
-        # Never revoke a certificate while Apple may still be checking its signature.
-        if in_flight:
+        # Never remove a profile while Apple may still be checking the upload.
+        if in_flight and owned:
             print("::warning::Check processing in App Store Connect before removing " + ", ".join(owned))
         else:
             for path in reversed(owned):
