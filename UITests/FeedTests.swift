@@ -3,7 +3,7 @@ import XCTest
 final class FeedTests: XCTestCase {
     @MainActor
     private func capture(_ name: String) {
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        let shot = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
@@ -39,10 +39,22 @@ final class FeedTests: XCTestCase {
         if hidden.exists {
             XCTAssertTrue(hidden.frame.intersection(app.frame).isEmpty)
         }
-        first.swipeRight()
+        capture("Public")
+        // Start inside the photo, outside the system back gesture area, and
+        // move more than half a page even on a slow simulator.
+        let start = first.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
+        let end = first.coordinate(withNormalizedOffset: CGVector(dx: 0.91, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: end)
         let strip = app.buttons["Klatka −2"].firstMatch
         XCTAssertTrue(strip.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.frame.contains(strip.frame))
+        let viewport = app.frame
+        let visible = NSPredicate { object, _ in
+            guard let item = object as? XCUIElement else { return false }
+            return viewport.contains(item.frame) && !item.frame.isEmpty
+        }
+        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: visible, object: strip)], timeout: 10)
+        capture("Narrow")
+        XCTAssertEqual(result, .completed, "Screen \(viewport), frame \(strip.frame)")
         XCTAssertTrue(strip.isHittable)
         for id in ["caption-ridge", "like-ridge"] {
             let item = elements[id]
@@ -50,7 +62,6 @@ final class FeedTests: XCTestCase {
             XCTAssertLessThanOrEqual(item.frame.maxY, bar.frame.minY)
         }
         XCTAssertLessThanOrEqual(strip.frame.maxY, bar.frame.minY)
-        capture("Narrow")
         strip.tap()
         let zero = app.buttons["Klatka 0"]
         XCTAssertTrue(zero.waitForExistence(timeout: 5))

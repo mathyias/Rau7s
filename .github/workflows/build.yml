@@ -43,6 +43,6 @@ jobs:
         continue-on-error: true
         with:
           name: feed-ios27
-          path: screenshots/*.png
+          path: screenshots/
           retention-days: 7
           if-no-files-found: warn
