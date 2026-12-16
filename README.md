@@ -6,11 +6,11 @@ Aplikacja społecznościowa na iPhone’a i iPada. Feed przewija się **poziomo*
 
 **[Połączenie z Firebase krok po kroku](FIREBASE_SETUP.md)** · **[Konfiguracja TestFlight](docs/TestFlight.md)**
 
-Wydania TestFlight wymagają sekretu GitHub Actions `GOOGLE_SERVICE_INFO_PLIST` z pełną treścią XML. Aplikacja używa Firebase Auth, Cloud Firestore i Cloud Storage. GitHub Actions używa obrazu `xcode-27`, Xcode 27.0 i iOS SDK 27.0. Zachowano minimalną wersję systemu 17 dla dotychczasowych testerów.
+Wydania TestFlight wymagają sekretu GitHub Actions `GOOGLE_SERVICE_INFO_PLIST` z pełną treścią XML. Aplikacja używa Firebase Auth, Cloud Firestore i Cloud Storage. GitHub Actions używa obrazu `xcode-27`, najnowszego dostępnego stabilnego Xcode 27.x i zgodnego iOS SDK 27.x. Zachowano minimalną wersję systemu 17 dla dotychczasowych testerów.
 
 ## Budowanie w Terminalu na macOS
 
-Potrzebujesz pełnej instalacji Xcode z SDK iOS i narzędziem `xcodebuild`. Użyj aktualnego stabilnego Xcode 27.0 dla zgodności z TestFlight. Sam pakiet Command Line Tools nie zawiera SDK. Jeżeli masz kilka instalacji, wskaż odpowiednią przez `DEVELOPER_DIR`. Na świeżej maszynie po zaakceptowaniu licencji Apple wykonaj jednorazową konfigurację `sudo xcodebuild -runFirstLaunch`.
+Potrzebujesz pełnej instalacji Xcode z SDK iOS i narzędziem `xcodebuild`. Użyj aktualnego stabilnego Xcode 27.x dla zgodności z TestFlight. Sam pakiet Command Line Tools nie zawiera SDK. Jeżeli masz kilka instalacji, wskaż odpowiednią przez `DEVELOPER_DIR`. Na świeżej maszynie po zaakceptowaniu licencji Apple wykonaj jednorazową konfigurację `sudo xcodebuild -runFirstLaunch`.
 
 W katalogu z `project.yml` uruchom
 
@@ -58,6 +58,8 @@ Przy zimnym starcie logo pozostaje na ekranie przez minimum 1,35 s. Jeśli trwa 
 - **Zapisane** przechowuje zakładki bieżącego profilu. Zapisanie posta nie przyznaje dostępu do klatek.
 - **Profil** umożliwia zmianę nazwy, identyfikatora, biogramu i awatara. Stuknij miniaturę, a następnie menu ••• własnego posta. Możesz zmienić opis i obraz, ograniczyć widoczność kliszy do siebie lub usunąć publikację. Ponowne nakładanie filtrów korzysta z oryginalnego kadru środkowego. Zmiana samego tekstu zachowuje dotychczasowe zdjęcie.
 
+W oknach o szerokości co najmniej 350 i wysokości co najmniej 370 punktów nawigacja zajmuje własną kolumnę po prawej. W mniejszych oknach przechodzi pod zawartość. Nad zdjęciem w wysokim oknie znajduje się przewijany rząd autorów. Dotknięcie awatara przenosi do ostatniego posta tej osoby, a plus otwiera aparat.
+
 Jeden post zajmuje jedną stronę. Na wąskim ekranie autor i podpis znajdują się na gradiencie zdjęcia, a reakcje i klisza pod nim. Szeroki układ pokazuje obok zdjęcia także trzy ostatnie komentarze oraz wszystkie dostępne klatki z publicznym środkiem 0. W oknach o małej wysokości można przewijać długi opis i kliszę w obrębie jednego posta. Obszar nawigacji systemowej ma zarezerwowaną przestrzeń. Układ dopasowuje się do dostępnego miejsca w trybie złożonym i rozłożonym, orientacji, wielkości tekstu oraz bezpiecznych stref. Nie wymaga rozpoznawania nazwy urządzenia ani zakładania konkretnej pozycji zawiasu.
 
 ## Profile i prywatność
@@ -83,7 +85,7 @@ Dla kont Firebase wykonaj [scenariusz dwóch kont](FIREBASE_SETUP.md#7-sprawdzen
 3. Zrób zdjęcie, ustaw Noir i zmień kontrast. Sprawdź niezmienione klatki. Edytuj post, wybierz nowy awatar z siatki zdjęć, dodaj komentarz i zakładkę. Uruchom ponownie aplikację i sprawdź zapis.
 4. Sprawdź pion, poziom, wąskie i szerokie okno, ciemny motyw oraz duży tekst. Na urządzeniu sprawdź oba obiektywy na ruchomym obiekcie, odmowę uprawnień i powrót z tła.
 
-[Tests](Tests) zawiera testy kolejności i przerwań przechwytywania oraz trwałości, widoczności i rozdzielenia plików. Uruchamia je `./tools/test.sh`. [Workflow iOS Simulator](.github/workflows/build.yml) uruchamia testy i kompilację na macOS przy pull requestach, każdym pushu i ręcznie. W czystej kopii bez pliku Firebase uruchom `./tools/ui-test.sh`, aby sprawdzić w symulatorze iOS 27 poziome przewijanie, dolny pasek, dostęp do klatek i zmianę układu po obrocie. Osobna specyfikacja `project-ui.yml` dodaje tylko cel testowy.
+[Tests](Tests) zawiera testy kolejności i przerwań przechwytywania oraz trwałości, widoczności i rozdzielenia plików. Uruchamia je `./tools/test.sh`. [Workflow iOS Simulator](.github/workflows/build.yml) uruchamia testy i kompilację na macOS przy pull requestach, każdym pushu i ręcznie. W czystej kopii bez pliku Firebase uruchom `./tools/ui-test.sh`, aby sprawdzić w symulatorze iOS 27 poziome przewijanie, boczny pasek, dostęp do klatek i zmianę układu po obrocie. Osobna specyfikacja `project-ui.yml` dodaje tylko cel testowy.
 
 W edytorze można ograniczyć dostęp do RAULS przed publikacją. W pełnoekranowym podglądzie znajomego klatka 0 to zdjęcie po edycji. Niezmieniony oryginał środka sekwencji jest dostępny wyłącznie dla autora.
 

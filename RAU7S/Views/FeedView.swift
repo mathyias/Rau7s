@@ -6,7 +6,7 @@ enum Route: Hashable {
     case comments(String)
 }
 
-private enum SectionTab: Hashable { case feed, friends, capture, saved, profile }
+private enum SectionTab: Hashable { case feed, friends, saved, profile }
 
 struct FeedView: View {
     @EnvironmentObject private var store: SocialStore
@@ -15,43 +15,42 @@ struct FeedView: View {
     @State private var friendsOnly = false
     @State private var timelineID = UUID()
 
+    @State private var activeID: String?
+    @State private var friendsPath: [Route] = []
+    @State private var savedPath: [Route] = []
+    @State private var profilePath: [Route] = []
+
     var body: some View {
-        TabView(selection: Binding(get: { selected }, set: { tab in
-            if tab == .capture { store.openCamera() }
-            else { selected = tab }
-        })) {
-            NavigationStack(path: $homePath) {
-                Timeline(friendsOnly: $friendsOnly, openFriends: { selected = .friends }, openProfile: { selected = .profile })
-                    .id(timelineID)
-                    .navigationDestination(for: Route.self, destination: destination)
+        GeometryReader { proxy in
+            let side = FeedLayout.sideControls(proxy.size)
+            let layout = side ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            layout {
+                ZStack {
+                    NavigationStack(path: $homePath) {
+                        Timeline(friendsOnly: $friendsOnly, pageID: $activeID)
+                            .id(timelineID)
+                            .navigationDestination(for: Route.self, destination: destination)
+                    }
+                    .sectionVisible(selected == .feed)
+                    NavigationStack(path: $friendsPath) {
+                        FriendsView().navigationDestination(for: Route.self, destination: destination)
+                    }
+                    .sectionVisible(selected == .friends)
+                    NavigationStack(path: $savedPath) {
+                        SavedView().navigationDestination(for: Route.self, destination: destination)
+                    }
+                    .sectionVisible(selected == .saved)
+                    NavigationStack(path: $profilePath) {
+                        ProfileView(person: store.viewer)
+                            .navigationDestination(for: Route.self, destination: destination)
+                    }
+                    .sectionVisible(selected == .profile)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+                controls(side: side, height: proxy.size.height)
             }
-            .tabItem { Label("Główna", systemImage: "house") }
-            .tag(SectionTab.feed)
-
-            NavigationStack {
-                FriendsView().navigationDestination(for: Route.self, destination: destination)
-            }
-            .tabItem { Label("Znajomi", systemImage: "person.2") }
-            .badge(store.people.filter { store.relation(to: $0) == .incoming }.count)
-            .tag(SectionTab.friends)
-
-            FirstCapture()
-                .accessibilityHidden(selected != .capture)
-                .tabItem { Label("Utwórz", systemImage: "plus.circle.fill") }
-                .tag(SectionTab.capture)
-
-            NavigationStack {
-                SavedView().navigationDestination(for: Route.self, destination: destination)
-            }
-            .tabItem { Label("Zapisane", systemImage: "bookmark") }
-            .tag(SectionTab.saved)
-
-            NavigationStack {
-                ProfileView(person: store.viewer)
-                    .navigationDestination(for: Route.self, destination: destination)
-            }
-            .tabItem { Label("Profil", systemImage: "person.crop.circle") }
-            .tag(SectionTab.profile)
+            .background(Color.canvas)
         }
         .tint(Color.silk)
         .fullScreenCover(isPresented: $store.cameraPresented) {
@@ -59,11 +58,97 @@ struct FeedView: View {
                 try await store.publish(main: main, film: film, caption: caption, privateFilm: privateFilm)
                 friendsOnly = false
                 homePath = []
+                activeID = store.posts.first?.id
                 timelineID = UUID()
                 selected = .feed
             }
         }
         .modifier(SocialError())
+    }
+
+    private func controls(side: Bool, height: CGFloat) -> some View {
+        let group = side ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+        let requests = store.people.filter { store.relation(to: $0) == .incoming }.count
+        let post = activeID.flatMap { store.library.post($0) }
+        return group {
+            if side {
+                Spacer(minLength: 0)
+                VStack(spacing: 6) {
+                    create
+                    if selected == .feed, homePath.isEmpty, let post {
+                        let liked = post.liked(by: store.viewer)
+                        Button { store.toggleLike(post.id) } label: {
+                            Image(systemName: liked ? "heart.fill" : "heart")
+                                .foregroundStyle(liked ? Color.pink : .white)
+                                .frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel(liked ? "Cofnij polubienie" : "Polub")
+                        .accessibilityIdentifier("rail-like")
+                    }
+                }
+                .padding(3).glassPanel(radius: 26)
+                Spacer(minLength: 8)
+            }
+            group {
+                tab(.feed, "Główna", "house")
+                tab(.friends, "Znajomi", "person.2", count: requests)
+                if !side { create }
+                tab(.saved, "Zapisane", "bookmark")
+                tab(.profile, "Profil", "person")
+            }
+            .padding(3).glassPanel(radius: 26)
+        }
+        .font(.system(size: 20, weight: .medium))
+        .buttonStyle(.plain)
+        .padding(.horizontal, side ? 5 : 8)
+        .padding(.vertical, 6)
+        .frame(width: side ? 60 : nil, height: side ? height : 64)
+        .frame(maxWidth: side ? 60 : .infinity)
+    }
+
+    private var create: some View {
+        Button { store.openCamera() } label: {
+            Image(systemName: "plus").font(.title2.weight(.medium))
+                .frame(width: 44, height: 44).foregroundStyle(Color.silk)
+        }
+        .accessibilityLabel("Utwórz")
+        .accessibilityIdentifier("create-post")
+    }
+
+    private func tab(_ tab: SectionTab, _ title: String, _ symbol: String, count: Int = 0) -> some View {
+        let active = selected == tab
+        return Button {
+            if active {
+                switch tab {
+                case .feed: homePath = []
+                case .friends: friendsPath = []
+                case .saved: savedPath = []
+                case .profile: profilePath = []
+                }
+            }
+            selected = tab
+        } label: {
+            Group {
+                if tab == .profile {
+                    Avatar(person: store.viewer, size: 31)
+                } else {
+                    Image(systemName: active ? symbol + ".fill" : symbol)
+                }
+            }
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+            .foregroundStyle(active ? Color.silk : .white)
+            .background(active ? Color.silk.opacity(0.16) : .clear, in: Circle())
+            .overlay(alignment: .topTrailing) {
+                if count > 0 {
+                    Text("\(count)").font(.caption2.bold()).padding(4)
+                        .foregroundStyle(Color.canvas).background(Color.silk, in: Circle())
+                }
+            }
+        }
+        .accessibilityLabel(title)
+        .accessibilityIdentifier("navigation-\(tab)")
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 
     @ViewBuilder private func destination(_ route: Route) -> some View {
@@ -75,15 +160,19 @@ struct FeedView: View {
     }
 }
 
+private extension View {
+    func sectionVisible(_ active: Bool) -> some View {
+        opacity(active ? 1 : 0).allowsHitTesting(active).accessibilityHidden(!active)
+    }
+}
+
 private struct Timeline: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.layoutDirection) private var contentDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var friendsOnly: Bool
-    let openFriends: () -> Void
-    let openProfile: () -> Void
     @State private var switching = false
-    @State private var pageID: String?
+    @Binding var pageID: String?
 
     private var visible: [Post] {
         friendsOnly ? store.posts.filter { store.relation(to: $0.author) == .friend } : store.posts
@@ -92,49 +181,53 @@ private struct Timeline: View {
     var body: some View {
         let posts = visible
         let ids = posts.map(\.id)
-        VStack(spacing: 0) {
-            header(ids)
-            if let error = store.syncError {
-                ContentUnavailableView {
-                    Label("Nie udało się pobrać postów", systemImage: "icloud.slash")
-                } description: {
-                    Text(error)
-                } actions: {
-                    Button("Połącz ponownie") { store.reconnect() }
+        GeometryReader { viewport in
+            VStack(spacing: 0) {
+                header(ids)
+                if viewport.size.height >= 530 && !store.loading && store.syncError == nil {
+                    authors(posts)
                 }
-            } else if store.loading {
-                ProgressView("Pobieranie postów…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if posts.isEmpty {
-                empty
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                GeometryReader { proxy in
-                    // A floating tab bar may leave part of the proposed rectangle
-                    // unsafe. Consume only the insets that reach this reader, so a
-                    // tab bar already outside this area is never counted twice.
-                    let inset = proxy.safeAreaInsets
-                    let width = max(0, proxy.size.width - inset.leading - inset.trailing)
-                    let height = max(0, proxy.size.height - inset.top - inset.bottom - 12)
-                    ScrollView(.horizontal) {
-                        LazyHStack(spacing: 0) {
-                            ForEach(posts) { post in
-                                PostContent(post: post, detail: false)
-                                    .environment(\.layoutDirection, contentDirection)
-                                    .frame(width: width, height: height)
-                                    .id(post.id)
-                            }
-                        }
-                        .scrollTargetLayout()
+                if let error = store.syncError {
+                    ContentUnavailableView {
+                        Label("Nie udało się pobrać postów", systemImage: "icloud.slash")
+                    } description: {
+                        Text(error)
+                    } actions: {
+                        Button("Połącz ponownie") { store.reconnect() }
                     }
-                    .scrollTargetBehavior(.paging)
-                    .scrollIndicators(.hidden)
-                    .scrollPosition(id: $pageID, anchor: .center)
-                    // Swiping right advances. Only page order is reversed.
-                    .environment(\.layoutDirection, .rightToLeft)
-                    .frame(width: width, height: height)
-                    .clipped()
-                    .padding(inset)
+                } else if store.loading {
+                    ProgressView("Pobieranie postów…")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if posts.isEmpty {
+                    empty
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    GeometryReader { proxy in
+                        // The controls have their own column or row. Only deduct
+                        // system insets that still intersect this viewport.
+                        let inset = proxy.safeAreaInsets
+                        let width = max(0, proxy.size.width - inset.leading - inset.trailing)
+                        let height = max(0, proxy.size.height - inset.top - inset.bottom - 12)
+                        ScrollView(.horizontal) {
+                            LazyHStack(spacing: 0) {
+                                ForEach(posts) { post in
+                                    PostContent(post: post, detail: false)
+                                        .environment(\.layoutDirection, contentDirection)
+                                        .frame(width: width, height: height)
+                                        .id(post.id)
+                                }
+                            }
+                            .scrollTargetLayout()
+                        }
+                        .scrollTargetBehavior(.paging)
+                        .scrollIndicators(.hidden)
+                        .scrollPosition(id: $pageID, anchor: .center)
+                        // Swiping right advances. Only page order is reversed.
+                        .environment(\.layoutDirection, .rightToLeft)
+                        .frame(width: width, height: height)
+                        .clipped()
+                        .padding(inset)
+                    }
                 }
             }
         }
@@ -154,95 +247,84 @@ private struct Timeline: View {
     }
 
     private func header(_ ids: [String]) -> some View {
-        HStack(spacing: 0) {
-            if store.isCloud {
-                logo
-            } else {
-                Button { switching = true } label: {
-                    HStack(spacing: 4) {
-                        logo
-                        Image(systemName: "chevron.down").font(.caption2.weight(.bold))
-                    }
+        ZStack {
+            HStack {
+                Wordmark().frame(width: 72, height: 18)
+                Spacer()
+                if ids.count > 1 {
+                    let current = pageID.flatMap { ids.firstIndex(of: $0) } ?? 0
+                    Text("\(current + 1)/\(ids.count)").font(.caption.monospacedDigit())
+                        .lineLimit(1).foregroundStyle(.secondary)
+                        .accessibilityLabel("Post \(current + 1) z \(ids.count)")
+                        .accessibilityAdjustableAction { direction in
+                            move(to: current + (direction == .increment ? 1 : -1), ids: ids)
+                        }
                 }
-                .accessibilityLabel("RAU7S, przełącz profil. Teraz \(store.handle(store.viewer))")
-            }
-            Spacer(minLength: 4)
-            if ids.count > 1 {
-                let current = pageID.flatMap { ids.firstIndex(of: $0) } ?? 0
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 0) {
-                        stepButton(-1, current: current, ids: ids)
-                        marker(current, count: ids.count)
-                        stepButton(1, current: current, ids: ids)
-                    }
-                    marker(current, count: ids.count)
-                }
-                .font(.footnote.weight(.medium).monospacedDigit())
-                .foregroundStyle(.secondary)
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("Post \(current + 1) z \(ids.count)")
-                .accessibilityAdjustableAction { direction in
-                    switch direction {
-                    case .increment: move(to: current + 1, ids: ids)
-                    case .decrement: move(to: current - 1, ids: ids)
-                    @unknown default: break
-                    }
-                }
-                Spacer(minLength: 4)
             }
             Menu {
                 Picker("Wpisy", selection: $friendsOnly) {
-                    Text("Wszystkie posty").tag(false)
-                    Text("Tylko znajomi").tag(true)
+                    Text("Dla Ciebie").tag(false)
+                    Text("Znajomi").tag(true)
+                }
+                if !store.isCloud {
+                    Button("Przełącz profil") { switching = true }
                 }
             } label: {
-                Image(systemName: friendsOnly ? "person.2.fill" : "line.3.horizontal.decrease")
-                    .frame(width: 44, height: 44)
+                HStack(spacing: 5) {
+                    Text(friendsOnly ? "Znajomi" : "Dla Ciebie").font(.headline)
+                    Image(systemName: "chevron.down").font(.caption.bold())
+                }
+                .frame(minHeight: 44)
             }
-            .accessibilityLabel(friendsOnly ? "Wpisy znajomych" : "Filtruj posty")
-            Button(action: openFriends) {
-                Image(systemName: "magnifyingglass").frame(width: 44, height: 44)
-            }
-            .accessibilityLabel("Znajdź znajomych")
-            Button(action: openProfile) {
-                Avatar(person: store.viewer, size: 32)
-                    .overlay { Circle().strokeBorder(Color.silk.opacity(0.65)) }
-                    .frame(width: 44, height: 44)
-            }
-            .accessibilityLabel("Twój profil")
+            .buttonStyle(.plain)
         }
-        .font(.title3.weight(.medium))
-        .buttonStyle(.plain)
-        .foregroundStyle(Color.primary)
-        .padding(.leading, 16)
-        .padding(.trailing, 7)
-        .padding(.vertical, 3)
-        .frame(maxWidth: 1120)
-        .frame(maxWidth: .infinity)
-        .background(Color.canvas.opacity(0.32))
+        .dynamicTypeSize(...DynamicTypeSize.large)
+        .padding(.horizontal, 12)
     }
 
-    private var logo: some View {
-        Wordmark()
-            .frame(width: 94, height: 23.5)
-            .frame(minHeight: 44)
-    }
-
-    private func marker(_ current: Int, count: Int) -> some View {
-        Text("\(current + 1) / \(count)")
-            .lineLimit(1)
-            .minimumScaleFactor(0.65)
-            .contentTransition(.numericText())
-    }
-
-    private func stepButton(_ step: Int, current: Int, ids: [String]) -> some View {
-        let enabled = ids.indices.contains(current + step)
-        return Button { move(to: current + step, ids: ids) } label: {
-            Image(systemName: step > 0 ? "chevron.right" : "chevron.left")
-                .frame(width: 44, height: 44).contentShape(Rectangle())
+    private func authors(_ posts: [Post]) -> some View {
+        var seen = Set<Person>()
+        let authors = posts.filter { $0.author != store.viewer && seen.insert($0.author).inserted }
+        return ScrollView(.horizontal) {
+            LazyHStack(spacing: 12) {
+                Button { store.openCamera() } label: {
+                    portrait(store.viewer, title: "Dodaj", create: true)
+                }
+                .accessibilityLabel("Dodaj zdjęcie")
+                .accessibilityIdentifier("add-photo")
+                ForEach(authors) { post in
+                    Button {
+                        withAnimation(reduceMotion ? nil : .snappy) { pageID = post.id }
+                    } label: {
+                        portrait(post.author, title: String(store.handle(post.author).dropFirst()), create: false)
+                    }
+                    .accessibilityLabel("Najnowszy post \(store.handle(post.author))")
+                }
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 12)
         }
-        .disabled(!enabled).opacity(enabled ? 1 : 0.3)
-        .accessibilityLabel(step > 0 ? "Następny post" : "Poprzedni post")
+        .scrollIndicators(.hidden)
+        .frame(height: 84)
+
+    }
+
+    private func portrait(_ person: Person, title: String, create: Bool) -> some View {
+        VStack(spacing: 5) {
+            Avatar(person: person, size: 48)
+                .padding(3)
+                .overlay {
+                    Circle().strokeBorder(create ? Color.hairline : Color.silk, lineWidth: 1.5)
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if create {
+                        Image(systemName: "plus").font(.caption.bold()).frame(width: 20, height: 20)
+                            .foregroundStyle(Color.canvas).background(Color.silk, in: Circle())
+                    }
+                }
+            Text(title).font(.caption).lineLimit(1)
+        }
+        .frame(width: 64)
     }
 
     private func move(to index: Int, ids: [String]) {

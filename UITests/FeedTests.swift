@@ -21,10 +21,13 @@ final class FeedTests: XCTestCase {
         local.tap()
 
         let elements = app.descendants(matching: .any)
-        let bar = app.tabBars.firstMatch
+        let bar = app.buttons["navigation-feed"]
         XCTAssertTrue(bar.waitForExistence(timeout: 10))
-        let create = bar.buttons["Utwórz"]
+        let create = app.buttons["create-post"]
         XCTAssertTrue(create.waitForExistence(timeout: 10))
+        XCTAssertGreaterThan(bar.frame.minY, create.frame.maxY)
+        XCTAssertGreaterThan(bar.frame.midX, app.frame.width * 0.8)
+        XCTAssertTrue(app.buttons["add-photo"].waitForExistence(timeout: 8))
         create.tap()
         let closeCamera = app.buttons["Zamknij aparat"]
         XCTAssertTrue(closeCamera.waitForExistence(timeout: 15))
@@ -59,9 +62,10 @@ final class FeedTests: XCTestCase {
         for id in ["caption-ridge", "like-ridge"] {
             let item = elements[id]
             XCTAssertTrue(item.isHittable)
-            XCTAssertLessThanOrEqual(item.frame.maxY, bar.frame.minY)
+            XCTAssertLessThanOrEqual(item.frame.maxX, bar.frame.minX)
+            XCTAssertLessThanOrEqual(item.frame.maxY, viewport.maxY)
         }
-        XCTAssertLessThanOrEqual(strip.frame.maxY, bar.frame.minY)
+        XCTAssertLessThanOrEqual(strip.frame.maxX, bar.frame.minX)
         strip.tap()
         let zero = app.buttons["Klatka 0"]
         XCTAssertTrue(zero.waitForExistence(timeout: 5))

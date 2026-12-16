@@ -9,6 +9,10 @@ struct FeedLayout {
     let width: CGFloat
     let scrollDetails: Bool
 
+    static func sideControls(_ size: CGSize) -> Bool {
+        size.width >= 350 && size.height >= 370
+    }
+
     init(size: CGSize, regular: Bool, accessibility: Bool) {
         width = min(1180, max(0, size.width))
         let landscape = width > size.height * 1.16

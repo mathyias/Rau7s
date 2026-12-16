@@ -16,6 +16,15 @@ struct FeedLayoutTests {
             }
             precondition(FeedLayout(size: size, regular: regular, accessibility: true).scrollDetails)
         }
+        // The portrait reference is 870:1280. Reserve the right rail
+        // before deciding whether a second content pane fits.
+        for size in [CGSize(width: 435, height: 640), CGSize(width: 850, height: 690)] {
+            precondition(FeedLayout.sideControls(size))
+            let page = CGSize(width: size.width - 60, height: size.height - 140)
+            precondition(FeedLayout(size: page, regular: true, accessibility: false).split == (size.width > 600))
+        }
+        precondition(!FeedLayout.sideControls(CGSize(width: 320, height: 640)))
+        precondition(!FeedLayout.sideControls(CGSize(width: 700, height: 315)))
         print("FeedLayoutTests passed")
     }
 }

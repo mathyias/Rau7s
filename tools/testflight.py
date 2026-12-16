@@ -193,8 +193,8 @@ def export_ipa(work, bundle_id, build, team, profile_name, fingerprint):
             raise RuntimeError("Unexpected Firebase configuration in the exported IPA")
         print("Firebase configuration verified in IPA")
         print("Exported IPA SDK:", info.get("DTSDKName", "unknown"))
-        if info.get("DTSDKName") != "iphoneos27.0":
-            raise RuntimeError("The exported IPA must use the iOS 27.0 SDK")
+        if info.get("DTSDKName") != "iphoneos" + run("xcrun", "--sdk", "iphoneos", "--show-sdk-version").decode().strip():
+            raise RuntimeError("The exported IPA must match the selected iOS 27 SDK")
     if info["CFBundleIdentifier"] != bundle_id or info["CFBundleVersion"] != build:
         raise RuntimeError("Unexpected bundle identifier or build number in exported IPA")
     return ipa, info["CFBundleShortVersionString"]

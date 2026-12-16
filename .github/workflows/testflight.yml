@@ -25,7 +25,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Verify Xcode 27 and iOS 27.0 SDK
+      - run: ./tools/select-xcode.sh
+      - name: Verify Xcode 27 and iOS 27 SDK
         run: |
           set -euo pipefail
           xcodebuild -version
@@ -35,7 +36,7 @@ jobs:
           simulator="$(xcrun --sdk iphonesimulator --show-sdk-version)"
           echo "$xcode · iOS SDK $sdk · Simulator SDK $simulator" | tee -a "$GITHUB_STEP_SUMMARY"
           [[ "$xcode" == "Xcode 27" || "$xcode" == "Xcode 27."* ]]
-          [[ "$sdk" == "27.0" && "$simulator" == "27.0" ]]
+          [[ "$sdk" == 27.* && "$simulator" == "$sdk" ]]
 
       - name: Test Firebase configuration handling
         run: python3 Tests/Firebase/test_configuration.py
