@@ -25,6 +25,8 @@ final class FeedTests: XCTestCase {
         XCTAssertTrue(bar.waitForExistence(timeout: 10))
         let create = app.buttons["create-post"]
         XCTAssertTrue(create.waitForExistence(timeout: 10))
+        capture("Outer")
+        print("Outer", app.frame, "Home", bar.frame, "Camera", create.frame)
         XCTAssertGreaterThan(bar.frame.minY, create.frame.maxY)
         XCTAssertGreaterThan(bar.frame.midX, app.frame.width * 0.8)
         XCTAssertTrue(app.buttons["add-photo"].waitForExistence(timeout: 8))
@@ -78,6 +80,7 @@ final class FeedTests: XCTestCase {
         let image = elements["photo-ridge"]
         XCTAssertTrue(image.wait(for: \.isHittable, toEqual: true, timeout: 8))
         capture("Wide")
+        print("Wide", app.frame, "Photo", image.frame, "Film", strip.frame)
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
         XCTAssertGreaterThan(image.frame.width, 100)
         XCTAssertGreaterThan(strip.frame.width, 0)

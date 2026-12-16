@@ -33,6 +33,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: pl.rauls
+        "SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*27.1*]": "$(inherited) DUO_SDK"
+        "SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*27.2*]": "$(inherited) DUO_SDK"
         OTHER_LDFLAGS: "$(inherited) -ObjC"
         INFOPLIST_FILE: RAU7S/Info.plist
         GENERATE_INFOPLIST_FILE: NO

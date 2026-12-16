@@ -23,6 +23,10 @@ struct FeedView: View {
     var body: some View {
         GeometryReader { proxy in
             let side = FeedLayout.sideControls(proxy.size)
+            // Duo reserves a vertical system strip. Share that space below
+            // the status area instead of subtracting a second strip from the feed.
+            let clearance = side ? proxy.safeAreaInsets.trailing : 0
+            let expansion = clearance >= 60 ? min(60, clearance - 12) : 0
             let layout = side ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
             layout {
                 ZStack {
@@ -48,9 +52,19 @@ struct FeedView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
-                controls(side: side, height: proxy.size.height)
+                if side {
+                    GeometryReader { rail in
+                        let top = statusClearance(rail, shared: expansion > 0)
+                        controls(side: true, height: max(0, rail.size.height - top))
+                            .padding(.top, top)
+                    }
+                    .frame(width: 60)
+                } else {
+                    controls(side: false, height: proxy.size.height)
+                }
             }
-            .background(Color.canvas)
+            .padding(.trailing, -expansion)
+            .background(Color.canvas.ignoresSafeArea())
         }
         .tint(Color.silk)
         .fullScreenCover(isPresented: $store.cameraPresented) {
@@ -66,11 +80,25 @@ struct FeedView: View {
         .modifier(SocialError())
     }
 
+    private func statusClearance(_ rail: GeometryProxy, shared: Bool) -> CGFloat {
+        guard shared else { return 0 }
+        let fallback = rail.size.height * 0.24
+        #if DUO_SDK
+        if #available(iOS 27.1, *) {
+            let regions = rail.reservedRegions(kind: .occlusion, options: .includeInactive)
+            let bottom = regions.filter { $0.isActive && $0.frame.maxX > 0 && $0.frame.minX < rail.size.width }
+                .map { $0.frame.maxY + 10 }.max() ?? 0
+            return max(fallback, bottom)
+        }
+        #endif
+        return fallback
+    }
+
     private func controls(side: Bool, height: CGFloat) -> some View {
         let group = side ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
         let requests = store.people.filter { store.relation(to: $0) == .incoming }.count
         let post = activeID.flatMap { store.library.post($0) }
-        return group {
+        let stack = group {
             if side {
                 Spacer(minLength: 0)
                 VStack(spacing: 6) {
@@ -102,6 +130,14 @@ struct FeedView: View {
         .buttonStyle(.plain)
         .padding(.horizontal, side ? 5 : 8)
         .padding(.vertical, 6)
+        return Group {
+            if side && height < 328 {
+                ScrollView { stack }
+                    .scrollIndicators(.hidden)
+            } else {
+                stack
+            }
+        }
         .frame(width: side ? 60 : nil, height: side ? height : 64)
         .frame(maxWidth: side ? 60 : .infinity)
     }
