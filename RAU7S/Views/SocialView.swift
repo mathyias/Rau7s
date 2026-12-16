@@ -44,7 +44,7 @@ struct AccountSwitcher: View {
                 }
             }
         }
-        .tint(Color.silk)
+        .tint(Color.volt)
         .presentationDetents([.height(460), .large])
         .presentationDragIndicator(.visible)
     }
@@ -116,7 +116,7 @@ struct FriendsView: View {
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: "Wyszukaj po nazwie lub @loginie")
         .scrollDismissesKeyboard(.interactively)
-        .tint(Color.silk)
+        .tint(Color.volt)
     }
 
     @ViewBuilder
@@ -190,7 +190,7 @@ private struct RelationshipControls: View {
             }
         }
         .font(.subheadline.weight(.semibold))
-        .buttonStyle(SilkButton())
+        .buttonStyle(VoltButton())
         .buttonBorderShape(.capsule)
         .controlSize(.regular)
         .frame(minHeight: 44)
@@ -258,7 +258,7 @@ struct ProfileView: View {
         .background(NightBackdrop())
         .navigationTitle(isOwn ? "Twój profil" : "Profil")
         .navigationBarTitleDisplayMode(.inline)
-        .tint(Color.silk)
+        .tint(Color.volt)
         .sheet(isPresented: $switching) {
             if !store.isCloud { AccountSwitcher() }
         }
@@ -298,7 +298,7 @@ struct ProfileView: View {
             } actions: {
                 if isOwn {
                     Button("Zrób pierwsze zdjęcie") { store.openCamera() }
-                        .buttonStyle(SilkButton())
+                        .buttonStyle(VoltButton())
                         .buttonBorderShape(.capsule)
                 }
             }
@@ -319,10 +319,10 @@ struct ProfileView: View {
         VStack(spacing: 8) {
             HStack(spacing: 14) {
                 Avatar(person: person, size: 72)
-                    .overlay { Circle().strokeBorder(Color.silk.opacity(0.48)) }
+                    .overlay { Circle().strokeBorder(Color.volt.opacity(0.48)) }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(store.name(person)).font(.title3.bold())
-                    Text(store.handle(person)).font(.subheadline).foregroundStyle(Color.silk)
+                    Text(store.handle(person)).font(.subheadline).foregroundStyle(Color.volt)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
@@ -348,7 +348,7 @@ struct ProfileView: View {
                 }
                 .padding(.top, 8)
                 .font(.subheadline.weight(.semibold))
-                .buttonStyle(SilkButton())
+                .buttonStyle(VoltButton())
                 .buttonBorderShape(.capsule)
             } else {
                 RelationshipControls(person: person).padding(.top, 8)

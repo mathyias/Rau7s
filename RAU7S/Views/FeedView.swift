@@ -66,7 +66,7 @@ struct FeedView: View {
             .padding(.trailing, -expansion)
             .background(Color.canvas.ignoresSafeArea())
         }
-        .tint(Color.silk)
+        .tint(Color.volt)
         .fullScreenCover(isPresented: $store.cameraPresented) {
             CameraView { main, film, caption, privateFilm in
                 try await store.publish(main: main, film: film, caption: caption, privateFilm: privateFilm)
@@ -145,7 +145,7 @@ struct FeedView: View {
     private var create: some View {
         Button { store.openCamera() } label: {
             Image(systemName: "plus").font(.title2.weight(.medium))
-                .frame(width: 44, height: 44).contentShape(Rectangle()).foregroundStyle(Color.silk)
+                .frame(width: 44, height: 44).contentShape(Rectangle()).foregroundStyle(Color.volt)
         }
         .accessibilityLabel("Utwórz")
         .accessibilityIdentifier("create-post")
@@ -173,12 +173,12 @@ struct FeedView: View {
             }
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
-            .foregroundStyle(active ? Color.silk : .white)
-            .background(active ? Color.silk.opacity(0.16) : .clear, in: Circle())
+            .foregroundStyle(active ? Color.volt : .white)
+            .background(active ? Color.volt.opacity(0.16) : .clear, in: Circle())
             .overlay(alignment: .topTrailing) {
                 if count > 0 {
                     Text("\(count)").font(.caption2.bold()).padding(4)
-                        .foregroundStyle(Color.canvas).background(Color.silk, in: Circle())
+                        .foregroundStyle(Color.canvas).background(Color.volt, in: Circle())
                 }
             }
         }
@@ -349,12 +349,12 @@ private struct Timeline: View {
             Avatar(person: person, size: 48)
                 .padding(3)
                 .overlay {
-                    Circle().strokeBorder(create ? Color.hairline : Color.silk, lineWidth: 1.5)
+                    Circle().strokeBorder(create ? Color.hairline : Color.volt, lineWidth: 1.5)
                 }
                 .overlay(alignment: .bottomTrailing) {
                     if create {
                         Image(systemName: "plus").font(.caption.bold()).frame(width: 20, height: 20)
-                            .foregroundStyle(Color.canvas).background(Color.silk, in: Circle())
+                            .foregroundStyle(Color.canvas).background(Color.volt, in: Circle())
                     }
                 }
             Text(title).font(.caption).lineLimit(1)
@@ -374,7 +374,7 @@ private struct Timeline: View {
             } actions: {
                 Button("Pokaż wszystkie posty") { friendsOnly = false }
             }
-            .buttonStyle(SilkButton())
+            .buttonStyle(VoltButton())
         } else {
             FirstCapture()
         }
@@ -409,7 +409,7 @@ private struct FirstCapture: View {
                                         .font(.subheadline.monospacedDigit().weight(.medium))
                                         .frame(maxWidth: .infinity, minHeight: 44)
                                         .foregroundStyle(i == offset ? Color.canvas : .white)
-                                        .background(i == offset ? Color.silk : .clear, in: Capsule())
+                                        .background(i == offset ? Color.volt : .clear, in: Capsule())
                                 }
                                 .accessibilityLabel("Klatka \(i)")
                                 .accessibilityAddTraits(i == offset ? .isSelected : [])
@@ -423,7 +423,7 @@ private struct FirstCapture: View {
                         Button { store.openCamera() } label: {
                             Label("Zrób zdjęcie", systemImage: "camera.fill").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(SilkButton())
+                        .buttonStyle(VoltButton())
                     }
                     .frame(maxWidth: 380)
                     .multilineTextAlignment(.center)

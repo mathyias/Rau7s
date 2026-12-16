@@ -24,7 +24,7 @@ struct EditPostView: View {
                     if failed {
                         Image(systemName: "photo.badge.exclamationmark").font(.largeTitle)
                         Text("Nie udało się otworzyć tego ujęcia.").multilineTextAlignment(.center)
-                        Button("Spróbuj ponownie") { attempt += 1 }.buttonStyle(SilkButton())
+                        Button("Spróbuj ponownie") { attempt += 1 }.buttonStyle(VoltButton())
                     } else {
                         ProgressView().tint(.white)
                     }
