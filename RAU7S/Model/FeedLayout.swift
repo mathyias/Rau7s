@@ -9,8 +9,12 @@ struct FeedLayout {
     let width: CGFloat
     let scrollDetails: Bool
 
-    static func sideControls(_ size: CGSize) -> Bool {
-        size.width >= 350 && size.height >= 370
+    /// A dedicated 60 pt side column only pays off where there is width to spare:
+    /// next to the Duo system strip (a large trailing safe-area inset) or on wide
+    /// and landscape screens. A normal portrait phone keeps the bottom bar.
+    static func sideControls(_ size: CGSize, trailingInset: CGFloat = 0) -> Bool {
+        guard size.width >= 350, size.height >= 370 else { return false }
+        return trailingInset >= 40 || size.width >= 600
     }
 
     init(size: CGSize, regular: Bool, accessibility: Bool) {

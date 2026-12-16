@@ -33,8 +33,17 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: pl.rauls
+        # reservedRegions arrived with SDK 27.1. Every later 27.x enables the Duo code;
+        # 27.0 and older compile the fallback (and the code is also guarded by #available).
         "SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*27.1*]": "$(inherited) DUO_SDK"
         "SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*27.2*]": "$(inherited) DUO_SDK"
+        "SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*27.3*]": "$(inherited) DUO_SDK"
+        "SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*27.4*]": "$(inherited) DUO_SDK"
+        "SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*27.5*]": "$(inherited) DUO_SDK"
+        "SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*27.6*]": "$(inherited) DUO_SDK"
+        "SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*27.7*]": "$(inherited) DUO_SDK"
+        "SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*27.8*]": "$(inherited) DUO_SDK"
+        "SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*27.9*]": "$(inherited) DUO_SDK"
         OTHER_LDFLAGS: "$(inherited) -ObjC"
         INFOPLIST_FILE: RAU7S/Info.plist
         GENERATE_INFOPLIST_FILE: NO

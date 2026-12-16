@@ -22,7 +22,7 @@ struct FeedView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let side = FeedLayout.sideControls(proxy.size)
+            let side = FeedLayout.sideControls(proxy.size, trailingInset: proxy.safeAreaInsets.trailing)
             // Duo reserves a vertical system strip. Share that space below
             // the status area instead of subtracting a second strip from the feed.
             let clearance = side ? proxy.safeAreaInsets.trailing : 0
