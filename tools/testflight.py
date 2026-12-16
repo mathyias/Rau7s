@@ -187,11 +187,14 @@ def export_ipa(work, bundle_id, build, team, profile_name, fingerprint):
         info = plistlib.loads(package.read("Payload/RAU7S.app/Info.plist"))
         source = Path("RAU7S/GoogleService-Info.plist")
         resource = "Payload/RAU7S.app/GoogleService-Info.plist"
-        if source.is_file() != (resource in package.namelist()):
-            raise RuntimeError("Exported IPA Firebase configuration does not match the build mode")
-        if source.is_file() and plistlib.loads(package.read(resource)) != plistlib.loads(source.read_bytes()):
+        if not source.is_file() or package.namelist().count(resource) != 1:
+            raise RuntimeError("TestFlight requires one GoogleService-Info.plist in the app bundle")
+        if plistlib.loads(package.read(resource)) != plistlib.loads(source.read_bytes()):
             raise RuntimeError("Unexpected Firebase configuration in the exported IPA")
+        print("Firebase configuration verified in IPA")
         print("Exported IPA SDK:", info.get("DTSDKName", "unknown"))
+        if info.get("DTSDKName") != "iphoneos27.0":
+            raise RuntimeError("The exported IPA must use the iOS 27.0 SDK")
     if info["CFBundleIdentifier"] != bundle_id or info["CFBundleVersion"] != build:
         raise RuntimeError("Unexpected bundle identifier or build number in exported IPA")
     return ipa, info["CFBundleShortVersionString"]

@@ -44,7 +44,7 @@ final class AppSession: ObservableObject {
             return
         }
         configured = true
-        FirebaseApp.configure(options: options)
+        FirebaseApp.configure()
         let db = Firestore.firestore()
         let settings = db.settings
         settings.cacheSettings = MemoryCacheSettings()

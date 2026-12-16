@@ -6,11 +6,11 @@ Aplikacja społecznościowa na iPhone’a i iPada. Feed przewija się **poziomo*
 
 **[Połączenie z Firebase krok po kroku](FIREBASE_SETUP.md)** · **[Konfiguracja TestFlight](docs/TestFlight.md)**
 
-Wersja z Firebase korzysta z logowania e-mailem, Cloud Firestore i Cloud Storage. GitHub Actions wybiera stabilny Xcode 27 z iOS SDK 27 lub nowszym, o ile obraz runnera go udostępnia. Inaczej raportuje i wykorzystuje najnowszy dostępny stabilny zestaw. Zachowano minimalną wersję systemu 17 dla dotychczasowych testerów.
+Wydania TestFlight wymagają sekretu GitHub Actions `GOOGLE_SERVICE_INFO_PLIST` z pełną treścią XML. Aplikacja używa Firebase Auth, Cloud Firestore i Cloud Storage. GitHub Actions używa obrazu `xcode-27`, Xcode 27.0 i iOS SDK 27.0. Zachowano minimalną wersję systemu 17 dla dotychczasowych testerów.
 
 ## Budowanie w Terminalu na macOS
 
-Potrzebujesz pełnej instalacji Xcode z SDK iOS i narzędziem `xcodebuild`. Użyj aktualnego stabilnego Xcode 26.2 lub nowszego dla TestFlight. Sam pakiet Command Line Tools nie zawiera SDK. Jeżeli masz kilka instalacji, wskaż odpowiednią przez `DEVELOPER_DIR`. Na świeżej maszynie po zaakceptowaniu licencji Apple wykonaj jednorazową konfigurację `sudo xcodebuild -runFirstLaunch`.
+Potrzebujesz pełnej instalacji Xcode z SDK iOS i narzędziem `xcodebuild`. Użyj aktualnego stabilnego Xcode 27.0 dla zgodności z TestFlight. Sam pakiet Command Line Tools nie zawiera SDK. Jeżeli masz kilka instalacji, wskaż odpowiednią przez `DEVELOPER_DIR`. Na świeżej maszynie po zaakceptowaniu licencji Apple wykonaj jednorazową konfigurację `sudo xcodebuild -runFirstLaunch`.
 
 W katalogu z `project.yml` uruchom
 
@@ -61,7 +61,7 @@ Jeden post zajmuje jedną stronę. Na wąskim ekranie opis i reakcje znajdują s
 
 Przy konfiguracji Firebase zarejestruj konto e-mailem i hasłem. Wyszukaj znajomego w katalogu profili. Wylogowanie jest dostępne w zakładce Profil. Zasady dostępu i instrukcję testu z dwoma użytkownikami zawiera [FIREBASE_SETUP.md](FIREBASE_SETUP.md).
 
-Bez pliku klienta dostępny jest jawny tryb lokalny z czterema profilami z poprzednich buildów. Stuknij napis RAU7S lub **Profil → Przełącz profil**, aby odpowiedzieć na zaproszenie z innego profilu na tym samym urządzeniu. Pliki w `Application Support/RAU7S` nie są wysyłane do Firebase. Profile lokalne nie zapewniają uwierzytelnienia.
+Przy lokalnej kompilacji bez pliku klienta dostępny jest jawny tryb lokalny z czterema profilami z poprzednich buildów. Stuknij napis RAU7S lub **Profil → Przełącz profil**, aby odpowiedzieć na zaproszenie z innego profilu na tym samym urządzeniu. Pliki w `Application Support/RAU7S` nie są wysyłane do Firebase. Profile lokalne nie zapewniają uwierzytelnienia.
 
 ## Aparat i zasoby
 

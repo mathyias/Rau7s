@@ -47,16 +47,17 @@ GitHub Actions testuje reguły na emulatorach. Wysyłka aplikacji na TestFlight 
 
 ### GitHub Actions
 
-1. Na Macu zakoduj zawartość pobranego pliku i skopiuj wynik do schowka.
+1. Skopiuj pełny tekst XML pobranego pliku, łącznie z deklaracją XML i końcowym tagiem `</plist>`. Na Macu możesz użyć poniższych poleceń.
 
    ```bash
-   base64 < ~/Downloads/GoogleService-Info.plist | tr -d '\n' | pbcopy
+   plutil -lint ~/Downloads/GoogleService-Info.plist
+   pbcopy < ~/Downloads/GoogleService-Info.plist
    ```
 
-2. Otwórz w repozytorium **Settings → Secrets and variables → Actions → New repository secret**. W polu **Name** wpisz dokładnie `GOOGLE_SERVICE_INFO_PLIST_BASE64`, w polu **Secret** wklej zawartość schowka, zatwierdź **Add secret**. Przy aktualizacji istniejącego sekretu użyj **Update**. Base64 to kodowanie transportowe.
+2. Otwórz w repozytorium **Settings → Secrets and variables → Actions → New repository secret**. W polu **Name** wpisz dokładnie `GOOGLE_SERVICE_INFO_PLIST`, w polu **Secret** wklej zawartość schowka, zatwierdź **Add secret**. Przy aktualizacji istniejącego sekretu użyj **Update**. Zachowaj podziały wierszy. Pomiń kodowanie Base64 i dodatkowe cudzysłowy.
 3. Zachowaj sekrety Apple `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` zgodnie z [instrukcją TestFlight](docs/TestFlight.md). Nie przesyłaj klucza prywatnego konta usługi, pliku Firebase Admin ani tokenów logowania.
 4. Wybierz **Actions → TestFlight → Run workflow → main → Run workflow**. Można też wypchnąć commit na `main`. Samo dodanie sekretu nie zmienia już przesłanej IPA. Po zmianie sekretu rozpocznij nowy przebieg.
-5. W **Summary** sprawdź komunikat **Firebase client configured for pl.rauls** i wybrane SDK. Runner odtwarza plist przed uruchomieniem XcodeGen, a po eksporcie porównuje zasób w IPA z plikiem źródłowym. Błędne Base64, zły Bundle ID lub brak wymaganych pól przerywają kompilację. Gdy sekret jest pusty, powstaje wersja **Local mode** z oddzielną biblioteką na urządzeniu, bez połączenia z Firebase.
+5. W **Summary** sprawdź komunikat **Firebase client configured for pl.rauls** i wybrane SDK. Runner zapisuje treść sekretu w `RAU7S/GoogleService-Info.plist` przed XcodeGen. Brak sekretu, nieprawidłowy XML, zły Bundle ID lub brak wymaganych pól zatrzymują wydanie. Po eksporcie skrypt sprawdza, czy IPA zawiera dokładnie jeden zgodny plik w katalogu aplikacji. W logu wystąpi komunikat **Firebase configuration verified in IPA**. Przy starcie aplikacji `FirebaseApp.configure()` odczytuje ten zasób.
 6. Po sukcesie otwórz [App Store Connect](https://appstoreconnect.apple.com/apps/6846598149/testflight/ios), wybierz nowy numer buildu i właściwą grupę testerów. Instalacja starszego buildu nie pobiera późniejszych ustawień.
 
 ### Lokalny Mac

@@ -75,7 +75,7 @@ struct AuthView: View {
             .foregroundStyle(.secondary)
         primaryButton("Kontynuuj lokalnie") { session.useOffline() }
         DisclosureGroup("Konfiguracja dla administratora") {
-            Text("Dodaj sekret GOOGLE_SERVICE_INFO_PLIST_BASE64 w GitHub Actions i przygotuj nowy build. Instrukcja jest w pliku FIREBASE_SETUP.md w repozytorium.")
+            Text("Wklej XML pliku GoogleService-Info.plist do sekretu GOOGLE_SERVICE_INFO_PLIST w GitHub Actions i przygotuj nowy build. Instrukcja jest w pliku FIREBASE_SETUP.md w repozytorium.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)

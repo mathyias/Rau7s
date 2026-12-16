@@ -1,28 +1,26 @@
 # RAU7S w TestFlight
 
-Każdy push do `main` uruchamia [workflow TestFlight](../.github/workflows/testflight.yml) na `macos-latest`. Możesz również uruchomić publikację ręcznie w **Actions → TestFlight → Run workflow**, wybierając gałąź `main`. GitHub kolejkuje publikacje. Po udanym przebiegu build znajdziesz w **App Store Connect → RAU7S → TestFlight**. Grupy testerów i ewentualną recenzję zewnętrzną konfigurujesz w App Store Connect.
+Każdy push do `main` uruchamia [workflow TestFlight](../.github/workflows/testflight.yml) na `xcode-27`. Możesz również uruchomić publikację ręcznie w **Actions → TestFlight → Run workflow**, wybierając gałąź `main`. GitHub kolejkuje publikacje. Po udanym przebiegu build znajdziesz w **App Store Connect → RAU7S → TestFlight**. Grupy testerów i ewentualną recenzję zewnętrzną konfigurujesz w App Store Connect.
 
 ## Pierwsza konfiguracja
 
 1. Użyj zespołu Apple Developer Program, do którego należy identyfikator `pl.rauls`. Skrypt odczytuje go z ustawień projektu. Konfiguracja klienta Firebase musi odpowiadać temu samemu identyfikatorowi.
 2. Sprawdź, czy w App Store Connect masz dostęp do rekordu aplikacji iOS z tym samym identyfikatorem. Upewnij się, że zespół zaakceptował wymagane umowy i ma wolne miejsce na jeden certyfikat **Apple Distribution**.
 3. W **Users and Access → Integrations → App Store Connect API → Team Keys** utwórz klucz zespołu z rolą **Admin**. Skrypt potrzebuje dostępu do certyfikatów i profili oraz prawa wysyłania buildów. Zachowaj pobrany plik `.p8` poza katalogiem repozytorium.
-4. W repozytorium GitHub otwórz **Settings → Secrets and variables → Actions** i dodaj trzy sekrety Apple oraz konfigurację klienta do wydań korzystających z Firebase. Chroń gałąź `main` przed niezaufanymi zmianami kodu i workflow.
+4. W repozytorium GitHub otwórz **Settings → Secrets and variables → Actions** i dodaj trzy sekrety Apple oraz wymagany sekret konfiguracji klienta Firebase. Chroń gałąź `main` przed niezaufanymi zmianami kodu i workflow.
 
 | Sekret | Wartość |
 | --- | --- |
 | `ASC_KEY_ID` | Key ID klucza zespołu |
 | `ASC_ISSUER_ID` | Issuer ID z App Store Connect |
 | `ASC_KEY_P8` | Pełna, wielowierszowa zawartość pliku `.p8` wraz z liniami BEGIN i END, bez dodatkowego kodowania |
-| `GOOGLE_SERVICE_INFO_PLIST_BASE64` | Zawartość pliku iOS `GoogleService-Info.plist` z Firebase, zakodowana w Base64. Bez tego sekretu powstaje wersja lokalna. |
+| `GOOGLE_SERVICE_INFO_PLIST` | Pełny, wielowierszowy tekst XML z `GoogleService-Info.plist` dla `pl.rauls`, bez kodowania Base64. Brak sekretu zatrzymuje publikację. |
 
 Szczegóły konfiguracji Google znajdują się w [instrukcji Firebase](../FIREBASE_SETUP.md). Po dodaniu lub wymianie sekretu uruchom nowy build. Skrypt sprawdza poprawność pliku przed generowaniem projektu oraz jego obecność i zgodność w gotowej IPA. Nie wstawiaj klucza prywatnego konta usługi do aplikacji. Każdy użytkownik może odczytać publiczną konfigurację z paczki, dlatego dostęp do danych muszą kontrolować reguły Firebase.
 
 ## Wybór Xcode
 
-[Skrypt](../tools/select_xcode.py) sprawdza wersje Xcode i SDK na przydzielonym runnerze przed kompilacją symulatora i wydania. Wybiera najnowszy stabilny Xcode z iOS SDK 27 lub nowszym. Jeśli taki zestaw jest niedostępny, wybiera najnowszą stabilną kombinację od wersji 26 i pokazuje komunikat w logu. Pomija wersje beta i RC. Aktualny zestaw i tryb Firebase można sprawdzić w **Actions → TestFlight → wybrany przebieg → Summary**. W logu eksportu IPA pole `Exported IPA SDK` potwierdza wersję używaną przez archiwum.
-
-W przypadku ostrzeżenia ITMS-90725 sprawdź termin wskazany przez Apple. Od kwietnia 2027 do wysyłki wymagane jest iOS SDK 27 lub nowsze. W razie braku wymaganego zestawu przejdź na [obraz GitHub Actions](https://github.com/actions/runner-images), który go zawiera. Wersja SDK narzędzi kompilacji i minimalny obsługiwany system urządzenia to osobne ustawienia.
+Oba workflow używają [obrazu xcode-27](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md) i wskazują `/Applications/Xcode_27.app/Contents/Developer`. Przed kompilacją wypisują `xcodebuild -version` i `xcodebuild -showsdks`. Wersje SDK urządzenia i symulatora muszą wynosić 27.0. Brak wskazanej wersji zatrzymuje zadanie. Po eksporcie skrypt weryfikuje wartość `DTSDKName` w IPA przed przekazaniem pliku do Apple. W `project.yml` minimalny system pozostaje na poziomie iOS 17.0, co pozwala instalować aplikację na starszych urządzeniach.
 
 ## Jak przebiega publikacja
 

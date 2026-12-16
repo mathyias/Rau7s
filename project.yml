@@ -29,6 +29,10 @@ targets:
       - path: RAU7S
         excludes:
           - Info.plist
+          - GoogleService-Info.plist
+      - path: RAU7S/GoogleService-Info.plist
+        optional: true
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: pl.rauls

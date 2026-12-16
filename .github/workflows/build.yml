@@ -11,14 +11,25 @@ permissions:
 
 jobs:
   verify:
-    runs-on: macos-latest
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Prefer stable Xcode 27 and iOS 27 SDK
-        run: python3 tools/select_xcode.py
+      - name: Verify Xcode 27 and iOS 27.0 SDK
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -showsdks
+          xcode="$(xcodebuild -version | head -n 1)"
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          simulator="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+          echo "$xcode · iOS SDK $sdk · Simulator SDK $simulator" | tee -a "$GITHUB_STEP_SUMMARY"
+          [[ "$xcode" == "Xcode 27" || "$xcode" == "Xcode 27."* ]]
+          [[ "$sdk" == "27.0" && "$simulator" == "27.0" ]]
       - run: command -v xcodegen >/dev/null || brew install xcodegen
       - run: ./tools/test.sh
       - run: ./tools/build.sh

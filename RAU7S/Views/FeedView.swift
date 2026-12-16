@@ -87,15 +87,19 @@ private struct Timeline: View {
                 empty
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                // Both the header and the native tab bar reserve their own room.
-                // Only the remaining content rectangle is divided into pages.
                 GeometryReader { proxy in
+                    // A floating tab bar may leave part of the proposed rectangle
+                    // unsafe. Consume only the insets that reach this reader, so a
+                    // tab bar already outside this area is never counted twice.
+                    let inset = proxy.safeAreaInsets
+                    let width = max(0, proxy.size.width - inset.leading - inset.trailing)
+                    let height = max(0, proxy.size.height - inset.top - inset.bottom - 12)
                     ScrollView(.horizontal) {
                         LazyHStack(spacing: 0) {
                             ForEach(posts) { post in
                                 PostContent(post: post, detail: false)
                                     .environment(\.layoutDirection, contentDirection)
-                                    .frame(width: proxy.size.width, height: proxy.size.height)
+                                    .frame(width: width, height: height)
                                     .id(post.id)
                             }
                         }
@@ -106,9 +110,10 @@ private struct Timeline: View {
                     .scrollPosition(id: $pageID, anchor: .center)
                     // Swiping right advances. Only page order is reversed.
                     .environment(\.layoutDirection, .rightToLeft)
+                    .frame(width: width, height: height)
+                    .clipped()
+                    .padding(inset)
                 }
-                .clipped()
-                .padding(.bottom, 12)
             }
         }
         .background(Color.canvas)

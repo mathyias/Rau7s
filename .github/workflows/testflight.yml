@@ -16,20 +16,36 @@ concurrency:
 jobs:
   publish:
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-latest
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
 
-      - name: Prefer stable Xcode 27 and iOS 27 SDK
-        run: python3 tools/select_xcode.py
+      - name: Verify Xcode 27 and iOS 27.0 SDK
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -showsdks
+          xcode="$(xcodebuild -version | head -n 1)"
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          simulator="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+          echo "$xcode · iOS SDK $sdk · Simulator SDK $simulator" | tee -a "$GITHUB_STEP_SUMMARY"
+          [[ "$xcode" == "Xcode 27" || "$xcode" == "Xcode 27."* ]]
+          [[ "$sdk" == "27.0" && "$simulator" == "27.0" ]]
 
-      - name: Prepare optional Firebase client configuration
+      - name: Test Firebase configuration handling
+        run: python3 Tests/Firebase/test_configuration.py
+
+      - name: Write GoogleService-Info.plist from the Firebase XML secret
         env:
-          GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
-        run: python3 tools/configure_firebase.py
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          python3 tools/configure_firebase.py
+          plutil -lint RAU7S/GoogleService-Info.plist
 
       - name: Generate project and resolve Swift packages
         run: |
