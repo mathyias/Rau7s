@@ -76,7 +76,9 @@ final class FeedTests: XCTestCase {
         print("Narrow photo", elements["photo-ridge"].frame, "Strip", strip.frame, "Home", bar.frame)
         XCTAssertGreaterThan(elements["photo-ridge"].frame.width, viewport.width * 0.7)
         XCTAssertGreaterThan(strip.frame.height, 44)
-        for id in ["caption-ridge", "like-ridge"] {
+        let photo = elements["photo-ridge"]
+        XCTAssertEqual(photo.value as? String, "Pięć minut różowego nieba nad Dolomitami.")
+        for id in ["photo-ridge", "like-ridge"] {
             let item = elements[id]
             XCTAssertTrue(item.isHittable)
             XCTAssertLessThanOrEqual(item.frame.maxX, bar.frame.minX)
@@ -93,8 +95,8 @@ final class FeedTests: XCTestCase {
         XCTAssertTrue(zero.waitForNonExistence(timeout: 10))
         XCUIDevice.shared.orientation = .landscapeLeft
         let image = elements["photo-ridge"]
-        XCTAssertTrue(image.wait(for: \.isHittable, toEqual: true, timeout: 8))
         capture("Wide")
+        XCTAssertTrue(image.wait(for: \.isHittable, toEqual: true, timeout: 8))
         print("Wide", app.frame, "Photo", image.frame, "Film", strip.frame)
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
         XCTAssertGreaterThan(image.frame.width, 100)

@@ -118,13 +118,6 @@ struct PostContent: View {
                                 .background(LinearGradient(colors: [.black.opacity(0.82), .clear],
                                                            startPoint: .top, endPoint: .bottom))
                         }
-                        .overlay(alignment: .bottom) {
-                            if !post.caption.isEmpty {
-                                caption.padding(.bottom, 10).padding(.top, 40)
-                                    .background(LinearGradient(colors: [.clear, .black.opacity(0.88)],
-                                                               startPoint: .top, endPoint: .bottom))
-                            }
-                        }
                         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                         .layoutPriority(-1)
                     actions
@@ -266,9 +259,24 @@ struct PostContent: View {
             }
             .accessibilityLabel("Powiększ zdjęcie")
         } else {
-            NavigationLink(value: Route.post(post.id)) { photo }
-                .accessibilityLabel("Otwórz zdjęcie i dyskusję")
-                .accessibilityIdentifier("photo-\(post.id)")
+            NavigationLink(value: Route.post(post.id)) {
+                photo.overlay(alignment: .bottom) {
+                    if fill && !post.caption.isEmpty {
+                        Text(post.caption)
+                            .font(.body.weight(.medium)).lineSpacing(2)
+                            .multilineTextAlignment(.leading).lineLimit(3)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 16).padding(.bottom, 14).padding(.top, 40)
+                            .background(LinearGradient(colors: [.clear, .black.opacity(0.88)],
+                                                       startPoint: .top, endPoint: .bottom))
+                            .allowsHitTesting(false)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Otwórz zdjęcie i dyskusję")
+            .accessibilityValue(fill ? post.caption : "")
+            .accessibilityIdentifier("photo-\(post.id)")
         }
     }
 
