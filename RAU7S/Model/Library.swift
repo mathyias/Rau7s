@@ -273,7 +273,7 @@ struct PhotoDisk {
         try JSONEncoder().encode(value).write(to: index, options: .atomic)
     }
 
-    func publish(main: Data, film: [Data], caption: String, into value: Library) throws -> Library {
+    func publish(main: Data, film: [Data], caption: String, privateFilm: Bool = false, into value: Library) throws -> Library {
         guard film.count == 5, !main.isEmpty, film.allSatisfy({ !$0.isEmpty }) else { throw LibraryError.incomplete }
         let id = UUID().uuidString
         let dir = folder(id)
@@ -285,6 +285,7 @@ struct PhotoDisk {
             }
             var next = value
             next.publish(id, caption: caption.trimmingCharacters(in: .whitespacesAndNewlines))
+            next.setFilmPrivate(privateFilm, on: id)
             try write(next)
             return next
         } catch {

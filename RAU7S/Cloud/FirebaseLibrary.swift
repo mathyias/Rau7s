@@ -18,6 +18,7 @@ final class FirebaseLibrary {
     private var sharing: Set<Person> = []
     private var allowedBy: Set<Person> = []
     private var saved: Set<String> = []
+    private var awaitingFirstSnapshot: Set<String> = []
     private var timeline: [Post] = []
     private var threads: [String: [Comment]] = [:]
 
@@ -32,6 +33,11 @@ final class FirebaseLibrary {
 
     func start(_ store: SocialStore) {
         owner = store
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(15))
+            guard let self, let owner = self.owner, owner.loading, owner.syncError == nil else { return }
+            owner.syncError = "Oczekiwanie na połączenie trwa zbyt długo. Sprawdź dostęp do internetu."
+        }
         observe(users) { cloud, rows in
             var profiles: [Person: ProfileData] = [:]
             for row in rows {
@@ -66,13 +72,27 @@ final class FirebaseLibrary {
     }
 
     private func observe(_ query: Query, action: @escaping @MainActor (FirebaseLibrary, [QueryDocumentSnapshot]) -> Void) {
-        let registration = query.addSnapshotListener { [weak self] snapshot, error in
+        let key = UUID().uuidString
+        awaitingFirstSnapshot.insert(key)
+        let registration = query.addSnapshotListener(includeMetadataChanges: true) { [weak self] snapshot, error in
             Task { @MainActor in
                 guard let self, self.owner != nil else { return }
-                if let error { self.owner?.problem = CloudFailure.describe(error); return }
+                if let error {
+                    self.owner?.loading = false
+                    self.owner?.syncError = CloudFailure.describe(error)
+                    return
+                }
                 guard let snapshot else { return }
+                if self.awaitingFirstSnapshot.contains(key) {
+                    guard !snapshot.metadata.isFromCache else { return }
+                    self.awaitingFirstSnapshot.remove(key)
+                } else if snapshot.documentChanges.isEmpty { return }
                 action(self, snapshot.documents)
                 self.emit()
+                if self.awaitingFirstSnapshot.isEmpty, self.owner?.loading == true {
+                    self.owner?.loading = false
+                    self.owner?.syncError = nil
+                }
             }
         }
         listeners.append(registration)

@@ -89,3 +89,20 @@ if __name__ == "__main__":
         extra = {} if icon else {"properties": {"template-rendering-intent": "template"}}
         catalog(folder, images=[dict(idiom="universal", filename=name + ".png", **attrs)], **extra)
         draw(icon).save(folder / (name + ".png"), optimize=True)
+
+    # UILaunchScreen uses the natural point size and cannot tint a template.
+    folder = CATALOG / "LaunchLogo.imageset"
+    folder.mkdir(exist_ok=True)
+    images = []
+    mask = draw(False).getchannel("A")
+    for dark, ink in [(False, INK), (True, PAPER)]:
+        for scale in (1, 2, 3):
+            logo = Image.new("RGB", (148 * scale, 37 * scale), ink)
+            logo.putalpha(mask.resize(logo.size, Image.Resampling.LANCZOS))
+            filename = f"Logo{'Dark' if dark else 'Light'}@{scale}x.png"
+            logo.save(folder / filename, optimize=True)
+            spec = dict(idiom="universal", filename=filename, scale=f"{scale}x")
+            if dark:
+                spec["appearances"] = [dict(appearance="luminosity", value="dark")]
+            images.append(spec)
+    catalog(folder, images=images)

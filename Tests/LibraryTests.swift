@@ -148,8 +148,14 @@ struct LibraryTests {
     }
 
     private static func invitationsAndAccess(_ disk: PhotoDisk) throws {
-        var state = try disk.publish(main: publicImage, film: frames, caption: "Pierwszy", into: Library())
+        var state = try disk.publish(main: publicImage, film: frames, caption: "Pierwszy", privateFilm: true, into: Library())
         let id = state.posts[0].id
+        state = try reload(state, on: disk)
+        check(state.canViewFilm(of: id))
+        state.switchAccount(to: .iga)
+        check(state.relation(to: .me) == .friend && disk.film(for: id, in: state).isEmpty)
+        state.switchAccount(to: .me)
+        state.setFilmPrivate(false, on: id)
         state.setRelation(.sent, to: .me)
         check(state.relation(to: .me) == .stranger)
         state.setRelation(.friend, to: .max)

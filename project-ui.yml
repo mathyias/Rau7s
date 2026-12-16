@@ -1,0 +1,23 @@
+include:
+  - project.yml
+targets:
+  RAU7SUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: RAU7S
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: pl.rauls.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: RAU7S
+schemes:
+  RAU7SUI:
+    build:
+      targets:
+        RAU7S: all
+        RAU7SUITests: [test]
+    test:
+      config: Debug
+      targets: [RAU7SUITests]

@@ -61,7 +61,7 @@ Jeden post zajmuje jedną stronę. Na wąskim ekranie opis i reakcje znajdują s
 
 Przy konfiguracji Firebase zarejestruj konto e-mailem i hasłem. Wyszukaj znajomego w katalogu profili. Wylogowanie jest dostępne w zakładce Profil. Zasady dostępu i instrukcję testu z dwoma użytkownikami zawiera [FIREBASE_SETUP.md](FIREBASE_SETUP.md).
 
-Przy lokalnej kompilacji bez pliku klienta dostępny jest jawny tryb lokalny z czterema profilami z poprzednich buildów. Stuknij napis RAU7S lub **Profil → Przełącz profil**, aby odpowiedzieć na zaproszenie z innego profilu na tym samym urządzeniu. Pliki w `Application Support/RAU7S` nie są wysyłane do Firebase. Profile lokalne nie zapewniają uwierzytelnienia.
+Przy lokalnej kompilacji Debug bez pliku klienta dostępny jest jawny tryb lokalny z czterema profilami z poprzednich buildów. Stuknij napis RAU7S lub **Profil → Przełącz profil**, aby odpowiedzieć na zaproszenie z innego profilu na tym samym urządzeniu. Pliki w `Application Support/RAU7S` nie są wysyłane do Firebase. Profile lokalne nie zapewniają uwierzytelnienia.
 
 ## Aparat i zasoby
 
@@ -80,7 +80,9 @@ Dla kont Firebase wykonaj [scenariusz dwóch kont](FIREBASE_SETUP.md#7-sprawdzen
 3. Zrób zdjęcie, ustaw Noir i zmień kontrast. Sprawdź niezmienione klatki. Edytuj post, wybierz nowy awatar z siatki zdjęć, dodaj komentarz i zakładkę. Uruchom ponownie aplikację i sprawdź zapis.
 4. Sprawdź pion, poziom, wąskie i szerokie okno, tryb jasny i ciemny oraz duży tekst. Na urządzeniu sprawdź oba obiektywy na ruchomym obiekcie, odmowę uprawnień i powrót z tła.
 
-[Tests](Tests) zawiera testy kolejności i przerwań przechwytywania oraz trwałości, widoczności i rozdzielenia plików. Uruchamia je `./tools/test.sh`. [Workflow iOS Simulator](.github/workflows/build.yml) uruchamia testy i kompilację na macOS przy pull requestach, pushach na gałęzie inne niż main i ręcznie.
+[Tests](Tests) zawiera testy kolejności i przerwań przechwytywania oraz trwałości, widoczności i rozdzielenia plików. Uruchamia je `./tools/test.sh`. [Workflow iOS Simulator](.github/workflows/build.yml) uruchamia testy i kompilację na macOS przy pull requestach, każdym pushu i ręcznie. W czystej kopii bez pliku Firebase uruchom `./tools/ui-test.sh`, aby sprawdzić w symulatorze iOS 27 poziome przewijanie, dolny pasek, dostęp do klatek i zmianę układu po obrocie. Osobna specyfikacja `project-ui.yml` dodaje tylko cel testowy.
+
+W edytorze można ograniczyć dostęp do RAULS przed publikacją. W pełnoekranowym podglądzie znajomego klatka 0 to zdjęcie po edycji. Niezmieniony oryginał środka sekwencji jest dostępny wyłącznie dla autora.
 
 ## TestFlight
 

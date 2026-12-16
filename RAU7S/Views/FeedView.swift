@@ -46,8 +46,8 @@ struct FeedView: View {
             .tag(SectionTab.profile)
         }
         .fullScreenCover(isPresented: $store.cameraPresented) {
-            CameraView { main, film, caption in
-                try await store.publish(main: main, film: film, caption: caption)
+            CameraView { main, film, caption, privateFilm in
+                try await store.publish(main: main, film: film, caption: caption, privateFilm: privateFilm)
                 friendsOnly = false
                 homePath = []
                 timelineID = UUID()
@@ -83,7 +83,18 @@ private struct Timeline: View {
         let ids = posts.map(\.id)
         VStack(spacing: 0) {
             header(ids)
-            if posts.isEmpty {
+            if let error = store.syncError {
+                ContentUnavailableView {
+                    Label("Nie udało się pobrać postów", systemImage: "icloud.slash")
+                } description: {
+                    Text(error)
+                } actions: {
+                    Button("Połącz ponownie") { store.reconnect() }
+                }
+            } else if store.loading {
+                ProgressView("Pobieranie postów…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if posts.isEmpty {
                 empty
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {

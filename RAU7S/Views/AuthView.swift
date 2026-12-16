@@ -41,7 +41,12 @@ struct AuthView: View {
                         if session.configured {
                             credentials
                         } else {
+                            #if DEBUG || targetEnvironment(simulator)
                             offline
+                            #else
+                            ContentUnavailableView("Brak konfiguracji konta", systemImage: "icloud.slash",
+                                description: Text("Zainstaluj aktualne wydanie z TestFlight."))
+                            #endif
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

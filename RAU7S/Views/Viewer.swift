@@ -3,17 +3,19 @@ import SwiftUI
 struct FrameStrip: View {
     let frames: [URL]
     let selected: Int?
+    var published: URL? = nil
     let choose: (Int) -> Void
     private let labels = ["−2", "−1", "+1", "+2"]
 
     var body: some View {
         HStack(spacing: 5) {
-            ForEach(frames.indices, id: \.self) { i in
+            ForEach(published == nil ? [0, 1, 2, 3] : [0, 1, -1, 2, 3], id: \.self) { i in
+                let label = i == -1 ? "0" : labels[i]
                 Button { choose(i) } label: {
-                    Photo(url: frames[i], maxSide: 350)
+                    Photo(url: i == -1 ? published : frames[i], maxSide: 350)
                         .aspectRatio(1, contentMode: .fit)
                         .overlay(alignment: .bottomLeading) {
-                            Text(labels[i])
+                            Text(label)
                                 .font(.caption2.weight(.semibold).monospacedDigit())
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 5).padding(.vertical, 3)
@@ -29,7 +31,7 @@ struct FrameStrip: View {
                         .opacity(selected == nil || selected == i ? 1 : 0.62)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Klatka \(labels[i])")
+                .accessibilityLabel("Klatka \(label)")
                 .accessibilityAddTraits(selected == i ? .isSelected : [])
             }
         }
@@ -71,8 +73,9 @@ struct Viewer: View {
                         ZoomPhoto(url: source)
                             .id(source)
                             .accessibilityLabel(isFrame ? "Oryginalna klatka" : "Opublikowane zdjęcie")
-                        if isFrame {
-                            FrameStrip(frames: frames, selected: selected) { selected = $0 }
+                        if frames.count == 4 {
+                            FrameStrip(frames: frames, selected: isFrame ? selected : -1,
+                                       published: store.photo(post)) { selected = $0 }
                                 .frame(width: max(0, min(proxy.size.width - 30, proxy.size.height * 0.85, 390)))
                         }
                     }

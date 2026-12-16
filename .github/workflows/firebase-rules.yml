@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - firebase.json
+      - FIREBASE_SETUP.md
       - firestore.rules
       - storage.rules
       - Tests/Firebase/**
@@ -30,4 +31,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Verify copyable Firebase Console rules
+        run: python3 Tests/Firebase/check_docs.py
       - run: ./Tests/Firebase/run.sh

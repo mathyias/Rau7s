@@ -151,6 +151,11 @@ struct PostContent: View {
                 }
             }
             Spacer(minLength: 0)
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: "globe")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .accessibilityLabel("Publiczne zdjęcie główne, klatka 0")
+            }
             if let published = post.published, !typeSize.isAccessibilitySize {
                 Text(published, style: .relative)
                     .lineLimit(1).font(.caption).foregroundStyle(.secondary)
@@ -197,6 +202,7 @@ struct PostContent: View {
         } else {
             NavigationLink(value: Route.post(post.id)) { photo }
                 .accessibilityLabel("Otwórz zdjęcie i dyskusję")
+                .accessibilityIdentifier("photo-\(post.id)")
         }
     }
 
@@ -222,6 +228,7 @@ struct PostContent: View {
             }
             .accessibilityLabel(liked ? "Cofnij polubienie" : "Polub")
             .accessibilityValue("\(post.likeCount)")
+            .accessibilityIdentifier("like-\(post.id)")
             if !detail {
                 NavigationLink(value: Route.comments(post.id)) {
                     HStack(spacing: 6) {
@@ -263,6 +270,7 @@ struct PostContent: View {
             content.textSelection(.enabled)
         } else {
             NavigationLink(value: Route.post(post.id)) { content.lineLimit(3) }
+                .accessibilityIdentifier("caption-\(post.id)")
         }
     }
 

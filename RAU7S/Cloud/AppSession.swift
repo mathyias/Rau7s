@@ -31,6 +31,7 @@ struct CloudFailure: LocalizedError {
 final class AppSession: ObservableObject {
     @Published private(set) var store: SocialStore?
     @Published private(set) var restoring = false
+    @Published private(set) var restoreError: String?
     @Published private(set) var needsProfile = false
     @Published var problem: String?
     let configured: Bool
@@ -49,23 +50,27 @@ final class AppSession: ObservableObject {
         let settings = db.settings
         settings.cacheSettings = MemoryCacheSettings()
         db.settings = settings
-        let auth = Auth.auth()
-        if let user = auth.currentUser {
-            restoring = true
-            Task {
-                defer { restoring = false }
-                do { try await self.open(user.uid) }
-                catch { problem = CloudFailure.describe(error) }
+        restoring = true
+        // Wait for Auth to finish keychain hydration. Subsequent sign-ins are
+        // handled by signIn/register after their profile writes have finished.
+        _ = Auth.auth().addStateDidChangeListener { [weak self] _, user in
+            let uid = user?.uid
+            Task { @MainActor in
+                guard let self, Auth.auth().currentUser?.uid == uid else { return }
+                if uid == nil { self.closeCloud() }
+                else if self.restoring { await self.restore() }
             }
         }
-        // The default Auth instance lives for the lifetime of the app.
-        _ = auth.addStateDidChangeListener { [weak self] _, user in
-            if user == nil {
-                Task { @MainActor in
-                    guard Auth.auth().currentUser == nil else { return }
-                    self?.closeCloud()
-                }
-            }
+    }
+
+    func restore() async {
+        guard let uid = Auth.auth().currentUser?.uid else { closeCloud(); return }
+        restoring = true
+        restoreError = nil
+        defer { restoring = false }
+        do { try await open(uid) }
+        catch {
+            if Auth.auth().currentUser?.uid == uid { restoreError = CloudFailure.describe(error) }
         }
     }
 
@@ -124,6 +129,8 @@ final class AppSession: ObservableObject {
     }
 
     private func closeCloud() {
+        restoring = false
+        restoreError = nil
         store?.close()
         store = nil
         needsProfile = false

@@ -239,33 +239,19 @@ struct ProfileView: View {
 
     var body: some View {
         let posts = store.posts.filter { $0.author == person }
-        ScrollView {
-            VStack(spacing: 24) {
-                header
-                if posts.isEmpty {
-                    ContentUnavailableView {
-                        Label("Brak zdjęć", systemImage: "photo.on.rectangle")
-                    } description: {
-                        if isOwn { Text("Po publikacji Twoje zdjęcia pojawią się tutaj.") }
-                    } actions: {
-                        if isOwn {
-                            Button("Zrób pierwsze zdjęcie") { store.openCamera() }
-                                .buttonStyle(.bordered)
-                                .buttonBorderShape(.capsule)
-                        }
-                    }
-                } else {
-                    VStack(alignment: .leading, spacing: 12) {
-                        SectionTitle(title: "Zdjęcia", count: posts.count)
-                        PhotoGrid(posts: posts) { post, thumbnail in
-                            NavigationLink(value: Route.post(post.id)) { thumbnail }
-                                .accessibilityLabel(post.caption.isEmpty ? "Otwórz zdjęcie" : post.caption)
-                        }
-                    }
+        GeometryReader { proxy in
+            let wide = proxy.size.width >= 720 && !typeSize.isAccessibilitySize
+            let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 32))
+                              : AnyLayout(VStackLayout(spacing: 24))
+            ScrollView {
+                layout {
+                    header.frame(maxWidth: wide ? min(340, proxy.size.width * 0.34) : .infinity)
+                    gallery(posts).frame(maxWidth: .infinity)
                 }
+                .frame(maxWidth: wide ? 1120 : 680)
+                .padding(16)
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: 760)
-            .padding(16)
         }
         .background(Color.canvas)
         .navigationTitle(isOwn ? "Twój profil" : "Profil")
@@ -297,6 +283,32 @@ struct ProfileView: View {
         )) {
             Button("OK", role: .cancel) {}
         } message: { Text(signOutError ?? "") }
+    }
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    @ViewBuilder private func gallery(_ posts: [Post]) -> some View {
+        if posts.isEmpty {
+            ContentUnavailableView {
+                Label("Brak zdjęć", systemImage: "photo.on.rectangle")
+            } description: {
+                if isOwn { Text("Po publikacji Twoje zdjęcia pojawią się tutaj.") }
+            } actions: {
+                if isOwn {
+                    Button("Zrób pierwsze zdjęcie") { store.openCamera() }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionTitle(title: "Zdjęcia", count: posts.count)
+                PhotoGrid(posts: posts) { post, thumbnail in
+                    NavigationLink(value: Route.post(post.id)) { thumbnail }
+                        .accessibilityLabel(post.caption.isEmpty ? "Otwórz zdjęcie" : post.caption)
+                }
+            }
+        }
     }
 
     private var exitLabel: String { store.isCloud ? "Wyloguj się" : "Opuść tryb lokalny" }

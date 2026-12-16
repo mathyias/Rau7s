@@ -2,7 +2,7 @@ import SwiftUI
 
 @MainActor
 struct CameraView: View {
-    let onPublish: @MainActor (_ main: Data, _ film: [Data], _ caption: String) async throws -> Void
+    let onPublish: @MainActor (_ main: Data, _ film: [Data], _ caption: String, _ privateFilm: Bool) async throws -> Void
 
     @StateObject private var camera = CameraController()
     @AppStorage("showCameraGrid") private var showsGrid = false
@@ -16,8 +16,8 @@ struct CameraView: View {
     var body: some View {
         Group {
             if case .review(let frames) = camera.phase {
-                PhotoEditor(frames: frames, retake: { camera.restart() }) { main, originals, caption in
-                    try await onPublish(main, originals, caption)
+                PhotoEditor(frames: frames, retake: { camera.restart() }) { main, originals, caption, privateFilm in
+                    try await onPublish(main, originals, caption, privateFilm)
                     dismiss()
                 }
             } else {
@@ -35,7 +35,7 @@ struct CameraView: View {
                                 finderAndShutter(in: proxy.size)
                             }
                         }
-                        Label("Klatki przed i po zobaczą tylko znajomi.", systemImage: "lock")
+                        Label("Po zrobieniu zdjęcia wybierzesz, kto zobaczy klatki RAULS.", systemImage: "lock")
                             .font(.footnote)
                             .foregroundStyle(.white.opacity(0.7))
                             .multilineTextAlignment(.center)

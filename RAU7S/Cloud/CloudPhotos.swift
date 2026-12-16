@@ -38,7 +38,7 @@ extension FirebaseLibrary {
         guard caption.count <= 5000 else { throw CloudFailure("Skróć opis do 5000 znaków.") }
     }
 
-    func publish(main: Data, film: [Data], caption: String) async throws {
+    func publish(main: Data, film: [Data], caption: String, privateFilm: Bool) async throws {
         guard film.count == 5 else { throw LibraryError.incomplete }
         try checkCaption(caption)
         let id = UUID().uuidString
@@ -58,10 +58,10 @@ extension FirebaseLibrary {
             try requireSession()
             try await posts.document(id).setData([
                 "author": viewer.id, "caption": caption, "revision": revision.uuidString,
-                "privateFilm": false, "likedBy": [String](), "published": FieldValue.serverTimestamp()
+                "privateFilm": privateFilm, "likedBy": [String](), "published": FieldValue.serverTimestamp()
             ])
             confirmPublished(Post(id: id, author: viewer, caption: caption, sample: nil,
-                                  published: Date(), revision: revision))
+                                  published: Date(), revision: revision, privateFilm: privateFilm))
         } catch {
             for ref in uploaded { try? await ref.delete() }
             throw error

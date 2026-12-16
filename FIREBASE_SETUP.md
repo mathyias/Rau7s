@@ -62,7 +62,7 @@ GitHub Actions testuje reguły na emulatorach. Wysyłka aplikacji na TestFlight 
 
 ### Lokalny Mac
 
-Umieść plik pod dokładną nazwą `RAU7S/GoogleService-Info.plist` obok `Info.plist`, przed uruchomieniem `xcodegen generate`. Uruchom `./tools/build.sh`. Po zmianie pliku wygeneruj projekt ponownie. Git ignoruje konfigurację. XcodeGen instaluje pakiet Firebase przez Swift Package Manager. Przy braku pliku aplikacja proponuje korzystanie z dotychczasowych profili lokalnych. Te zdjęcia nie są automatycznie wysyłane do chmury.
+Umieść plik pod dokładną nazwą `RAU7S/GoogleService-Info.plist` obok `Info.plist`, przed uruchomieniem `xcodegen generate`. Uruchom `./tools/build.sh`. Po zmianie pliku wygeneruj projekt ponownie. Git ignoruje konfigurację. XcodeGen instaluje pakiet Firebase przez Swift Package Manager. Przy braku pliku w wersji Debug lub na symulatorze aplikacja proponuje korzystanie z dotychczasowych profili lokalnych. Te zdjęcia nie są automatycznie wysyłane do chmury.
 
 Plik klienta trafia do paczki aplikacji. Zabezpieczenia zapewniają uwierzytelnienie i reguły usług. Nie umieszczaj w nim żadnych dodatkowych poświadczeń administracyjnych.
 
@@ -90,3 +90,187 @@ Klisza znajomego wymaga jednocześnie zaakceptowanej relacji, zgody autora dla o
 5. Przetestuj reset hasła i ponowne logowanie. Błąd uprawnień przy profilu zwykle wymaga sprawdzenia reguł Firestore, a przy samych obrazach także domyślnego zasobnika i połączenia reguł Storage z Firestore.
 
 Przed dystrybucją publiczną przejrzyj ustawienia rozliczeń, zasady prywatności, etykiety App Privacy, retencję oraz procedury usuwania kont i moderacji. Na większą skalę zaplanuj stronicowanie publicznego katalogu użytkowników i postów oraz serwerowe sprzątanie osieroconych plików po przerwanym przesłaniu.
+
+
+## 8. Reguły do wklejenia w konsoli
+
+W projekcie przeznaczonym wyłącznie dla RAU7S zastąp reguły trybu testowego w obu usługach. Kliknij **Publish** osobno w każdej zakładce. W Storage zezwól na odczyt bazy Firestore przez usługę reguł. Sprawdź dostęp na dwóch kontach zgodnie z sekcją 7. Przy publikacji zaznacz **Zachowaj RAULS tylko dla siebie** i potwierdź, że nawet znajomy może otworzyć wyłącznie zdjęcie główne.
+
+### Firestore Database → Rules
+
+```javascript
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function self(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+    function uuid(id) {
+      return id is string && id.matches('^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$');
+    }
+    function profile(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+    function handleIndex(name) {
+      return /databases/$(database)/documents/handles/$(name);
+    }
+    function edge(uid, other) {
+      return /databases/$(database)/documents/users/$(uid)/edges/$(other);
+    }
+    function post(id) {
+      return /databases/$(database)/documents/posts/$(id);
+    }
+
+    // Public profiles never contain the Firebase Auth email or other private fields.
+    match /users/{uid} {
+      function validProfile() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['name', 'handle', 'bio', 'avatarPostID'])
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 50
+          && d.handle is string && d.handle.matches('^[a-z0-9._]{1,30}$')
+          && !(d.handle in ['.', '..']) && !d.handle.matches('^__.*__$')
+          && getAfter(handleIndex(d.handle)).data.uid == uid
+          && d.bio is string && d.bio.size() <= 160
+          && (d.avatarPostID == '' ||
+             (uuid(d.avatarPostID) && getAfter(post(d.avatarPostID)).data.author == uid));
+      }
+      allow read: if signedIn();
+      allow create: if self(uid) && validProfile();
+      allow update: if self(uid) && validProfile()
+        && (request.resource.data.handle == resource.data.handle ||
+            !existsAfter(handleIndex(resource.data.handle)));
+
+      // An invitation creates two directed edges in one batch. Only its recipient
+      // can convert both into a friendship. Subsequent sharing is per owner.
+      match /edges/{other} {
+        function participant() {
+          return self(uid) || self(other);
+        }
+        function validEdge() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['status', 'share']) && d.share is bool;
+        }
+        function invite() {
+          let ours = request.resource.data;
+          let theirs = getAfter(edge(other, uid)).data;
+          return ours.share == true && theirs.share == true
+            && ((self(uid) && ours.status == 'sent' && theirs.status == 'incoming') ||
+                (self(other) && ours.status == 'incoming' && theirs.status == 'sent'));
+        }
+        function accept() {
+          let theirs = getAfter(edge(other, uid)).data;
+          return request.resource.data.status == 'friend' && theirs.status == 'friend'
+            && request.resource.data.share == true && theirs.share == true
+            && ((self(uid) && resource.data.status == 'incoming') ||
+                (self(other) && resource.data.status == 'sent'));
+        }
+        allow list: if self(uid);
+        allow get: if participant();
+        allow create: if uid != other && participant() && validEdge()
+          && exists(profile(uid)) && exists(profile(other)) && invite();
+        allow update: if participant() && validEdge()
+          && ((self(uid) && resource.data.status == 'friend' && request.resource.data.status == 'friend')
+              || accept());
+        allow delete: if participant() && !existsAfter(edge(other, uid));
+      }
+
+      match /saved/{id} {
+        allow read, delete: if self(uid);
+        allow create, update: if self(uid) && exists(post(id))
+          && request.resource.data.keys().hasOnly(['postID'])
+          && request.resource.data.postID == id;
+      }
+    }
+
+    // The profile and handle index change together, including during renames.
+    match /handles/{name} {
+      allow get: if signedIn();
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(profile(request.auth.uid)).data.handle == name;
+      allow delete: if self(resource.data.uid)
+        && getAfter(profile(request.auth.uid)).data.handle != name;
+    }
+
+    match /posts/{id} {
+      function validFields() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['author', 'caption', 'published', 'revision', 'privateFilm', 'likedBy'])
+          && d.caption is string && d.caption.size() <= 5000 && uuid(d.revision)
+          && d.privateFilm is bool;
+      }
+      function edit() {
+        return self(resource.data.author)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'revision', 'privateFilm'])
+          && validFields();
+      }
+      function react() {
+        let old = resource.data.likedBy;
+        let new = request.resource.data.likedBy;
+        let uid = request.auth.uid;
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy'])
+          && ((!(uid in old) && new == old.concat([uid])) || new == old.removeAll([uid]));
+      }
+      allow read: if signedIn();
+      allow create: if signedIn() && uuid(id) && validFields() && exists(profile(request.auth.uid))
+        && self(request.resource.data.author) && request.resource.data.likedBy == []
+        && request.resource.data.published == request.time;
+      allow update: if signedIn() && (edit() || react());
+      allow delete: if self(resource.data.author);
+
+      match /comments/{commentID} {
+        allow read: if signedIn() && exists(post(id));
+        allow create: if signedIn() && uuid(commentID) && exists(post(id)) && exists(profile(request.auth.uid))
+          && request.resource.data.keys().hasOnly(['author', 'text', 'created'])
+          && self(request.resource.data.author) && request.resource.data.created == request.time
+          && request.resource.data.text is string && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 3000;
+        allow delete: if signedIn() && (self(resource.data.author) || self(get(post(id)).data.author));
+      }
+    }
+
+    // Unmatched paths have no grants.
+  }
+}
+```
+
+### Storage → Rules
+
+```javascript
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /media/{owner}/{id}/{file} {
+      function author() {
+        return request.auth != null && request.auth.uid == owner;
+      }
+      function sharedWithViewer() {
+        let edge = firestore.get(/databases/(default)/documents/users/$(owner)/edges/$(request.auth.uid)).data;
+        return edge.status == 'friend' && edge.share == true;
+      }
+      function published() {
+        let post = firestore.get(/databases/(default)/documents/posts/$(id)).data;
+        return post.author == owner && (
+          file == 'public_' + post.revision + '.jpg' ||
+          (file in ['frame0.jpg', 'frame1.jpg', 'frame3.jpg', 'frame4.jpg']
+            && post.privateFilm == false && sharedWithViewer())
+        );
+      }
+
+      // Each request checks at most two Firestore documents. The unedited
+      // center (frame2) is private to the photographer, even after publication.
+      allow get: if request.auth != null && (author() || published());
+      allow create: if author()
+        && id.matches('^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$')
+        && (file.matches('^frame[0-4][.]jpg$')
+          || file.matches('^public_[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}[.]jpg$'))
+        && request.resource.size > 0 && request.resource.size <= 12 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow delete: if author();
+    }
+  }
+}
+```

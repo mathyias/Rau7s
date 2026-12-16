@@ -6,7 +6,9 @@ final class SocialStore: ObservableObject {
     @Published private(set) var library: Library
     @Published var problem: String?
     @Published var cameraPresented = false
-    private let cloud: FirebaseLibrary?
+    @Published var loading = false
+    @Published var syncError: String?
+    private var cloud: FirebaseLibrary?
     private let disk = PhotoDisk(root: URL.applicationSupportDirectory.appending(path: "RAU7S"))
     private var loaded = false
 
@@ -14,6 +16,7 @@ final class SocialStore: ObservableObject {
         self.cloud = cloud
         if let cloud {
             library = Library(viewer: cloud.viewer, profiles: [:], posts: [], edges: [:], sharing: [], allowedBy: [])
+            loading = true
             cloud.start(self)
         } else {
             library = Library()
@@ -31,6 +34,17 @@ final class SocialStore: ObservableObject {
     var viewer: Person { library.viewer }
     var people: [Person] { cloud?.people ?? Person.localAccounts }
     func receive(_ state: Library) { if state.viewer == cloud?.viewer { library = state } }
+    func reconnect() {
+        guard let cloud else { return }
+        cloud.stop()
+        let replacement = FirebaseLibrary(uid: viewer.id)
+        self.cloud = replacement
+        loading = true
+        syncError = nil
+        library = Library(viewer: viewer, profiles: [:], posts: [], edges: [:], sharing: [], allowedBy: [])
+        replacement.start(self)
+    }
+
     func close() { cloud?.stop() }
     func showComments(_ id: String) { cloud?.showComments(id) }
     func hideComments(_ id: String) { cloud?.hideComments(id) }
@@ -151,13 +165,13 @@ final class SocialStore: ObservableObject {
 
     func openCamera() { cameraPresented = true }
 
-    func publish(main: Data, film: [Data], caption: String) async throws {
+    func publish(main: Data, film: [Data], caption: String, privateFilm: Bool) async throws {
         if let cloud {
-            do { try await cloud.publish(main: main, film: film, caption: caption) }
+            do { try await cloud.publish(main: main, film: film, caption: caption, privateFilm: privateFilm) }
             catch { throw CloudFailure(CloudFailure.describe(error)) }
         } else {
             guard loaded else { throw CocoaError(.fileWriteNoPermission) }
-            library = try disk.publish(main: main, film: film, caption: caption, into: library)
+            library = try disk.publish(main: main, film: film, caption: caption, privateFilm: privateFilm, into: library)
         }
     }
 

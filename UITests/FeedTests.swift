@@ -1,0 +1,47 @@
+import XCTest
+
+final class FeedTests: XCTestCase {
+    @MainActor
+    func testPagingAccessAndSafeArea() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.launch()
+        let local = app.buttons["Kontynuuj lokalnie"]
+        XCTAssertTrue(local.waitForExistence(timeout: 20))
+        local.tap()
+
+        let elements = app.descendants(matching: .any)
+        let bar = app.tabBars.firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 10))
+        let first = elements["photo-night"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        XCTAssertTrue(first.isHittable)
+        let hidden = app.buttons["Klatka −2"].firstMatch
+        XCTAssertFalse(hidden.exists && hidden.isHittable)
+        first.swipeRight()
+        let strip = app.buttons["Klatka −2"].firstMatch
+        XCTAssertTrue(strip.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        for id in ["caption-ridge", "like-ridge"] {
+            let item = elements[id]
+            XCTAssertTrue(item.isHittable)
+            XCTAssertLessThanOrEqual(item.frame.maxY, bar.frame.minY)
+        }
+        XCTAssertLessThanOrEqual(strip.frame.maxY, bar.frame.minY)
+        strip.tap()
+        let zero = app.buttons["Klatka 0"]
+        XCTAssertTrue(zero.waitForExistence(timeout: 5))
+        zero.tap()
+        XCTAssertTrue(zero.isSelected)
+        app.buttons["Zamknij"].firstMatch.tap()
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let image = elements["photo-ridge"]
+        XCTAssertTrue(image.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        XCTAssertGreaterThan(image.frame.width, 100)
+        XCTAssertGreaterThan(strip.frame.width, 0)
+        XCTAssertLessThanOrEqual(image.frame.maxX, strip.frame.minX)
+    }
+}
