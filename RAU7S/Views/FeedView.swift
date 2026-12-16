@@ -145,7 +145,7 @@ struct FeedView: View {
     private var create: some View {
         Button { store.openCamera() } label: {
             Image(systemName: "plus").font(.title2.weight(.medium))
-                .frame(width: 44, height: 44).foregroundStyle(Color.silk)
+                .frame(width: 44, height: 44).contentShape(Rectangle()).foregroundStyle(Color.silk)
         }
         .accessibilityLabel("Utwórz")
         .accessibilityIdentifier("create-post")
@@ -204,7 +204,6 @@ private extension View {
 
 private struct Timeline: View {
     @EnvironmentObject private var store: SocialStore
-    @Environment(\.layoutDirection) private var contentDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var friendsOnly: Bool
     @State private var switching = false
@@ -246,9 +245,8 @@ private struct Timeline: View {
                         let height = max(0, proxy.size.height - inset.top - inset.bottom - 12)
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 0) {
-                                ForEach(posts) { post in
+                                ForEach(posts.reversed()) { post in
                                     PostContent(post: post, detail: false)
-                                        .environment(\.layoutDirection, contentDirection)
                                         .frame(width: width, height: height)
                                         .id(post.id)
                                 }
@@ -258,8 +256,9 @@ private struct Timeline: View {
                         .scrollTargetBehavior(.paging)
                         .scrollIndicators(.hidden)
                         .scrollPosition(id: $pageID, anchor: .center)
-                        // Swiping right advances. Only page order is reversed.
-                        .environment(\.layoutDirection, .rightToLeft)
+                        // Newest is at the right edge. Keep visual coordinates
+                        // and accessibility hit testing in the same direction.
+                        .defaultScrollAnchor(.trailing)
                         .frame(width: width, height: height)
                         .clipped()
                         .padding(inset)

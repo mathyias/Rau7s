@@ -354,6 +354,7 @@ struct PostContent: View {
                 selection = index < 0 ? .photo : .frame(index)
             }
                 .frame(maxWidth: maxWidth)
+                .aspectRatio(includeCenter ? 5.2 : 4.2, contentMode: .fit)
         }
         .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 12)
     }

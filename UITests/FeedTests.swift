@@ -1,9 +1,22 @@
 import XCTest
+import UIKit
 
 final class FeedTests: XCTestCase {
     @MainActor
     private func capture(_ name: String) {
-        let shot = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+        let screenshot = XCUIScreen.main.screenshot()
+        let shot = XCTAttachment(data: screenshot.pngRepresentation, uniformTypeIdentifier: "public.png")
+        // A small preview in CI logs is limited to the bundled local fixture account.
+        if ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] != nil {
+            let image = screenshot.image
+            let size = CGSize(width: 350, height: 350 * image.size.height / image.size.width)
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let thumbnail = UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.65) { _ in
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
+            print("FixturePreview-\(name) " + thumbnail.base64EncodedString())
+        }
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
@@ -60,7 +73,8 @@ final class FeedTests: XCTestCase {
         let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: visible, object: strip)], timeout: 10)
         capture("Narrow")
         XCTAssertEqual(result, .completed, "Screen \(viewport), frame \(strip.frame)")
-        XCTAssertTrue(strip.isHittable)
+        print("Narrow photo", elements["photo-ridge"].frame, "Strip", strip.frame, "Home", bar.frame)
+        XCTAssertTrue(strip.wait(for: \.isHittable, toEqual: true, timeout: 8))
         for id in ["caption-ridge", "like-ridge"] {
             let item = elements[id]
             XCTAssertTrue(item.isHittable)

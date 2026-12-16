@@ -28,6 +28,7 @@ struct FrameStrip: View {
                                 RoundedRectangle(cornerRadius: 7).strokeBorder(.white, lineWidth: 2)
                             }
                         }
+                        .contentShape(Rectangle())
                         .opacity(selected == nil || selected == i ? 1 : 0.62)
                 }
                 .buttonStyle(.plain)
