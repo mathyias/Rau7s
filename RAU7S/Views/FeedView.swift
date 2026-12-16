@@ -238,11 +238,11 @@ private struct Timeline: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     GeometryReader { proxy in
-                        // The controls have their own column or row. Only deduct
-                        // system insets that still intersect this viewport.
-                        let inset = proxy.safeAreaInsets
-                        let width = max(0, proxy.size.width - inset.leading - inset.trailing)
-                        let height = max(0, proxy.size.height - inset.top - inset.bottom - 12)
+                        // The outer stack already put the entire page inside
+                        // the safe content column. Duo propagates its status strip
+                        // inset to nested readers too. Do not subtract it again.
+                        let width = proxy.size.width
+                        let height = max(0, proxy.size.height - 12)
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 0) {
                                 ForEach(posts.reversed()) { post in
@@ -261,7 +261,7 @@ private struct Timeline: View {
                         .defaultScrollAnchor(.trailing)
                         .frame(width: width, height: height)
                         .clipped()
-                        .padding(inset)
+                        .contentMargins(.all, 0, for: .scrollContent)
                     }
                 }
             }

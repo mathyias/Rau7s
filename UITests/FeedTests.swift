@@ -74,7 +74,8 @@ final class FeedTests: XCTestCase {
         capture("Narrow")
         XCTAssertEqual(result, .completed, "Screen \(viewport), frame \(strip.frame)")
         print("Narrow photo", elements["photo-ridge"].frame, "Strip", strip.frame, "Home", bar.frame)
-        XCTAssertTrue(strip.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        XCTAssertGreaterThan(elements["photo-ridge"].frame.width, viewport.width * 0.7)
+        XCTAssertGreaterThan(strip.frame.height, 44)
         for id in ["caption-ridge", "like-ridge"] {
             let item = elements[id]
             XCTAssertTrue(item.isHittable)

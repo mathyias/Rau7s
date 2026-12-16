@@ -22,6 +22,6 @@ struct FeedLayout {
         gap = width >= 740 ? 20 : 12
         let available = max(0, width - 2 * inset - gap)
         panel = min(460, max(min(274, available * 0.54), available * 0.43))
-        scrollDetails = accessibility || size.height < 475
+        scrollDetails = accessibility || size.height < 380
     }
 }

@@ -31,7 +31,7 @@ struct PostContent: View {
             if detail {
                 VStack(alignment: .leading, spacing: 0) {
                     byline
-                    image
+                    mainImage(fill: false)
                     actions
                     if !post.caption.isEmpty { caption }
                     if frames.count == 4 { film(frames) }
@@ -79,7 +79,7 @@ struct PostContent: View {
                                 accessibility: typeSize.isAccessibilitySize)
         if layout.split {
             HStack(spacing: layout.gap) {
-                hero
+                hero(fill: false)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         byline
@@ -104,14 +104,14 @@ struct PostContent: View {
             VStack(spacing: 0) {
                 if layout.scrollDetails {
                     byline
-                    hero.layoutPriority(-1)
+                    hero(fill: false).layoutPriority(-1)
                     ScrollView {
                         discussionPreview(frames: frames, stripWidth: 310)
                     }
                     .scrollBounceBehavior(.basedOnSize)
                     .frame(height: max(0, size.height - 70) * 0.54)
                 } else {
-                    hero
+                    hero(fill: true)
                         .overlay(alignment: .top) {
                             byline
                                 .padding(.bottom, 30)
@@ -129,8 +129,8 @@ struct PostContent: View {
                         .layoutPriority(-1)
                     actions
                     if frames.count == 4 {
-                        film(frames, maxWidth: min(440, size.height * 0.61))
-                            .fixedSize(horizontal: false, vertical: true)
+                        film(frames, maxWidth: min(440, size.width - 2 * layout.inset - 28))
+                            .frame(height: min(440, size.width - 2 * layout.inset - 28) / 4.2 + 40)
                     }
                 }
             }
@@ -142,8 +142,8 @@ struct PostContent: View {
         }
     }
 
-    private var hero: some View {
-        image
+    private func hero(fill: Bool) -> some View {
+        mainImage(fill: fill)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.surface)
             .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
@@ -245,8 +245,8 @@ struct PostContent: View {
         .padding(.vertical, 9)
     }
 
-    @ViewBuilder private var image: some View {
-        let photo = Photo(url: store.photo(post), fill: false, onReady: { url, bitmap in
+    @ViewBuilder private func mainImage(fill: Bool) -> some View {
+        let photo = Photo(url: store.photo(post), fill: fill, onReady: { url, bitmap in
             shareImage = (url, Image(decorative: bitmap, scale: 1))
         })
         .background {

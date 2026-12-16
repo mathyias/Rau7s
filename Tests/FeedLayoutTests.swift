@@ -16,6 +16,8 @@ struct FeedLayoutTests {
             }
             precondition(FeedLayout(size: size, regular: regular, accessibility: true).scrollDetails)
         }
+        let duo = FeedLayout(size: CGSize(width: 382, height: 468), regular: false, accessibility: false)
+        precondition(!duo.split && !duo.scrollDetails)
         // The portrait reference is 870:1280. Reserve the right rail
         // before deciding whether a second content pane fits.
         for size in [CGSize(width: 435, height: 640), CGSize(width: 850, height: 690)] {
