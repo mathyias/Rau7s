@@ -4,9 +4,10 @@ enum Route: Hashable {
     case profile(Person)
     case post(String)
     case comments(String)
+    case saved
 }
 
-private enum SectionTab: Hashable { case feed, friends, saved, profile }
+private enum SectionTab: Hashable { case feed, discover, create, messages, profile }
 
 struct FeedView: View {
     @EnvironmentObject private var store: SocialStore
@@ -16,57 +17,59 @@ struct FeedView: View {
     @State private var timelineID = UUID()
 
     @State private var activeID: String?
-    @State private var friendsPath: [Route] = []
-    @State private var savedPath: [Route] = []
+    @State private var discoverPath: [Route] = []
+    @State private var messagesPath: [Route] = []
     @State private var profilePath: [Route] = []
 
+    private var tabSelection: Binding<SectionTab> {
+        Binding(get: { selected }, set: { new in
+            // The middle item is an action, not a place: it opens the camera and leaves the tab as it was.
+            if new == .create { store.openCamera() } else { selected = new }
+        })
+    }
+
     var body: some View {
-        GeometryReader { proxy in
-            let side = FeedLayout.sideControls(proxy.size, trailingInset: proxy.safeAreaInsets.trailing)
-            // Duo reserves a vertical system strip. Share that space below
-            // the status area instead of subtracting a second strip from the feed.
-            let clearance = side ? proxy.safeAreaInsets.trailing : 0
-            let expansion = clearance >= 60 ? min(60, clearance - 12) : 0
-            let layout = side ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-            layout {
-                ZStack {
-                    NavigationStack(path: $homePath) {
-                        Timeline(friendsOnly: $friendsOnly, pageID: $activeID)
-                            .id(timelineID)
-                            .navigationDestination(for: Route.self, destination: destination)
-                    }
-                    .sectionVisible(selected == .feed)
-                    NavigationStack(path: $friendsPath) {
-                        FriendsView().navigationDestination(for: Route.self, destination: destination)
-                    }
-                    .sectionVisible(selected == .friends)
-                    NavigationStack(path: $savedPath) {
-                        SavedView().navigationDestination(for: Route.self, destination: destination)
-                    }
-                    .sectionVisible(selected == .saved)
-                    NavigationStack(path: $profilePath) {
-                        ProfileView(person: store.viewer)
-                            .navigationDestination(for: Route.self, destination: destination)
-                    }
-                    .sectionVisible(selected == .profile)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipped()
-                if side {
-                    GeometryReader { rail in
-                        let top = statusClearance(rail, shared: expansion > 0)
-                        controls(side: true, height: max(0, rail.size.height - top))
-                            .padding(.top, top)
-                    }
-                    .frame(width: 60)
-                } else {
-                    controls(side: false, height: proxy.size.height)
-                }
+        let requests = store.people.filter { store.relation(to: $0) == .incoming }.count
+        // The system tab bar: the system places it, keeps it clear of the home indicator and of the
+        // Duo status strip, and adapts it to the fold, so nothing is measured or drawn by hand here.
+        TabView(selection: tabSelection) {
+            NavigationStack(path: $homePath) {
+                Timeline(friendsOnly: $friendsOnly, pageID: $activeID, openSearch: { selected = .discover })
+                    .id(timelineID)
+                    .navigationDestination(for: Route.self, destination: destination)
             }
-            .padding(.trailing, -expansion)
-            .background(Color.canvas.ignoresSafeArea())
+            .tabItem { Label("Feed", systemImage: "house") }
+            .tag(SectionTab.feed)
+
+            NavigationStack(path: $discoverPath) {
+                FriendsView().navigationDestination(for: Route.self, destination: destination)
+            }
+            .tabItem { Label("Odkrywaj", systemImage: "magnifyingglass") }
+            .badge(requests)
+            .tag(SectionTab.discover)
+
+            Color.canvas
+                .tabItem { Label("Utwórz", systemImage: "plus.app.fill") }
+                .tag(SectionTab.create)
+
+            NavigationStack(path: $messagesPath) {
+                MessagesView().navigationDestination(for: Route.self, destination: destination)
+            }
+            .tabItem { Label("Wiadomości", systemImage: "bubble.left") }
+            .tag(SectionTab.messages)
+
+            NavigationStack(path: $profilePath) {
+                ProfileView(person: store.viewer)
+                    .navigationDestination(for: Route.self, destination: destination)
+            }
+            .tabItem { Label("Profil", systemImage: "person") }
+            .tag(SectionTab.profile)
         }
         .tint(Color.volt)
+        .toolbarBackground(Color.surface, for: .tabBar)
+        .toolbarBackground(.visible, for: .tabBar)
+        .toolbarColorScheme(.dark, for: .tabBar)
+        .background(Color.canvas.ignoresSafeArea())
         .fullScreenCover(isPresented: $store.cameraPresented) {
             CameraView { main, film, caption in
                 try await store.publish(main: main, film: film, caption: caption)
@@ -80,159 +83,23 @@ struct FeedView: View {
         .modifier(SocialError())
     }
 
-    private func statusClearance(_ rail: GeometryProxy, shared: Bool) -> CGFloat {
-        guard shared else { return 0 }
-        let fallback = rail.size.height * 0.24
-        #if DUO_SDK
-        if #available(iOS 27.1, *) {
-            let regions = rail.reservedRegions(kind: .occlusion, options: .includeInactive)
-            let bottom = regions.filter { $0.isActive && $0.frame.maxX > 0 && $0.frame.minX < rail.size.width }
-                .map { $0.frame.maxY + 10 }.max() ?? 0
-            return max(fallback, bottom)
-        }
-        #endif
-        return fallback
-    }
-
-    private func controls(side: Bool, height: CGFloat) -> some View {
-        let group = side ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
-        let requests = store.people.filter { store.relation(to: $0) == .incoming }.count
-        let post = activeID.flatMap { store.library.post($0) }
-        let stack = group {
-            if side {
-                Spacer(minLength: 0)
-                VStack(spacing: 6) {
-                    create
-                    if selected == .feed, homePath.isEmpty, let post {
-                        let liked = post.liked(by: store.viewer)
-                        Button { store.toggleLike(post.id) } label: {
-                            Image(systemName: liked ? "heart.fill" : "heart")
-                                .foregroundStyle(liked ? Color.pink : .white)
-                                .frame(width: 44, height: 44)
-                        }
-                        .accessibilityLabel(liked ? "Cofnij polubienie" : "Polub")
-                        .accessibilityIdentifier("rail-like")
-                    }
-                }
-                .padding(3).glassPanel(radius: 26)
-                Spacer(minLength: 8)
-            }
-            if side {
-                group {
-                    tab(.feed, "Główna", "house", labeled: false)
-                    tab(.friends, "Znajomi", "person.2", count: requests, labeled: false)
-                    tab(.saved, "Zapisane", "bookmark", labeled: false)
-                    tab(.profile, "Profil", "person", labeled: false)
-                }
-                .padding(3).glassPanel(radius: 26)
-            } else {
-                // Phone and tablet bottom bar: five equal slots, the camera in the middle.
-                group {
-                    tab(.feed, "Główna", "house", labeled: true)
-                    tab(.friends, "Znajomi", "person.2", count: requests, labeled: true)
-                    create.frame(maxWidth: .infinity)
-                    tab(.saved, "Zapisane", "bookmark", labeled: true)
-                    tab(.profile, "Profil", "person", labeled: true)
-                }
-            }
-        }
-        .font(.system(size: 20, weight: .medium))
-        .buttonStyle(.plain)
-        .padding(.horizontal, side ? 5 : 8)
-        .padding(.vertical, 6)
-        return Group {
-            if side && height < 328 {
-                ScrollView { stack }
-                    .scrollIndicators(.hidden)
-            } else {
-                stack
-            }
-        }
-        .frame(width: side ? 60 : nil, height: side ? height : 64)
-        .frame(maxWidth: side ? 60 : .infinity)
-        .background {
-            if !side {
-                // A solid bar that continues under the home indicator.
-                Color.surface.ignoresSafeArea(edges: .bottom)
-                    .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 0.5) }
-            }
-        }
-    }
-
-    private var create: some View {
-        Button { store.openCamera() } label: {
-            Image(systemName: "plus").font(.title2.weight(.semibold))
-                .frame(width: 44, height: 44).foregroundStyle(Color.canvas)
-                .background(Color.volt, in: Circle())
-                .contentShape(Circle())
-        }
-        .accessibilityLabel("Utwórz")
-        .accessibilityIdentifier("create-post")
-    }
-
-    private func tab(_ tab: SectionTab, _ title: String, _ symbol: String, count: Int = 0,
-                     labeled: Bool) -> some View {
-        let active = selected == tab
-        return Button {
-            if active {
-                switch tab {
-                case .feed: homePath = []
-                case .friends: friendsPath = []
-                case .saved: savedPath = []
-                case .profile: profilePath = []
-                }
-            }
-            selected = tab
-        } label: {
-            VStack(spacing: 2) {
-                Group {
-                    if tab == .profile {
-                        Avatar(person: store.viewer, size: labeled ? 26 : 31)
-                    } else {
-                        Image(systemName: active ? symbol + ".fill" : symbol)
-                    }
-                }
-                .frame(width: 44, height: labeled ? 30 : 44)
-                .background(active && !labeled ? Color.volt.opacity(0.16) : .clear, in: Circle())
-                .overlay(alignment: .topTrailing) {
-                    if count > 0 {
-                        Text("\(count)").font(.caption2.bold()).padding(4)
-                            .foregroundStyle(Color.canvas).background(Color.volt, in: Circle())
-                    }
-                }
-                if labeled {
-                    Text(title).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
-                }
-            }
-            .frame(maxWidth: labeled ? .infinity : 44, minHeight: 44)
-            .contentShape(Rectangle())
-            .foregroundStyle(active ? Color.volt : (labeled ? Color.textSecondary : .white))
-        }
-        .accessibilityLabel(title)
-        .accessibilityIdentifier("navigation-\(tab)")
-        .accessibilityAddTraits(active ? .isSelected : [])
-    }
-
     @ViewBuilder private func destination(_ route: Route) -> some View {
         switch route {
         case .profile(let person): ProfileView(person: person)
         case .post(let id): PostDetail(id: id, jumpToComments: false)
         case .comments(let id): PostDetail(id: id, jumpToComments: true)
+        case .saved: SavedView()
         }
     }
 }
 
-private extension View {
-    func sectionVisible(_ active: Bool) -> some View {
-        opacity(active ? 1 : 0).allowsHitTesting(active).accessibilityHidden(!active)
-    }
-}
 
 private struct Timeline: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var friendsOnly: Bool
     @Binding var pageID: String?
+    let openSearch: () -> Void
 
     private var visible: [Post] {
         friendsOnly ? store.posts.filter { store.relation(to: $0.author) == .friend } : store.posts
@@ -308,6 +175,12 @@ private struct Timeline: View {
             HStack {
                 Wordmark().frame(width: 72, height: 18)
                 Spacer()
+                Button(action: openSearch) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .medium))
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Szukaj osób")
                 if ids.count > 1 {
                     let current = pageID.flatMap { ids.firstIndex(of: $0) } ?? 0
                     Text("\(current + 1)/\(ids.count)").font(.caption.monospacedDigit())

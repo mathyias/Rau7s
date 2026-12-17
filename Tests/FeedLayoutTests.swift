@@ -18,24 +18,13 @@ struct FeedLayoutTests {
         }
         let duo = FeedLayout(size: CGSize(width: 382, height: 468), regular: false, accessibility: false)
         precondition(!duo.split && !duo.scrollDetails)
-        // The portrait reference is 870:1280. Reserve the right rail
-        // before deciding whether a second content pane fits.
-        // Duo folded: the system strip shows up as a trailing inset.
-        precondition(FeedLayout.sideControls(CGSize(width: 435, height: 640), trailingInset: 60))
-        // Duo unfolded and other wide screens need no inset to get the side column.
-        for size in [CGSize(width: 850, height: 690), CGSize(width: 874, height: 402), CGSize(width: 1024, height: 768)] {
-            precondition(FeedLayout.sideControls(size))
-        }
         for size in [CGSize(width: 435, height: 640), CGSize(width: 390, height: 850),
                      CGSize(width: 440, height: 956)] {
-            precondition(!FeedLayout.sideControls(size), "portrait phones keep the bottom bar")
             let page = CGSize(width: size.width, height: size.height - 140)
             precondition(!FeedLayout(size: page, regular: false, accessibility: false).split)
         }
         let unfolded = CGSize(width: 850 - 60, height: 690 - 140)
         precondition(FeedLayout(size: unfolded, regular: true, accessibility: false).split)
-        precondition(!FeedLayout.sideControls(CGSize(width: 320, height: 640), trailingInset: 60))
-        precondition(!FeedLayout.sideControls(CGSize(width: 700, height: 315)))
         print("FeedLayoutTests passed")
     }
 }

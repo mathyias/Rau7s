@@ -62,7 +62,7 @@ struct FriendsView: View {
             .padding(20)
         }
         .background(NightBackdrop())
-        .navigationTitle("Znajomi")
+        .navigationTitle("Odkrywaj")
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: "Wyszukaj po nazwie lub @loginie")
         .scrollDismissesKeyboard(.interactively)
@@ -202,6 +202,10 @@ struct ProfileView: View {
         .tint(Color.volt)
         .toolbar {
             if isOwn {
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink(value: Route.saved) { Image(systemName: "bookmark") }
+                        .accessibilityLabel("Zapisane zdjęcia")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { signingOut = true } label: {
                         Image(systemName: "rectangle.portrait.and.arrow.right")
