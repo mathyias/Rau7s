@@ -288,3 +288,11 @@ Testy UI w workflow „iOS Simulator” logują się na prawdziwe konto w Twoim 
 2. W repozytorium dodaj sekrety **`UITEST_EMAIL`** i **`UITEST_PASSWORD`** (Settings → Secrets and variables → Actions).
 3. Testy pomijają się same, gdy sekretów brak (np. w PR-ach z forków) albo gdy konto nie ma postów. Zrzuty ekranu z testów trafiają do artefaktu `feed-ios27` (7 dni), więc nie używaj prawdziwych danych osobowych.
 
+## Automatyczne wdrażanie reguł (opcjonalne)
+
+Zamiast wklejać reguły ręcznie, workflow `Firebase rules` może je wdrożyć po każdym pushu na `main`, po przejściu testów w emulatorze. Potrzebuje dwóch sekretów w GitHubie (Settings → Secrets and variables → Actions):
+
+1. `FIREBASE_SERVICE_ACCOUNT`: cała zawartość pliku JSON z klucza konta usługi (Firebase Console → Ustawienia projektu → Konta usługi → Generuj nowy klucz prywatny). Konto potrzebuje roli Firebase Rules Admin.
+2. `FIREBASE_PROJECT_ID`: identyfikator projektu z ustawień projektu.
+
+Bez tych sekretów krok wdrożenia nic nie robi i zapisuje o tym wpis w podsumowaniu przebiegu. Po zapisaniu sekretu usuń pobrany plik JSON. Workflow uruchamia się przy zmianie plików reguł albo ręcznie (Actions → Firebase rules → Run workflow na gałęzi `main`).
