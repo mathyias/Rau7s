@@ -34,3 +34,38 @@ jobs:
       - name: Verify copyable Firebase Console rules
         run: python3 Tests/Firebase/check_docs.py
       - run: ./Tests/Firebase/run.sh
+
+  # Publishes the rules that just passed the emulator tests. It needs the service account key and the
+  # project id in GitHub Secrets and does nothing without them. Everything else in the project stays untouched.
+  deploy:
+    needs: emulator-tests
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+          package-manager-cache: false
+      - name: Deploy Firestore and Storage rules
+        run: |
+          set -euo pipefail
+          if [[ -z "${FIREBASE_SERVICE_ACCOUNT}" || -z "${FIREBASE_PROJECT_ID}" ]]; then
+            echo "FIREBASE_SERVICE_ACCOUNT or FIREBASE_PROJECT_ID is not set; rules were not deployed." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          key="$(mktemp "${RUNNER_TEMP}/firebase-key.XXXXXX")"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "${FIREBASE_SERVICE_ACCOUNT}" > "$key"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d.get("type")=="service_account" and d.get("client_email")' "$key" \
+            || { echo "FIREBASE_SERVICE_ACCOUNT must be the service account JSON key file."; exit 1; }
+          export GOOGLE_APPLICATION_CREDENTIALS="$key"
+          npx --yes firebase-tools@14.27.0 deploy --only firestore:rules,storage \
+            --project "${FIREBASE_PROJECT_ID}" --non-interactive
+          echo "Firestore and Storage rules deployed to ${FIREBASE_PROJECT_ID}." | tee -a "$GITHUB_STEP_SUMMARY"
