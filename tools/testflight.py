@@ -84,9 +84,11 @@ class Connect:
         for attempt in range(3):
             try:
                 with urllib.request.urlopen(req, timeout=60) as response:
-                    if method != "DELETE":
-                        return json.load(response)["data"]
-                    return
+                    raw = response.read()
+                    # DELETE and relationship POSTs answer 204 with no body.
+                    if method == "DELETE" or not raw:
+                        return None
+                    return json.loads(raw)["data"]
             except urllib.error.HTTPError as err:
                 if method == "GET" and attempt < 2 and err.code in (429, 500, 502, 503, 504):
                     time.sleep(int(err.headers.get("Retry-After", "15")))
@@ -114,9 +116,19 @@ class Connect:
             if builds:
                 state = builds[0]["attributes"]["processingState"]
                 if state in ("VALID", "INVALID", "FAILED"):
-                    return state
+                    return state, builds[0]["id"]
             time.sleep(20)
         raise TimeoutError("TestFlight has not confirmed processing within 30 minutes")
+
+
+    def add_to_group(self, app_id, build_id, name):
+        """Hand a processed build to a TestFlight group (its testers see it without a manual step)."""
+        groups = self.request("GET", "betaGroups", query={"filter[app]": app_id, "limit": "200"})
+        ids = [g["id"] for g in groups if g["attributes"]["name"] == name]
+        if len(ids) != 1:
+            raise RuntimeError(f"Expected one TestFlight group named {name}, found {len(ids)}")
+        self.request("POST", f"betaGroups/{ids[0]}/relationships/builds",
+                     data=[{"type": "builds", "id": build_id}])
 
 
 def next_build(builds):
@@ -272,11 +284,19 @@ def publish(work):
             "--apiKey", api.key_id, "--apiIssuer", api.issuer, capture=False,
             cwd=work, env={**os.environ, "API_PRIVATE_KEYS_DIR": str(api.key.parent)})
         print(f"Waiting for TestFlight to process {marketing} ({number})")
-        state = api.wait_for_processing(app_id, marketing, number)
+        state, build_id = api.wait_for_processing(app_id, marketing, number)
         in_flight = False
         if state != "VALID":
             raise RuntimeError(f"TestFlight processing status: {state}")
         print(f"TestFlight accepted {marketing} ({number})")
+        group = os.environ.get("TESTFLIGHT_GROUP", "First").strip()
+        if group:
+            # A distribution hiccup must not fail an upload that Apple already accepted.
+            try:
+                api.add_to_group(app_id, build_id, group)
+                print(f"Added the build to TestFlight group {group}")
+            except Exception as err:
+                print(f"::warning::Could not add the build to TestFlight group {group}: {err}")
     finally:
         # Never remove a profile while Apple may still be checking the upload.
         if in_flight and owned:
