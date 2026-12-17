@@ -273,27 +273,45 @@ struct ProfileView: View {
 
     private var header: some View {
         let authored = store.posts.filter { $0.author == person }
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 20) {
-                Avatar(person: person, size: 84)
-                    .overlay { Circle().strokeBorder(Color.hairline, lineWidth: 1) }
-                HStack(spacing: 4) {
-                    metric("Posty", authored.count)
-                    if isOwn {
-                        metric("Znajomi", store.people.filter { store.relation(to: $0) == .friend }.count)
-                    }
-                    metric("Polubienia", authored.reduce(0) { $0 + $1.likeCount })
-                }
+        let friends = store.people.filter { store.relation(to: $0) == .friend }.count
+        let received = authored.reduce(0) { $0 + $1.likeCount }
+        return VStack(spacing: 16) {
+            ZStack(alignment: .bottom) {
+                LinearGradient(colors: [Color.white.opacity(0.16), Color.surface, Color.canvas],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .frame(height: 112)
+                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .strokeBorder(Color.hairline, lineWidth: 1))
+                Avatar(person: person, size: 96)
+                    .padding(4)
+                    .background(Color.canvas, in: Circle())
+                    .overlay { Circle().strokeBorder(Color.white.opacity(0.85), lineWidth: 2) }
+                    .offset(y: 48)
             }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(store.name(person)).font(.title3.bold())
+            .padding(.bottom, 48)
+            VStack(spacing: 4) {
+                Text(store.name(person)).font(.title2.bold())
                 Text(store.handle(person)).font(.subheadline).foregroundStyle(Color.textSecondary)
                 let bio = store.bio(person)
                 if !bio.isEmpty {
-                    Text(bio).font(.subheadline).foregroundStyle(Color.textSecondary)
-                        .padding(.top, 5).textSelection(.enabled)
+                    Text(bio).font(.subheadline).foregroundStyle(Color.textPrimary.opacity(0.85))
+                        .multilineTextAlignment(.center).padding(.top, 6).textSelection(.enabled)
                 }
             }
+            HStack(spacing: 0) {
+                metric("Posty", authored.count)
+                Divider().frame(height: 28)
+                if isOwn {
+                    metric("Znajomi", friends)
+                    Divider().frame(height: 28)
+                }
+                metric("Polubienia", received)
+            }
+            .padding(.vertical, 14)
+            .background(Color.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.hairline, lineWidth: 1))
             if isOwn {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) { profileActions }.fixedSize(horizontal: true, vertical: false)
@@ -304,12 +322,12 @@ struct ProfileView: View {
                 RelationshipControls(person: person)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
     }
 
     private func metric(_ label: String, _ count: Int) -> some View {
         VStack(spacing: 3) {
-            Text(count, format: .number.notation(.compactName)).font(.headline.monospacedDigit())
+            Text(count, format: .number.notation(.compactName)).font(.title3.weight(.bold).monospacedDigit())
             Text(label).font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
