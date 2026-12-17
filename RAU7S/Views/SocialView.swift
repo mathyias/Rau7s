@@ -176,6 +176,7 @@ struct ProfileView: View {
     @EnvironmentObject private var session: AppSession
     @State private var signingOut = false
     @State private var signOutError: String?
+    @State private var showSaved = false
     let person: Person
 
     private var isOwn: Bool { person == store.viewer }
@@ -188,7 +189,7 @@ struct ProfileView: View {
                               : AnyLayout(VStackLayout(spacing: 24))
             ScrollView {
                 layout {
-                    header.padding(18).glassPanel().frame(maxWidth: wide ? min(340, proxy.size.width * 0.34) : .infinity)
+                    header.frame(maxWidth: wide ? min(340, proxy.size.width * 0.34) : .infinity)
                     gallery(posts).frame(maxWidth: .infinity)
                 }
                 .frame(maxWidth: wide ? 1120 : 680)
@@ -202,15 +203,15 @@ struct ProfileView: View {
         .tint(Color.volt)
         .toolbar {
             if isOwn {
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink(value: Route.saved) { Image(systemName: "bookmark") }
-                        .accessibilityLabel("Zapisane zdjęcia")
-                }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { signingOut = true } label: {
-                        Image(systemName: "rectangle.portrait.and.arrow.right")
+                    Menu {
+                        Button(role: .destructive) { signingOut = true } label: {
+                            Label(exitLabel, systemImage: "rectangle.portrait.and.arrow.right")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
                     }
-                    .accessibilityLabel(exitLabel)
+                    .accessibilityLabel("Więcej")
                     .confirmationDialog("Wylogować się z konta?",
                                         isPresented: $signingOut, titleVisibility: .visible) {
                         Button(exitLabel, role: .destructive) {
@@ -232,22 +233,38 @@ struct ProfileView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     @ViewBuilder private func gallery(_ posts: [Post]) -> some View {
-        if posts.isEmpty {
-            ContentUnavailableView {
-                Label("Brak zdjęć", systemImage: "photo.on.rectangle")
-            } description: {
-                if isOwn { Text("Po publikacji Twoje zdjęcia pojawią się tutaj.") }
-            } actions: {
-                if isOwn {
-                    Button("Zrób pierwsze zdjęcie") { store.openCamera() }
-                        .buttonStyle(VoltButton())
-                        .buttonBorderShape(.capsule)
+        let shown = isOwn && showSaved ? store.posts.filter { $0.saved(by: store.viewer) } : posts
+        VStack(alignment: .leading, spacing: 16) {
+            if isOwn {
+                Picker("Widok", selection: $showSaved) {
+                    Text("Galeria").tag(false)
+                    Text("Zapisane").tag(true)
                 }
+                .pickerStyle(.segmented)
             }
-        } else {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionTitle(title: "Zdjęcia", count: posts.count)
-                PhotoGrid(posts: posts) { post, thumbnail in
+            if shown.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: showSaved ? "bookmark" : "camera").font(.system(size: 30, weight: .light))
+                        .foregroundStyle(Color.textSecondary)
+                    Text(showSaved ? "Brak zapisanych zdjęć" : "Brak zdjęć").font(.headline)
+                    if showSaved {
+                        Text("Stuknij zakładkę przy zdjęciu, by móc do niego wrócić.")
+                            .font(.subheadline).foregroundStyle(Color.textSecondary)
+                            .multilineTextAlignment(.center)
+                    } else if isOwn {
+                        Text("Po publikacji Twoje zdjęcia pojawią się tutaj.")
+                            .font(.subheadline).foregroundStyle(Color.textSecondary)
+                            .multilineTextAlignment(.center)
+                        Button("Zrób pierwsze zdjęcie") { store.openCamera() }
+                            .buttonStyle(VoltButton())
+                            .padding(.top, 8)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 40)
+                .accessibilityElement(children: .contain)
+            } else {
+                PhotoGrid(posts: shown) { post, thumbnail in
                     NavigationLink(value: Route.post(post.id)) { thumbnail }
                         .accessibilityLabel(post.caption.isEmpty ? "Otwórz zdjęcie" : post.caption)
                 }
@@ -258,46 +275,39 @@ struct ProfileView: View {
     private var exitLabel: String { "Wyloguj się" }
 
     private var header: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 14) {
-                Avatar(person: person, size: 72)
-                    .overlay { Circle().strokeBorder(Color.volt.opacity(0.48)) }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(store.name(person)).font(.title3.bold())
-                    Text(store.handle(person)).font(.subheadline).foregroundStyle(Color.volt)
+        let authored = store.posts.filter { $0.author == person }
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 20) {
+                Avatar(person: person, size: 84)
+                    .overlay { Circle().strokeBorder(Color.volt.opacity(0.55), lineWidth: 1.5) }
+                HStack(spacing: 4) {
+                    metric("Posty", authored.count)
+                    if isOwn {
+                        metric("Znajomi", store.people.filter { store.relation(to: $0) == .friend }.count)
+                    }
+                    metric("Polubienia", authored.reduce(0) { $0 + $1.likeCount })
                 }
-                .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
             }
-            let bio = store.bio(person)
-            if !bio.isEmpty {
-                Text(bio).font(.body).padding(.top, 4).textSelection(.enabled)
-            }
-            let authored = store.posts.filter { $0.author == person }
-            HStack(spacing: 8) {
-                metric("Posty", authored.count)
-                if isOwn {
-                    metric("Znajomi", store.people.filter { store.relation(to: $0) == .friend }.count)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(store.name(person)).font(.title3.bold())
+                Text(store.handle(person)).font(.subheadline).foregroundStyle(Color.volt)
+                let bio = store.bio(person)
+                if !bio.isEmpty {
+                    Text(bio).font(.subheadline).foregroundStyle(Color.textSecondary)
+                        .padding(.top, 5).textSelection(.enabled)
                 }
-                metric("Polubienia", authored.reduce(0) { $0 + $1.likeCount })
             }
-            .padding(.vertical, 10)
-            Divider()
             if isOwn {
                 ViewThatFits(in: .horizontal) {
-                    HStack { profileActions }.fixedSize(horizontal: true, vertical: false)
-                    VStack { profileActions }
+                    HStack(spacing: 10) { profileActions }.fixedSize(horizontal: true, vertical: false)
+                    VStack(spacing: 10) { profileActions }
                 }
-                .padding(.top, 8)
-                .font(.subheadline.weight(.semibold))
-                .buttonStyle(VoltButton())
-                .buttonBorderShape(.capsule)
+                .buttonStyle(SoftButton())
             } else {
-                RelationshipControls(person: person).padding(.top, 8)
+                RelationshipControls(person: person)
             }
         }
-        .frame(maxWidth: .infinity)
-        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func metric(_ label: String, _ count: Int) -> some View {
@@ -315,6 +325,7 @@ struct ProfileView: View {
             ProfileEditor(name: store.name(person), handle: String(store.handle(person).dropFirst()),
                           bio: store.bio(person), avatarPostID: store.avatarPostID(person))
         }
+
     }
 }
 
@@ -324,12 +335,25 @@ private struct PhotoGrid<Content: View>: View {
     let cell: (Post, Photo) -> Content
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 94), spacing: 6)], spacing: 6) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
             ForEach(posts) { post in
                 cell(post, Photo(url: store.photo(post), maxSide: 600))
                     .aspectRatio(4 / 5, contentMode: .fit)
                     .background(Color.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(alignment: .bottomLeading) {
+                        if post.likeCount > 0 {
+                            Label { Text(post.likeCount, format: .number.notation(.compactName)) } icon: {
+                                Image(systemName: "heart.fill")
+                            }
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 9).padding(.vertical, 5)
+                            .background(.ultraThinMaterial, in: Capsule())
+                            .padding(8)
+                            .allowsHitTesting(false)
+                        }
+                    }
             }
         }
         .buttonStyle(.plain)

@@ -192,6 +192,21 @@ struct VoltButton: ButtonStyle {
     }
 }
 
+/// Secondary action: a quiet surface capsule next to the lime primary one.
+struct SoftButton: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 18)
+            .frame(minHeight: 44)
+            .foregroundStyle(Color.primary)
+            .background(Color.surface, in: Capsule())
+            .overlay { Capsule().strokeBorder(Color.hairline) }
+            .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.42)
+    }
+}
+
 struct LaunchMark: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var revealed = false
