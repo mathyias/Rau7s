@@ -190,7 +190,7 @@ struct FeedView: View {
                     if tab == .profile {
                         Avatar(person: store.viewer, size: labeled ? 26 : 31)
                     } else {
-                        Image(systemName: active ? symbol + ".fill" : symbol)
+                        Image(systemName: active && tab != .discover ? symbol + ".fill" : symbol)
                     }
                 }
                 .frame(width: 44, height: labeled ? 30 : 44)
