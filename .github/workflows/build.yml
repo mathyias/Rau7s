@@ -1,9 +1,16 @@
 name: iOS Simulator
 
+# main is built and tested by the TestFlight workflow, so it is not repeated here. A newer push to the
+# same branch or pull request cancels the older run, so the single macOS runner never queues stale work.
 on:
   pull_request:
   push:
+    branches-ignore: [main]
   workflow_dispatch:
+
+concurrency:
+  group: simulator-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
