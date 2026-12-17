@@ -46,3 +46,7 @@ Skrypt nie tworzy certyfikatów. Dekoduje stały `.p12` z sekretów, importuje g
 Stały certyfikat nigdy nie jest usuwany ani unieważniany. Po zakończeniu przetwarzania przez Apple (`VALID`, `INVALID` lub `FAILED`) skrypt usuwa wyłącznie tymczasowy profil utworzony przez dany przebieg (nie dotyczy stałego profilu z sekretu). Sprzątanie następuje również przy błędzie przed rozpoczęciem wysyłki.
 
 Jeśli stan wysyłki jest nieznany lub przetwarzanie trwa ponad 30 minut, skrypt pozostawia zasoby po stronie Apple. Po anulowaniu zadania lub ostrzeżeniu o sprzątaniu sprawdź stan buildu i identyfikatory z wpisów `Created` w logu Actions. Kiedy Apple zakończy przetwarzanie albo potwierdzisz brak wysyłki, usuń wyłącznie pozostały tymczasowy profil „RAU7S CI …” w **Certificates, Identifiers & Profiles**. Przed ponowną publikacją sprawdź, czy przesłany numer buildu jest już widoczny w TestFlight.
+
+## Dystrybucja do testerów
+
+Po przetworzeniu builda `tools/testflight.py` dodaje go do grupy TestFlight o nazwie z zmiennej `TESTFLIGHT_GROUP` (domyślnie `First`), więc testerzy tej grupy widzą go bez ręcznego kroku w App Store Connect. Puste `TESTFLIGHT_GROUP` wyłącza ten krok. Gdy grupy nie da się znaleźć albo Apple odrzuci dodanie, workflow tylko ostrzega (`::warning::`) i nie kończy się błędem, bo sam build jest już przyjęty.
