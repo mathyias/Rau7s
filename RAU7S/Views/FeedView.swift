@@ -66,10 +66,10 @@ struct FeedView: View {
             .padding(.trailing, -expansion)
             .background(Color.canvas.ignoresSafeArea())
         }
-        .tint(Color.silk)
+        .tint(Color.volt)
         .fullScreenCover(isPresented: $store.cameraPresented) {
-            CameraView { main, film, caption, privateFilm in
-                try await store.publish(main: main, film: film, caption: caption, privateFilm: privateFilm)
+            CameraView { main, film, caption in
+                try await store.publish(main: main, film: film, caption: caption)
                 friendsOnly = false
                 homePath = []
                 activeID = store.posts.first?.id
@@ -117,14 +117,24 @@ struct FeedView: View {
                 .padding(3).glassPanel(radius: 26)
                 Spacer(minLength: 8)
             }
-            group {
-                tab(.feed, "Główna", "house")
-                tab(.friends, "Znajomi", "person.2", count: requests)
-                if !side { create }
-                tab(.saved, "Zapisane", "bookmark")
-                tab(.profile, "Profil", "person")
+            if side {
+                group {
+                    tab(.feed, "Główna", "house", labeled: false)
+                    tab(.friends, "Znajomi", "person.2", count: requests, labeled: false)
+                    tab(.saved, "Zapisane", "bookmark", labeled: false)
+                    tab(.profile, "Profil", "person", labeled: false)
+                }
+                .padding(3).glassPanel(radius: 26)
+            } else {
+                // Phone and tablet bottom bar: five equal slots, the camera in the middle.
+                group {
+                    tab(.feed, "Główna", "house", labeled: true)
+                    tab(.friends, "Znajomi", "person.2", count: requests, labeled: true)
+                    create.frame(maxWidth: .infinity)
+                    tab(.saved, "Zapisane", "bookmark", labeled: true)
+                    tab(.profile, "Profil", "person", labeled: true)
+                }
             }
-            .padding(3).glassPanel(radius: 26)
         }
         .font(.system(size: 20, weight: .medium))
         .buttonStyle(.plain)
@@ -140,18 +150,28 @@ struct FeedView: View {
         }
         .frame(width: side ? 60 : nil, height: side ? height : 64)
         .frame(maxWidth: side ? 60 : .infinity)
+        .background {
+            if !side {
+                // A solid bar that continues under the home indicator.
+                Color.surface.ignoresSafeArea(edges: .bottom)
+                    .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 0.5) }
+            }
+        }
     }
 
     private var create: some View {
         Button { store.openCamera() } label: {
-            Image(systemName: "plus").font(.title2.weight(.medium))
-                .frame(width: 44, height: 44).contentShape(Rectangle()).foregroundStyle(Color.silk)
+            Image(systemName: "plus").font(.title2.weight(.semibold))
+                .frame(width: 44, height: 44).foregroundStyle(Color.canvas)
+                .background(Color.volt, in: Circle())
+                .contentShape(Circle())
         }
         .accessibilityLabel("Utwórz")
         .accessibilityIdentifier("create-post")
     }
 
-    private func tab(_ tab: SectionTab, _ title: String, _ symbol: String, count: Int = 0) -> some View {
+    private func tab(_ tab: SectionTab, _ title: String, _ symbol: String, count: Int = 0,
+                     labeled: Bool) -> some View {
         let active = selected == tab
         return Button {
             if active {
@@ -164,23 +184,29 @@ struct FeedView: View {
             }
             selected = tab
         } label: {
-            Group {
-                if tab == .profile {
-                    Avatar(person: store.viewer, size: 31)
-                } else {
-                    Image(systemName: active ? symbol + ".fill" : symbol)
+            VStack(spacing: 2) {
+                Group {
+                    if tab == .profile {
+                        Avatar(person: store.viewer, size: labeled ? 26 : 31)
+                    } else {
+                        Image(systemName: active ? symbol + ".fill" : symbol)
+                    }
+                }
+                .frame(width: 44, height: labeled ? 30 : 44)
+                .background(active && !labeled ? Color.volt.opacity(0.16) : .clear, in: Circle())
+                .overlay(alignment: .topTrailing) {
+                    if count > 0 {
+                        Text("\(count)").font(.caption2.bold()).padding(4)
+                            .foregroundStyle(Color.canvas).background(Color.volt, in: Circle())
+                    }
+                }
+                if labeled {
+                    Text(title).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
                 }
             }
-            .frame(width: 44, height: 44)
+            .frame(maxWidth: labeled ? .infinity : 44, minHeight: 44)
             .contentShape(Rectangle())
-            .foregroundStyle(active ? Color.silk : .white)
-            .background(active ? Color.silk.opacity(0.16) : .clear, in: Circle())
-            .overlay(alignment: .topTrailing) {
-                if count > 0 {
-                    Text("\(count)").font(.caption2.bold()).padding(4)
-                        .foregroundStyle(Color.canvas).background(Color.silk, in: Circle())
-                }
-            }
+            .foregroundStyle(active ? Color.volt : (labeled ? Color.textSecondary : .white))
         }
         .accessibilityLabel(title)
         .accessibilityIdentifier("navigation-\(tab)")
@@ -206,7 +232,6 @@ private struct Timeline: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var friendsOnly: Bool
-    @State private var switching = false
     @Binding var pageID: String?
 
     private var visible: [Post] {
@@ -268,9 +293,6 @@ private struct Timeline: View {
         }
         .background(NightBackdrop())
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $switching) {
-            if !store.isCloud { AccountSwitcher() }
-        }
         .onChange(of: friendsOnly) { _, _ in pageID = visible.first?.id }
         .onChange(of: ids, initial: true) { previous, current in
             guard let pageID else { self.pageID = current.first; return }
@@ -300,9 +322,6 @@ private struct Timeline: View {
                 Picker("Wpisy", selection: $friendsOnly) {
                     Text("Dla Ciebie").tag(false)
                     Text("Znajomi").tag(true)
-                }
-                if !store.isCloud {
-                    Button("Przełącz profil") { switching = true }
                 }
             } label: {
                 HStack(spacing: 5) {
@@ -349,12 +368,12 @@ private struct Timeline: View {
             Avatar(person: person, size: 48)
                 .padding(3)
                 .overlay {
-                    Circle().strokeBorder(create ? Color.hairline : Color.silk, lineWidth: 1.5)
+                    Circle().strokeBorder(create ? Color.hairline : Color.volt, lineWidth: 1.5)
                 }
                 .overlay(alignment: .bottomTrailing) {
                     if create {
                         Image(systemName: "plus").font(.caption.bold()).frame(width: 20, height: 20)
-                            .foregroundStyle(Color.canvas).background(Color.silk, in: Circle())
+                            .foregroundStyle(Color.canvas).background(Color.volt, in: Circle())
                     }
                 }
             Text(title).font(.caption).lineLimit(1)
@@ -374,7 +393,7 @@ private struct Timeline: View {
             } actions: {
                 Button("Pokaż wszystkie posty") { friendsOnly = false }
             }
-            .buttonStyle(SilkButton())
+            .buttonStyle(VoltButton())
         } else {
             FirstCapture()
         }
@@ -409,7 +428,7 @@ private struct FirstCapture: View {
                                         .font(.subheadline.monospacedDigit().weight(.medium))
                                         .frame(maxWidth: .infinity, minHeight: 44)
                                         .foregroundStyle(i == offset ? Color.canvas : .white)
-                                        .background(i == offset ? Color.silk : .clear, in: Capsule())
+                                        .background(i == offset ? Color.volt : .clear, in: Capsule())
                                 }
                                 .accessibilityLabel("Klatka \(i)")
                                 .accessibilityAddTraits(i == offset ? .isSelected : [])
@@ -423,7 +442,7 @@ private struct FirstCapture: View {
                         Button { store.openCamera() } label: {
                             Label("Zrób zdjęcie", systemImage: "camera.fill").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(SilkButton())
+                        .buttonStyle(VoltButton())
                     }
                     .frame(maxWidth: 380)
                     .multilineTextAlignment(.center)

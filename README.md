@@ -21,7 +21,7 @@ brew install xcodegen
 ./tools/build.sh
 ```
 
-[Skrypt kompilacji](tools/build.sh) generuje `RAU7S.xcodeproj`, sprawdza współdzielony schemat, wykonuje czystą kompilację bez podpisu i sprawdza zasoby w pliku aplikacji. XcodeGen deklaruje Firebase Apple SDK 13.3.0 przez Swift Package Manager. Pierwsze budowanie wymaga internetu. Przed generowaniem projektu umieść plik klienta w `RAU7S/GoogleService-Info.plist` lub uruchom bez pliku w trybie lokalnym. Polecenia samej kompilacji to
+[Skrypt kompilacji](tools/build.sh) generuje `RAU7S.xcodeproj`, sprawdza współdzielony schemat, wykonuje czystą kompilację bez podpisu i sprawdza zasoby w pliku aplikacji. XcodeGen deklaruje Firebase Apple SDK 13.3.0 przez Swift Package Manager. Pierwsze budowanie wymaga internetu. Przed generowaniem projektu umieść plik klienta w `RAU7S/GoogleService-Info.plist`. Bez niego aplikacja się zbuduje, ale pokaże tylko komunikat o braku konfiguracji. Polecenia samej kompilacji to
 
 ```bash
 xcodegen generate
@@ -66,7 +66,7 @@ Jeden post zajmuje jedną stronę. Na wąskim ekranie autor i podpis znajdują s
 
 Przy konfiguracji Firebase zarejestruj konto e-mailem i hasłem. Wyszukaj znajomego w katalogu profili. Wylogowanie jest dostępne w zakładce Profil. Zasady dostępu i instrukcję testu z dwoma użytkownikami zawiera [FIREBASE_SETUP.md](FIREBASE_SETUP.md).
 
-Przy lokalnej kompilacji Debug bez pliku klienta dostępny jest jawny tryb lokalny z czterema profilami z poprzednich buildów. Stuknij napis RAU7S lub **Profil → Przełącz profil**, aby odpowiedzieć na zaproszenie z innego profilu na tym samym urządzeniu. Pliki w `Application Support/RAU7S` nie są wysyłane do Firebase. Profile lokalne nie zapewniają uwierzytelnienia.
+Aplikacja nie ma trybu offline ani kont przykładowych. Bez pliku klienta Firebase pokazuje komunikat o braku konfiguracji konta. Testy UI logują się na prawdziwe konto testowe (sekrety `UITEST_EMAIL` i `UITEST_PASSWORD`, patrz [FIREBASE_SETUP.md](FIREBASE_SETUP.md#konto-testowe-dla-ci)). Bez sekretów są pomijane.
 
 ## Aparat i zasoby
 
@@ -74,20 +74,20 @@ Przy lokalnej kompilacji Debug bez pliku klienta dostępny jest jawny tryb lokal
 
 Na dysku pozostaje pięć nieedytowanych plików JPEG po systemowym przetwarzaniu obrazu z aparatu. To klatki wideo, bez danych RAW/DNG z matrycy. Wyłącznie cztery klatki **−2, −1, +1, +2** są dostępne w kliszy. Oryginał środkowy jest źródłem do edycji przez autora. Zapis następuje po wybraniu **Opublikuj**. Powtórzenie ujęcia usuwa robocze klatki z pamięci.
 
-Symulator korzysta z sekwencji samochodu w [Samples](RAU7S/Samples). Aplikacja nie wymaga uprawnień do mikrofonu ani biblioteki zdjęć. W [katalogu zasobów](RAU7S/Assets.xcassets) znajdują się znak i ikona 1024 × 1024. Opcjonalne odtworzenie ich z obrysów przez `python3 tools/draw_brand.py` wymaga Pillow.
+Symulator używa przykładowych klatek z [Samples](RAU7S/Samples) zamiast aparatu. Aplikacja nie wymaga uprawnień do mikrofonu ani biblioteki zdjęć. W [katalogu zasobów](RAU7S/Assets.xcassets) znajdują się znak i ikona 1024 × 1024. Opcjonalne odtworzenie ich z obrysów przez `python3 tools/draw_brand.py` wymaga Pillow.
 
 ## Sprawdzenie wydania
 
-Dla kont Firebase wykonaj [scenariusz dwóch kont](FIREBASE_SETUP.md#7-sprawdzenie). Poniższe kroki dotyczą trybu lokalnego.
+Wykonaj [scenariusz dwóch kont](FIREBASE_SETUP.md#7-sprawdzenie). Poniższe kroki dotyczą jednego konta.
 
 1. Na profilu @ja sprawdź brak klatek u Leo. Przyjmij jego zaproszenie i otwórz każdą z czterech klatek. Usuń go ze znajomych i sprawdź, czy klisza zniknęła.
-2. Zaproś Maksa, przełącz profil na jego konto i zaakceptuj. Wróć do @ja, wyłącz Maksowi dostęp do własnych RAULS i sprawdź asymetrię po przełączeniu profilu.
+2. Zaproś Maksa, przełącz profil na jego konto i zaakceptuj. Wróć do @ja, usuń Maksa ze znajomych i sprawdź, że obaj tracą dostęp do klatek.
 3. Zrób zdjęcie, ustaw Noir i zmień kontrast. Sprawdź niezmienione klatki. Edytuj post, wybierz nowy awatar z siatki zdjęć, dodaj komentarz i zakładkę. Uruchom ponownie aplikację i sprawdź zapis.
 4. Sprawdź pion, poziom, wąskie i szerokie okno, ciemny motyw oraz duży tekst. Na urządzeniu sprawdź oba obiektywy na ruchomym obiekcie, odmowę uprawnień i powrót z tła.
 
 [Tests](Tests) zawiera testy kolejności i przerwań przechwytywania oraz trwałości, widoczności i rozdzielenia plików. Uruchamia je `./tools/test.sh`. [Workflow iOS Simulator](.github/workflows/build.yml) uruchamia testy i kompilację na macOS przy pull requestach, każdym pushu i ręcznie. W czystej kopii bez pliku Firebase uruchom `./tools/ui-test.sh`, aby sprawdzić w symulatorze iOS 27 poziome przewijanie, boczny pasek, dostęp do klatek oraz układ dwukolumnowy. Test używa dwóch symulatorów. Wybiera iPhone Duo, jeśli jest dostępny, oraz iPada do sprawdzenia szerokiego okna. Test nie steruje zawiasem Duo. Osobna specyfikacja `project-ui.yml` dodaje tylko cel testowy.
 
-W edytorze można ograniczyć dostęp do RAULS przed publikacją. W pełnoekranowym podglądzie znajomego klatka 0 to zdjęcie po edycji. Niezmieniony oryginał środka sekwencji jest dostępny wyłącznie dla autora.
+Każdy post ma klatki RAULS. Nie można ich wyłączyć ani usunąć osobno od posta. W pełnoekranowym podglądzie znajomego klatka 0 to zdjęcie po edycji. Niezmieniony oryginał środka sekwencji jest dostępny wyłącznie dla autora.
 
 ## TestFlight
 

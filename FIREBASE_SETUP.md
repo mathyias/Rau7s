@@ -62,7 +62,7 @@ GitHub Actions testuje reguły na emulatorach. Wysyłka aplikacji na TestFlight 
 
 ### Lokalny Mac
 
-Umieść plik pod dokładną nazwą `RAU7S/GoogleService-Info.plist` obok `Info.plist`, przed uruchomieniem `xcodegen generate`. Uruchom `./tools/build.sh`. Po zmianie pliku wygeneruj projekt ponownie. Git ignoruje konfigurację. XcodeGen instaluje pakiet Firebase przez Swift Package Manager. Przy braku pliku w wersji Debug lub na symulatorze aplikacja proponuje korzystanie z dotychczasowych profili lokalnych. Te zdjęcia nie są automatycznie wysyłane do chmury.
+Umieść plik pod dokładną nazwą `RAU7S/GoogleService-Info.plist` obok `Info.plist`, przed uruchomieniem `xcodegen generate`. Uruchom `./tools/build.sh`. Po zmianie pliku wygeneruj projekt ponownie. Git ignoruje konfigurację. XcodeGen instaluje pakiet Firebase przez Swift Package Manager. Bez pliku aplikacja pokazuje komunikat o braku konfiguracji konta i nie można się zalogować.
 
 Plik klienta trafia do paczki aplikacji. Zabezpieczenia zapewniają uwierzytelnienie i reguły usług. Nie umieszczaj w nim żadnych dodatkowych poświadczeń administracyjnych.
 
@@ -72,21 +72,21 @@ Plik klienta trafia do paczki aplikacji. Zabezpieczenia zapewniają uwierzytelni
 |---|---|
 | `users/{uid}` | Nazwa, unikatowy identyfikator, bio i opcjonalne ID własnego zdjęcia. Odczyt po zalogowaniu. |
 | `handles/{handle}` | Rezerwacja identyfikatora razem z profilem w jednym zapisie atomowym. |
-| `users/{uid}/edges/{other}` | Dwa kierunki zaproszenia. Akceptuje wyłącznie odbiorca. Pole `share` ustala właściciel danego kierunku. |
+| `users/{uid}/edges/{other}` | Dwa kierunki zaproszenia. Akceptuje wyłącznie odbiorca. Pole `status` to `sent`, `incoming` lub `friend`. Dokument nie ma przełączników dostępu. |
 | `users/{uid}/saved/{postID}` | Prywatne zakładki użytkownika. |
-| `posts/{postID}` | Autor, opis, czas serwera, wersja zdjęcia, polubienia i `privateFilm`. Widoczność zdjęcia głównego obejmuje zalogowanych użytkowników. |
+| `posts/{postID}` | Autor, opis, czas serwera, wersja zdjęcia, i polubienia. Widoczność zdjęcia głównego obejmuje zalogowanych użytkowników. |
 | `posts/{postID}/comments/{id}` | Komentarze. Usuwa autor komentarza lub właściciel posta. |
 | `media/{uid}/{postID}/public_{revision}.jpg` | Opublikowana wersja zdjęcia. Udostępnianie przekazuje obraz, bez adresu pliku w Storage. |
 | `media/{uid}/{postID}/frame0.jpg` … `frame4.jpg` | Cztery klatki dla uprawnionych osób. Środkowa `frame2.jpg` jest oryginałem do edycji tylko dla autora. |
 
-Klisza znajomego wymaga jednocześnie zaakceptowanej relacji, zgody autora dla odbiorcy i wyłączonego ustawienia „tylko dla siebie” dla tego posta. Cofnięcie zgody blokuje kolejne odczyty. Kopie wcześniej zapisane przez odbiorcę, np. zrzuty ekranu, pozostają poza kontrolą aplikacji. Nie twórz publicznych linków pobierania ani tokenów dla klatek.
+Klisza znajomego wymaga wyłącznie wzajemnie zaakceptowanej relacji. Każdy post ma klatki RAULS i nie można ich wyłączyć ani ukryć dla pojedynczej osoby. Usunięcie znajomego blokuje kolejne odczyty. Kopie wcześniej zapisane przez odbiorcę, np. zrzuty ekranu, pozostają poza kontrolą aplikacji. Nie twórz publicznych linków pobierania ani tokenów dla klatek.
 
 ## 7. Sprawdzenie
 
 1. Uruchom `./Tests/Firebase/run.sh` (Node.js 22, npm, Java 21) albo **Actions → Firebase rules**. Test korzysta z lokalnych emulatorów i identyfikatora `demo-rau7s`. Nie wymaga sekretów. Obejmuje odmowę odczytu cudzych klatek przed akceptacją oraz po cofnięciu zgody.
 2. W nowym buildzie załóż konta A i B z różnymi nazwami. Możesz użyć dwóch urządzeń lub wylogować się przez ikonę w zakładce Profil. W konsoli sprawdź **Authentication → Users** i **Firestore → Data → users**.
 3. Jako A opublikuj zdjęcie. Sprawdź sześć plików JPEG w **Storage → Files**. Jako B zobaczysz tylko zdjęcie główne. Polub je i dodaj komentarz.
-4. Wyślij zaproszenie z B do A. Dopiero po akceptacji przez A konto B ma otrzymać dostęp do klatek −2, −1, +1, +2. Jako A ukryj klisze dla B, przywróć je i osobno ukryj jedną publikację. Sprawdź efekt na B. Usuń znajomość i sprawdź ponownie.
+4. Wyślij zaproszenie z B do A. Dopiero po akceptacji przez A konto B ma otrzymać dostęp do klatek −2, −1, +1, +2. Usuń znajomość i sprawdź, że B traci dostęp do klatek, ale nadal widzi zdjęcie główne.
 5. Przetestuj reset hasła i ponowne logowanie. Błąd uprawnień przy profilu zwykle wymaga sprawdzenia reguł Firestore, a przy samych obrazach także domyślnego zasobnika i połączenia reguł Storage z Firestore.
 
 Przed dystrybucją publiczną przejrzyj ustawienia rozliczeń, zasady prywatności, etykiety App Privacy, retencję oraz procedury usuwania kont i moderacji. Na większą skalę zaplanuj stronicowanie publicznego katalogu użytkowników i postów oraz serwerowe sprzątanie osieroconych plików po przerwanym przesłaniu.
@@ -94,7 +94,7 @@ Przed dystrybucją publiczną przejrzyj ustawienia rozliczeń, zasady prywatnoś
 
 ## 8. Reguły do wklejenia w konsoli
 
-W projekcie przeznaczonym wyłącznie dla RAU7S zastąp reguły trybu testowego w obu usługach. Kliknij **Publish** osobno w każdej zakładce. W Storage zezwól na odczyt bazy Firestore przez usługę reguł. Sprawdź dostęp na dwóch kontach zgodnie z sekcją 7. Przy publikacji zaznacz **Zachowaj RAULS tylko dla siebie** i potwierdź, że nawet znajomy może otworzyć wyłącznie zdjęcie główne.
+W projekcie przeznaczonym wyłącznie dla RAU7S zastąp reguły trybu testowego w obu usługach. Kliknij **Publish** osobno w każdej zakładce. W Storage zezwól na odczyt bazy Firestore przez usługę reguł. Sprawdź dostęp na dwóch kontach zgodnie z sekcją 7. Sprawdź, że osoba spoza znajomych otwiera wyłącznie zdjęcie główne.
 
 ### Firestore Database → Rules
 
@@ -144,26 +144,24 @@ service cloud.firestore {
             !existsAfter(handleIndex(resource.data.handle)));
 
       // An invitation creates two directed edges in one batch. Only its recipient
-      // can convert both into a friendship. Subsequent sharing is per owner.
+      // can convert both into a friendship. A friendship always unlocks RAULS frames.
       match /edges/{other} {
         function participant() {
           return self(uid) || self(other);
         }
         function validEdge() {
           let d = request.resource.data;
-          return d.keys().hasOnly(['status', 'share']) && d.share is bool;
+          return d.keys().hasOnly(['status']);
         }
         function invite() {
           let ours = request.resource.data;
           let theirs = getAfter(edge(other, uid)).data;
-          return ours.share == true && theirs.share == true
-            && ((self(uid) && ours.status == 'sent' && theirs.status == 'incoming') ||
+          return ((self(uid) && ours.status == 'sent' && theirs.status == 'incoming') ||
                 (self(other) && ours.status == 'incoming' && theirs.status == 'sent'));
         }
         function accept() {
           let theirs = getAfter(edge(other, uid)).data;
           return request.resource.data.status == 'friend' && theirs.status == 'friend'
-            && request.resource.data.share == true && theirs.share == true
             && ((self(uid) && resource.data.status == 'incoming') ||
                 (self(other) && resource.data.status == 'sent'));
         }
@@ -171,9 +169,7 @@ service cloud.firestore {
         allow get: if participant();
         allow create: if uid != other && participant() && validEdge()
           && exists(profile(uid)) && exists(profile(other)) && invite();
-        allow update: if participant() && validEdge()
-          && ((self(uid) && resource.data.status == 'friend' && request.resource.data.status == 'friend')
-              || accept());
+        allow update: if participant() && validEdge() && accept();
         allow delete: if participant() && !existsAfter(edge(other, uid));
       }
 
@@ -198,13 +194,12 @@ service cloud.firestore {
     match /posts/{id} {
       function validFields() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['author', 'caption', 'published', 'revision', 'privateFilm', 'likedBy'])
-          && d.caption is string && d.caption.size() <= 5000 && uuid(d.revision)
-          && d.privateFilm is bool;
+        return d.keys().hasOnly(['author', 'caption', 'published', 'revision', 'likedBy'])
+          && d.caption is string && d.caption.size() <= 5000 && uuid(d.revision);
       }
       function edit() {
         return self(resource.data.author)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'revision', 'privateFilm'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'revision'])
           && validFields();
       }
       function react() {
@@ -249,14 +244,13 @@ service firebase.storage {
       }
       function sharedWithViewer() {
         let edge = firestore.get(/databases/(default)/documents/users/$(owner)/edges/$(request.auth.uid)).data;
-        return edge.status == 'friend' && edge.share == true;
+        return edge.status == 'friend';
       }
       function published() {
         let post = firestore.get(/databases/(default)/documents/posts/$(id)).data;
         return post.author == owner && (
           file == 'public_' + post.revision + '.jpg' ||
-          (file in ['frame0.jpg', 'frame1.jpg', 'frame3.jpg', 'frame4.jpg']
-            && post.privateFilm == false && sharedWithViewer())
+          (file in ['frame0.jpg', 'frame1.jpg', 'frame3.jpg', 'frame4.jpg'] && sharedWithViewer())
         );
       }
 
@@ -274,3 +268,12 @@ service firebase.storage {
   }
 }
 ```
+
+## Konto testowe dla CI
+
+Testy UI w workflow „iOS Simulator” logują się na prawdziwe konto w Twoim projekcie Firebase. Użyj osobnego konta, nie własnego.
+
+1. W aplikacji zarejestruj konto testowe (np. `rauls.ci@…`) z długim, losowym hasłem. Dla pełnego sprawdzenia klatek RAULS dodaj drugie konto testowe, zaprzyjaźnij je z pierwszym i opublikuj z niego co najmniej jedno zdjęcie.
+2. W repozytorium dodaj sekrety **`UITEST_EMAIL`** i **`UITEST_PASSWORD`** (Settings → Secrets and variables → Actions).
+3. Testy pomijają się same, gdy sekretów brak (np. w PR-ach z forków) albo gdy konto nie ma postów. Zrzuty ekranu z testów trafiają do artefaktu `feed-ios27` (7 dni), więc nie używaj prawdziwych danych osobowych.
+

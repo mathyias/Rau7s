@@ -123,11 +123,6 @@ final class AppSession: ObservableObject {
         }
     }
 
-    func useOffline() {
-        guard !configured else { return }
-        store = SocialStore()
-    }
-
     private func closeCloud() {
         restoring = false
         restoreError = nil

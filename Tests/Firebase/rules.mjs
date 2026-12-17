@@ -47,7 +47,7 @@ function pair(actor, left, right) {
   const batch = writeBatch(actor.db);
   for (const [from, to, status] of [[alice, bob, left], [bob, alice, right]]) {
     const target = edge(actor, from, to);
-    if (status) batch.set(target, { status, share: true });
+    if (status) batch.set(target, { status });
     else batch.delete(target);
   }
   return batch.commit();
@@ -77,7 +77,7 @@ try {
   await assertFails(read(bob, main)); // The shutter has fired, but there is no publication yet.
   const data = {
     author: 'alice', caption: 'Hello', published: serverTimestamp(), revision,
-    privateFilm: false, likedBy: [],
+    likedBy: [],
   };
   await assertFails(setDoc(post(bob), data));
   await assertSucceeds(setDoc(post(alice), data));
@@ -90,7 +90,7 @@ try {
   await assertSucceeds(read(alice, 'frame2'));
   await assertFails(read(bob, 'frame0'));
 
-  await assertFails(setDoc(edge(alice, alice, bob), { status: 'sent', share: true }));
+  await assertFails(setDoc(edge(alice, alice, bob), { status: 'sent' }));
   await assertFails(pair(alice, 'friend', 'friend'));
   await assertFails(pair(alice, 'incoming', 'sent'));
   await assertSucceeds(pair(alice, 'sent', 'incoming'));
@@ -108,16 +108,14 @@ try {
   }
   await assertFails(read(bob, 'frame2'));
   await assertFails(read(charlie, 'frame0'));
-  await assertSucceeds(updateDoc(edge(alice, alice, bob), { share: false }));
-  await assertFails(updateDoc(edge(bob, alice, bob), { share: true }));
-  await assertFails(read(bob, 'frame3'));
-  await assertSucceeds(read(bob, main));
-  await assertSucceeds(updateDoc(edge(alice, alice, bob), { share: true }));
+  // There is no per-friend or per-post switch: neither side can hide or add flags.
+  await assertFails(updateDoc(edge(alice, alice, bob), { share: false }));
+  await assertFails(updateDoc(edge(alice, alice, bob), { status: 'friend', share: false }));
+  await assertFails(updateDoc(post(alice), { privateFilm: true }));
   await assertSucceeds(read(bob, 'frame3'));
-  await assertSucceeds(updateDoc(post(alice), { privateFilm: true }));
-  await assertFails(updateDoc(post(bob), { privateFilm: false }));
-  await assertFails(read(bob, 'frame4'));
-  await assertSucceeds(updateDoc(post(alice), { privateFilm: false }));
+  await assertSucceeds(read(bob, 'frame4'));
+  await assertSucceeds(read(bob, main));
+  await assertFails(read(bob, 'frame2'));
   await assertFails(deleteDoc(edge(bob, bob, alice)));
   await assertSucceeds(pair(bob, null, null));
   await assertFails(read(bob, 'frame0'));

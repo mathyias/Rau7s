@@ -157,7 +157,7 @@ struct PostContent: View {
                     .accessibilityLabel(store.handle(item.author))
                     VStack(alignment: .leading, spacing: 3) {
                         Text(store.handle(item.author)).font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.silk)
+                            .foregroundStyle(Color.volt)
                         Text(item.text).font(.subheadline).lineLimit(3)
                     }
                 }
@@ -169,7 +169,7 @@ struct PostContent: View {
                     Image(systemName: "arrow.up.right")
                 }
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(Color.silk)
+                .foregroundStyle(Color.volt)
                 .padding(.horizontal, 14).frame(minHeight: 46)
                 .glassPanel(radius: 15)
             }
@@ -216,15 +216,6 @@ struct PostContent: View {
                 Button { selection = .photo } label: { Label("Powiększ", systemImage: "arrow.up.left.and.arrow.down.right") }
                 if mine {
                     Button { editing = true } label: { Label("Edytuj post", systemImage: "pencil") }
-                    Button {
-                        store.setFilmPrivate(post.privateFilm != true, on: post.id)
-                    } label: {
-                        if post.privateFilm == true {
-                            Label("Pokaż RAULS uprawnionym znajomym", systemImage: "person.2")
-                        } else {
-                            Label("Zachowaj RAULS tylko dla siebie", systemImage: "lock")
-                        }
-                    }
                     Divider()
                     Button(role: .destructive) { deleting = true } label: { Label("Usuń post", systemImage: "trash") }
                 }
@@ -352,12 +343,8 @@ struct PostContent: View {
     private func film(_ frames: [URL], maxWidth: CGFloat = 440, includeCenter: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Text("RAULS").foregroundStyle(Color.silk).tracking(1.8).font(.caption.weight(.semibold))
+                Text("RAULS").foregroundStyle(Color.volt).tracking(1.8).font(.caption.weight(.semibold))
                 Spacer()
-                if mine {
-                    Text(post.privateFilm == true ? "Tylko Ty" : "Dla znajomych")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
             }
             FrameStrip(frames: frames, selected: nil, published: includeCenter ? store.photo(post) : nil) { index in
                 selection = index < 0 ? .photo : .frame(index)

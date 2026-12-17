@@ -148,14 +148,18 @@ struct SocialError: ViewModifier {
 }
 
 extension Color {
-    static let silk = Color(red: 1, green: 0.87, blue: 0.73)
+    /// Accent: a lime ("volt") used sparingly for the primary action and the active state.
+    static let volt = Color(red: 0.78, green: 0.96, blue: 0.20)
+    /// Neutral text tiers on the graphite canvas.
+    static let textPrimary = Color.white.opacity(0.94)
+    static let textSecondary = Color.white.opacity(0.62)
     static let hairline = Color.white.opacity(0.13)
 }
 
 struct NightBackdrop: View {
     var body: some View {
         Color.canvas.overlay {
-            RadialGradient(colors: [Color(red: 0.23, green: 0.19, blue: 0.23).opacity(0.6), .clear],
+            RadialGradient(colors: [Color(red: 0.20, green: 0.22, blue: 0.19).opacity(0.5), .clear],
                            center: .topLeading, startRadius: 0, endRadius: 560)
         }
         .ignoresSafeArea()
@@ -175,7 +179,7 @@ extension View {
     }
 }
 
-struct SilkButton: ButtonStyle {
+struct VoltButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -183,8 +187,7 @@ struct SilkButton: ButtonStyle {
             .padding(.horizontal, 18)
             .frame(minHeight: 44)
             .foregroundStyle(Color.canvas)
-            .background(LinearGradient(colors: [.white, .silk], startPoint: .topLeading, endPoint: .bottomTrailing),
-                        in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .background(Color.volt, in: Capsule())
             .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.42)
     }
 }
@@ -196,7 +199,7 @@ struct LaunchMark: View {
     var body: some View {
         ZStack {
             Color.canvas.ignoresSafeArea()
-            RadialGradient(colors: [.silk.opacity(0.09), .clear], center: .center,
+            RadialGradient(colors: [.volt.opacity(0.09), .clear], center: .center,
                            startRadius: 0, endRadius: 260)
                 .opacity(revealed ? 1 : 0)
                 .ignoresSafeArea()

@@ -1,55 +1,5 @@
 import SwiftUI
 
-struct AccountSwitcher: View {
-    @EnvironmentObject private var store: SocialStore
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Profile są lokalne. Przełącz profil na tym urządzeniu, żeby odpowiedzieć na zaproszenie jako inna osoba.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.bottom, 8)
-                    ForEach(store.people) { person in
-                        let selected = store.viewer == person
-                        Button {
-                            if !selected { store.switchAccount(to: person) }
-                            dismiss()
-                        } label: {
-                            HStack {
-                                IdentityRow(person: person)
-                                if selected {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .font(.title3)
-                                }
-                            }
-                            .padding(.vertical, 4)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                    }
-                }
-                .frame(maxWidth: 520)
-                .padding(20)
-            }
-            .background(NightBackdrop())
-            .navigationTitle("Przełącz profil")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Anuluj") { dismiss() }
-                }
-            }
-        }
-        .tint(Color.silk)
-        .presentationDetents([.height(460), .large])
-        .presentationDragIndicator(.visible)
-    }
-}
-
 private struct IdentityRow: View {
     @EnvironmentObject private var store: SocialStore
     let person: Person
@@ -100,7 +50,7 @@ struct FriendsView: View {
                     people(matches, relation: .sent, title: "Wysłane zaproszenia")
                     people(matches, relation: .stranger, title: "Pozostałe osoby")
                     Label {
-                        Text("Znajomi domyślnie widzą Twoje klisze RAULS. Możesz zmienić dostęp dla każdej osoby. Prywatne klisze widzisz tylko Ty.")
+                        Text("Po wzajemnej akceptacji zaproszenia znajomi widzą klatki przed i po. Usunięcie znajomego odbiera ten dostęp.")
                     } icon: {
                         Image(systemName: "lock")
                     }
@@ -116,7 +66,7 @@ struct FriendsView: View {
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: "Wyszukaj po nazwie lub @loginie")
         .scrollDismissesKeyboard(.interactively)
-        .tint(Color.silk)
+        .tint(Color.volt)
     }
 
     @ViewBuilder
@@ -190,33 +140,25 @@ private struct RelationshipControls: View {
             }
         }
         .font(.subheadline.weight(.semibold))
-        .buttonStyle(SilkButton())
+        .buttonStyle(VoltButton())
         .buttonBorderShape(.capsule)
         .controlSize(.regular)
         .frame(minHeight: 44)
     }
 
     private var friendMenu: some View {
-        let shares = store.sharesFilm(with: person)
-        return Menu {
-            Button {
-                store.shareFilm(!shares, with: person)
-            } label: {
-                Label(shares ? "Ukryj moje klisze RAULS" : "Udostępnij moje klisze RAULS",
-                      systemImage: shares ? "lock" : "film")
-            }
-            Divider()
+        Menu {
             Button(role: .destructive) { removing = true } label: {
                 Label("Usuń ze znajomych", systemImage: "person.badge.minus")
             }
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: shares ? "film" : "lock")
-                Text(shares ? "Widzi Twoje RAULS" : "Twoje RAULS ukryte")
+                Image(systemName: "person.crop.circle.badge.checkmark")
+                Text("Znajomy")
                 Image(systemName: "chevron.down").font(.caption)
             }
         }
-        .accessibilityHint("Zmień dostęp do swoich klisz lub usuń ze znajomych")
+        .accessibilityHint("Usuń ze znajomych")
         .confirmationDialog("Usunąć \(store.handle(person)) ze znajomych?",
                             isPresented: $removing, titleVisibility: .visible) {
             Button("Usuń ze znajomych", role: .destructive) {
@@ -232,7 +174,6 @@ private struct RelationshipControls: View {
 struct ProfileView: View {
     @EnvironmentObject private var store: SocialStore
     @EnvironmentObject private var session: AppSession
-    @State private var switching = false
     @State private var signingOut = false
     @State private var signOutError: String?
     let person: Person
@@ -258,10 +199,7 @@ struct ProfileView: View {
         .background(NightBackdrop())
         .navigationTitle(isOwn ? "Twój profil" : "Profil")
         .navigationBarTitleDisplayMode(.inline)
-        .tint(Color.silk)
-        .sheet(isPresented: $switching) {
-            if !store.isCloud { AccountSwitcher() }
-        }
+        .tint(Color.volt)
         .toolbar {
             if isOwn {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -269,7 +207,7 @@ struct ProfileView: View {
                         Image(systemName: "rectangle.portrait.and.arrow.right")
                     }
                     .accessibilityLabel(exitLabel)
-                    .confirmationDialog(store.isCloud ? "Wylogować się z konta?" : "Opuścić tryb lokalny?",
+                    .confirmationDialog("Wylogować się z konta?",
                                         isPresented: $signingOut, titleVisibility: .visible) {
                         Button(exitLabel, role: .destructive) {
                             do { try session.signOut() }
@@ -298,7 +236,7 @@ struct ProfileView: View {
             } actions: {
                 if isOwn {
                     Button("Zrób pierwsze zdjęcie") { store.openCamera() }
-                        .buttonStyle(SilkButton())
+                        .buttonStyle(VoltButton())
                         .buttonBorderShape(.capsule)
                 }
             }
@@ -313,16 +251,16 @@ struct ProfileView: View {
         }
     }
 
-    private var exitLabel: String { store.isCloud ? "Wyloguj się" : "Opuść tryb lokalny" }
+    private var exitLabel: String { "Wyloguj się" }
 
     private var header: some View {
         VStack(spacing: 8) {
             HStack(spacing: 14) {
                 Avatar(person: person, size: 72)
-                    .overlay { Circle().strokeBorder(Color.silk.opacity(0.48)) }
+                    .overlay { Circle().strokeBorder(Color.volt.opacity(0.48)) }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(store.name(person)).font(.title3.bold())
-                    Text(store.handle(person)).font(.subheadline).foregroundStyle(Color.silk)
+                    Text(store.handle(person)).font(.subheadline).foregroundStyle(Color.volt)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
@@ -348,7 +286,7 @@ struct ProfileView: View {
                 }
                 .padding(.top, 8)
                 .font(.subheadline.weight(.semibold))
-                .buttonStyle(SilkButton())
+                .buttonStyle(VoltButton())
                 .buttonBorderShape(.capsule)
             } else {
                 RelationshipControls(person: person).padding(.top, 8)
@@ -372,9 +310,6 @@ struct ProfileView: View {
         NavigationLink("Edytuj profil") {
             ProfileEditor(name: store.name(person), handle: String(store.handle(person).dropFirst()),
                           bio: store.bio(person), avatarPostID: store.avatarPostID(person))
-        }
-        if !store.isCloud {
-            Button("Przełącz profil") { switching = true }
         }
     }
 }
@@ -499,7 +434,7 @@ private struct ProfileEditor: View {
     private func save() {
         guard !saving else { return }
         let username = normalizedHandle(handle)
-        if store.isCloud && !validCloudHandle(username) {
+        if !validCloudHandle(username) {
             error = "Użyj od 1 do 30 liter a–z, cyfr, kropek lub podkreśleń."
             return
         }

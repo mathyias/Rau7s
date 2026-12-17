@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ -f RAU7S/GoogleService-Info.plist ]]; then
-  echo "Run UI tests in a clean checkout without a Firebase client file." >&2
-  exit 1
+# The tests sign in to the real Firebase project with a dedicated test account.
+if [[ ! -f RAU7S/GoogleService-Info.plist || -z "${TEST_RUNNER_UITEST_EMAIL:-}" || -z "${TEST_RUNNER_UITEST_PASSWORD:-}" ]]; then
+  echo "Skipping UI tests: they need RAU7S/GoogleService-Info.plist and TEST_RUNNER_UITEST_EMAIL / TEST_RUNNER_UITEST_PASSWORD."
+  exit 0
 fi
 choose_device() {
   xcrun simctl list devices available -j | python3 -c '
