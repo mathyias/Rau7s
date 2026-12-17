@@ -64,7 +64,7 @@ struct FeedView: View {
             .tabItem { Label("Profil", systemImage: "person") }
             .tag(SectionTab.profile)
         }
-        .tint(Color.volt)
+        .tint(.white)
         .toolbarBackground(Color.surface, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .toolbarColorScheme(.dark, for: .tabBar)
@@ -239,12 +239,12 @@ private struct Timeline: View {
             Avatar(person: person, size: 48)
                 .padding(3)
                 .overlay {
-                    Circle().strokeBorder(create ? Color.hairline : Color.volt, lineWidth: 1.5)
+                    Circle().strokeBorder(create ? Color.hairline : Color.white.opacity(0.75), lineWidth: 1.5)
                 }
                 .overlay(alignment: .bottomTrailing) {
                     if create {
                         Image(systemName: "plus").font(.caption.bold()).frame(width: 20, height: 20)
-                            .foregroundStyle(Color.canvas).background(Color.volt, in: Circle())
+                            .foregroundStyle(.white).background(Color.brand, in: Circle())
                     }
                 }
             Text(title).font(.caption).lineLimit(1)
@@ -264,7 +264,7 @@ private struct Timeline: View {
             } actions: {
                 Button("Pokaż wszystkie posty") { friendsOnly = false }
             }
-            .buttonStyle(VoltButton())
+            .buttonStyle(PrimaryButton())
         } else {
             FirstCapture()
         }
@@ -301,12 +301,12 @@ private struct FirstCapture: View {
                                             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                             .overlay {
                                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                                    .strokeBorder(i == offset ? Color.volt : .clear, lineWidth: 2)
+                                                    .strokeBorder(i == offset ? Color.white : .clear, lineWidth: 2)
                                             }
                                             .opacity(i == offset ? 1 : 0.6)
                                         Text(i > 0 ? "+\(i)" : i == 0 ? "0" : "\(i)")
                                             .font(.caption.monospacedDigit().weight(.semibold))
-                                            .foregroundStyle(i == offset ? Color.volt : Color.textSecondary)
+                                            .foregroundStyle(i == offset ? Color.white : Color.textSecondary)
                                     }
                                     .frame(minHeight: 44)
                                     .contentShape(Rectangle())
@@ -322,7 +322,7 @@ private struct FirstCapture: View {
                         Button { store.openCamera() } label: {
                             Label("Zrób zdjęcie", systemImage: "camera.fill").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(VoltButton())
+                        .buttonStyle(PrimaryButton())
                     }
                     .frame(maxWidth: 380)
                     .multilineTextAlignment(.center)

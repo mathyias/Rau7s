@@ -12,6 +12,8 @@ enum CameraPhase {
 @MainActor
 final class CameraController: ObservableObject {
     @Published private(set) var phase: CameraPhase = .starting
+    /// The live session. The preview layer draws it directly, so no frame goes through SwiftUI.
+    @Published private(set) var previewSession: AVCaptureSession?
     private let worker = CameraEngine()
     private var activeID: UUID?
     private var position: AVCaptureDevice.Position = .back
@@ -24,6 +26,7 @@ final class CameraController: ObservableObject {
 
     func pause() {
         activeID = nil
+        previewSession = nil
         worker.stop()
         if case .review = phase { return }
         phase = .starting
@@ -34,10 +37,13 @@ final class CameraController: ObservableObject {
         phase = .starting
         let id = UUID()
         activeID = id
-        worker.start(position: position) { [weak self] event in
+        worker.start(position: position, onSession: { [weak self] session in
+            guard let self, self.activeID == id else { return }
+            self.previewSession = session
+        }, onEvent: { [weak self] event in
             guard let self, self.activeID == id else { return }
             self.phase = event
-        }
+        })
     }
 
     func shoot() {
@@ -57,16 +63,20 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var rotationObservation: NSKeyValueObservation?
     private var rotatedAt: Double?
     private var callback: (@MainActor @Sendable (CameraPhase) -> Void)?
+    private var sessionCallback: (@MainActor @Sendable (AVCaptureSession?) -> Void)?
+    private var lastPreview: (ready: Bool, capturing: Bool)?
     private var buffer = ShutterBuffer<CGImage>()
     private var latestTimestamp: Double?
     private var simulatorFrames: [CGImage] = []
     private var runID = UUID()
 
     func start(position: AVCaptureDevice.Position,
+               onSession: @escaping @MainActor @Sendable (AVCaptureSession?) -> Void,
                onEvent: @escaping @MainActor @Sendable (CameraPhase) -> Void) {
         queue.async {
             self.cleanUp()
             self.callback = onEvent
+            self.sessionCallback = onSession
             #if targetEnvironment(simulator)
             self.loadExample()
             #else
@@ -106,6 +116,11 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private func cleanUp() {
         runID = UUID()
         callback = nil
+        lastPreview = nil
+        if let detach = sessionCallback {
+            sessionCallback = nil
+            DispatchQueue.main.async { detach(nil) }
+        }
         rotationObservation?.invalidate()
         rotationObservation = nil
         rotationCoordinator = nil
@@ -181,6 +196,9 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         }
         output.setSampleBufferDelegate(self, queue: queue)
         session.startRunning()
+        if let attach = sessionCallback {
+            DispatchQueue.main.async { attach(session) }
+        }
         monitor(runID, previous: nil)
     }
 
@@ -199,6 +217,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         let clock = session?.synchronizationClock ?? CMClockGetHostTimeClock()
         rotatedAt = CMClockGetTime(clock).seconds
         buffer = ShutterBuffer()
+        lastPreview = nil
         show(.starting)
     }
 
@@ -232,7 +251,9 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
             finish(.review(frames))
         } else if wasCapturing && !buffer.capturing {
             finish(.unavailable("Przerwano ujęcie. Zrób zdjęcie ponownie."))
-        } else {
+        } else if lastPreview?.ready != buffer.ready || lastPreview?.capturing != buffer.capturing {
+            // The live picture comes from the preview layer. SwiftUI only hears about state changes.
+            lastPreview = (buffer.ready, buffer.capturing)
             show(.preview(frame, ready: buffer.ready, capturing: buffer.capturing))
         }
     }

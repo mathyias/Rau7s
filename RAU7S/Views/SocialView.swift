@@ -66,7 +66,7 @@ struct FriendsView: View {
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: "Wyszukaj po nazwie lub @loginie")
         .scrollDismissesKeyboard(.interactively)
-        .tint(Color.volt)
+        .tint(Color.brand)
     }
 
     @ViewBuilder
@@ -140,7 +140,7 @@ private struct RelationshipControls: View {
             }
         }
         .font(.subheadline.weight(.semibold))
-        .buttonStyle(VoltButton())
+        .buttonStyle(PrimaryButton())
         .buttonBorderShape(.capsule)
         .controlSize(.regular)
         .frame(minHeight: 44)
@@ -200,7 +200,7 @@ struct ProfileView: View {
         .background(NightBackdrop())
         .navigationTitle(isOwn ? "Twój profil" : "Profil")
         .navigationBarTitleDisplayMode(.inline)
-        .tint(Color.volt)
+        .tint(Color.brand)
         .toolbar {
             if isOwn {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -256,7 +256,7 @@ struct ProfileView: View {
                             .font(.subheadline).foregroundStyle(Color.textSecondary)
                             .multilineTextAlignment(.center)
                         Button("Zrób pierwsze zdjęcie") { store.openCamera() }
-                            .buttonStyle(VoltButton())
+                            .buttonStyle(PrimaryButton())
                             .padding(.top, 8)
                     }
                 }
@@ -279,7 +279,7 @@ struct ProfileView: View {
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 20) {
                 Avatar(person: person, size: 84)
-                    .overlay { Circle().strokeBorder(Color.volt.opacity(0.55), lineWidth: 1.5) }
+                    .overlay { Circle().strokeBorder(Color.hairline, lineWidth: 1) }
                 HStack(spacing: 4) {
                     metric("Posty", authored.count)
                     if isOwn {
@@ -290,7 +290,7 @@ struct ProfileView: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(store.name(person)).font(.title3.bold())
-                Text(store.handle(person)).font(.subheadline).foregroundStyle(Color.volt)
+                Text(store.handle(person)).font(.subheadline).foregroundStyle(Color.textSecondary)
                 let bio = store.bio(person)
                 if !bio.isEmpty {
                     Text(bio).font(.subheadline).foregroundStyle(Color.textSecondary)

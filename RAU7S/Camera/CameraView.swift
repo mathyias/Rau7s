@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 
 @MainActor
 struct CameraView: View {
@@ -8,10 +9,6 @@ struct CameraView: View {
     @AppStorage("showCameraGrid") private var showsGrid = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scene
-
-    private var build: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
-    }
 
     var body: some View {
         Group {
@@ -35,9 +32,9 @@ struct CameraView: View {
                                 finderAndShutter(in: proxy.size)
                             }
                         }
-                        Label("Aparat zapisuje też klatki przed i po. Zobaczą je Twoi znajomi.", systemImage: "lock")
+                        Label("Aparat zapisuje też klatki przed i po zdjęciu.", systemImage: "lock")
                             .font(.footnote)
-                            .foregroundStyle(.white.opacity(0.7))
+                            .foregroundStyle(.white.opacity(0.6))
                             .multilineTextAlignment(.center)
                             .padding(.bottom, 8)
                     }
@@ -59,30 +56,33 @@ struct CameraView: View {
     }
 
     private var header: some View {
-        ZStack {
-            Wordmark()
-                .frame(width: 84, height: 21)
-                .foregroundStyle(.white)
-            HStack {
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark")
-                        .font(.body.weight(.medium))
-                        .frame(width: 44, height: 44)
-                        .background(.ultraThinMaterial, in: Circle())
-                }
-                .accessibilityLabel("Zamknij aparat")
-                Spacer()
-                Text("Build \(build)")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.68))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
-                    .frame(maxWidth: 90, alignment: .trailing)
+        HStack(spacing: 10) {
+            Button { dismiss() } label: {
+                Image(systemName: "xmark")
+                    .font(.body.weight(.semibold))
+                    .frame(width: 44, height: 44)
             }
+            .accessibilityLabel("Zamknij aparat")
+            Spacer()
+            Button { showsGrid.toggle() } label: {
+                Image(systemName: "grid")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(showsGrid ? Color.yellow : Color.white)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel(showsGrid ? "Ukryj siatkę" : "Pokaż siatkę")
+            #if !targetEnvironment(simulator)
+            Button { camera.restart(flip: true) } label: {
+                Image(systemName: "arrow.triangle.2.circlepath.camera")
+                    .font(.body.weight(.medium))
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Zmień obiektyw")
+            .disabled(isCapturing)
+            #endif
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 4)
-        .padding(.top, 4)
+        .padding(.top, 2)
     }
 
     private func unavailable(_ message: String) -> some View {
@@ -91,7 +91,7 @@ struct CameraView: View {
                 Image(systemName: "camera").font(.largeTitle)
                 Text(message).multilineTextAlignment(.center)
                 Button("Spróbuj ponownie") { camera.restart() }
-                    .buttonStyle(VoltButton())
+                    .buttonStyle(PrimaryButton())
             }
             .padding(24)
             .frame(maxWidth: 380)
@@ -100,14 +100,14 @@ struct CameraView: View {
         }
     }
 
-    // Keep the entire 4:5 sensor crop visible. In wide windows the shutter sits to its right.
+    // The 4:5 frame is exactly what gets saved. In wide windows the shutter sits to its right.
     private func finderAndShutter(in size: CGSize) -> some View {
         let rail = size.width > size.height && size.width >= 360
-        let layout = rail ? AnyLayout(HStackLayout(spacing: 18)) : AnyLayout(VStackLayout(spacing: 18))
-        let width = max(0, min(size.width - (rail ? 100 : 0), (size.height - (rail ? 0 : 100)) * 0.8))
+        let layout = rail ? AnyLayout(HStackLayout(spacing: 18)) : AnyLayout(VStackLayout(spacing: 16))
+        let width = max(0, min(size.width - (rail ? 100 : 0), (size.height - (rail ? 0 : 96)) * 0.8))
         return layout {
             viewfinder.frame(width: width, height: width * 1.25)
-            controls(vertical: rail, compact: rail && size.height < 232)
+            shutter(compact: rail && size.height < 232)
                 .frame(width: rail ? 80 : min(360, size.width),
                        height: rail ? min(360, size.height) : 80)
         }
@@ -117,34 +117,39 @@ struct CameraView: View {
     private var viewfinder: some View {
         Color(white: 0.095)
             .overlay {
-                if case .preview(let frame, _, let capturing) = camera.phase {
+                if let session = camera.previewSession {
+                    // Live picture straight from the capture session: smooth, no per-frame SwiftUI work.
+                    CameraPreview(session: session)
+                } else if case .preview(let frame, _, _) = camera.phase {
                     Image(decorative: frame, scale: 1)
                         .resizable()
                         .scaledToFit()
-                        .overlay { if showsGrid { grid } }
-                        .overlay(alignment: .topLeading) {
-                            #if targetEnvironment(simulator)
-                            Text("Symulator")
-                                .font(.caption.weight(.medium))
-                                .padding(.horizontal, 12).padding(.vertical, 7)
-                                .background(.ultraThinMaterial, in: Capsule())
-                                .padding(14)
-                            #endif
-                        }
-                        .overlay {
-                            if capturing {
-                                ProgressView()
-                                    .tint(.white)
-                                    .frame(width: 56, height: 56)
-                                    .background(.ultraThinMaterial, in: Circle())
-                                    .accessibilityLabel("Zapisywanie ujęcia")
-                            }
-                        }
                 } else {
                     ProgressView().tint(.white)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay { if showsGrid { grid } }
+            .overlay {
+                if case .starting = camera.phase, camera.previewSession != nil {
+                    ProgressView().tint(.white)
+                } else if isCapturing {
+                    ProgressView()
+                        .tint(.white)
+                        .frame(width: 56, height: 56)
+                        .background(.ultraThinMaterial, in: Circle())
+                        .accessibilityLabel("Zapisywanie ujęcia")
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                #if targetEnvironment(simulator)
+                Text("Symulator")
+                    .font(.caption.weight(.medium))
+                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .padding(14)
+                #endif
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     private var grid: some View {
@@ -161,45 +166,22 @@ struct CameraView: View {
             }
             .stroke(.white.opacity(0.5), lineWidth: 0.6)
         }
+        .allowsHitTesting(false)
     }
 
-    private func controls(vertical: Bool, compact: Bool) -> some View {
-        let axis = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
-        return axis {
-            Button { showsGrid.toggle() } label: {
-                Image(systemName: "grid")
-                    .foregroundStyle(showsGrid ? Color.black : Color.white)
-                    .frame(width: 44, height: 44)
-                    .background { if showsGrid { Circle().fill(.white) } }
-                    .background(.ultraThinMaterial, in: Circle())
-            }
-            .accessibilityLabel(showsGrid ? "Ukryj siatkę" : "Pokaż siatkę")
-            Spacer(minLength: 0)
-            Button { camera.shoot() } label: {
-                Circle()
-                    .fill(.white.opacity(canShoot ? 1 : 0.28))
-                    .padding(6)
-                    .overlay { Circle().strokeBorder(.white, lineWidth: 2) }
-                    .frame(width: compact ? 62 : 76, height: compact ? 62 : 76)
-            }
-            .accessibilityLabel("Zrób zdjęcie")
-            .disabled(!canShoot)
-            .sensoryFeedback(.impact(weight: .medium), trigger: isCapturing) { _, capturing in capturing }
-            Spacer(minLength: 0)
-            #if targetEnvironment(simulator)
-            Color.clear.frame(width: 44, height: 44)
-            #else
-            Button { camera.restart(flip: true) } label: {
-                Image(systemName: "arrow.triangle.2.circlepath.camera")
-                    .frame(width: 44, height: 44)
-                    .background(.ultraThinMaterial, in: Circle())
-            }
-            .accessibilityLabel("Zmień obiektyw")
-            .disabled(isCapturing)
-            #endif
+    private func shutter(compact: Bool) -> some View {
+        Button { camera.shoot() } label: {
+            Circle()
+                .fill(.white.opacity(canShoot ? 1 : 0.28))
+                .padding(6)
+                .overlay { Circle().strokeBorder(.white.opacity(canShoot ? 1 : 0.4), lineWidth: 3) }
+                .frame(width: compact ? 62 : 78, height: compact ? 62 : 78)
         }
-        .font(.title3)
         .buttonStyle(.plain)
+        .accessibilityLabel("Zrób zdjęcie")
+        .disabled(!canShoot)
+        .sensoryFeedback(.impact(weight: .medium), trigger: isCapturing) { _, capturing in capturing }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var canShoot: Bool {
@@ -210,5 +192,47 @@ struct CameraView: View {
     private var isCapturing: Bool {
         if case .preview(_, _, true) = camera.phase { return true }
         return false
+    }
+}
+
+/// Draws the capture session with the system preview layer, cropped to fill the 4:5 frame.
+private struct CameraPreview: UIViewRepresentable {
+    let session: AVCaptureSession
+
+    func makeUIView(context: Context) -> PreviewView {
+        let view = PreviewView()
+        view.attach(session)
+        return view
+    }
+
+    func updateUIView(_ view: PreviewView, context: Context) {
+        if view.previewLayer.session !== session { view.attach(session) }
+    }
+}
+
+private final class PreviewView: UIView {
+    override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+    var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+    private var coordinator: AVCaptureDevice.RotationCoordinator?
+    private var observation: NSKeyValueObservation?
+
+    func attach(_ session: AVCaptureSession) {
+        previewLayer.session = session
+        previewLayer.videoGravity = .resizeAspectFill
+        observation = nil
+        coordinator = nil
+        guard let device = (session.inputs.first as? AVCaptureDeviceInput)?.device else { return }
+        let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: previewLayer)
+        self.coordinator = coordinator
+        apply(coordinator.videoRotationAngleForHorizonLevelPreview)
+        observation = coordinator.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.new]) { [weak self] _, change in
+            guard let angle = change.newValue else { return }
+            DispatchQueue.main.async { self?.apply(angle) }
+        }
+    }
+
+    private func apply(_ angle: CGFloat) {
+        guard let connection = previewLayer.connection, connection.isVideoRotationAngleSupported(angle) else { return }
+        connection.videoRotationAngle = angle
     }
 }
