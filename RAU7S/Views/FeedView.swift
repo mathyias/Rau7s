@@ -111,7 +111,7 @@ private struct Timeline: View {
         GeometryReader { viewport in
             VStack(spacing: 0) {
                 header(ids)
-                if viewport.size.height >= 530 && !store.loading && store.syncError == nil {
+                if viewport.size.height >= 530 && !store.loading && store.syncError == nil && !posts.isEmpty {
                     authors(posts)
                 }
                 if let error = store.syncError {
@@ -294,21 +294,30 @@ private struct FirstCapture: View {
                         }
                         .clipShape(RoundedRectangle(cornerRadius: 24))
                     VStack(spacing: 16) {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 6) {
                             ForEach(-2...2, id: \.self) { i in
                                 Button { offset = i } label: {
-                                    Text(i > 0 ? "+\(i)" : "\(i)")
-                                        .font(.subheadline.monospacedDigit().weight(.medium))
-                                        .frame(maxWidth: .infinity, minHeight: 44)
-                                        .foregroundStyle(i == offset ? Color.canvas : .white)
-                                        .background(i == offset ? Color.volt : .clear, in: Capsule())
+                                    VStack(spacing: 5) {
+                                        Photo(url: Bundle.main.url(forResource: "ridge\(i + 2)", withExtension: "jpg"), maxSide: 200)
+                                            .aspectRatio(1, contentMode: .fit)
+                                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                            .overlay {
+                                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                                    .strokeBorder(i == offset ? Color.volt : .clear, lineWidth: 2)
+                                            }
+                                            .opacity(i == offset ? 1 : 0.6)
+                                        Text(i > 0 ? "+\(i)" : i == 0 ? "0" : "\(i)")
+                                            .font(.caption.monospacedDigit().weight(.semibold))
+                                            .foregroundStyle(i == offset ? Color.volt : Color.textSecondary)
+                                    }
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
                                 }
                                 .accessibilityLabel("Klatka \(i)")
                                 .accessibilityAddTraits(i == offset ? .isSelected : [])
                             }
                         }
                         .buttonStyle(.plain)
-                        .glassPanel()
                         Text("Twoje pierwsze ujęcie").font(.title2.bold())
                         Text("Naciśnij migawkę raz. Zdjęcie zobaczą wszyscy, a cztery sąsiednie klatki możesz pokazać znajomym.")
                             .foregroundStyle(.secondary).font(.subheadline)
