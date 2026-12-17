@@ -149,7 +149,7 @@ struct PostContent: View {
     private var conversation: some View {
         VStack(alignment: .leading, spacing: 14) {
             Divider()
-            ForEach(post.comments.suffix(3)) { item in
+            ForEach(post.topLevelComments.suffix(3)) { item in
                 HStack(alignment: .top, spacing: 10) {
                     NavigationLink(value: Route.profile(item.author)) {
                         Avatar(person: item.author, size: 32)

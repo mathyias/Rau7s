@@ -6,6 +6,7 @@ struct LibraryTests {
         filmAccess()
         profilesAndRelations()
         handles()
+        replies()
         print("LibraryTests passed")
     }
 
@@ -62,5 +63,16 @@ struct LibraryTests {
 
     private static func check(_ condition: Bool, file: StaticString = #file, line: UInt = #line) {
         precondition(condition, "Unexpected library state", file: file, line: line)
+    }
+
+    private static func replies() {
+        let first = Comment(author: author, text: "Pierwszy")
+        let second = Comment(author: author, text: "Drugi")
+        let reply = Comment(author: author, text: "Odpowiedź", parent: first.id)
+        var thread = post
+        thread.comments = [first, reply, second]
+        check(thread.topLevelComments.map(\.id) == [first.id, second.id])
+        check(thread.replies(to: first).map(\.id) == [reply.id])
+        check(thread.replies(to: second).isEmpty)
     }
 }

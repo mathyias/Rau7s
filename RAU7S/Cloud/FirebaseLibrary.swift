@@ -141,12 +141,16 @@ final class FirebaseLibrary {
                     return
                 }
                 guard let snapshot else { return }
-                self.threads[id] = snapshot.documents.compactMap { row -> Comment? in
+                let all = snapshot.documents.compactMap { row -> Comment? in
                     guard let uuid = UUID(uuidString: row.documentID),
                           let author = row.data()["author"] as? String,
                           let text = row.data()["text"] as? String else { return nil }
-                    return Comment(id: uuid, author: Person(rawValue: author), text: text)
+                    let parent = (row.data()["parent"] as? String).flatMap { UUID(uuidString: $0) }
+                    return Comment(id: uuid, author: Person(rawValue: author), text: text, parent: parent)
                 }
+                // A reply whose parent was removed is dropped from the thread.
+                let roots = Set(all.filter { $0.parent == nil }.map(\.id))
+                self.threads[id] = all.filter { $0.parent == nil || roots.contains($0.parent!) }
                 self.emit()
             }
         }
@@ -245,8 +249,17 @@ final class FirebaseLibrary {
         if value { try await ref.setData(["postID": id]) } else { try await ref.delete() }
     }
 
-    func comment(_ text: String, on id: String) async throws {
+    func comment(_ text: String, on id: String, parent: UUID? = nil) async throws {
         let ref = posts.document(id).collection("comments").document(UUID().uuidString)
-        try await ref.setData(["author": viewer.id, "text": text, "created": FieldValue.serverTimestamp()])
+        var data: [String: Any] = ["author": viewer.id, "text": text, "created": FieldValue.serverTimestamp()]
+        if let parent { data["parent"] = parent.uuidString }
+        try await ref.setData(data)
+    }
+
+    /// Removes a comment together with the replies under it in one batch.
+    func removeComment(_ ids: [UUID], on id: String) async throws {
+        let batch = posts.firestore.batch()
+        for item in ids { batch.deleteDocument(posts.document(id).collection("comments").document(item.uuidString)) }
+        try await batch.commit()
     }
 }

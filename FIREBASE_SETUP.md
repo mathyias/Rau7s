@@ -75,7 +75,7 @@ Plik klienta trafia do paczki aplikacji. Zabezpieczenia zapewniają uwierzytelni
 | `users/{uid}/edges/{other}` | Dwa kierunki zaproszenia. Akceptuje wyłącznie odbiorca. Pole `status` to `sent`, `incoming` lub `friend`. Dokument nie ma przełączników dostępu. |
 | `users/{uid}/saved/{postID}` | Prywatne zakładki użytkownika. |
 | `posts/{postID}` | Autor, opis, czas serwera, wersja zdjęcia, i polubienia. Widoczność zdjęcia głównego obejmuje zalogowanych użytkowników. |
-| `posts/{postID}/comments/{id}` | Komentarze. Usuwa autor komentarza lub właściciel posta. |
+| `posts/{postID}/comments/{id}` | Komentarze i odpowiedzi (pole `parent` wskazuje komentarz główny, bez zagnieżdżania). Usuwa autor komentarza, właściciel posta lub autor komentarza nadrzędnego. |
 | `media/{uid}/{postID}/public_{revision}.jpg` | Opublikowana wersja zdjęcia. Udostępnianie przekazuje obraz, bez adresu pliku w Storage. |
 | `media/{uid}/{postID}/frame0.jpg` … `frame4.jpg` | Cztery klatki dla uprawnionych osób. Środkowa `frame2.jpg` jest oryginałem do edycji tylko dla autora. |
 
@@ -217,13 +217,24 @@ service cloud.firestore {
       allow delete: if self(resource.data.author);
 
       match /comments/{commentID} {
+        function comment(other) {
+          return /databases/$(database)/documents/posts/$(id)/comments/$(other);
+        }
+        // A reply points at a top-level comment of the same post; replies do not nest.
+        function validParent() {
+          let d = request.resource.data;
+          return !('parent' in d) || (uuid(d.parent) && d.parent != commentID
+            && exists(comment(d.parent)) && !('parent' in get(comment(d.parent)).data));
+        }
         allow read: if signedIn() && exists(post(id));
         allow create: if signedIn() && uuid(commentID) && exists(post(id)) && exists(profile(request.auth.uid))
-          && request.resource.data.keys().hasOnly(['author', 'text', 'created'])
+          && request.resource.data.keys().hasOnly(['author', 'text', 'created', 'parent'])
+          && validParent()
           && self(request.resource.data.author) && request.resource.data.created == request.time
           && request.resource.data.text is string && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 3000;
-        allow delete: if signedIn() && (self(resource.data.author) || self(get(post(id)).data.author));
+        allow delete: if signedIn() && (self(resource.data.author) || self(get(post(id)).data.author)
+          || ('parent' in resource.data && self(get(comment(resource.data.parent)).data.author)));
       }
     }
 
