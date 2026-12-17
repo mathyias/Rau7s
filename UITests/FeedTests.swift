@@ -28,10 +28,9 @@ final class FeedTests: XCTestCase {
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
         defer { XCUIDevice.shared.orientation = .portrait }
+        // The Debug build opens a built-in sample account for this argument. There is no such path in Release.
+        app.launchArguments += ["--uitest-fixture"]
         app.launch()
-        let local = app.buttons["Kontynuuj lokalnie"]
-        XCTAssertTrue(local.waitForExistence(timeout: 20))
-        local.tap()
 
         let elements = app.descendants(matching: .any)
         let bar = app.buttons["navigation-feed"]

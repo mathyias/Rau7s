@@ -66,7 +66,7 @@ Jeden post zajmuje jedną stronę. Na wąskim ekranie autor i podpis znajdują s
 
 Przy konfiguracji Firebase zarejestruj konto e-mailem i hasłem. Wyszukaj znajomego w katalogu profili. Wylogowanie jest dostępne w zakładce Profil. Zasady dostępu i instrukcję testu z dwoma użytkownikami zawiera [FIREBASE_SETUP.md](FIREBASE_SETUP.md).
 
-Przy lokalnej kompilacji Debug bez pliku klienta dostępny jest jawny tryb lokalny z czterema profilami z poprzednich buildów. Stuknij napis RAU7S lub **Profil → Przełącz profil**, aby odpowiedzieć na zaproszenie z innego profilu na tym samym urządzeniu. Pliki w `Application Support/RAU7S` nie są wysyłane do Firebase. Profile lokalne nie zapewniają uwierzytelnienia.
+Aplikacja nie ma trybu offline. Bez pliku klienta Firebase pokazuje komunikat o braku konfiguracji konta. Testy UI w kompilacji Debug uruchamiają się z argumentem `--uitest-fixture`, który otwiera wbudowane konto przykładowe. Tej ścieżki nie ma w kompilacji Release.
 
 ## Aparat i zasoby
 
@@ -78,16 +78,16 @@ Symulator korzysta z sekwencji samochodu w [Samples](RAU7S/Samples). Aplikacja n
 
 ## Sprawdzenie wydania
 
-Dla kont Firebase wykonaj [scenariusz dwóch kont](FIREBASE_SETUP.md#7-sprawdzenie). Poniższe kroki dotyczą trybu lokalnego.
+Wykonaj [scenariusz dwóch kont](FIREBASE_SETUP.md#7-sprawdzenie). Poniższe kroki to starszy test ręczny na wbudowanym koncie przykładowym.
 
 1. Na profilu @ja sprawdź brak klatek u Leo. Przyjmij jego zaproszenie i otwórz każdą z czterech klatek. Usuń go ze znajomych i sprawdź, czy klisza zniknęła.
-2. Zaproś Maksa, przełącz profil na jego konto i zaakceptuj. Wróć do @ja, wyłącz Maksowi dostęp do własnych RAULS i sprawdź asymetrię po przełączeniu profilu.
+2. Zaproś Maksa, przełącz profil na jego konto i zaakceptuj. Wróć do @ja, usuń Maksa ze znajomych i sprawdź, że obaj tracą dostęp do klatek.
 3. Zrób zdjęcie, ustaw Noir i zmień kontrast. Sprawdź niezmienione klatki. Edytuj post, wybierz nowy awatar z siatki zdjęć, dodaj komentarz i zakładkę. Uruchom ponownie aplikację i sprawdź zapis.
 4. Sprawdź pion, poziom, wąskie i szerokie okno, ciemny motyw oraz duży tekst. Na urządzeniu sprawdź oba obiektywy na ruchomym obiekcie, odmowę uprawnień i powrót z tła.
 
 [Tests](Tests) zawiera testy kolejności i przerwań przechwytywania oraz trwałości, widoczności i rozdzielenia plików. Uruchamia je `./tools/test.sh`. [Workflow iOS Simulator](.github/workflows/build.yml) uruchamia testy i kompilację na macOS przy pull requestach, każdym pushu i ręcznie. W czystej kopii bez pliku Firebase uruchom `./tools/ui-test.sh`, aby sprawdzić w symulatorze iOS 27 poziome przewijanie, boczny pasek, dostęp do klatek oraz układ dwukolumnowy. Test używa dwóch symulatorów. Wybiera iPhone Duo, jeśli jest dostępny, oraz iPada do sprawdzenia szerokiego okna. Test nie steruje zawiasem Duo. Osobna specyfikacja `project-ui.yml` dodaje tylko cel testowy.
 
-W edytorze można ograniczyć dostęp do RAULS przed publikacją. W pełnoekranowym podglądzie znajomego klatka 0 to zdjęcie po edycji. Niezmieniony oryginał środka sekwencji jest dostępny wyłącznie dla autora.
+Każdy post ma klatki RAULS. Nie można ich wyłączyć ani usunąć osobno od posta. W pełnoekranowym podglądzie znajomego klatka 0 to zdjęcie po edycji. Niezmieniony oryginał środka sekwencji jest dostępny wyłącznie dla autora.
 
 ## TestFlight
 

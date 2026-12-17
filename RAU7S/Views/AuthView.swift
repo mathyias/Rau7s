@@ -59,12 +59,8 @@ struct AuthView: View {
                         } else if session.configured {
                             credentials
                         } else {
-                            #if DEBUG || targetEnvironment(simulator)
-                            offline
-                            #else
                             ContentUnavailableView("Brak konfiguracji konta", systemImage: "icloud.slash",
                                 description: Text("Zainstaluj aktualne wydanie z TestFlight."))
-                            #endif
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -87,24 +83,6 @@ struct AuthView: View {
         } message: {
             Text("Jeśli istnieje konto z tym adresem, otrzymasz wiadomość z linkiem do ustawienia nowego hasła.")
         }
-    }
-
-    @ViewBuilder private var offline: some View {
-        Text("Tryb lokalny").font(.title.bold()).accessibilityAddTraits(.isHeader)
-        Text("Ta wersja nie ma konfiguracji Firebase. Możesz robić zdjęcia i testować profile na tym urządzeniu. Dane pozostaną na nim.")
-            .foregroundStyle(.secondary)
-        Label("Aby się zalogować i udostępniać zdjęcia innym osobom, zainstaluj przez TestFlight wersję z włączonym Firebase.", systemImage: "icloud.slash")
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-        primaryButton("Kontynuuj lokalnie") { session.useOffline() }
-        DisclosureGroup("Konfiguracja dla administratora") {
-            Text("Wklej XML pliku GoogleService-Info.plist do sekretu GOOGLE_SERVICE_INFO_PLIST w GitHub Actions i przygotuj nowy build. Instrukcja jest w pliku FIREBASE_SETUP.md w repozytorium.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
-                .padding(.top, 6)
-        }
-        .font(.subheadline)
     }
 
     @ViewBuilder private var credentials: some View {

@@ -62,7 +62,7 @@ GitHub Actions testuje reguły na emulatorach. Wysyłka aplikacji na TestFlight 
 
 ### Lokalny Mac
 
-Umieść plik pod dokładną nazwą `RAU7S/GoogleService-Info.plist` obok `Info.plist`, przed uruchomieniem `xcodegen generate`. Uruchom `./tools/build.sh`. Po zmianie pliku wygeneruj projekt ponownie. Git ignoruje konfigurację. XcodeGen instaluje pakiet Firebase przez Swift Package Manager. Przy braku pliku w wersji Debug lub na symulatorze aplikacja proponuje korzystanie z dotychczasowych profili lokalnych. Te zdjęcia nie są automatycznie wysyłane do chmury.
+Umieść plik pod dokładną nazwą `RAU7S/GoogleService-Info.plist` obok `Info.plist`, przed uruchomieniem `xcodegen generate`. Uruchom `./tools/build.sh`. Po zmianie pliku wygeneruj projekt ponownie. Git ignoruje konfigurację. XcodeGen instaluje pakiet Firebase przez Swift Package Manager. Bez pliku aplikacja pokazuje komunikat o braku konfiguracji konta i nie można się zalogować.
 
 Plik klienta trafia do paczki aplikacji. Zabezpieczenia zapewniają uwierzytelnienie i reguły usług. Nie umieszczaj w nim żadnych dodatkowych poświadczeń administracyjnych.
 

@@ -37,6 +37,14 @@ final class AppSession: ObservableObject {
     let configured: Bool
 
     init() {
+        #if DEBUG
+        // UI tests only: CI has no Firebase project. This code is not compiled into Release builds.
+        if CommandLine.arguments.contains("--uitest-fixture") {
+            configured = false
+            store = SocialStore()
+            return
+        }
+        #endif
         guard let url = Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist"),
               let options = FirebaseOptions(contentsOfFile: url.path),
               options.bundleID == Bundle.main.bundleIdentifier,
@@ -121,11 +129,6 @@ final class AppSession: ObservableObject {
             if (error as NSError).code == 17011 { return }
             throw CloudFailure(CloudFailure.describe(error))
         }
-    }
-
-    func useOffline() {
-        guard !configured else { return }
-        store = SocialStore()
     }
 
     private func closeCloud() {
