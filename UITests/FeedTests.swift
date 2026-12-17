@@ -33,16 +33,22 @@ final class FeedTests: XCTestCase {
         XCTAssertTrue(secret.waitForExistence(timeout: 10))
         secret.tap()
         secret.typeText(password + "\n")
-        XCTAssertTrue(app.buttons["navigation-feed"].waitForExistence(timeout: 45), "Sign-in did not reach the feed")
+        XCTAssertTrue(tab(app, "Feed").waitForExistence(timeout: 45), "Sign-in did not reach the feed")
         return app
+    }
+
+    /// The native tab bar (or the sidebar the system shows instead of it).
+    private func tab(_ app: XCUIApplication, _ name: String) -> XCUIElement {
+        let bar = app.tabBars.buttons[name]
+        return bar.exists ? bar : app.buttons[name].firstMatch
     }
 
     @MainActor
     func testShellAndCamera() throws {
         continueAfterFailure = false
         let app = try launchSignedIn()
-        let bar = app.buttons["navigation-feed"]
-        let create = app.buttons["create-post"]
+        let bar = tab(app, "Feed")
+        let create = tab(app, "Utwórz")
         XCTAssertTrue(create.waitForExistence(timeout: 10))
         capture("Shell")
         print("Shell", app.frame, "Home", bar.frame, "Camera", create.frame)
@@ -61,7 +67,7 @@ final class FeedTests: XCTestCase {
     func testPostPageStaysInsideSafeAreas() throws {
         continueAfterFailure = false
         let app = try launchSignedIn()
-        let bar = app.buttons["navigation-feed"]
+        let bar = tab(app, "Feed")
         let photos = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'photo-'"))
         guard photos.firstMatch.waitForExistence(timeout: 20) else {
             capture("EmptyFeed")
