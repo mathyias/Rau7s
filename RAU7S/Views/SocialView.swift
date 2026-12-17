@@ -8,8 +8,8 @@ private struct IdentityRow: View {
         HStack(spacing: 12) {
             Avatar(person: person, size: 46)
             VStack(alignment: .leading, spacing: 2) {
-                Text(store.name(person)).font(.headline)
-                Text(store.handle(person)).font(.subheadline).foregroundStyle(.secondary)
+                Text(store.name(person)).font(.subheadline.weight(.semibold))
+                Text(store.handle(person)).font(.footnote).foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.leading)
         }
@@ -46,9 +46,9 @@ struct FriendsView: View {
                     }
                 } else {
                     people(matches, relation: .incoming, title: "Zaproszenia")
+                    people(matches, relation: .stranger, title: "Osoby na RAU7S")
                     people(matches, relation: .friend, title: "Twoi znajomi")
                     people(matches, relation: .sent, title: "Wysłane zaproszenia")
-                    people(matches, relation: .stranger, title: "Pozostałe osoby")
                     Label {
                         Text("Po wzajemnej akceptacji zaproszenia znajomi widzą klatki przed i po. Usunięcie znajomego odbiera ten dostęp.")
                     } icon: {
@@ -74,22 +74,16 @@ struct FriendsView: View {
         let group = matches.filter { store.relation(to: $0) == relation }
         if !group.isEmpty {
             SectionTitle(title: title, count: group.count)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 305), spacing: 14)], spacing: 14) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: 24)], spacing: 6) {
                 ForEach(group) { person in
-                    VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 10) {
                         NavigationLink(value: Route.profile(person)) {
-                            HStack {
-                                IdentityRow(person: person)
-                                Image(systemName: "chevron.right")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
-                            }
-                            .contentShape(Rectangle())
+                            IdentityRow(person: person).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         RelationshipControls(person: person)
                     }
-                    .padding(16).glassPanel(radius: 20)
+                    .padding(.vertical, 6)
                 }
             }
         }
@@ -122,28 +116,26 @@ private struct RelationshipControls: View {
         Group {
             switch store.relation(to: person) {
             case .stranger:
-                Button("Zaproś do znajomych") { store.setRelation(.sent, to: person) }
+                Button("Zaproś") { store.setRelation(.sent, to: person) }
+                    .buttonStyle(PrimaryButton())
+                    .accessibilityLabel("Zaproś do znajomych")
             case .sent:
-                Button("Cofnij zaproszenie") { store.setRelation(.stranger, to: person) }
+                Button("Wysłano") { store.setRelation(.stranger, to: person) }
+                    .buttonStyle(SoftButton())
+                    .accessibilityLabel("Cofnij zaproszenie")
             case .incoming:
-                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout(spacing: 8))
                 layout {
                     Button("Akceptuj") { store.setRelation(.friend, to: person) }
+                        .buttonStyle(PrimaryButton())
                     Button("Odrzuć") { store.setRelation(.stranger, to: person) }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 44)
+                        .buttonStyle(SoftButton())
                 }
             case .friend:
                 friendMenu
             }
         }
         .font(.subheadline.weight(.semibold))
-        .buttonStyle(PrimaryButton())
-        .buttonBorderShape(.capsule)
-        .controlSize(.regular)
-        .frame(minHeight: 44)
     }
 
     private var friendMenu: some View {
@@ -152,11 +144,16 @@ private struct RelationshipControls: View {
                 Label("Usuń ze znajomych", systemImage: "person.badge.minus")
             }
         } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "person.crop.circle.badge.checkmark")
-                Text("Znajomy")
-                Image(systemName: "chevron.down").font(.caption)
+            HStack(spacing: 6) {
+                Text("Znajomi")
+                Image(systemName: "chevron.down").font(.caption2.weight(.bold))
             }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .foregroundStyle(Color.primary)
+            .background(Color.surface, in: Capsule())
+            .overlay { Capsule().strokeBorder(Color.hairline) }
         }
         .accessibilityHint("Usuń ze znajomych")
         .confirmationDialog("Usunąć \(store.handle(person)) ze znajomych?",

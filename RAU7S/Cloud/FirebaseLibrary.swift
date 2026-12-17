@@ -146,7 +146,8 @@ final class FirebaseLibrary {
                           let author = row.data()["author"] as? String,
                           let text = row.data()["text"] as? String else { return nil }
                     let parent = (row.data()["parent"] as? String).flatMap { UUID(uuidString: $0) }
-                    return Comment(id: uuid, author: Person(rawValue: author), text: text, parent: parent)
+                    let created = (row.data()["created"] as? Timestamp)?.dateValue()
+                    return Comment(id: uuid, author: Person(rawValue: author), text: text, parent: parent, created: created)
                 }
                 // A reply whose parent was removed is dropped from the thread.
                 let roots = Set(all.filter { $0.parent == nil }.map(\.id))

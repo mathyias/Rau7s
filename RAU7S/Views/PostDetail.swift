@@ -32,7 +32,7 @@ struct PostDetail: View {
             }
         }
         .background(NightBackdrop())
-        .navigationTitle("Post")
+        .navigationTitle(jumpToComments ? "Komentarze" : "Post")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
@@ -84,24 +84,30 @@ struct PostDetail: View {
     }
 
     private func comment(_ item: Comment, on post: Post, root: Comment? = nil) -> some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: 12) {
             NavigationLink(value: Route.profile(item.author)) {
-                Avatar(person: item.author, size: 34)
+                Avatar(person: item.author, size: root == nil ? 36 : 28)
             }
             .accessibilityLabel("Profil \(store.name(item.author))")
-            VStack(alignment: .leading, spacing: 3) {
-                NavigationLink(value: Route.profile(item.author)) {
-                    Text(store.handle(item.author)).font(.subheadline.weight(.semibold))
+            VStack(alignment: .leading, spacing: 4) {
+                (Text(store.handle(item.author)).fontWeight(.semibold) + Text("  ") + Text(item.text))
+                    .font(.subheadline)
+                    .textSelection(.enabled)
+                HStack(spacing: 16) {
+                    if let created = item.created {
+                        Text(created, style: .relative)
+                    }
+                    Button {
+                        replyTarget = root ?? item
+                        writing = true
+                    } label: {
+                        Text("Odpowiedz").fontWeight(.semibold)
+                            .frame(minHeight: 32, alignment: .leading)
+                    }
+                    .accessibilityLabel("Odpowiedz użytkownikowi \(store.handle(item.author))")
                 }
-                Text(item.text).font(.subheadline).textSelection(.enabled)
-                Button {
-                    replyTarget = root ?? item
-                    writing = true
-                } label: {
-                    Text("Odpowiedz").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        .frame(minHeight: 32, alignment: .leading)
-                }
-                .accessibilityLabel("Odpowiedz użytkownikowi \(store.handle(item.author))")
+                .font(.caption)
+                .foregroundStyle(Color.textSecondary)
             }
             Spacer(minLength: 0)
             if item.author == store.viewer || post.author == store.viewer {
@@ -143,34 +149,38 @@ struct PostDetail: View {
     }
 
     private var composerRow: some View {
-        HStack(alignment: .bottom, spacing: 10) {
-            Avatar(person: store.viewer, size: 34).padding(.bottom, 5)
-            TextField(replyTarget == nil ? "Dodaj komentarz…" : "Napisz odpowiedź…", text: $draft, axis: .vertical)
-                .lineLimit(1...4).focused($writing)
-                .padding(.horizontal, 14).padding(.vertical, 11)
-                .glassPanel(radius: 20)
-            Button {
-                guard !sending else { return }
-                let text = draft
-                sending = true
-                Task {
-                    defer { sending = false }
-                    if await store.comment(text, on: id, parent: replyTarget?.id), draft == text {
-                        draft = ""
-                        replyTarget = nil
-                        writing = false
+        HStack(alignment: .center, spacing: 10) {
+            Avatar(person: store.viewer, size: 34)
+            HStack(alignment: .center, spacing: 8) {
+                TextField(replyTarget == nil ? "Dodaj komentarz…" : "Napisz odpowiedź…", text: $draft, axis: .vertical)
+                    .lineLimit(1...4).focused($writing)
+                Button {
+                    guard !sending else { return }
+                    let text = draft
+                    sending = true
+                    Task {
+                        defer { sending = false }
+                        if await store.comment(text, on: id, parent: replyTarget?.id), draft == text {
+                            draft = ""
+                            replyTarget = nil
+                            writing = false
+                        }
                     }
+                } label: {
+                    Group {
+                        if sending { ProgressView() }
+                        else { Text("Opublikuj").font(.subheadline.weight(.semibold)) }
+                    }
+                    .frame(minWidth: 44, minHeight: 44)
                 }
-            } label: {
-                Group {
-                    if sending { ProgressView() }
-                    else { Image(systemName: "arrow.up.circle.fill").font(.system(size: 30)) }
-                }
-                .frame(width: 44, height: 44)
+                .foregroundStyle(Color.brand)
+                .disabled(sending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityLabel("Wyślij komentarz")
             }
-            .disabled(sending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .accessibilityLabel("Wyślij komentarz")
+            .padding(.leading, 14).padding(.trailing, 4)
+            .background(Color.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.hairline) }
         }
-        .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 10)
+        .padding(.horizontal, 14).padding(.vertical, 8)
     }
 }
