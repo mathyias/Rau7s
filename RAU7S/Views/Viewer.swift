@@ -58,16 +58,13 @@ struct Viewer: View {
                 let isFrame = frames.indices.contains(selected)
                 let source = isFrame ? frames[selected] : store.photo(post)
                 GeometryReader { proxy in
+                    let side = prefersTrailingControls(proxy.safeAreaInsets, size: proxy.size)
                     VStack(spacing: 8) {
                         HStack {
                             Text(isFrame ? "RAULS" : store.handle(post.author))
                                 .font(.headline).lineLimit(1)
                             Spacer()
-                            Button { dismiss() } label: {
-                                Image(systemName: "xmark").frame(width: 44, height: 44)
-                                    .background(.thinMaterial, in: Circle())
-                            }
-                            .accessibilityLabel("Zamknij")
+                            if !side { closeButton }
                         }
                         .padding(.horizontal, 16)
                         // Changing access must immediately discard the old image and zoom.
@@ -81,6 +78,10 @@ struct Viewer: View {
                         }
                     }
                     .padding(.vertical, 10)
+                    .padding(.trailing, side ? 64 : 0)
+                    .overlay(alignment: .bottomTrailing) {
+                        if side { closeButton.padding(.bottom, 12).padding(.trailing, 8) }
+                    }
                 }
             } else {
                 Button("Zamknij") { dismiss() }
@@ -90,6 +91,14 @@ struct Viewer: View {
         .foregroundStyle(.white)
         .buttonStyle(.plain)
         .preferredColorScheme(.dark)
+    }
+
+    private var closeButton: some View {
+        Button { dismiss() } label: {
+            Image(systemName: "xmark").frame(width: 44, height: 44)
+                .background(.thinMaterial, in: Circle())
+        }
+        .accessibilityLabel("Zamknij")
     }
 }
 
@@ -136,4 +145,5 @@ private struct ZoomPhoto: View {
         return CGSize(width: min(x, max(-x, position.width + delta.width)),
                       height: min(y, max(-y, position.height + delta.height)))
     }
+
 }

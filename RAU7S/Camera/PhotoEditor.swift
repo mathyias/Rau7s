@@ -94,8 +94,35 @@ struct PhotoEditor: View {
     private var isEditing: Bool { published != nil }
 
     var body: some View {
+        GeometryReader { outer in
+            let side = prefersTrailingControls(outer.safeAreaInsets, size: outer.size)
+            ZStack(alignment: .bottomTrailing) {
+                content(side: side)
+                if side { actionColumn.padding(.bottom, 12).padding(.trailing, 4) }
+            }
+        }
+        .disabled(isSaving)
+        .interactiveDismissDisabled(isSaving)
+        .task(id: adjustments) {
+            if adjustments.look == .published || adjustments == PhotoAdjustments() {
+                preview = nil
+                return
+            }
+            let image = await PhotoProcessor.shared.preview(frames[2], settings: adjustments)
+            if !Task.isCancelled { preview = image }
+        }
+        .alert("Nie udało się zapisać zmian", isPresented: Binding(
+            get: { error != nil }, set: { if !$0 { error = nil } }
+        )) {
+            Button("OK") { error = nil }
+        } message: {
+            Text(error ?? "")
+        }
+    }
+
+    private func content(side: Bool) -> some View {
         VStack(spacing: 8) {
-            header
+            if !side { header }
             GeometryReader { proxy in
                 let size = proxy.size
                 if size.width >= 660 || (size.width >= 490 && size.height < 415) {
@@ -121,24 +148,39 @@ struct PhotoEditor: View {
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
         }
-        .padding(.horizontal, 16)
+        .padding(.leading, 16)
+        .padding(.trailing, side ? 72 : 16)
         .frame(maxWidth: 1090)
-        .disabled(isSaving)
-        .interactiveDismissDisabled(isSaving)
-        .task(id: adjustments) {
-            if adjustments.look == .published || adjustments == PhotoAdjustments() {
-                preview = nil
-                return
+    }
+
+    private var actionColumn: some View {
+        VStack(spacing: 14) {
+            Menu {
+                Button(action: cancel) {
+                    Label(isEditing ? "Anuluj" : "Powtórz zdjęcie",
+                          systemImage: isEditing ? "xmark" : "arrow.counterclockwise")
+                }
+            } label: {
+                Image(systemName: "ellipsis").font(.body.weight(.semibold))
+                    .frame(width: 48, height: 48)
+                    .background(.white.opacity(0.14), in: Circle())
             }
-            let image = await PhotoProcessor.shared.preview(frames[2], settings: adjustments)
-            if !Task.isCancelled { preview = image }
-        }
-        .alert("Nie udało się zapisać zmian", isPresented: Binding(
-            get: { error != nil }, set: { if !$0 { error = nil } }
-        )) {
-            Button("OK") { error = nil }
-        } message: {
-            Text(error ?? "")
+            .accessibilityLabel("Więcej")
+            Button(action: save) {
+                Group {
+                    if isSaving {
+                        ProgressView().tint(.black)
+                            .accessibilityLabel(isEditing ? "Zapisywanie zmian" : "Publikowanie zdjęcia")
+                    } else {
+                        Image(systemName: isEditing ? "checkmark" : "arrow.up").font(.title3.weight(.bold))
+                            .accessibilityLabel(isEditing ? "Zapisz" : "Opublikuj")
+                    }
+                }
+                .frame(width: 56, height: 56)
+                .foregroundStyle(.black)
+                .background(.white, in: Circle())
+            }
+            .buttonStyle(.plain)
         }
     }
 
