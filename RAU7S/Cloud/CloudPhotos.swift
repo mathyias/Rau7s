@@ -60,7 +60,7 @@ extension FirebaseLibrary {
                 "author": viewer.id, "caption": caption, "revision": revision.uuidString,
                 "likedBy": [String](), "published": FieldValue.serverTimestamp()
             ])
-            confirmPublished(Post(id: id, author: viewer, caption: caption, sample: nil,
+            confirmPublished(Post(id: id, author: viewer, caption: caption,
                                   published: Date(), revision: revision))
         } catch {
             for ref in uploaded { try? await ref.delete() }

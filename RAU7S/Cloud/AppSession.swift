@@ -37,14 +37,6 @@ final class AppSession: ObservableObject {
     let configured: Bool
 
     init() {
-        #if DEBUG
-        // UI tests only: CI has no Firebase project. This code is not compiled into Release builds.
-        if CommandLine.arguments.contains("--uitest-fixture") {
-            configured = false
-            store = SocialStore()
-            return
-        }
-        #endif
         guard let url = Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist"),
               let options = FirebaseOptions(contentsOfFile: url.path),
               options.bundleID == Bundle.main.bundleIdentifier,

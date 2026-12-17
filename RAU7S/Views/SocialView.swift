@@ -1,55 +1,5 @@
 import SwiftUI
 
-struct AccountSwitcher: View {
-    @EnvironmentObject private var store: SocialStore
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Profile są lokalne. Przełącz profil na tym urządzeniu, żeby odpowiedzieć na zaproszenie jako inna osoba.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.bottom, 8)
-                    ForEach(store.people) { person in
-                        let selected = store.viewer == person
-                        Button {
-                            if !selected { store.switchAccount(to: person) }
-                            dismiss()
-                        } label: {
-                            HStack {
-                                IdentityRow(person: person)
-                                if selected {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .font(.title3)
-                                }
-                            }
-                            .padding(.vertical, 4)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                    }
-                }
-                .frame(maxWidth: 520)
-                .padding(20)
-            }
-            .background(NightBackdrop())
-            .navigationTitle("Przełącz profil")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Anuluj") { dismiss() }
-                }
-            }
-        }
-        .tint(Color.volt)
-        .presentationDetents([.height(460), .large])
-        .presentationDragIndicator(.visible)
-    }
-}
-
 private struct IdentityRow: View {
     @EnvironmentObject private var store: SocialStore
     let person: Person
@@ -224,7 +174,6 @@ private struct RelationshipControls: View {
 struct ProfileView: View {
     @EnvironmentObject private var store: SocialStore
     @EnvironmentObject private var session: AppSession
-    @State private var switching = false
     @State private var signingOut = false
     @State private var signOutError: String?
     let person: Person
@@ -251,9 +200,6 @@ struct ProfileView: View {
         .navigationTitle(isOwn ? "Twój profil" : "Profil")
         .navigationBarTitleDisplayMode(.inline)
         .tint(Color.volt)
-        .sheet(isPresented: $switching) {
-            if !store.isCloud { AccountSwitcher() }
-        }
         .toolbar {
             if isOwn {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -261,7 +207,7 @@ struct ProfileView: View {
                         Image(systemName: "rectangle.portrait.and.arrow.right")
                     }
                     .accessibilityLabel(exitLabel)
-                    .confirmationDialog(store.isCloud ? "Wylogować się z konta?" : "Opuścić tryb lokalny?",
+                    .confirmationDialog("Wylogować się z konta?",
                                         isPresented: $signingOut, titleVisibility: .visible) {
                         Button(exitLabel, role: .destructive) {
                             do { try session.signOut() }
@@ -305,7 +251,7 @@ struct ProfileView: View {
         }
     }
 
-    private var exitLabel: String { store.isCloud ? "Wyloguj się" : "Opuść tryb lokalny" }
+    private var exitLabel: String { "Wyloguj się" }
 
     private var header: some View {
         VStack(spacing: 8) {
@@ -364,9 +310,6 @@ struct ProfileView: View {
         NavigationLink("Edytuj profil") {
             ProfileEditor(name: store.name(person), handle: String(store.handle(person).dropFirst()),
                           bio: store.bio(person), avatarPostID: store.avatarPostID(person))
-        }
-        if !store.isCloud {
-            Button("Przełącz profil") { switching = true }
         }
     }
 }
@@ -491,7 +434,7 @@ private struct ProfileEditor: View {
     private func save() {
         guard !saving else { return }
         let username = normalizedHandle(handle)
-        if store.isCloud && !validCloudHandle(username) {
+        if !validCloudHandle(username) {
             error = "Użyj od 1 do 30 liter a–z, cyfr, kropek lub podkreśleń."
             return
         }

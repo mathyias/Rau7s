@@ -21,7 +21,7 @@ brew install xcodegen
 ./tools/build.sh
 ```
 
-[Skrypt kompilacji](tools/build.sh) generuje `RAU7S.xcodeproj`, sprawdza współdzielony schemat, wykonuje czystą kompilację bez podpisu i sprawdza zasoby w pliku aplikacji. XcodeGen deklaruje Firebase Apple SDK 13.3.0 przez Swift Package Manager. Pierwsze budowanie wymaga internetu. Przed generowaniem projektu umieść plik klienta w `RAU7S/GoogleService-Info.plist` lub uruchom bez pliku w trybie lokalnym. Polecenia samej kompilacji to
+[Skrypt kompilacji](tools/build.sh) generuje `RAU7S.xcodeproj`, sprawdza współdzielony schemat, wykonuje czystą kompilację bez podpisu i sprawdza zasoby w pliku aplikacji. XcodeGen deklaruje Firebase Apple SDK 13.3.0 przez Swift Package Manager. Pierwsze budowanie wymaga internetu. Przed generowaniem projektu umieść plik klienta w `RAU7S/GoogleService-Info.plist`. Bez niego aplikacja się zbuduje, ale pokaże tylko komunikat o braku konfiguracji. Polecenia samej kompilacji to
 
 ```bash
 xcodegen generate
@@ -66,7 +66,7 @@ Jeden post zajmuje jedną stronę. Na wąskim ekranie autor i podpis znajdują s
 
 Przy konfiguracji Firebase zarejestruj konto e-mailem i hasłem. Wyszukaj znajomego w katalogu profili. Wylogowanie jest dostępne w zakładce Profil. Zasady dostępu i instrukcję testu z dwoma użytkownikami zawiera [FIREBASE_SETUP.md](FIREBASE_SETUP.md).
 
-Aplikacja nie ma trybu offline. Bez pliku klienta Firebase pokazuje komunikat o braku konfiguracji konta. Testy UI w kompilacji Debug uruchamiają się z argumentem `--uitest-fixture`, który otwiera wbudowane konto przykładowe. Tej ścieżki nie ma w kompilacji Release.
+Aplikacja nie ma trybu offline ani kont przykładowych. Bez pliku klienta Firebase pokazuje komunikat o braku konfiguracji konta. Testy UI logują się na prawdziwe konto testowe (sekrety `UITEST_EMAIL` i `UITEST_PASSWORD`, patrz [FIREBASE_SETUP.md](FIREBASE_SETUP.md#konto-testowe-dla-ci)). Bez sekretów są pomijane.
 
 ## Aparat i zasoby
 
@@ -74,11 +74,11 @@ Aplikacja nie ma trybu offline. Bez pliku klienta Firebase pokazuje komunikat o 
 
 Na dysku pozostaje pięć nieedytowanych plików JPEG po systemowym przetwarzaniu obrazu z aparatu. To klatki wideo, bez danych RAW/DNG z matrycy. Wyłącznie cztery klatki **−2, −1, +1, +2** są dostępne w kliszy. Oryginał środkowy jest źródłem do edycji przez autora. Zapis następuje po wybraniu **Opublikuj**. Powtórzenie ujęcia usuwa robocze klatki z pamięci.
 
-Symulator korzysta z sekwencji samochodu w [Samples](RAU7S/Samples). Aplikacja nie wymaga uprawnień do mikrofonu ani biblioteki zdjęć. W [katalogu zasobów](RAU7S/Assets.xcassets) znajdują się znak i ikona 1024 × 1024. Opcjonalne odtworzenie ich z obrysów przez `python3 tools/draw_brand.py` wymaga Pillow.
+Symulator używa przykładowych klatek z [Samples](RAU7S/Samples) zamiast aparatu. Aplikacja nie wymaga uprawnień do mikrofonu ani biblioteki zdjęć. W [katalogu zasobów](RAU7S/Assets.xcassets) znajdują się znak i ikona 1024 × 1024. Opcjonalne odtworzenie ich z obrysów przez `python3 tools/draw_brand.py` wymaga Pillow.
 
 ## Sprawdzenie wydania
 
-Wykonaj [scenariusz dwóch kont](FIREBASE_SETUP.md#7-sprawdzenie). Poniższe kroki to starszy test ręczny na wbudowanym koncie przykładowym.
+Wykonaj [scenariusz dwóch kont](FIREBASE_SETUP.md#7-sprawdzenie). Poniższe kroki dotyczą jednego konta.
 
 1. Na profilu @ja sprawdź brak klatek u Leo. Przyjmij jego zaproszenie i otwórz każdą z czterech klatek. Usuń go ze znajomych i sprawdź, czy klisza zniknęła.
 2. Zaproś Maksa, przełącz profil na jego konto i zaakceptuj. Wróć do @ja, usuń Maksa ze znajomych i sprawdź, że obaj tracą dostęp do klatek.

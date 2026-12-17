@@ -12,6 +12,6 @@ test -x "$app/RAU7S"
 test -f "$app/Assets.car"
 /usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName" "$app/Info.plist" | grep -Fx AppIcon
 test -s "$app/PrivacyInfo.xcprivacy"
-for name in night coast ridge; do
+for name in coast ridge; do
   for index in {0..4}; do test -s "$app/$name$index.jpg"; done
 done

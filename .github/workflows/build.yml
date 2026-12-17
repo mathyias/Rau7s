@@ -31,7 +31,7 @@ jobs:
           [[ "$xcode" == "Xcode 27" || "$xcode" == "Xcode 27."* ]]
           [[ "$sdk" == 27.* && "$simulator" == "$sdk" ]]
       - name: Write GoogleService-Info.plist from the Firebase XML secret
-        # Secrets are unavailable to fork pull requests. Without one the app still builds, and the UI tests use the Debug-only fixture account.
+        # Secrets are unavailable to fork pull requests. Without one the app still builds and the UI tests are skipped.
         env:
           GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
         run: |
@@ -47,13 +47,12 @@ jobs:
       - run: ./tools/build.sh
       - name: Verify horizontal paging and safe areas on iOS 27
         timeout-minutes: 30
-        # The UI tests drive the local-mode fixture account, so the Firebase client file written
-        # for the build above must not be in the checkout or in the already built app. The
-        # derived data stays, so the Firebase packages are not compiled a second time.
-        run: |
-          rm -f RAU7S/GoogleService-Info.plist
-          rm -f build/Build/Products/Debug-iphonesimulator/RAU7S.app/GoogleService-Info.plist
-          ./tools/ui-test.sh
+        # Signs in to the real Firebase project with a dedicated test account. Without the
+        # secrets (fork pull requests) the script skips the UI tests.
+        env:
+          TEST_RUNNER_UITEST_EMAIL: ${{ secrets.UITEST_EMAIL }}
+          TEST_RUNNER_UITEST_PASSWORD: ${{ secrets.UITEST_PASSWORD }}
+        run: ./tools/ui-test.sh
       - name: Export simulator screenshots
         if: always()
         continue-on-error: true

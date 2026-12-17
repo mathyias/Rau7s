@@ -232,7 +232,6 @@ private struct Timeline: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var friendsOnly: Bool
-    @State private var switching = false
     @Binding var pageID: String?
 
     private var visible: [Post] {
@@ -294,9 +293,6 @@ private struct Timeline: View {
         }
         .background(NightBackdrop())
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $switching) {
-            if !store.isCloud { AccountSwitcher() }
-        }
         .onChange(of: friendsOnly) { _, _ in pageID = visible.first?.id }
         .onChange(of: ids, initial: true) { previous, current in
             guard let pageID else { self.pageID = current.first; return }
@@ -326,9 +322,6 @@ private struct Timeline: View {
                 Picker("Wpisy", selection: $friendsOnly) {
                     Text("Dla Ciebie").tag(false)
                     Text("Znajomi").tag(true)
-                }
-                if !store.isCloud {
-                    Button("Przełącz profil") { switching = true }
                 }
             } label: {
                 HStack(spacing: 5) {
