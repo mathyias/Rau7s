@@ -30,6 +30,8 @@ struct Comment: Codable, Identifiable {
     var id = UUID()
     let author: Person
     let text: String
+    /// Set on a reply; it points at a top-level comment (replies do not nest).
+    var parent: UUID?
 }
 
 struct Post: Identifiable, Codable {
@@ -42,6 +44,9 @@ struct Post: Identifiable, Codable {
     var revision: UUID?
     var likedBy: Set<Person>?
     var savedBy: Set<Person>?
+
+    var topLevelComments: [Comment] { comments.filter { $0.parent == nil } }
+    func replies(to comment: Comment) -> [Comment] { comments.filter { $0.parent == comment.id } }
 
     var likeCount: Int { likes + (likedBy?.count ?? 0) }
     func liked(by person: Person) -> Bool { likedBy?.contains(person) == true }

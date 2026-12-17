@@ -63,4 +63,15 @@ struct LibraryTests {
     private static func check(_ condition: Bool, file: StaticString = #file, line: UInt = #line) {
         precondition(condition, "Unexpected library state", file: file, line: line)
     }
+
+    func testRepliesGroupUnderTheirComment() {
+        let first = Comment(author: Self.author, text: "Pierwszy")
+        let second = Comment(author: Self.author, text: "Drugi")
+        let reply = Comment(author: Self.author, text: "Odpowiedź", parent: first.id)
+        var post = Self.post
+        post.comments = [first, reply, second]
+        XCTAssertEqual(post.topLevelComments.map(\.id), [first.id, second.id])
+        XCTAssertEqual(post.replies(to: first).map(\.id), [reply.id])
+        XCTAssertTrue(post.replies(to: second).isEmpty)
+    }
 }

@@ -6,6 +6,7 @@ struct PostDetail: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var draft = ""
     @State private var sending = false
+    @State private var replyTarget: Comment?
     @FocusState private var writing: Bool
     let id: String
     let jumpToComments: Bool
@@ -55,8 +56,14 @@ struct PostDetail: View {
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
-                        ForEach(post.comments) { item in
-                            comment(item, on: post).id(item.id)
+                        ForEach(post.topLevelComments) { item in
+                            VStack(alignment: .leading, spacing: 14) {
+                                comment(item, on: post)
+                                ForEach(post.replies(to: item)) { reply in
+                                    comment(reply, on: post, root: item).padding(.leading, 44).id(reply.id)
+                                }
+                            }
+                            .id(item.id)
                         }
                     }
                     .padding(16)
@@ -76,7 +83,7 @@ struct PostDetail: View {
         }
     }
 
-    private func comment(_ item: Comment, on post: Post) -> some View {
+    private func comment(_ item: Comment, on post: Post, root: Comment? = nil) -> some View {
         HStack(alignment: .top, spacing: 10) {
             NavigationLink(value: Route.profile(item.author)) {
                 Avatar(person: item.author, size: 34)
@@ -87,6 +94,14 @@ struct PostDetail: View {
                     Text(store.handle(item.author)).font(.subheadline.weight(.semibold)).foregroundStyle(Color.volt)
                 }
                 Text(item.text).font(.subheadline).textSelection(.enabled)
+                Button {
+                    replyTarget = root ?? item
+                    writing = true
+                } label: {
+                    Text("Odpowiedz").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .frame(minHeight: 32, alignment: .leading)
+                }
+                .accessibilityLabel("Odpowiedz użytkownikowi \(store.handle(item.author))")
             }
             Spacer(minLength: 0)
             if item.author == store.viewer || post.author == store.viewer {
@@ -107,9 +122,30 @@ struct PostDetail: View {
     }
 
     private var composer: some View {
+        VStack(spacing: 0) {
+            if let target = replyTarget {
+                HStack {
+                    Text("Odpowiadasz \(store.handle(target.author))")
+                        .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    Spacer()
+                    Button { replyTarget = nil } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                            .frame(width: 44, height: 32)
+                    }
+                    .accessibilityLabel("Anuluj odpowiedź")
+                }
+                .padding(.leading, 18).padding(.trailing, 6).padding(.top, 6)
+            }
+            composerRow
+        }
+        .background(.regularMaterial)
+        .overlay(alignment: .top) { Divider() }
+    }
+
+    private var composerRow: some View {
         HStack(alignment: .bottom, spacing: 10) {
             Avatar(person: store.viewer, size: 34).padding(.bottom, 5)
-            TextField("Dodaj komentarz…", text: $draft, axis: .vertical)
+            TextField(replyTarget == nil ? "Dodaj komentarz…" : "Napisz odpowiedź…", text: $draft, axis: .vertical)
                 .lineLimit(1...4).focused($writing)
                 .padding(.horizontal, 14).padding(.vertical, 11)
                 .glassPanel(radius: 20)
@@ -119,8 +155,9 @@ struct PostDetail: View {
                 sending = true
                 Task {
                     defer { sending = false }
-                    if await store.comment(text, on: id), draft == text {
+                    if await store.comment(text, on: id, parent: replyTarget?.id), draft == text {
                         draft = ""
+                        replyTarget = nil
                         writing = false
                     }
                 }
@@ -135,7 +172,5 @@ struct PostDetail: View {
             .accessibilityLabel("Wyślij komentarz")
         }
         .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 10)
-        .background(.regularMaterial)
-        .overlay(alignment: .top) { Divider() }
     }
 }

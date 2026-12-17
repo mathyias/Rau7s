@@ -129,6 +129,18 @@ try {
   const body = { author: 'bob', text: 'Hej', created: serverTimestamp() };
   await assertFails(setDoc(item(charlie), body));
   await assertSucceeds(setDoc(item(bob), body));
+  const reply = 'A343A66A-CDFF-4F86-9502-D7EE9C302F44';
+  const nested = 'B343A66A-CDFF-4F86-9502-D7EE9C302F45';
+  const replyDoc = (actor, key) => doc(actor.db, 'posts', id, 'comments', key);
+  const replyBody = (author, parent) => ({ author, text: 'Odp', created: serverTimestamp(), parent });
+  await assertSucceeds(setDoc(replyDoc(alice, reply), replyBody('alice', comment)));
+  await assertFails(setDoc(replyDoc(alice, nested), replyBody('alice', reply)));
+  await assertFails(setDoc(replyDoc(alice, nested), replyBody('alice', 'C343A66A-CDFF-4F86-9502-D7EE9C302F46')));
+  await assertFails(setDoc(replyDoc(alice, nested), replyBody('alice', 'not-a-uuid')));
+  await assertFails(setDoc(replyDoc(charlie, nested), replyBody('bob', comment)));
+  await assertFails(deleteDoc(replyDoc(charlie, reply)));
+  await assertSucceeds(deleteDoc(replyDoc(bob, reply)));
+  await assertSucceeds(setDoc(replyDoc(alice, reply), replyBody('alice', comment)));
   await assertFails(deleteDoc(item(charlie)));
   await assertSucceeds(deleteDoc(item(alice)));
   await assertSucceeds(setDoc(doc(bob.db, 'users/bob/saved', id), { postID: id }));
