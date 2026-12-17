@@ -239,7 +239,6 @@ struct PostContent: View {
                     .accessibilityLabel(store.handle(item.author))
                     VStack(alignment: .leading, spacing: 3) {
                         Text(store.handle(item.author)).font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.volt)
                         Text(item.text).font(.subheadline).lineLimit(3)
                     }
                 }
@@ -251,7 +250,7 @@ struct PostContent: View {
                     Image(systemName: "arrow.up.right")
                 }
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(Color.volt)
+                .foregroundStyle(Color.textSecondary)
                 .padding(.horizontal, 14).frame(minHeight: 46)
                 .glassPanel(radius: 15)
             }
@@ -413,7 +412,7 @@ struct PostContent: View {
     private func film(_ frames: [URL], maxWidth: CGFloat = 440, includeCenter: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Text("RAULS").foregroundStyle(Color.volt).tracking(1.8).font(.caption.weight(.semibold))
+                Text("RAULS").foregroundStyle(Color.textSecondary).tracking(1.8).font(.caption.weight(.semibold))
                 Spacer()
             }
             FrameStrip(frames: frames, selected: nil, published: includeCenter ? store.photo(post) : nil) { index in

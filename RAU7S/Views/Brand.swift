@@ -148,8 +148,8 @@ struct SocialError: ViewModifier {
 }
 
 extension Color {
-    /// Accent: a lime ("volt") used sparingly for the primary action and the active state.
-    static let volt = Color(red: 0.78, green: 0.96, blue: 0.20)
+    /// The one accent: a plain blue for primary actions and links. Everything else stays neutral.
+    static let brand = Color(red: 0.0, green: 0.58, blue: 0.96)
     /// Neutral text tiers on the graphite canvas.
     static let textPrimary = Color.white.opacity(0.94)
     static let textSecondary = Color.white.opacity(0.62)
@@ -179,20 +179,20 @@ extension View {
     }
 }
 
-struct VoltButton: ButtonStyle {
+struct PrimaryButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 18)
             .frame(minHeight: 44)
-            .foregroundStyle(Color.canvas)
-            .background(Color.volt, in: Capsule())
+            .foregroundStyle(.white)
+            .background(Color.brand, in: Capsule())
             .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.42)
     }
 }
 
-/// Secondary action: a quiet surface capsule next to the lime primary one.
+/// Secondary action: a quiet surface capsule next to the primary one.
 struct SoftButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
@@ -214,7 +214,7 @@ struct LaunchMark: View {
     var body: some View {
         ZStack {
             Color.canvas.ignoresSafeArea()
-            RadialGradient(colors: [.volt.opacity(0.09), .clear], center: .center,
+            RadialGradient(colors: [.white.opacity(0.06), .clear], center: .center,
                            startRadius: 0, endRadius: 260)
                 .opacity(revealed ? 1 : 0)
                 .ignoresSafeArea()

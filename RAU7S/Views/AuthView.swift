@@ -40,7 +40,7 @@ struct AuthView: View {
                         Wordmark().frame(width: wide || welcome ? 212 : 148, height: wide || welcome ? 53 : 37)
                         if welcome {
                             Text("Jedno zdjęcie. Pięć klatek.")
-                                .font(.subheadline.weight(.medium)).foregroundStyle(Color.volt)
+                                .font(.subheadline.weight(.medium)).foregroundStyle(Color.brand)
                         }
                     }
                     .frame(maxWidth: wide ? 340 : .infinity, alignment: wide || welcome ? .center : .leading)
@@ -72,7 +72,7 @@ struct AuthView: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .background(NightBackdrop())
-        .tint(Color.volt)
+        .tint(Color.brand)
         .alert("Nie udało się dokończyć", isPresented: Binding(
             get: { problem != nil }, set: { if !$0 { problem = nil } }
         )) {
@@ -194,7 +194,7 @@ struct AuthView: View {
             .foregroundStyle(Color.canvas)
             .contentShape(Rectangle())
         }
-        .buttonStyle(VoltButton())
+        .buttonStyle(PrimaryButton())
         .disabled(isWorking)
     }
 
