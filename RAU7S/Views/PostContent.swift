@@ -111,26 +111,32 @@ struct PostContent: View {
                     .scrollBounceBehavior(.basedOnSize)
                     .frame(height: max(0, size.height - 70) * 0.54)
                 } else {
-                    hero(fill: true)
+                    // Full-bleed photo: author on top, caption, actions and the RAULS strip on a dark fade below.
+                    mainImage(fill: true)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color.surface)
                         .overlay(alignment: .top) {
                             byline
                                 .padding(.bottom, 30)
-                                .background(LinearGradient(colors: [.black.opacity(0.82), .clear],
+                                .background(LinearGradient(colors: [.black.opacity(0.78), .clear],
                                                            startPoint: .top, endPoint: .bottom))
                         }
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .layoutPriority(-1)
-                    actions
-                    if frames.count == 4 {
-                        film(frames, maxWidth: min(440, size.width - 2 * layout.inset - 28))
-                            .frame(height: min(440, size.width - 2 * layout.inset - 28) / 4.2 + 40)
-                    }
+                        .overlay(alignment: .bottom) {
+                            VStack(alignment: .leading, spacing: 0) {
+                                if !post.caption.isEmpty { caption }
+                                actions
+                                if frames.count == 4 {
+                                    let width = min(440, size.width - 28)
+                                    film(frames, maxWidth: width).frame(height: width / 4.2 + 40)
+                                }
+                            }
+                            .padding(.top, 56)
+                            .background(LinearGradient(colors: [.clear, .black.opacity(0.9)],
+                                                       startPoint: .top, endPoint: .bottom))
+                        }
                 }
             }
-            .glassPanel(radius: 24)
-            .padding(.horizontal, layout.inset)
-            .padding(.top, 6)
-            .frame(maxWidth: 590)
+            .modifier(PagePanel(enabled: layout.scrollDetails, inset: layout.inset))
             .frame(width: size.width, height: size.height)
         }
     }
@@ -251,19 +257,7 @@ struct PostContent: View {
             .accessibilityLabel("Powiększ zdjęcie")
         } else {
             NavigationLink(value: Route.post(post.id)) {
-                photo.overlay(alignment: .bottom) {
-                    if fill && !post.caption.isEmpty {
-                        Text(post.caption)
-                            .font(.body.weight(.medium)).lineSpacing(2)
-                            .multilineTextAlignment(.leading).lineLimit(3)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 16).padding(.bottom, 14).padding(.top, 40)
-                            .background(LinearGradient(colors: [.clear, .black.opacity(0.88)],
-                                                       startPoint: .top, endPoint: .bottom))
-                            .allowsHitTesting(false)
-                    }
-                }
-                .contentShape(Rectangle())
+                photo.contentShape(Rectangle())
             }
             .accessibilityLabel("Otwórz zdjęcie i dyskusję")
             .accessibilityValue(fill ? post.caption : "")
@@ -353,5 +347,23 @@ struct PostContent: View {
                 .aspectRatio(includeCenter ? 5.2 : 4.2, contentMode: .fit)
         }
         .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 12)
+    }
+}
+
+/// Large-text and very short pages keep the inset glass panel; the normal page is full-bleed.
+private struct PagePanel: ViewModifier {
+    let enabled: Bool
+    let inset: CGFloat
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .glassPanel(radius: 24)
+                .padding(.horizontal, inset)
+                .padding(.top, 6)
+                .frame(maxWidth: 590)
+        } else {
+            content.clipped()
+        }
     }
 }

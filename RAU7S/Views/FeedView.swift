@@ -4,9 +4,10 @@ enum Route: Hashable {
     case profile(Person)
     case post(String)
     case comments(String)
+    case saved
 }
 
-private enum SectionTab: Hashable { case feed, friends, saved, profile }
+private enum SectionTab: Hashable { case feed, discover, messages, profile }
 
 struct FeedView: View {
     @EnvironmentObject private var store: SocialStore
@@ -16,8 +17,8 @@ struct FeedView: View {
     @State private var timelineID = UUID()
 
     @State private var activeID: String?
-    @State private var friendsPath: [Route] = []
-    @State private var savedPath: [Route] = []
+    @State private var discoverPath: [Route] = []
+    @State private var messagesPath: [Route] = []
     @State private var profilePath: [Route] = []
 
     var body: some View {
@@ -31,19 +32,19 @@ struct FeedView: View {
             layout {
                 ZStack {
                     NavigationStack(path: $homePath) {
-                        Timeline(friendsOnly: $friendsOnly, pageID: $activeID)
+                        Timeline(friendsOnly: $friendsOnly, pageID: $activeID, openSearch: { selected = .discover })
                             .id(timelineID)
                             .navigationDestination(for: Route.self, destination: destination)
                     }
                     .sectionVisible(selected == .feed)
-                    NavigationStack(path: $friendsPath) {
+                    NavigationStack(path: $discoverPath) {
                         FriendsView().navigationDestination(for: Route.self, destination: destination)
                     }
-                    .sectionVisible(selected == .friends)
-                    NavigationStack(path: $savedPath) {
-                        SavedView().navigationDestination(for: Route.self, destination: destination)
+                    .sectionVisible(selected == .discover)
+                    NavigationStack(path: $messagesPath) {
+                        MessagesView().navigationDestination(for: Route.self, destination: destination)
                     }
-                    .sectionVisible(selected == .saved)
+                    .sectionVisible(selected == .messages)
                     NavigationStack(path: $profilePath) {
                         ProfileView(person: store.viewer)
                             .navigationDestination(for: Route.self, destination: destination)
@@ -120,18 +121,18 @@ struct FeedView: View {
             if side {
                 group {
                     tab(.feed, "Główna", "house", labeled: false)
-                    tab(.friends, "Znajomi", "person.2", count: requests, labeled: false)
-                    tab(.saved, "Zapisane", "bookmark", labeled: false)
+                    tab(.discover, "Odkrywaj", "magnifyingglass", count: requests, labeled: false)
+                    tab(.messages, "Wiadomości", "bubble.left", labeled: false)
                     tab(.profile, "Profil", "person", labeled: false)
                 }
                 .padding(3).glassPanel(radius: 26)
             } else {
                 // Phone and tablet bottom bar: five equal slots, the camera in the middle.
                 group {
-                    tab(.feed, "Główna", "house", labeled: true)
-                    tab(.friends, "Znajomi", "person.2", count: requests, labeled: true)
+                    tab(.feed, "Feed", "house", labeled: true)
+                    tab(.discover, "Odkrywaj", "magnifyingglass", count: requests, labeled: true)
                     create.frame(maxWidth: .infinity)
-                    tab(.saved, "Zapisane", "bookmark", labeled: true)
+                    tab(.messages, "Wiadomości", "bubble.left", labeled: true)
                     tab(.profile, "Profil", "person", labeled: true)
                 }
             }
@@ -177,8 +178,8 @@ struct FeedView: View {
             if active {
                 switch tab {
                 case .feed: homePath = []
-                case .friends: friendsPath = []
-                case .saved: savedPath = []
+                case .discover: discoverPath = []
+                case .messages: messagesPath = []
                 case .profile: profilePath = []
                 }
             }
@@ -218,6 +219,7 @@ struct FeedView: View {
         case .profile(let person): ProfileView(person: person)
         case .post(let id): PostDetail(id: id, jumpToComments: false)
         case .comments(let id): PostDetail(id: id, jumpToComments: true)
+        case .saved: SavedView()
         }
     }
 }
@@ -233,6 +235,7 @@ private struct Timeline: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var friendsOnly: Bool
     @Binding var pageID: String?
+    let openSearch: () -> Void
 
     private var visible: [Post] {
         friendsOnly ? store.posts.filter { store.relation(to: $0.author) == .friend } : store.posts
@@ -308,6 +311,12 @@ private struct Timeline: View {
             HStack {
                 Wordmark().frame(width: 72, height: 18)
                 Spacer()
+                Button(action: openSearch) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .medium))
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Szukaj osób")
                 if ids.count > 1 {
                     let current = pageID.flatMap { ids.firstIndex(of: $0) } ?? 0
                     Text("\(current + 1)/\(ids.count)").font(.caption.monospacedDigit())
