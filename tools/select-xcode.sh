@@ -2,14 +2,22 @@
 # Prefer the newest installed stable Xcode 27, including Duo-capable SDKs.
 set -euo pipefail
 ls -d /Applications/Xcode*.app
-DEVELOPER_DIR="$(python3 - <<'PY'
+# Xcode 27.3 on the hosted image hangs the UI tests (its simulator runtimes are 27.0 and 27.2),
+# so pin the minor line. Override with RAU7S_XCODE=27.3 to try another one.
+DEVELOPER_DIR="$(RAU7S_XCODE="${RAU7S_XCODE:-27.2}" python3 - <<'PY'
 from pathlib import Path
+import os
 import re
+line = tuple(map(int, os.environ["RAU7S_XCODE"].split(".")))
 choices = {}
 for path in Path('/Applications').glob('Xcode_27*.app'):
     match = re.fullmatch(r'Xcode_(27(?:[.]\d+){0,2})[.]app', path.name)
     if match:
-        choices[tuple(map(int, match[1].split('.')))] = path / 'Contents/Developer'
+        version = tuple(map(int, match[1].split('.')))
+        if version[:len(line)] == line:
+            choices[version] = path / 'Contents/Developer'
+if not choices:
+    raise SystemExit(f"No stable Xcode {os.environ['RAU7S_XCODE']} installed")
 print(choices[max(choices)])
 PY
 )"
