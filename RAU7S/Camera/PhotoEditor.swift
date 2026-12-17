@@ -143,17 +143,20 @@ struct PhotoEditor: View {
     }
 
     private var header: some View {
-        HStack {
-            Button(action: cancel) {
-                if isEditing {
-                    Text("Anuluj")
-                } else {
-                    Label("Powtórz", systemImage: "chevron.left")
-                }
-            }
-            .frame(minHeight: 44)
-            .buttonStyle(.plain)
+        HStack(spacing: 12) {
             Spacer()
+            Menu {
+                Button(action: cancel) {
+                    Label(isEditing ? "Anuluj" : "Powtórz zdjęcie",
+                          systemImage: isEditing ? "xmark" : "arrow.counterclockwise")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.body.weight(.semibold))
+                    .frame(width: 44, height: 44)
+                    .background(.white.opacity(0.14), in: Circle())
+            }
+            .accessibilityLabel("Więcej")
             Button(action: save) {
                 Group {
                     if isSaving {

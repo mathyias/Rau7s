@@ -18,29 +18,14 @@ struct CameraView: View {
                     dismiss()
                 }
             } else {
-                VStack(spacing: 8) {
-                    header
-                    if case .unavailable(let message) = camera.phase {
+                if case .unavailable(let message) = camera.phase {
+                    VStack(spacing: 8) {
+                        header.padding(.horizontal, 12)
                         unavailable(message)
-                    } else {
-                        GeometryReader { proxy in
-                            if proxy.size.height < 210 {
-                                ScrollView {
-                                    finderAndShutter(in: CGSize(width: proxy.size.width, height: 280))
-                                }
-                            } else {
-                                finderAndShutter(in: proxy.size)
-                            }
-                        }
-                        Label("Aparat zapisuje też klatki przed i po zdjęciu.", systemImage: "lock")
-                            .font(.footnote)
-                            .foregroundStyle(.white.opacity(0.6))
-                            .multilineTextAlignment(.center)
-                            .padding(.bottom, 8)
                     }
+                } else {
+                    fullScreenFinder
                 }
-                .padding(.horizontal, 12)
-                .frame(maxWidth: 950)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -55,12 +40,41 @@ struct CameraView: View {
         .onDisappear { camera.pause() }
     }
 
+    // The picture fills the whole screen. Controls float over it; the saved frame is a 4:5 centre crop.
+    private var fullScreenFinder: some View {
+        GeometryReader { proxy in
+            let rail = proxy.size.width > proxy.size.height
+            ZStack {
+                viewfinder.ignoresSafeArea()
+                VStack(spacing: 0) {
+                    header.padding(.horizontal, 12)
+                    Spacer(minLength: 0)
+                    if !rail {
+                        Label("Aparat zapisuje też klatki przed i po zdjęciu.", systemImage: "lock")
+                            .font(.footnote)
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .background(.ultraThinMaterial, in: Capsule())
+                            .multilineTextAlignment(.center)
+                        shutter(compact: false)
+                            .frame(height: 100)
+                    }
+                }
+                if rail {
+                    shutter(compact: proxy.size.height < 232)
+                        .frame(width: 100)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            }
+        }
+    }
+
     private var header: some View {
         HStack(spacing: 10) {
             Button { dismiss() } label: {
                 Image(systemName: "xmark")
                     .font(.body.weight(.semibold))
                     .frame(width: 44, height: 44)
+                    .background(.ultraThinMaterial, in: Circle())
             }
             .accessibilityLabel("Zamknij aparat")
             Spacer()
@@ -115,7 +129,7 @@ struct CameraView: View {
     }
 
     private var viewfinder: some View {
-        Color(white: 0.095)
+        Color.black
             .overlay {
                 if let session = camera.previewSession {
                     // Live picture straight from the capture session: smooth, no per-frame SwiftUI work.
@@ -149,7 +163,6 @@ struct CameraView: View {
                     .padding(14)
                 #endif
             }
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     private var grid: some View {
