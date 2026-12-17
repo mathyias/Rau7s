@@ -33,7 +33,7 @@ struct FeedView: View {
         // Duo status strip, and adapts it to the fold, so nothing is measured or drawn by hand here.
         TabView(selection: tabSelection) {
             NavigationStack(path: $homePath) {
-                Timeline(friendsOnly: $friendsOnly, pageID: $activeID, openSearch: { selected = .discover })
+                Timeline(friendsOnly: $friendsOnly, pageID: $activeID)
                     .id(timelineID)
                     .navigationDestination(for: Route.self, destination: destination)
             }
@@ -97,7 +97,6 @@ private struct Timeline: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var friendsOnly: Bool
     @Binding var pageID: String?
-    let openSearch: () -> Void
 
     private var visible: [Post] {
         friendsOnly ? store.posts.filter { store.relation(to: $0.author) == .friend } : store.posts
@@ -108,7 +107,7 @@ private struct Timeline: View {
         let ids = posts.map(\.id)
         GeometryReader { viewport in
             VStack(spacing: 0) {
-                header(ids)
+                header
                 if let error = store.syncError {
                     ContentUnavailableView {
                         Label("Nie udało się pobrać postów", systemImage: "icloud.slash")
@@ -165,26 +164,11 @@ private struct Timeline: View {
         }
     }
 
-    private func header(_ ids: [String]) -> some View {
+    private var header: some View {
         VStack(spacing: 2) {
             HStack(spacing: 4) {
                 Wordmark().frame(width: 72, height: 18)
                 Spacer(minLength: 8)
-                if ids.count > 1 {
-                    let current = pageID.flatMap { ids.firstIndex(of: $0) } ?? 0
-                    Text("\(current + 1)/\(ids.count)").font(.caption.monospacedDigit())
-                        .lineLimit(1).foregroundStyle(.secondary)
-                        .accessibilityLabel("Post \(current + 1) z \(ids.count)")
-                        .accessibilityAdjustableAction { direction in
-                            move(to: current + (direction == .increment ? 1 : -1), ids: ids)
-                        }
-                }
-                Button(action: openSearch) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .medium))
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Szukaj osób")
             }
             HStack(spacing: 6) {
                 scopeButton("Dla Ciebie", friends: false)
@@ -209,11 +193,6 @@ private struct Timeline: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
-    }
-
-    private func move(to index: Int, ids: [String]) {
-        guard ids.indices.contains(index) else { return }
-        withAnimation(reduceMotion ? nil : .snappy) { pageID = ids[index] }
     }
 
     @ViewBuilder private var empty: some View {
