@@ -170,9 +170,6 @@ private struct RelationshipControls: View {
 
 struct ProfileView: View {
     @EnvironmentObject private var store: SocialStore
-    @EnvironmentObject private var session: AppSession
-    @State private var signingOut = false
-    @State private var signOutError: String?
     @State private var showSaved = false
     let person: Person
 
@@ -201,30 +198,13 @@ struct ProfileView: View {
         .toolbar {
             if isOwn {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button(role: .destructive) { signingOut = true } label: {
-                            Label(exitLabel, systemImage: "rectangle.portrait.and.arrow.right")
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis")
+                    NavigationLink { SettingsView() } label: {
+                        Image(systemName: "gearshape")
                     }
-                    .accessibilityLabel("Więcej")
-                    .confirmationDialog("Wylogować się z konta?",
-                                        isPresented: $signingOut, titleVisibility: .visible) {
-                        Button(exitLabel, role: .destructive) {
-                            do { try session.signOut() }
-                            catch { signOutError = error.localizedDescription }
-                        }
-                        Button("Anuluj", role: .cancel) {}
-                    }
+                    .accessibilityLabel("Ustawienia")
                 }
             }
         }
-        .alert("Nie udało się wylogować", isPresented: Binding(
-            get: { signOutError != nil }, set: { if !$0 { signOutError = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(signOutError ?? "") }
     }
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -268,8 +248,6 @@ struct ProfileView: View {
             }
         }
     }
-
-    private var exitLabel: String { "Wyloguj się" }
 
     private var header: some View {
         let authored = store.posts.filter { $0.author == person }
