@@ -111,34 +111,110 @@ struct PostContent: View {
                     .scrollBounceBehavior(.basedOnSize)
                     .frame(height: max(0, size.height - 70) * 0.54)
                 } else {
-                    // Full-bleed photo: author on top, caption, actions and the RAULS strip on a dark fade below.
-                    mainImage(fill: true)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Color.surface)
-                        .overlay(alignment: .top) {
-                            byline
-                                .padding(.bottom, 30)
-                                .background(LinearGradient(colors: [.black.opacity(0.78), .clear],
-                                                           startPoint: .top, endPoint: .bottom))
-                        }
-                        .overlay(alignment: .bottom) {
-                            VStack(alignment: .leading, spacing: 0) {
-                                if !post.caption.isEmpty { caption }
-                                actions
-                                if frames.count == 4 {
-                                    let width = min(440, size.width - 28)
-                                    film(frames, maxWidth: width).frame(height: width / 4.2 + 40)
-                                }
-                            }
-                            .padding(.top, 56)
-                            .background(LinearGradient(colors: [.clear, .black.opacity(0.9)],
-                                                       startPoint: .top, endPoint: .bottom))
-                        }
+                    // A rounded photo card with a floating action rail; friends get the RAULS strip beneath it.
+                    photoCard
+                    if frames.count == 4 {
+                        let width = min(440, size.width - 28)
+                        film(frames, maxWidth: width).frame(height: width / 4.2 + 40)
+                    }
                 }
             }
             .modifier(PagePanel(enabled: layout.scrollDetails, inset: layout.inset))
             .frame(width: size.width, height: size.height)
         }
+    }
+
+    private var photoCard: some View {
+        mainImage(fill: true)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.surface)
+            .overlay(alignment: .top) {
+                byline
+                    .padding(.bottom, 30)
+                    .background(LinearGradient(colors: [.black.opacity(0.72), .clear],
+                                               startPoint: .top, endPoint: .bottom))
+            }
+            .overlay(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if !post.caption.isEmpty { caption }
+                    likedByRow
+                }
+                .padding(.top, 56).padding(.bottom, 14).padding(.trailing, 64)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(LinearGradient(colors: [.clear, .black.opacity(0.85)],
+                                           startPoint: .top, endPoint: .bottom))
+            }
+            .overlay(alignment: .bottomTrailing) {
+                rail.padding(.trailing, 8).padding(.bottom, 14)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .strokeBorder(Color.hairline).allowsHitTesting(false)
+            }
+            .padding(.horizontal, 10).padding(.top, 4).padding(.bottom, 8)
+    }
+
+    private var rail: some View {
+        VStack(spacing: 14) {
+            Button { store.toggleLike(post.id) } label: {
+                railIcon(liked ? "heart.fill" : "heart", count: post.likeCount,
+                         tint: liked ? Color(red: 0.85, green: 0.25, blue: 0.29) : .white)
+            }
+            .accessibilityLabel(liked ? "Cofnij polubienie" : "Polub")
+            .accessibilityValue("\(post.likeCount)")
+            .accessibilityIdentifier("like-\(post.id)")
+            NavigationLink(value: Route.comments(post.id)) {
+                railIcon("bubble.left", count: post.comments.count)
+            }
+            .accessibilityLabel("Komentarze, \(post.comments.count)")
+            Button { store.toggleSave(post.id) } label: {
+                railIcon(saved ? "bookmark.fill" : "bookmark", count: nil)
+            }
+            .accessibilityLabel(saved ? "Usuń z zapisanych" : "Zapisz post")
+            if let url = store.photo(post) {
+                PhotoShareButton(url: url, rendered: shareImage)
+                    .background { if shareImage != nil { Circle().fill(.ultraThinMaterial) } }
+                    .accessibilityLabel("Udostępnij zdjęcie główne")
+            }
+        }
+        .foregroundStyle(.white)
+    }
+
+    private func railIcon(_ symbol: String, count: Int?, tint: Color = .white) -> some View {
+        VStack(spacing: 3) {
+            Image(systemName: symbol).font(.system(size: 20, weight: .medium))
+                .foregroundStyle(tint)
+                .frame(width: 48, height: 48)
+                .background(.ultraThinMaterial, in: Circle())
+            if let count {
+                Text(count, format: .number.notation(.compactName))
+                    .font(.caption.weight(.semibold).monospacedDigit()).lineLimit(1)
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var likedByRow: some View {
+        let likers = Array((post.likedBy ?? []).sorted { $0.rawValue < $1.rawValue }.prefix(3))
+        if post.likeCount > 0 {
+            HStack(spacing: 8) {
+                HStack(spacing: -8) {
+                    ForEach(likers, id: \.self) { person in
+                        Avatar(person: person, size: 22)
+                            .overlay { Circle().strokeBorder(Color.black, lineWidth: 1.5) }
+                    }
+                }
+                Text(likedText(likers)).font(.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+            }
+            .padding(.horizontal, 16)
+        }
+    }
+
+    private func likedText(_ likers: [Person]) -> String {
+        guard let first = likers.first else { return "\(post.likeCount) polubień" }
+        let others = post.likeCount - 1
+        return others > 0 ? "Polubił \(store.handle(first)) i \(others) innych" : "Polubił \(store.handle(first))"
     }
 
     private func hero(fill: Bool) -> some View {

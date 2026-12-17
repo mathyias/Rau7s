@@ -4,7 +4,6 @@ enum Route: Hashable {
     case profile(Person)
     case post(String)
     case comments(String)
-    case saved
 }
 
 private enum SectionTab: Hashable { case feed, discover, create, messages, profile }
@@ -88,7 +87,6 @@ struct FeedView: View {
         case .profile(let person): ProfileView(person: person)
         case .post(let id): PostDetail(id: id, jumpToComments: false)
         case .comments(let id): PostDetail(id: id, jumpToComments: true)
-        case .saved: SavedView()
         }
     }
 }
@@ -334,37 +332,5 @@ private struct FirstCapture: View {
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
         }
-    }
-}
-
-private struct SavedView: View {
-    @EnvironmentObject private var store: SocialStore
-
-    var body: some View {
-        let saved = store.posts.filter { $0.saved(by: store.viewer) }
-        Group {
-            if saved.isEmpty {
-                ContentUnavailableView("Brak zapisanych zdjęć", systemImage: "bookmark",
-                    description: Text("Stuknij zakładkę pod zdjęciem, by móc do niego wrócić."))
-            } else {
-                ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 146), spacing: 6)], spacing: 6) {
-                        ForEach(saved) { post in
-                            NavigationLink(value: Route.post(post.id)) {
-                                Photo(url: store.photo(post), maxSide: 600)
-                                    .aspectRatio(4/5, contentMode: .fit)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                            }
-                            .accessibilityLabel("Zdjęcie \(store.name(post.author)), \(post.caption)")
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .frame(maxWidth: 900)
-                    .padding(12)
-                }
-            }
-        }
-        .navigationTitle("Zapisane")
-        .background(NightBackdrop())
     }
 }

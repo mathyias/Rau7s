@@ -176,6 +176,7 @@ struct ProfileView: View {
     @EnvironmentObject private var session: AppSession
     @State private var signingOut = false
     @State private var signOutError: String?
+    @State private var showSaved = false
     let person: Person
 
     private var isOwn: Bool { person == store.viewer }
@@ -232,27 +233,38 @@ struct ProfileView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     @ViewBuilder private func gallery(_ posts: [Post]) -> some View {
-        if posts.isEmpty {
-            VStack(spacing: 10) {
-                Image(systemName: "camera").font(.system(size: 30, weight: .light))
-                    .foregroundStyle(Color.textSecondary)
-                Text("Brak zdjęć").font(.headline)
-                if isOwn {
-                    Text("Po publikacji Twoje zdjęcia pojawią się tutaj.")
-                        .font(.subheadline).foregroundStyle(Color.textSecondary)
-                        .multilineTextAlignment(.center)
-                    Button("Zrób pierwsze zdjęcie") { store.openCamera() }
-                        .buttonStyle(VoltButton())
-                        .padding(.top, 8)
+        let shown = isOwn && showSaved ? store.posts.filter { $0.saved(by: store.viewer) } : posts
+        VStack(alignment: .leading, spacing: 16) {
+            if isOwn {
+                Picker("Widok", selection: $showSaved) {
+                    Text("Galeria").tag(false)
+                    Text("Zapisane").tag(true)
                 }
+                .pickerStyle(.segmented)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 40)
-            .accessibilityElement(children: .contain)
-        } else {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionTitle(title: "Zdjęcia", count: posts.count)
-                PhotoGrid(posts: posts) { post, thumbnail in
+            if shown.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: showSaved ? "bookmark" : "camera").font(.system(size: 30, weight: .light))
+                        .foregroundStyle(Color.textSecondary)
+                    Text(showSaved ? "Brak zapisanych zdjęć" : "Brak zdjęć").font(.headline)
+                    if showSaved {
+                        Text("Stuknij zakładkę przy zdjęciu, by móc do niego wrócić.")
+                            .font(.subheadline).foregroundStyle(Color.textSecondary)
+                            .multilineTextAlignment(.center)
+                    } else if isOwn {
+                        Text("Po publikacji Twoje zdjęcia pojawią się tutaj.")
+                            .font(.subheadline).foregroundStyle(Color.textSecondary)
+                            .multilineTextAlignment(.center)
+                        Button("Zrób pierwsze zdjęcie") { store.openCamera() }
+                            .buttonStyle(VoltButton())
+                            .padding(.top, 8)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 40)
+                .accessibilityElement(children: .contain)
+            } else {
+                PhotoGrid(posts: shown) { post, thumbnail in
                     NavigationLink(value: Route.post(post.id)) { thumbnail }
                         .accessibilityLabel(post.caption.isEmpty ? "Otwórz zdjęcie" : post.caption)
                 }
@@ -313,9 +325,7 @@ struct ProfileView: View {
             ProfileEditor(name: store.name(person), handle: String(store.handle(person).dropFirst()),
                           bio: store.bio(person), avatarPostID: store.avatarPostID(person))
         }
-        NavigationLink(value: Route.saved) {
-            Label("Zapisane", systemImage: "bookmark")
-        }
+
     }
 }
 
@@ -325,12 +335,25 @@ private struct PhotoGrid<Content: View>: View {
     let cell: (Post, Photo) -> Content
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 94), spacing: 6)], spacing: 6) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
             ForEach(posts) { post in
                 cell(post, Photo(url: store.photo(post), maxSide: 600))
                     .aspectRatio(4 / 5, contentMode: .fit)
                     .background(Color.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(alignment: .bottomLeading) {
+                        if post.likeCount > 0 {
+                            Label { Text(post.likeCount, format: .number.notation(.compactName)) } icon: {
+                                Image(systemName: "heart.fill")
+                            }
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 9).padding(.vertical, 5)
+                            .background(.ultraThinMaterial, in: Capsule())
+                            .padding(8)
+                            .allowsHitTesting(false)
+                        }
+                    }
             }
         }
         .buttonStyle(.plain)
