@@ -266,15 +266,31 @@ struct ProfileView: View {
         let posts = store.posts.filter { $0.author == person }
         GeometryReader { proxy in
             let wide = proxy.size.width >= 720 && !typeSize.isAccessibilitySize
-            let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 32))
+            let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 20))
                               : AnyLayout(VStackLayout(spacing: 24))
+            let margin = FeedLayout.margin(forWidth: proxy.size.width)
             ScrollView {
                 layout {
-                    header.frame(maxWidth: wide ? min(340, proxy.size.width * 0.34) : .infinity)
-                    gallery(posts).frame(maxWidth: .infinity)
+                    if wide {
+                        // Unfolded: two separate glass panels, the person on the left and the pictures on the right,
+                        // like the photo and the discussion in the feed. Both reach the bottom of the screen.
+                        let height = max(0, proxy.size.height - 24)
+                        header
+                            .padding(18)
+                            .frame(maxWidth: min(360, proxy.size.width * 0.34), minHeight: height, alignment: .top)
+                            .glassPanel(radius: 26)
+                        gallery(posts)
+                            .padding(18)
+                            .frame(maxWidth: .infinity, minHeight: height, alignment: .top)
+                            .glassPanel(radius: 26)
+                    } else {
+                        header.frame(maxWidth: .infinity)
+                        gallery(posts).frame(maxWidth: .infinity)
+                    }
                 }
                 .frame(maxWidth: wide ? 1120 : 680)
-                .padding(16)
+                .padding(.horizontal, wide ? margin : 16)
+                .padding(.vertical, wide ? 12 : 16)
                 .frame(maxWidth: .infinity)
             }
         }
