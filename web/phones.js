@@ -17,10 +17,11 @@
   };
   const tabs = (on) => `<div class="tabbar">${[ico.home, ico.search, `<span class="plus">${ico.plus}</span>`, ico.msg, ico.user]
     .map((x, i) => (x.startsWith('<svg') ? x.replace('<svg', `<svg class="${i === on ? 'on' : ''}"`) : x)).join('')}</div>`;
-  const status = '<div class="island"></div><div class="sb"><span>9:41</span><span>●●● 5G ▮</span></div>';
+  // iPhone Duo: no Dynamic Island. The system keeps the clock and network on the trailing edge, above the tab rail.
+  const status = '<div class="sb"><b>9:41</b><span>5G</span><span class="bat"></span></div>';
   const img = (set, i) => `img/${set}${i}.jpg`;
-  const labels = ['−2', '−1', t('mock.main'), '+1', '+2'];
-  const film = (set) => `<div class="film">${[0, 1, 2, 3, 4].map((i) => `<div class="f${i === 2 ? ' on' : ''}"><img src="${img(set, i)}" alt=""><i>${i === 2 ? t('mock.main') : labels[i]}</i></div>`).join('')}</div>`;
+  const labelsOf = () => ['−2', '−1', t('mock.main'), '+1', '+2'];
+  const film = (set) => `<div class="film">${[0, 1, 2, 3, 4].map((i) => `<div class="f${i === 2 ? ' on' : ''}"><img src="${img(set, i)}" alt=""><i>${labelsOf()[i]}</i></div>`).join('')}</div>`;
   const side = `<div class="side"><div class="round">${ico.heart}</div><div class="count">128</div><div class="round">${ico.chat}</div><div class="count">12</div><div class="round">${ico.save}</div><div class="round">${ico.share}</div></div>`;
 
   const screens = {
@@ -29,7 +30,7 @@
       <div class="who"><span class="av"></span>@ola</div><div class="cap">${t('mock.caption')}</div>${side}</div>${film(set)}${tabs(0)}`,
     camera: () => `${status}<div class="cam"><div class="layer"><img src="${img('ridge', 2)}" alt=""></div><div class="grid"></div>
       <div class="top"><span class="round">${ico.close}</span><span class="round" style="font-size:9px">1×</span></div>
-      <div class="buf"><small>${t('mock.buffer')}</small><div class="slots">${labels.map((l) => `<span>${l}</span>`).join('')}</div></div>
+      <div class="buf"><small>${t('mock.buffer')}</small><div class="slots">${labelsOf().map((l) => `<span>${l}</span>`).join('')}</div></div>
       <div class="shutter"><b></b></div><div class="flash"></div></div>`,
     swipe: () => `${status}<div class="pills"><span class="pill on">${t('mock.foryou')}</span><span class="pill">${t('mock.friends')}</span></div>
       <div class="swipe"><div class="track">${['coast', 'ridge', 'coast'].map((s, k) => `<div class="card"><img src="${img(s, 2)}" alt=""><div class="who"><span class="av ${['', 'b', 'c'][k]}"></span>@${['ola', 'michal', 'kasia'][k]}</div>${side}</div>`).join('')}</div></div>${tabs(0)}`,
@@ -51,7 +52,11 @@
 
   function mount(node) {
     const kind = node.dataset.screen;
-    node.innerHTML = `<div class="screen">${screens[kind](node.dataset.set || undefined)}</div>`;
+    node.innerHTML = `<div class="screen"><div class="view">${screens[kind](node.dataset.set || undefined)}</div></div>`;
+    // The status column and the tab rail belong to the system strip, so they sit outside the app's own view.
+    const screen = node.querySelector('.screen');
+    node.querySelectorAll('.view > .sb, .view > .tabbar').forEach((el) => screen.appendChild(el));
+    node.classList.add('duo');
     const layers = node.querySelectorAll('.layer img'), thumbs = node.querySelectorAll('.film .f');
     clearInterval(node._timer);
     if (layers.length === 5 && thumbs.length === 5) {
