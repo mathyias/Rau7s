@@ -48,6 +48,8 @@
       <div class="pcard"><img src="${img('coast', 2)}" alt=""><div class="strip">${[0, 1, 2, 3, 4].map((i) => `<span><img src="${img('coast', i)}" alt=""></span>`).join('')}</div></div></div>
       <div><div class="who2"><span class="av c"></span>${t('mock.stranger')}</div>
       <div class="pcard"><img src="${img('coast', 2)}" alt=""><div class="lock">${ico.lock}<span>${t('mock.locked')}</span></div></div></div></div>${tabs(1)}`,
+    // Unfolded Duo: feed on one side, the discussion of the same photo on the other.
+    split: () => `<div class="pane l">${screens.feed('coast').replace(status, '').replace(tabs(0), '')}</div><div class="pane r">${screens.comments().replace(status, '').replace(tabs(0), '')}</div>${status}${tabs(0)}`,
   };
 
   function mount(node) {
@@ -55,7 +57,8 @@
     node.innerHTML = `<div class="screen"><div class="view">${screens[kind](node.dataset.set || undefined)}</div></div>`;
     // The status column and the tab rail belong to the system strip, so they sit outside the app's own view.
     const screen = node.querySelector('.screen');
-    node.querySelectorAll('.view > .sb, .view > .tabbar').forEach((el) => screen.appendChild(el));
+    node.querySelectorAll('.view .sb, .view .tabbar').forEach((el) => screen.appendChild(el));
+    if (!node.classList.contains('open')) screen.insertAdjacentHTML('beforeend', '<i class="punch"></i>');
     node.classList.add('duo');
     const layers = node.querySelectorAll('.layer img'), thumbs = node.querySelectorAll('.film .f');
     clearInterval(node._timer);
