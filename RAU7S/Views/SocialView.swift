@@ -121,7 +121,7 @@ struct FriendsView: View {
             }
             .padding(.leading, 16).padding(.trailing, 6).frame(minHeight: 46)
             .background(Color.surface, in: Capsule())
-            .tint(.white)
+            .tint(Color.ink)
             HStack(spacing: 6) {
                 ForEach(DiscoverScope.allCases) { item in
                     let on = scope == item
@@ -414,7 +414,7 @@ struct ProfileView: View {
         let bio = store.bio(person)
         return VStack(spacing: 16) {
             Avatar(person: person, size: 104)
-                .overlay { Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 2) }
+                .overlay { Circle().strokeBorder(Color.ink.opacity(0.18), lineWidth: 2) }
                 .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
                 .background {
                     // The profile takes its colour from the profile picture.
@@ -704,7 +704,7 @@ struct ProfileEditor: View {
                         .background(Color.surface, in: Circle())
                 }
             }
-            .overlay { Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 2) }
+            .overlay { Circle().strokeBorder(Color.ink.opacity(0.18), lineWidth: 2) }
             .shadow(color: .black.opacity(0.35), radius: 14, y: 5)
             if posts.isEmpty {
                 Text("Po publikacji możesz wybrać zdjęcie profilowe ze swoich postów.")

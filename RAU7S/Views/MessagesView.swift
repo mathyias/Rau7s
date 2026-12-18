@@ -67,9 +67,9 @@ struct MessagesView: View {
                             .background(Color.brand, in: Capsule())
                     }
                 }
-                Rectangle().fill(selected ? Color.white : .clear).frame(height: 1.5)
+                Rectangle().fill(selected ? Color.ink : .clear).frame(height: 1.5)
             }
-            .foregroundStyle(selected ? Color.white : Color.textSecondary)
+            .foregroundStyle(selected ? Color.ink : Color.textSecondary)
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
@@ -118,7 +118,7 @@ private struct ThreadRow: View {
                 }
                 Text((mine ? "Ty: " : "") + thread.last)
                     .font(.footnote)
-                    .foregroundStyle(unread ? Color.white : Color.textSecondary)
+                    .foregroundStyle(unread ? Color.ink : Color.textSecondary)
                     .lineLimit(1)
                 if thread.status == "request" && thread.starter == store.viewer {
                     Text("Czeka na akceptację").font(.caption2).foregroundStyle(.secondary)

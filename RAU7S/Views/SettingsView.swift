@@ -1,5 +1,6 @@
 import FirebaseAuth
 import SwiftUI
+import UIKit
 
 /// A coloured tile with an icon, like the rows of the system settings.
 private struct SettingsTile: View {
@@ -97,6 +98,9 @@ struct SettingsView: View {
                 }
                 NavigationLink { NotificationSettings() } label: {
                     SettingsRow(icon: "bell.badge", title: "Powiadomienia", color: .red)
+                }
+                NavigationLink { AppearanceSettings() } label: {
+                    SettingsRow(icon: "circle.lefthalf.filled", title: "Wygląd", detail: "Jasny, ciemny lub automatyczny", color: .indigo)
                 }
             }
             .listRowBackground(Color.surface)
@@ -220,6 +224,44 @@ private struct AccountSettings: View {
 }
 
 /// Who may invite and write, who is blocked, and what is visible to whom.
+/// Light, dark or automatic. The language needs no setting: the app always uses the iPhone's language.
+private struct AppearanceSettings: View {
+    @AppStorage(Appearance.storageKey) private var appearance = Appearance.system.rawValue
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(Appearance.allCases) { item in
+                    Button {
+                        appearance = item.rawValue
+                    } label: {
+                        HStack(spacing: 12) {
+                            SettingsTile(icon: item.symbol, color: item == .light ? .orange : item == .dark ? .indigo : .gray)
+                            Text(item.title).foregroundStyle(Color.textPrimary)
+                            Spacer()
+                            if appearance == item.rawValue {
+                                Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.brand)
+                            }
+                        }
+                    }
+                }
+            } footer: {
+                Text("Automatyczny zmienia wygląd razem z iPhone'em.")
+            }
+            .listRowBackground(Color.surface)
+            Section {
+                Button("Zmień język w ustawieniach iPhone'a") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+            } footer: {
+                Text("RAULS zawsze używa języka ustawionego w iPhonie.")
+            }
+            .listRowBackground(Color.surface)
+        }
+        .settingsPage("Wygląd")
+    }
+}
+
 private struct PrivacySettings: View {
     @EnvironmentObject private var store: SocialStore
     @State private var saving = false

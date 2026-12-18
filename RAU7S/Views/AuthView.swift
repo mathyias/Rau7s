@@ -19,6 +19,7 @@ struct AuthView: View {
 
     @EnvironmentObject private var session: AppSession
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var scheme
     @FocusState private var focus: Field?
     @State private var entering = false
     @State private var mode = Mode.signIn
@@ -114,7 +115,7 @@ struct AuthView: View {
                 if (error as? ASAuthorizationError)?.code != .canceled { problem = error.localizedDescription }
             }
         }
-        .signInWithAppleButtonStyle(.white)
+        .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
         .frame(height: 50)
         .clipShape(Capsule())
         .disabled(isWorking)
