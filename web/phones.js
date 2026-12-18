@@ -52,6 +52,22 @@
     split: () => `<div class="pane l">${screens.feed('coast').replace(status, '').replace(tabs(0), '')}</div><div class="pane r">${screens.comments().replace(status, '').replace(tabs(0), '')}</div>${status}${tabs(0)}`,
   };
 
+  // Real pictures of the app (taken by the UI tests on the iPhone Duo simulator, see tools/README of the site):
+  // img/shots/<screen>-<pl|en>.png. A screen without a picture keeps its drawn illustration.
+  const SHOT_OF = { camera: 'camera', feed: 'feed', swipe: 'feed', comments: 'comments' };
+  function useRealShot(node, kind) {
+    const name = SHOT_OF[kind];
+    if (!name) return;
+    const lang = document.documentElement.lang === 'pl' ? 'pl' : 'en';
+    const probe = new Image();
+    probe.onload = () => {
+      node.style.aspectRatio = `${probe.naturalWidth} / ${probe.naturalHeight}`;
+      node.classList.add('real');
+      node.innerHTML = `<div class="screen"><img class="shot" src="${probe.src}" alt=""></div>`;
+    };
+    probe.src = `img/shots/${name}-${lang}.png`;
+  }
+
   function mount(node) {
     const kind = node.dataset.screen;
     node.innerHTML = `<div class="screen"><div class="view">${screens[kind](node.dataset.set || undefined)}</div></div>`;
@@ -60,6 +76,7 @@
     node.querySelectorAll('.view .sb, .view .tabbar').forEach((el) => screen.appendChild(el));
     if (!node.classList.contains('open')) screen.insertAdjacentHTML('beforeend', '<i class="punch"></i>');
     node.classList.add('duo');
+    useRealShot(node, kind);
     const layers = node.querySelectorAll('.layer img'), thumbs = node.querySelectorAll('.film .f');
     clearInterval(node._timer);
     if (layers.length === 5 && thumbs.length === 5) {
