@@ -497,84 +497,54 @@ struct ProfileView: View {
     }
 }
 
-private struct MosaicWidthKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
-/// Photos in a rhythm instead of a uniform grid: one large tile with two small ones, then a row of three.
+/// Posts as small post cards: author on top, caption and counts at the bottom, like the cards in the feed.
 private struct Mosaic: View {
     @EnvironmentObject private var store: SocialStore
     let posts: [Post]
-    private let gap: CGFloat = 3
-
-    @State private var width: CGFloat = 0
 
     var body: some View {
-        let unit = max(0, (width - gap * 2) / 3)
-        VStack(spacing: gap) {
-            ForEach(Array(stride(from: 0, to: posts.count, by: 6)), id: \.self) { start in
-                let group = Array(posts[start..<min(start + 6, posts.count)])
-                feature(group, unit: unit, flip: (start / 6) % 2 == 1)
-                if group.count > 3 { row(Array(group[3...]), unit: unit) }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            GeometryReader { proxy in
-                Color.clear.preference(key: MosaicWidthKey.self, value: proxy.size.width)
-            }
-        }
-        .onPreferenceChange(MosaicWidthKey.self) { width = $0 }
-    }
-
-    @ViewBuilder private func feature(_ group: [Post], unit: CGFloat, flip: Bool) -> some View {
-        let big = unit * 2 + gap
-        if group.count >= 3 {
-            HStack(spacing: gap) {
-                if flip { smalls(group[1], group[2], unit: unit) }
-                tile(group[0], width: big, height: big)
-                if !flip { smalls(group[1], group[2], unit: unit) }
-            }
-        } else {
-            row(group, unit: unit)
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
+            ForEach(posts) { post in card(post) }
         }
     }
 
-    private func smalls(_ first: Post, _ second: Post, unit: CGFloat) -> some View {
-        VStack(spacing: gap) {
-            tile(first, width: unit, height: unit)
-            tile(second, width: unit, height: unit)
-        }
-    }
-
-    private func row(_ group: [Post], unit: CGFloat) -> some View {
-        HStack(spacing: gap) {
-            ForEach(group) { post in tile(post, width: unit, height: unit) }
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func tile(_ post: Post, width: CGFloat, height: CGFloat) -> some View {
+    private func card(_ post: Post) -> some View {
         NavigationLink(value: Route.post(post.id)) {
-            Photo(url: store.photo(post), maxSide: 700)
-                .frame(width: width, height: height)
-                .clipped()
-                .background(Color.surface)
-                .overlay(alignment: .bottomLeading) {
-                    if post.likeCount > 0 {
-                        Label("\(post.likeCount)", systemImage: "heart.fill")
-                            .font(.caption2.weight(.semibold).monospacedDigit())
-                            .padding(.horizontal, 7).padding(.vertical, 4)
-                            .background(.black.opacity(0.45), in: Capsule())
-                            .padding(6)
+            Color.surface
+                .aspectRatio(4 / 5, contentMode: .fit)
+                .overlay { Photo(url: store.photo(post), maxSide: 700) }
+                .overlay(alignment: .top) {
+                    HStack(spacing: 6) {
+                        Avatar(person: post.author, size: 24)
+                        Text(store.handle(post.author))
+                            .font(.caption.weight(.semibold)).lineLimit(1)
+                        Spacer(minLength: 0)
                     }
+                    .padding(8)
+                    .background(LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom))
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        if !post.caption.isEmpty {
+                            Text(post.caption).font(.caption).lineLimit(2).multilineTextAlignment(.leading)
+                        }
+                        HStack(spacing: 12) {
+                            Label("\(post.likeCount)", systemImage: post.liked(by: store.viewer) ? "heart.fill" : "heart")
+                            Label("\(post.comments.count)", systemImage: "bubble.left")
+                            Spacer(minLength: 0)
+                        }
+                        .font(.caption2.weight(.semibold).monospacedDigit())
+                    }
+                    .foregroundStyle(.white)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.hairline) }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(post.caption.isEmpty ? "Zdjęcie \(store.handle(post.author))" : post.caption)
+        .accessibilityLabel(post.caption.isEmpty ? "Post \(store.handle(post.author))" : "\(store.handle(post.author)): \(post.caption)")
     }
 }
 
