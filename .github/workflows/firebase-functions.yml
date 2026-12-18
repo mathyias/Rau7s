@@ -47,7 +47,7 @@ jobs:
           trap 'rm -f "$key"' EXIT
           printf '%s' "${FIREBASE_SERVICE_ACCOUNT}" > "$key"
           export GOOGLE_APPLICATION_CREDENTIALS="$key"
-          if npx --yes firebase-tools@14.27.0 deploy --only functions \
+          if npx --yes firebase-tools@14.27.0 deploy --only functions --force \
               --project "${FIREBASE_PROJECT_ID}" --non-interactive; then
             echo "Functions deployed to ${FIREBASE_PROJECT_ID}." | tee -a "$GITHUB_STEP_SUMMARY"
           elif [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
