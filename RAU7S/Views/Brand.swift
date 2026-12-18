@@ -351,13 +351,73 @@ extension Color {
 }
 
 struct NightBackdrop: View {
+    /// A wash in the colours of the picture on screen. The feed passes one; every other screen stays graphite.
+    var tint: Color? = nil
+
     var body: some View {
-        Color.canvas.overlay {
-            RadialGradient(colors: [Color(red: 0.20, green: 0.22, blue: 0.19).opacity(0.5), .clear],
-                           center: .topLeading, startRadius: 0, endRadius: 560)
+        Color.canvas
+            .overlay {
+                RadialGradient(colors: [Color(red: 0.20, green: 0.22, blue: 0.19).opacity(0.5), .clear],
+                               center: .topLeading, startRadius: 0, endRadius: 560)
+            }
+            .overlay {
+                // The colour itself changes with the post, the fade shape never does.
+                Rectangle()
+                    .fill(tint ?? .clear)
+                    .mask(LinearGradient(colors: [.black.opacity(0.95), .black.opacity(0.55), .clear],
+                                         startPoint: .top, endPoint: .bottom))
+                    .animation(.easeInOut(duration: 0.6), value: tint)
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+    }
+}
+
+/// The main colour of a picture, darkened so white text stays readable on top of it.
+enum Tint {
+    static func wash(from image: CGImage) -> Color? {
+        let side = 8
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        let drew = pixels.withUnsafeMutableBytes { raw -> Bool in
+            guard let context = CGContext(data: raw.baseAddress, width: side, height: side, bitsPerComponent: 8,
+                                          bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.interpolationQuality = .high
+            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
         }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
+        guard drew else { return nil }
+        var r = 0.0, g = 0.0, b = 0.0
+        for index in 0..<(side * side) {
+            r += Double(pixels[index * 4])
+            g += Double(pixels[index * 4 + 1])
+            b += Double(pixels[index * 4 + 2])
+        }
+        let total = Double(side * side) * 255
+        r /= total; g /= total; b /= total
+        let high = max(r, g, b), low = min(r, g, b), delta = high - low
+        var hue = 0.0
+        if delta > 0 {
+            if high == r { hue = ((g - b) / delta).truncatingRemainder(dividingBy: 6) }
+            else if high == g { hue = (b - r) / delta + 2 }
+            else { hue = (r - g) / delta + 4 }
+            hue /= 6
+            if hue < 0 { hue += 1 }
+        }
+        let saturation = high == 0 ? 0 : delta / high
+        return Color(hue: hue, saturation: min(0.75, saturation * 1.25), brightness: 0.36)
+    }
+}
+
+private struct ReportTintKey: EnvironmentKey {
+    static let defaultValue: (String, Color) -> Void = { _, _ in }
+}
+
+extension EnvironmentValues {
+    /// A page tells the feed which colour its picture has. Anywhere else this does nothing.
+    var reportTint: (String, Color) -> Void {
+        get { self[ReportTintKey.self] }
+        set { self[ReportTintKey.self] = newValue }
     }
 }
 

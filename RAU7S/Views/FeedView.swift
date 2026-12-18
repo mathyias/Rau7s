@@ -92,12 +92,7 @@ struct FeedView: View {
             timelineID = UUID()
             selected = .feed
         }
-        .overlay(alignment: .top) {
-            UploadBanner(store: store)
-                .padding(.top, 6)
-                .padding(.horizontal, 16)
-                .frame(maxWidth: 420)
-        }
+
         .modifier(SocialError())
         .task {
             await push.start()
@@ -166,6 +161,7 @@ private struct Timeline: View {
     @Binding var pageID: String?
     @Environment(\.scenePhase) private var scene
     @State private var rebuild = 0
+    @State private var tints: [String: Color] = [:]
 
     private var visible: [Post] {
         friendsOnly ? store.posts.filter { store.relation(to: $0.author) == .friend } : store.posts
@@ -205,6 +201,7 @@ private struct Timeline: View {
                                 ForEach(posts.reversed()) { post in
                                     PostContent(post: post, detail: false)
                                         .environment(\.flushBottom, side)
+                                        .environment(\.reportTint, { id, color in tints[id] = color })
                                         .frame(width: width, height: height)
                                         .id(post.id)
                                 }
@@ -228,7 +225,7 @@ private struct Timeline: View {
             }
         }
         .overlay(alignment: .bottomTrailing) { sideLogo }
-        .background(NightBackdrop())
+        .background(NightBackdrop(tint: pageID.flatMap { tints[$0] }))
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: friendsOnly) { _, _ in pageID = visible.first?.id }
         .onChange(of: scene) { _, new in if new == .active { rebuild += 1 } }
@@ -242,7 +239,8 @@ private struct Timeline: View {
         }
     }
 
-    /// Stands upright in the system column: below the clock and network indicator, above the tab menu.
+    /// Stands upright in the system column, just above the tab menu. It is anchored to the menu rather than to
+    /// the top, so a media player or call in the strip above (which makes the strip taller) never runs into it.
     private var sideLogo: some View {
         GeometryReader { g in
             let inset = g.safeAreaInsets.trailing
@@ -252,7 +250,7 @@ private struct Timeline: View {
                     .rotationEffect(.degrees(-90))
                     .frame(width: 18, height: 72)
                     .foregroundStyle(Color.textPrimary)
-                    .position(x: g.size.width + inset / 2, y: min(290, g.size.height * 0.56 - 80))
+                    .position(x: g.size.width + inset / 2, y: g.size.height * 0.60 - 56)
             }
         }
         .allowsHitTesting(false)
@@ -271,7 +269,8 @@ private struct Timeline: View {
             HStack(spacing: 6) {
                 scopeButton("Dla Ciebie", friends: false)
                 scopeButton("Znajomi", friends: true)
-                Spacer(minLength: 0)
+                Spacer(minLength: 4)
+                UploadPill(store: store)
             }
             .padding(.bottom, 4)
         }
@@ -382,36 +381,42 @@ private struct FirstCapture: View {
     }
 }
 
-/// Progress of a post being published in the background.
-private struct UploadBanner: View {
+/// Progress of a post being published in the background, small enough to sit beside the feed tabs.
+private struct UploadPill: View {
     @ObservedObject var store: SocialStore
 
     var body: some View {
         if let upload = store.upload {
-            HStack(spacing: 10) {
+            HStack(spacing: 7) {
                 if let failure = upload.failure {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                    Text(failure).font(.footnote).lineLimit(2)
-                    Spacer(minLength: 4)
                     Button("Ponów") { store.retryUpload() }.font(.footnote.weight(.semibold))
-                    Button { store.dismissUpload() } label: { Image(systemName: "xmark") }
+                    Button { store.dismissUpload() } label: { Image(systemName: "xmark").font(.caption.weight(.bold)) }
                         .accessibilityLabel("Odrzuć")
+                        .accessibilityHint(failure)
                 } else if upload.finished {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                    Text("Opublikowano").font(.footnote.weight(.semibold))
-                    Spacer(minLength: 0)
+                    Text("Gotowe").font(.footnote.weight(.semibold))
                 } else {
-                    ProgressView(value: upload.progress).tint(.white).frame(width: 36)
-                    Text("Publikowanie… \(Int(upload.progress * 100))%").font(.footnote.weight(.semibold))
-                    Spacer(minLength: 0)
+                    Circle().stroke(Color.white.opacity(0.18), lineWidth: 2.5)
+                        .overlay {
+                            Circle().trim(from: 0, to: max(0.03, upload.progress))
+                                .stroke(Color.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                        }
+                        .frame(width: 16, height: 16)
+                    Text("\(Int(upload.progress * 100))%").font(.footnote.weight(.semibold).monospacedDigit())
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
-            .transition(.move(edge: .top).combined(with: .opacity))
+            .foregroundStyle(Color.textPrimary)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 34)
+            .background(Color.surface, in: Capsule())
+            .transition(.opacity.combined(with: .scale(scale: 0.9)))
             .animation(.easeOut(duration: 0.2), value: upload)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(upload.failure != nil ? "Nie udało się opublikować"
+                                : upload.finished ? "Opublikowano" : "Publikowanie \(Int(upload.progress * 100)) procent")
         }
     }
 }

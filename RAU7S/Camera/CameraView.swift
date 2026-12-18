@@ -64,8 +64,8 @@ struct CameraView: View {
         .onDisappear { camera.pause() }
     }
 
-    // The picture fills the whole screen. Tools are the system toolbar; the shutter sits on the side of the
-    // thumb: at the bottom, or in the trailing column when the system keeps its strip there (Duo).
+    // The picture fills the whole screen. Tools are the system toolbar; the shutter is centred at the bottom
+    // of the free area (on Duo that is the area left of the system strip).
     private var finder: some View {
         GeometryReader { proxy in
             let side = prefersTrailingControls(proxy.safeAreaInsets, size: proxy.size)
@@ -73,10 +73,10 @@ struct CameraView: View {
                 viewfinder.ignoresSafeArea()
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
+                    // Centred in the free area; on Duo the system column is already outside this reader.
                     shutter
-                        .frame(maxWidth: .infinity, alignment: side ? .trailing : .center)
-                        .padding(.trailing, side ? 26 : 0)
-                        .padding(.bottom, 22)
+                        .frame(maxWidth: .infinity)
+                        .padding(.bottom, side ? 30 : 22)
                 }
             }
         }
@@ -152,14 +152,8 @@ struct CameraView: View {
     }
 
     private var shutter: some View {
-        Button { camera.shoot() } label: {
-            Circle()
-                .fill(.white.opacity(canShoot ? 1 : 0.28))
-                .padding(6)
-                .overlay { Circle().strokeBorder(.white.opacity(canShoot ? 1 : 0.4), lineWidth: 3) }
-                .frame(width: 78, height: 78)
-        }
-        .buttonStyle(.plain)
+        Button { camera.shoot() } label: { Color.clear }
+        .buttonStyle(ShutterStyle(enabled: canShoot))
         .accessibilityLabel("Zrób zdjęcie")
         .disabled(!canShoot)
         .sensoryFeedback(.impact(weight: .medium), trigger: isCapturing) { _, capturing in capturing }
@@ -215,5 +209,23 @@ private final class PreviewView: UIView {
     private func apply(_ angle: CGFloat) {
         guard let connection = previewLayer.connection, connection.isVideoRotationAngleSupported(angle) else { return }
         connection.videoRotationAngle = angle
+    }
+}
+
+/// A ring with a disc inside; the disc gives a little under the finger.
+private struct ShutterStyle: ButtonStyle {
+    let enabled: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        ZStack {
+            Circle().fill(.black.opacity(0.22))
+            Circle().strokeBorder(.white.opacity(enabled ? 0.95 : 0.4), lineWidth: 3.5)
+            Circle().fill(.white.opacity(enabled ? 1 : 0.3))
+                .padding(8)
+                .scaleEffect(configuration.isPressed ? 0.86 : 1)
+        }
+        .frame(width: 80, height: 80)
+        .shadow(color: .black.opacity(0.3), radius: 8, y: 2)
+        .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
