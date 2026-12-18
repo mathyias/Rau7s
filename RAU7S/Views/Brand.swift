@@ -234,3 +234,13 @@ struct LaunchMark: View {
 func prefersTrailingControls(_ insets: EdgeInsets, size: CGSize) -> Bool {
     insets.trailing >= 40 || (size.width > size.height && size.width >= 360)
 }
+
+private struct FlushBottomKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// True when the system menu stands in a trailing column: the page then ends exactly where the menu does.
+    var flushBottom: Bool {
+        get { self[FlushBottomKey.self] }
+        set { self[FlushBottomKey.self] = newValue }
+    }
+}

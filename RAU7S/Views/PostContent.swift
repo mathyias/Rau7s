@@ -14,6 +14,7 @@ private enum ImageSelection: Identifiable {
 struct PostContent: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.flushBottom) private var flushBottom
     let post: Post
     let detail: Bool
     @State private var selection: ImageSelection?
@@ -152,7 +153,7 @@ struct PostContent: View {
                 RoundedRectangle(cornerRadius: 26, style: .continuous)
                     .strokeBorder(Color.hairline).allowsHitTesting(false)
             }
-            .padding(.horizontal, 10).padding(.top, 4).padding(.bottom, 8)
+            .padding(.horizontal, 10).padding(.top, 4).padding(.bottom, flushBottom ? 0 : 8)
     }
 
     private var rail: some View {

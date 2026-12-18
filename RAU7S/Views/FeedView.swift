@@ -129,11 +129,12 @@ private struct Timeline: View {
                         // the safe content column. Duo propagates its status strip
                         // inset to nested readers too. Do not subtract it again.
                         let width = proxy.size.width
-                        let height = max(0, proxy.size.height - 12)
+                        let height = max(0, proxy.size.height - (side ? 0 : 12))
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 0) {
                                 ForEach(posts.reversed()) { post in
                                     PostContent(post: post, detail: false)
+                                        .environment(\.flushBottom, side)
                                         .frame(width: width, height: height)
                                         .id(post.id)
                                 }
