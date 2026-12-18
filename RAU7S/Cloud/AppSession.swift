@@ -165,6 +165,7 @@ final class AppSession: ObservableObject {
         store?.close()
         store = nil
         needsProfile = false
+        MediaLoader.clearDisk()
     }
 
     func signOut() async throws {

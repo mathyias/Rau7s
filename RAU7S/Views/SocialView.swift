@@ -512,7 +512,7 @@ private struct Mosaic: View {
         NavigationLink(value: Route.post(post.id)) {
             Color.surface
                 .aspectRatio(4 / 5, contentMode: .fit)
-                .overlay { Photo(url: store.photo(post), maxSide: 700) }
+                .overlay { Photo(url: store.preview(post), maxSide: 720) }
                 .overlay(alignment: .top) {
                     HStack(spacing: 6) {
                         Avatar(person: post.author, size: 24)
@@ -556,7 +556,7 @@ private struct PhotoGrid<Content: View>: View {
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 3)], spacing: 3) {
             ForEach(posts) { post in
-                cell(post, Photo(url: store.photo(post), maxSide: 500))
+                cell(post, Photo(url: store.preview(post), maxSide: 720))
                     .aspectRatio(4 / 5, contentMode: .fit)
                     .background(Color.surface)
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -657,7 +657,7 @@ struct ProfileEditor: View {
                 } label: {
                     HStack(spacing: 16) {
                         if let selected = posts.first(where: { $0.id == avatarPostID }) {
-                            Photo(url: store.photo(selected), maxSide: 200)
+                            Photo(url: store.preview(selected), maxSide: 200)
                                 .frame(width: 56, height: 56)
                                 .clipShape(Circle())
                         } else {

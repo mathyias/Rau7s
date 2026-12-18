@@ -77,13 +77,26 @@ struct FeedView: View {
         .background(Color.canvas.ignoresSafeArea())
         .fullScreenCover(isPresented: $store.cameraPresented) {
             CameraView { main, film, caption in
-                try await store.publish(main: main, film: film, caption: caption)
+                // Publishing continues in the background: the camera closes at once and the feed stays usable.
+                store.startPublish(main: main, film: film, caption: caption)
                 friendsOnly = false
                 homePath = []
-                activeID = store.posts.first?.id
-                timelineID = UUID()
                 selected = .feed
             }
+        }
+        .onChange(of: store.lastPublished) { _, id in
+            guard let id else { return }
+            friendsOnly = false
+            homePath = []
+            activeID = id
+            timelineID = UUID()
+            selected = .feed
+        }
+        .overlay(alignment: .top) {
+            UploadBanner(store: store)
+                .padding(.top, 6)
+                .padding(.horizontal, 16)
+                .frame(maxWidth: 420)
         }
         .modifier(SocialError())
         .task {
@@ -271,8 +284,10 @@ private struct Timeline: View {
     private func prefetch(around id: String?) {
         let list = visible
         guard let id, let index = list.firstIndex(where: { $0.id == id }) else { return }
-        let range = max(0, index - 3)...min(list.count - 1, index + 3)
-        MediaLoader.prefetch(list[range].compactMap { store.photo($0) })
+        let near = max(0, index - 1)...min(list.count - 1, index + 1)
+        let far = max(0, index - 4)...min(list.count - 1, index + 4)
+        MediaLoader.prefetch(list[near].compactMap { store.photo($0) })
+        MediaLoader.prefetch(far.filter { !near.contains($0) }.compactMap { store.preview(list[$0]) })
     }
 
     private func scopeButton(_ title: String, friends: Bool) -> some View {
@@ -363,6 +378,40 @@ private struct FirstCapture: View {
                 .padding(18)
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
+        }
+    }
+}
+
+/// Progress of a post being published in the background.
+private struct UploadBanner: View {
+    @ObservedObject var store: SocialStore
+
+    var body: some View {
+        if let upload = store.upload {
+            HStack(spacing: 10) {
+                if let failure = upload.failure {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    Text(failure).font(.footnote).lineLimit(2)
+                    Spacer(minLength: 4)
+                    Button("Ponów") { store.retryUpload() }.font(.footnote.weight(.semibold))
+                    Button { store.dismissUpload() } label: { Image(systemName: "xmark") }
+                        .accessibilityLabel("Odrzuć")
+                } else if upload.finished {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    Text("Opublikowano").font(.footnote.weight(.semibold))
+                    Spacer(minLength: 0)
+                } else {
+                    ProgressView(value: upload.progress).tint(.white).frame(width: 36)
+                    Text("Publikowanie… \(Int(upload.progress * 100))%").font(.footnote.weight(.semibold))
+                    Spacer(minLength: 0)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .animation(.easeOut(duration: 0.2), value: upload)
         }
     }
 }

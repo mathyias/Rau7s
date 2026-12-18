@@ -1,5 +1,6 @@
 import Combine
 import SwiftUI
+import UIKit
 import FirebaseFirestore
 
 @MainActor
@@ -9,6 +10,11 @@ final class SocialStore: ObservableObject {
     @Published var cameraPresented = false
     @Published var loading = true
     @Published var syncError: String?
+    /// The photo being published in the background, if any.
+    @Published private(set) var upload: UploadState?
+    @Published private(set) var lastPublished: String?
+    private var pendingUpload: (main: Data, film: [Data], caption: String)?
+    private let liveUpload = LiveUpload()
     private var cloud: FirebaseLibrary
     let messaging: Messaging
     let notifications: Notifications
@@ -66,10 +72,12 @@ final class SocialStore: ObservableObject {
     var nameUnlocks: Date? { library.profile(viewer).nameUnlocks() }
     func avatar(_ person: Person) -> URL? {
         guard let id = avatarPostID(person), let post = library.post(id), post.author == person else { return nil }
-        return photo(post)
+        return preview(post)
     }
 
     func photo(_ post: Post) -> URL? { cloud.publicURL(post) }
+    /// The small file when the post has one: quick to fetch, used for grids and as a first look.
+    func preview(_ post: Post) -> URL? { cloud.previewURL(post) }
     func film(_ post: Post) -> [URL] { cloud.frames(post, editing: false) }
     func originals(_ post: Post) -> [URL] { cloud.frames(post, editing: true) }
     func relation(to person: Person) -> Relation { library.relation(to: person) }
@@ -145,16 +153,66 @@ final class SocialStore: ObservableObject {
         }
     }
 
-    func openCamera() { cameraPresented = true }
+    func openCamera() {
+        if let upload, upload.failure == nil, !upload.finished {
+            problem = "Poczekaj, aż zakończy się publikowanie poprzedniego zdjęcia."
+            return
+        }
+        cameraPresented = true
+    }
 
-    func publish(main: Data, film: [Data], caption: String) async throws {
-        do { try await cloud.publish(main: main, film: film, caption: caption) }
-        catch { throw CloudFailure(CloudFailure.describe(error)) }
+    /// Returns at once: the files go up in the background while the person keeps browsing. Progress shows
+    /// in the app and in the Dynamic Island; a failure keeps the photo in memory so it can be retried.
+    func startPublish(main: Data, film: [Data], caption: String) {
+        pendingUpload = (main, film, caption)
+        runUpload()
+    }
+
+    func retryUpload() { runUpload() }
+
+    func dismissUpload() {
+        pendingUpload = nil
+        upload = nil
+    }
+
+    private func runUpload() {
+        guard let job = pendingUpload else { return }
+        upload = UploadState(progress: 0.02)
+        liveUpload.start()
+        let grant = BackgroundGrant()
+        grant.begin()
+        let cloud = self.cloud
+        Task {
+            defer { grant.end() }
+            let thumb = await PhotoProcessor.shared.thumbnail(from: job.main)
+            do {
+                try await cloud.publish(main: job.main, film: job.film, thumb: thumb, caption: job.caption) { value in
+                    Task { @MainActor [weak self] in self?.report(value) }
+                }
+                pendingUpload = nil
+                lastPublished = posts.first?.id
+                upload = UploadState(progress: 1, finished: true)
+                liveUpload.finish(success: true)
+                try? await Task.sleep(for: .seconds(2.5))
+                if upload?.finished == true { upload = nil }
+            } catch {
+                upload = UploadState(progress: 0, failure: CloudFailure.describe(error))
+                liveUpload.finish(success: false)
+            }
+        }
+    }
+
+    private func report(_ value: Double) {
+        guard upload != nil, upload?.failure == nil, upload?.finished != true else { return }
+        upload?.progress = value
+        liveUpload.update(value)
     }
 
     func edit(_ id: String, replacement: Data?, caption: String) async throws {
         guard let post = library.post(id) else { throw LibraryError.forbidden }
-        do { try await cloud.edit(post, replacement: replacement, caption: caption) }
+        var thumb: Data?
+        if let replacement { thumb = await PhotoProcessor.shared.thumbnail(from: replacement) }
+        do { try await cloud.edit(post, replacement: replacement, thumb: thumb, caption: caption) }
         catch { throw CloudFailure(CloudFailure.describe(error)) }
     }
 
@@ -165,5 +223,27 @@ final class SocialStore: ObservableObject {
             do { try await cloud.remove(post) }
             catch { problem = CloudFailure.describe(error) }
         }
+    }
+}
+
+struct UploadState: Equatable {
+    var progress: Double
+    var failure: String?
+    var finished = false
+}
+
+/// Keeps the upload alive for a short while when the app goes to the background.
+@MainActor
+private final class BackgroundGrant {
+    private var identifier = UIBackgroundTaskIdentifier.invalid
+
+    func begin() {
+        identifier = UIApplication.shared.beginBackgroundTask(withName: "Rauls publish") { [weak self] in self?.end() }
+    }
+
+    func end() {
+        guard identifier != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(identifier)
+        identifier = .invalid
     }
 }

@@ -67,6 +67,8 @@ struct Post: Identifiable, Codable {
     var revision: UUID?
     var likedBy: Set<Person>?
     var savedBy: Set<Person>?
+    /// New posts carry a small preview file next to the full photo; older posts only have the full one.
+    var hasThumb = false
 
     var topLevelComments: [Comment] { comments.filter { $0.parent == nil } }
     func replies(to comment: Comment) -> [Comment] { comments.filter { $0.parent == comment.id } }

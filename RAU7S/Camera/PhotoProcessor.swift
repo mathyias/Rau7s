@@ -1,5 +1,6 @@
 import SwiftUI
 import CoreImage
+import ImageIO
 
 enum FilmLook: String, CaseIterable {
     case published = "Obecne"
@@ -116,6 +117,17 @@ actor PhotoProcessor {
         }
         let image = settings.apply(to: source)
         return context.createCGImage(image, from: image.extent)
+    }
+
+    /// A small JPEG (long side 720 px) shown while the full photo is still on its way.
+    func thumbnail(from data: Data, maxSide: CGFloat = 720) -> Data? {
+        guard let source = CIImage(data: data, options: [.applyOrientationProperty: true]),
+              source.extent.width > 0, source.extent.height > 0 else { return nil }
+        let ratio = min(1, maxSide / max(source.extent.width, source.extent.height))
+        let image = source.transformed(by: CGAffineTransform(scaleX: ratio, y: ratio))
+        let quality = CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String)
+        return context.jpegRepresentation(of: image, colorSpace: CGColorSpaceCreateDeviceRGB(),
+                                          options: [quality: 0.78])
     }
 
     private func jpeg(_ image: CIImage) throws -> Data {

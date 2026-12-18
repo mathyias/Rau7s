@@ -304,7 +304,7 @@ struct PostContent: View {
     }
 
     @ViewBuilder private func mainImage(fill: Bool) -> some View {
-        let photo = Photo(url: store.photo(post), fill: fill, onReady: { url, bitmap in
+        let photo = Photo(url: store.photo(post), fill: fill, preview: store.preview(post), onReady: { url, bitmap in
             shareImage = (url, Image(decorative: bitmap, scale: 1))
         })
         .background {

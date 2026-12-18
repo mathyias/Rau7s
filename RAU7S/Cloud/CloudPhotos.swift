@@ -11,6 +11,17 @@ extension FirebaseLibrary {
         folder(author, id).child("public_\(revision.uuidString).jpg")
     }
 
+    private func thumbImage(_ author: Person, _ id: String, _ revision: UUID) -> StorageReference {
+        folder(author, id).child("thumb_\(revision.uuidString).jpg")
+    }
+
+    /// The small preview when the post has one, otherwise the full photo.
+    func previewURL(_ post: Post) -> URL? {
+        guard let revision = post.revision else { return nil }
+        let ref = post.hasThumb ? thumbImage(post.author, post.id, revision) : image(post.author, post.id, revision)
+        return URL(string: ref.description)
+    }
+
     func publicURL(_ post: Post) -> URL? {
         guard let revision = post.revision else { return nil }
         return URL(string: image(post.author, post.id, revision).description)
@@ -25,50 +36,61 @@ extension FirebaseLibrary {
         return indices.compactMap { URL(string: path.child("frame\($0).jpg").description) }
     }
 
-    private func upload(_ data: Data, to reference: StorageReference) async throws {
+    private func upload(_ data: Data, to reference: StorageReference,
+                        progress: (@Sendable (Double) -> Void)? = nil) async throws {
         try requireSession()
         guard !data.isEmpty, data.count <= 12 * 1024 * 1024 else { throw LibraryError.incomplete }
         let metadata = StorageMetadata()
         metadata.contentType = "image/jpeg"
         metadata.cacheControl = "private, no-store"
-        _ = try await reference.putDataAsync(data, metadata: metadata)
+        _ = try await reference.putDataAsync(data, metadata: metadata) { value in
+            if let value { progress?(value.fractionCompleted) }
+        }
     }
 
     private func checkCaption(_ caption: String) throws {
         guard caption.count <= 5000 else { throw CloudFailure("Skróć opis do 5000 znaków.") }
     }
 
-    func publish(main: Data, film: [Data], caption: String) async throws {
+    /// All files go up at the same time, weighted by size into one progress value. The post document
+    /// is written last, so nobody sees a post whose files are still on their way.
+    func publish(main: Data, film: [Data], thumb: Data?, caption: String,
+                 progress: @escaping @Sendable (Double) -> Void) async throws {
         guard film.count == 5 else { throw LibraryError.incomplete }
         try checkCaption(caption)
         let id = UUID().uuidString
         let revision = UUID()
         let folder = self.folder(viewer, id)
-        var uploaded: [StorageReference] = []
+        var jobs: [(data: Data, ref: StorageReference)] = film.enumerated().map { index, frame in
+            (frame, folder.child("frame\(index).jpg"))
+        }
+        jobs.append((main, image(viewer, id, revision)))
+        if let thumb { jobs.append((thumb, thumbImage(viewer, id, revision))) }
+        let tracker = UploadTracker(sizes: jobs.map(\.data.count), report: progress)
         do {
-            // Publish the index only once the entire capture exists in Storage.
-            for (index, frame) in film.enumerated() {
-                let ref = folder.child("frame\(index).jpg")
-                try await upload(frame, to: ref)
-                uploaded.append(ref)
+            try await withThrowingTaskGroup(of: Void.self) { group in
+                for (index, job) in jobs.enumerated() {
+                    group.addTask { try await self.upload(job.data, to: job.ref) { tracker.update(index, $0) } }
+                }
+                try await group.waitForAll()
             }
-            let ref = image(viewer, id, revision)
-            try await upload(main, to: ref)
-            uploaded.append(ref)
             try requireSession()
-            try await posts.document(id).setData([
+            var fields: [String: Any] = [
                 "author": viewer.id, "caption": caption, "revision": revision.uuidString,
                 "likedBy": [String](), "published": FieldValue.serverTimestamp()
-            ])
-            confirmPublished(Post(id: id, author: viewer, caption: caption,
-                                  published: Date(), revision: revision))
+            ]
+            if thumb != nil { fields["thumb"] = true }
+            try await posts.document(id).setData(fields)
+            var post = Post(id: id, author: viewer, caption: caption, published: Date(), revision: revision)
+            post.hasThumb = thumb != nil
+            confirmPublished(post)
         } catch {
-            for ref in uploaded { try? await ref.delete() }
+            for job in jobs { try? await job.ref.delete() }
             throw error
         }
     }
 
-    func edit(_ post: Post, replacement: Data?, caption: String) async throws {
+    func edit(_ post: Post, replacement: Data?, thumb: Data?, caption: String) async throws {
         try requireSession()
         try checkCaption(caption)
         guard viewer == post.author, let old = post.revision else { throw LibraryError.forbidden }
@@ -79,14 +101,19 @@ extension FirebaseLibrary {
         }
         let revision = UUID()
         let ref = image(viewer, post.id, revision)
+        let thumbRef = thumbImage(viewer, post.id, revision)
         try await upload(replacement, to: ref)
+        if let thumb { try await upload(thumb, to: thumbRef) }
         do {
-            try await document.updateData(["caption": caption, "revision": revision.uuidString])
+            try await document.updateData(["caption": caption, "revision": revision.uuidString,
+                                           "thumb": thumb != nil])
         } catch {
             try? await ref.delete()
+            try? await thumbRef.delete()
             throw error
         }
         try? await image(viewer, post.id, old).delete()
+        if post.hasThumb { try? await thumbImage(viewer, post.id, old).delete() }
     }
 
     func remove(_ post: Post) async throws {
@@ -110,11 +137,38 @@ extension FirebaseLibrary {
         try await batch.commit()
         // Once the index is removed, only the author can access the objects.
         let path = folder(viewer, post.id)
-        let files = (0...4).map { path.child("frame\($0).jpg") } + [image(viewer, post.id, revision)]
+        var files = (0...4).map { path.child("frame\($0).jpg") } + [image(viewer, post.id, revision)]
+        if post.hasThumb { files.append(thumbImage(viewer, post.id, revision)) }
         var failed = false
         for file in files {
             do { try await file.delete() } catch { failed = true }
         }
         if failed { throw CloudFailure("Post został usunięty. Część plików pozostała w prywatnym katalogu Storage.") }
+    }
+}
+
+/// Adds up the progress of several uploads running side by side, weighted by file size.
+final class UploadTracker: @unchecked Sendable {
+    private let lock = NSLock()
+    private var fractions: [Double]
+    private let weights: [Double]
+    private let report: @Sendable (Double) -> Void
+    private var last = -1.0
+
+    init(sizes: [Int], report: @escaping @Sendable (Double) -> Void) {
+        let total = Double(max(1, sizes.reduce(0, +)))
+        weights = sizes.map { Double($0) / total }
+        fractions = Array(repeating: 0, count: sizes.count)
+        self.report = report
+    }
+
+    func update(_ index: Int, _ fraction: Double) {
+        lock.lock()
+        fractions[index] = max(fractions[index], min(1, fraction))
+        let total = zip(fractions, weights).reduce(0) { $0 + $1.0 * $1.1 }
+        let emit = total - last >= 0.01
+        if emit { last = total }
+        lock.unlock()
+        if emit { report(min(total, 0.99)) }
     }
 }
