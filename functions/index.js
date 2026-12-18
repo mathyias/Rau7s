@@ -20,7 +20,10 @@ async function notify(uid, id, fields, push) {
   const result = await getMessaging().sendEachForMulticast({
     tokens,
     notification: { title: push.title, body: push.body },
-    data: { type: fields.type },
+    // The app opens the matching place from these ids when the notification is tapped.
+    data: Object.fromEntries(['type', 'from', 'thread', 'post']
+      .filter((key) => fields[key]).map((key) => [key, String(fields[key])])),
+    apns: { payload: { aps: { sound: 'default', 'thread-id': String(fields.thread || fields.post || fields.type) } } },
   });
   // Forget tokens that are no longer valid.
   await Promise.all(result.responses.map((r, i) =>

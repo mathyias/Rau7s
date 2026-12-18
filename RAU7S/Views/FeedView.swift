@@ -16,6 +16,9 @@ struct FeedView: View {
     @State private var homePath: [Route] = []
     @State private var friendsOnly = false
     @State private var timelineID = UUID()
+    @ObservedObject private var push = PushCenter.shared
+    @AppStorage("pushAsked") private var pushAsked = false
+    @State private var askingPush = false
 
     @State private var activeID: String?
     @State private var discoverPath: [Route] = []
@@ -83,6 +86,52 @@ struct FeedView: View {
             }
         }
         .modifier(SocialError())
+        .task {
+            await push.start()
+            guard !pushAsked, push.status == .notDetermined else { return }
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled { askingPush = true }
+        }
+        .alert("Włączyć powiadomienia?", isPresented: $askingPush) {
+            Button("Włącz") {
+                pushAsked = true
+                Task { await push.enable() }
+            }
+            Button("Nie teraz", role: .cancel) { pushAsked = true }
+        } message: {
+            Text("Dostaniesz wiadomość, gdy ktoś do Ciebie napisze, zaprosi Cię, skomentuje lub polubi Twoje zdjęcie. Zmienisz to w Ustawieniach.")
+        }
+        .onChange(of: push.target, initial: true) { _, target in
+            guard let target else { return }
+            push.target = nil
+            open(target)
+        }
+        .onChange(of: store.messaging.unreadCount, initial: true) { _, count in push.setBadge(count) }
+    }
+
+    /// A tapped notification opens the matching place on top of the tab it belongs to.
+    private func open(_ target: PushTarget) {
+        let person = target.from.map { Person(rawValue: $0) }
+        switch target.type {
+        case "message", "request":
+            guard let person else { return }
+            selected = .messages
+            messagesPath = [.chat(person)]
+        case "invite", "accepted":
+            guard let person else { return }
+            selected = .discover
+            discoverPath = [.profile(person)]
+        case "comment", "reply":
+            guard let post = target.post else { return }
+            selected = .feed
+            homePath = [.comments(post)]
+        case "like":
+            guard let post = target.post else { return }
+            selected = .feed
+            homePath = [.post(post)]
+        default:
+            break
+        }
     }
 
     @ViewBuilder private func destination(_ route: Route) -> some View {

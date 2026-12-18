@@ -1,0 +1,120 @@
+import SwiftUI
+import UIKit
+import UserNotifications
+import FirebaseAuth
+import FirebaseCore
+import FirebaseFirestore
+import FirebaseMessaging
+
+/// Where a tapped notification should lead. The Cloud Functions put these three ids in every push message.
+struct PushTarget: Equatable, Sendable {
+    let type: String
+    let from: String?
+    let thread: String?
+    let post: String?
+
+    init(_ info: [AnyHashable: Any]) {
+        type = info["type"] as? String ?? ""
+        from = info["from"] as? String
+        thread = info["thread"] as? String
+        post = info["post"] as? String
+    }
+}
+
+/// Permission, device token and the tap target. The token lives in users/{uid}/devices/{token}, which is where
+/// the Cloud Functions look when they send a message.
+@MainActor
+final class PushCenter: ObservableObject {
+    static let shared = PushCenter()
+
+    @Published var target: PushTarget?
+    @Published private(set) var status = UNAuthorizationStatus.notDetermined
+    weak var messagingDelegate: MessagingDelegate?
+    private var token: String?
+
+    var allowed: Bool {
+        status == .authorized || status == .provisional || status == .ephemeral
+    }
+
+    func refresh() async {
+        status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
+
+    /// Called once a person is signed in. Registers the device when notifications are already allowed.
+    func start() async {
+        guard FirebaseApp.app() != nil else { return }
+        FirebaseMessaging.Messaging.messaging().delegate = messagingDelegate
+        await refresh()
+        guard allowed else { return }
+        UIApplication.shared.registerForRemoteNotifications()
+        if let known = token { await save(token: known) }
+        else if let fetched = try? await FirebaseMessaging.Messaging.messaging().token() { await save(token: fetched) }
+    }
+
+    /// Shows the system permission prompt, then registers.
+    func enable() async {
+        _ = try? await UNUserNotificationCenter.current()
+            .requestAuthorization(options: [.alert, .badge, .sound])
+        await start()
+    }
+
+    func save(token: String) async {
+        self.token = token
+        guard let uid = Auth.auth().currentUser?.uid else { return }
+        let ref = Firestore.firestore().document("users/\(uid)/devices/\(token)")
+        do {
+            // The rules only allow creating the document, so an existing one is left alone.
+            if try await ref.getDocument().exists { return }
+            try await ref.setData(["created": FieldValue.serverTimestamp()])
+        } catch {}
+    }
+
+    /// Before signing out: this device must stop receiving the account's notifications.
+    func forget() async {
+        guard FirebaseApp.app() != nil else { return }
+        var current = token
+        if current == nil { current = try? await FirebaseMessaging.Messaging.messaging().token() }
+        if let uid = Auth.auth().currentUser?.uid, let current {
+            try? await Firestore.firestore().document("users/\(uid)/devices/\(current)").delete()
+        }
+        try? await FirebaseMessaging.Messaging.messaging().deleteToken()
+        token = nil
+    }
+
+    func setBadge(_ count: Int) {
+        guard allowed else { return }
+        Task { try? await UNUserNotificationCenter.current().setBadgeCount(count) }
+    }
+}
+
+final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate, MessagingDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        PushCenter.shared.messagingDelegate = self
+        return true
+    }
+
+    func application(_ application: UIApplication,
+                     didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        // Automatic swizzling is off in Info.plist, so the system token is handed to Firebase here.
+        guard FirebaseApp.app() != nil else { return }
+        FirebaseMessaging.Messaging.messaging().apnsToken = deviceToken
+    }
+
+    func messaging(_ messaging: FirebaseMessaging.Messaging, didReceiveRegistrationToken fcmToken: String?) {
+        guard let fcmToken else { return }
+        Task { @MainActor in await PushCenter.shared.save(token: fcmToken) }
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound, .badge]
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                didReceive response: UNNotificationResponse) async {
+        let target = PushTarget(response.notification.request.content.userInfo)
+        await MainActor.run { PushCenter.shared.target = target }
+    }
+}

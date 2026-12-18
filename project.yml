@@ -25,11 +25,14 @@ targets:
         product: FirebaseFirestore
       - package: Firebase
         product: FirebaseStorage
+      - package: Firebase
+        product: FirebaseMessaging
     sources:
       # XcodeGen discovers the Firebase plist here only if installed before generation.
       - path: RAU7S
         excludes:
           - Info.plist
+          - RAU7S.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: pl.rauls
@@ -46,6 +49,10 @@ targets:
         "SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*27.9*]": "$(inherited) DUO_SDK"
         OTHER_LDFLAGS: "$(inherited) -ObjC"
         INFOPLIST_FILE: RAU7S/Info.plist
+        # Push needs the entitlement and a profile that carries it. The TestFlight script blanks this
+        # only if the profile in use has no push (see tools/testflight.py).
+        RAU7S_ENTITLEMENTS: RAU7S/RAU7S.entitlements
+        CODE_SIGN_ENTITLEMENTS: $(RAU7S_ENTITLEMENTS)
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO

@@ -3,6 +3,7 @@ import SwiftUI
 @main
 @MainActor
 struct RAU7SApp: App {
+    @UIApplicationDelegateAdaptor(PushAppDelegate.self) private var pushDelegate
     @StateObject private var session = AppSession()
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -22,8 +23,10 @@ struct RAU7SApp: App {
                     } actions: {
                         Button("Spróbuj ponownie") { Task { await session.restore() } }
                         Button("Wyloguj się") {
-                            do { try session.signOut() }
-                            catch { session.problem = CloudFailure.describe(error) }
+                            Task {
+                                do { try await session.signOut() }
+                                catch { session.problem = CloudFailure.describe(error) }
+                            }
                         }
                     }
                 } else if session.restoring {

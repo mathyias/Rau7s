@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var store: SocialStore
+    @ObservedObject private var push = PushCenter.shared
     @State private var signingOut = false
     @State private var message: String?
     @State private var sendingReset = false
@@ -79,6 +80,24 @@ struct SettingsView: View {
                 Text("Zestawu klatek RAULS nie można wyłączyć ani usunąć po zrobieniu zdjęcia.")
             }
             .listRowBackground(Color.surface)
+            Section {
+                if push.allowed {
+                    row("bell.badge", "Powiadomienia", value: "Włączone")
+                } else if push.status == .denied {
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    } label: {
+                        row("bell.slash", "Powiadomienia", detail: "Wyłączone w ustawieniach iPhone'a. Stuknij, aby je otworzyć.")
+                    }
+                } else {
+                    Button { Task { await push.enable() } } label: {
+                        row("bell", "Włącz powiadomienia", detail: "Wiadomości, zaproszenia, komentarze i polubienia.")
+                    }
+                }
+            } header: {
+                Text("Powiadomienia")
+            }
+            .listRowBackground(Color.surface)
             Section("O aplikacji") {
                 row("info.circle", "Wersja", value: version)
             }
@@ -95,11 +114,14 @@ struct SettingsView: View {
         .scrollContentBackground(.hidden)
         .background(NightBackdrop())
         .navigationTitle("Ustawienia")
+        .task { await push.refresh() }
         .navigationBarTitleDisplayMode(.inline)
         .tint(Color.brand)
         .confirmationDialog("Wylogować się z konta?", isPresented: $signingOut, titleVisibility: .visible) {
             Button("Wyloguj się", role: .destructive) {
-                do { try session.signOut() } catch { message = error.localizedDescription }
+                Task {
+                    do { try await session.signOut() } catch { message = error.localizedDescription }
+                }
             }
             Button("Anuluj", role: .cancel) {}
         }
