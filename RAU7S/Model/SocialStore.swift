@@ -38,6 +38,9 @@ final class SocialStore: ObservableObject {
     func handle(_ person: Person) -> String { "@" + library.profile(person).handle }
     func bio(_ person: Person) -> String { library.profile(person).bio }
     func avatarPostID(_ person: Person) -> String? { library.profile(person).avatarPostID }
+    func acceptsInvites(_ person: Person) -> Bool { library.profile(person).acceptsInvites }
+    /// The date the viewer's name can change again, or nil when it can change now.
+    var nameUnlocks: Date? { library.profile(viewer).nameUnlocks() }
     func avatar(_ person: Person) -> URL? {
         guard let id = avatarPostID(person), let post = library.post(id), post.author == person else { return nil }
         return photo(post)
@@ -64,6 +67,12 @@ final class SocialStore: ObservableObject {
             try await FirebaseLibrary.saveProfile(uid: viewer.id, name: name, handle: handle,
                 bio: bio, avatarPostID: avatarPostID, previous: library.profile(viewer).handle)
         } catch { throw CloudFailure(CloudFailure.describe(error)) }
+    }
+
+    func setInvites(everyone: Bool) async throws {
+        try cloud.requireSession()
+        do { try await cloud.setInvites(everyone ? "everyone" : "nobody") }
+        catch { throw CloudFailure(CloudFailure.describe(error)) }
     }
 
     func setRelation(_ relation: Relation, to person: Person) {

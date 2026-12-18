@@ -7,6 +7,7 @@ struct LibraryTests {
         profilesAndRelations()
         handles()
         replies()
+        settings()
         print("LibraryTests passed")
     }
 
@@ -74,5 +75,19 @@ struct LibraryTests {
         check(thread.topLevelComments.map(\.id) == [first.id, second.id])
         check(thread.replies(to: first).map(\.id) == [reply.id])
         check(thread.replies(to: second).isEmpty)
+    }
+
+    private static func settings() {
+        let now = Date()
+        var profile = ProfileData(name: "Ania", handle: "a.nia", bio: "", avatarPostID: nil)
+        check(profile.nameUnlocks(now: now) == nil)
+        check(profile.acceptsInvites)
+        profile.nameChanged = now.addingTimeInterval(-10 * 24 * 3600)
+        let unlock = profile.nameUnlocks(now: now)
+        check(unlock != nil && abs(unlock!.timeIntervalSince(now) - 20 * 24 * 3600) < 1)
+        profile.nameChanged = now.addingTimeInterval(-31 * 24 * 3600)
+        check(profile.nameUnlocks(now: now) == nil)
+        profile.invites = "nobody"
+        check(!profile.acceptsInvites)
     }
 }

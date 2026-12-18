@@ -7,6 +7,7 @@ struct SettingsView: View {
     @State private var signingOut = false
     @State private var message: String?
     @State private var sendingReset = false
+    @State private var savingInvites = false
 
     private var email: String { Auth.auth().currentUser?.email ?? "" }
     private var version: String {
@@ -19,36 +20,55 @@ struct SettingsView: View {
     var body: some View {
         List {
             Section("Konto") {
-                LabeledContent("Nazwa", value: store.name(store.viewer))
-                LabeledContent("Uchwyt", value: store.handle(store.viewer))
-                if !email.isEmpty { LabeledContent("E-mail", value: email) }
+                NavigationLink {
+                    let me = store.viewer
+                    ProfileEditor(name: store.name(me), handle: String(store.handle(me).dropFirst()),
+                                  bio: store.bio(me), avatarPostID: store.avatarPostID(me))
+                } label: {
+                    row("person.crop.circle", "Edytuj profil i zdjęcie",
+                        detail: "Zdjęcie profilowe wybierasz ze swoich postów.")
+                }
+                row("textformat", "Nazwa", detail: nameDetail, value: store.name(store.viewer))
+                row("at", "Uchwyt", value: store.handle(store.viewer))
+                if !email.isEmpty { row("envelope", "E-mail", value: email) }
                 Button {
                     Task { await resetPassword() }
                 } label: {
                     HStack {
-                        Text("Zmień hasło (wyślij link na e-mail)")
-                        if sendingReset { Spacer(); ProgressView() }
+                        row("key", "Zmień hasło", detail: "Wyślemy link na Twój e-mail.")
+                        if sendingReset { ProgressView() }
                     }
                 }
                 .disabled(email.isEmpty || sendingReset)
             }
+            .listRowBackground(Color.surface)
             Section {
-                Label("Zdjęcie główne widzą wszyscy.", systemImage: "photo")
-                Label("Klatki RAULS widzą tylko znajomi, po obustronnej akceptacji zaproszenia.",
-                      systemImage: "person.2")
-                Label("Usunięcie znajomego od razu odbiera mu dostęp do klatek.",
-                      systemImage: "person.fill.xmark")
+                Picker(selection: Binding(
+                    get: { everyone }, set: { setInvites($0) }
+                )) {
+                    Text("Wszyscy").tag(true)
+                    Text("Nikt").tag(false)
+                } label: {
+                    row("person.badge.plus", "Kto może Cię zapraszać")
+                }
+                .disabled(savingInvites)
+                row("photo", "Zdjęcie główne", detail: "Widzą je wszyscy.")
+                row("person.2", "Klatki RAULS", detail: "Tylko znajomi, po obustronnej akceptacji zaproszenia.")
+                row("person.fill.xmark", "Usunięcie znajomego", detail: "Od razu odbiera mu dostęp do klatek.")
             } header: {
                 Text("Prywatność")
             } footer: {
                 Text("Zestawu klatek RAULS nie można wyłączyć ani usunąć po zrobieniu zdjęcia.")
             }
+            .listRowBackground(Color.surface)
             Section("O aplikacji") {
-                LabeledContent("Wersja", value: version)
+                row("info.circle", "Wersja", value: version)
             }
+            .listRowBackground(Color.surface)
             Section {
                 Button("Wyloguj się", role: .destructive) { signingOut = true }
             }
+            .listRowBackground(Color.surface)
         }
         .scrollContentBackground(.hidden)
         .background(NightBackdrop())
@@ -66,6 +86,45 @@ struct SettingsView: View {
         )) {
             Button("OK", role: .cancel) {}
         } message: { Text(message ?? "") }
+    }
+
+    private var everyone: Bool { store.acceptsInvites(store.viewer) }
+
+    private var nameDetail: String? {
+        if let unlock = store.nameUnlocks {
+            return "Zmiana możliwa od \(unlock.formatted(date: .long, time: .omitted))."
+        }
+        return "Nazwę możesz zmienić raz na 30 dni."
+    }
+
+    private func row(_ icon: String, _ title: String, detail: String? = nil, value: String? = nil) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .frame(width: 26)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                if let detail {
+                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if let value {
+                Spacer(minLength: 8)
+                Text(value).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func setInvites(_ value: Bool) {
+        savingInvites = true
+        Task {
+            defer { savingInvites = false }
+            do { try await store.setInvites(everyone: value) }
+            catch { message = error.localizedDescription }
+        }
     }
 
     private func resetPassword() async {

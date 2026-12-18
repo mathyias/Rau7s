@@ -13,6 +13,10 @@ service cloud.firestore {
     function profile(uid) {
       return /databases/$(database)/documents/users/$(uid);
     }
+    // Recipients can switch invitations off in their settings; the default is open.
+    function acceptsInvites(uid) {
+      return get(profile(uid)).data.get('invites', 'everyone') != 'nobody';
+    }
     function handleIndex(name) {
       return /databases/$(database)/documents/handles/$(name);
     }
@@ -27,18 +31,29 @@ service cloud.firestore {
     match /users/{uid} {
       function validProfile() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['name', 'handle', 'bio', 'avatarPostID'])
+        return d.keys().hasOnly(['name', 'handle', 'bio', 'avatarPostID', 'nameChanged', 'invites'])
           && d.name is string && d.name.size() > 0 && d.name.size() <= 50
           && d.handle is string && d.handle.matches('^[a-z0-9._]{1,30}$')
           && !(d.handle in ['.', '..']) && !d.handle.matches('^__.*__$')
           && getAfter(handleIndex(d.handle)).data.uid == uid
           && d.bio is string && d.bio.size() <= 160
           && (d.avatarPostID == '' ||
-             (uuid(d.avatarPostID) && getAfter(post(d.avatarPostID)).data.author == uid));
+             (uuid(d.avatarPostID) && getAfter(post(d.avatarPostID)).data.author == uid))
+          && (!('invites' in d) || d.invites in ['everyone', 'nobody']);
+      }
+      // The name can change once every 30 days. A change stamps the server time; any
+      // other edit must leave the stamp exactly as it was.
+      function nameRule() {
+        let d = request.resource.data;
+        let o = resource.data;
+        return d.name == o.name
+          ? d.get('nameChanged', null) == o.get('nameChanged', null)
+          : (d.get('nameChanged', null) == request.time
+              && (!('nameChanged' in o) || request.time >= o.nameChanged + duration.value(30, 'd')));
       }
       allow read: if signedIn();
-      allow create: if self(uid) && validProfile();
-      allow update: if self(uid) && validProfile()
+      allow create: if self(uid) && validProfile() && !('nameChanged' in request.resource.data);
+      allow update: if self(uid) && validProfile() && nameRule()
         && (request.resource.data.handle == resource.data.handle ||
             !existsAfter(handleIndex(resource.data.handle)));
 
@@ -55,8 +70,8 @@ service cloud.firestore {
         function invite() {
           let ours = request.resource.data;
           let theirs = getAfter(edge(other, uid)).data;
-          return ((self(uid) && ours.status == 'sent' && theirs.status == 'incoming') ||
-                (self(other) && ours.status == 'incoming' && theirs.status == 'sent'));
+          return ((self(uid) && ours.status == 'sent' && theirs.status == 'incoming' && acceptsInvites(other)) ||
+                (self(other) && ours.status == 'incoming' && theirs.status == 'sent' && acceptsInvites(uid)));
         }
         function accept() {
           let theirs = getAfter(edge(other, uid)).data;

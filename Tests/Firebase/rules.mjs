@@ -2,7 +2,7 @@
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import {
   arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocFromServer, getDocsFromServer,
-  serverTimestamp, setDoc, setLogLevel, updateDoc, writeBatch,
+  serverTimestamp, setDoc, setLogLevel, Timestamp, updateDoc, writeBatch,
 } from 'firebase/firestore';
 import { deleteObject, getBytes, ref, uploadBytes } from 'firebase/storage';
 
@@ -145,6 +145,27 @@ try {
   await assertSucceeds(deleteDoc(item(alice)));
   await assertSucceeds(setDoc(doc(bob.db, 'users/bob/saved', id), { postID: id }));
   await assertFails(getDocFromServer(doc(alice.db, 'users/bob/saved', id)));
+
+  // Settings: one name change per 30 days; invitations can be switched off by the recipient.
+  await assertSucceeds(updateDoc(profile(alice), { name: 'Alicja', nameChanged: serverTimestamp() }));
+  await assertFails(updateDoc(profile(alice), { name: 'Alicja Nowak', nameChanged: serverTimestamp() }));
+  await assertFails(updateDoc(profile(alice), { name: 'Alicja Nowak' }));
+  await assertFails(updateDoc(profile(bob), { name: 'Bobby' })); // the first change stamps the time too
+  await assertSucceeds(updateDoc(profile(bob), { name: 'Bobby', nameChanged: serverTimestamp() }));
+  await assertFails(updateDoc(profile(charlie), { name: 'Karol', nameChanged: Timestamp.fromDate(new Date(0)) }));
+  await assertSucceeds(updateDoc(profile(alice), { bio: 'Nowy opis' })); // other edits stay free
+  await assertFails(updateDoc(profile(alice), { nameChanged: serverTimestamp() })); // the clock cannot be reset
+  await assertSucceeds(updateDoc(profile(alice), { invites: 'nobody' }));
+  await assertFails(updateDoc(profile(alice), { invites: 'friends' }));
+  const invitation = (actor) => {
+    const batch = writeBatch(actor.db);
+    batch.set(doc(actor.db, 'users/charlie/edges/alice'), { status: 'sent' });
+    batch.set(doc(actor.db, 'users/alice/edges/charlie'), { status: 'incoming' });
+    return batch.commit();
+  };
+  await assertFails(invitation(charlie));
+  await assertSucceeds(updateDoc(profile(alice), { invites: 'everyone' }));
+  await assertSucceeds(invitation(charlie));
 
   await assertFails(deleteObject(path(bob, main)));
   await assertFails(deleteDoc(post(bob)));

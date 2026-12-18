@@ -115,6 +115,11 @@ private struct RelationshipControls: View {
     var body: some View {
         Group {
             switch store.relation(to: person) {
+            case .stranger where !store.acceptsInvites(person):
+                Text("Zaproszenia wyłączone")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(minHeight: 44)
             case .stranger:
                 Button("Zaproś") { store.setRelation(.sent, to: person) }
                     .buttonStyle(PrimaryButton())
@@ -401,6 +406,13 @@ struct ProfileEditor: View {
 
     private var posts: [Post] { store.posts.filter { $0.author == store.viewer } }
 
+    init(name: String, handle: String, bio: String, avatarPostID: String?) {
+        _name = State(initialValue: name)
+        _handle = State(initialValue: handle)
+        _bio = State(initialValue: bio)
+        _avatarPostID = State(initialValue: avatarPostID)
+    }
+
     var body: some View {
         Form {
             avatarSection
@@ -409,6 +421,12 @@ struct ProfileEditor: View {
                     Text("Nazwa profilu").font(.caption).foregroundStyle(.secondary)
                     TextField("Imię i nazwisko", text: $name)
                         .textInputAutocapitalization(.words)
+                        .disabled(store.nameUnlocks != nil)
+                    if let unlock = store.nameUnlocks {
+                        Text("Nazwę możesz zmienić raz na 30 dni. Następna zmiana: \(unlock.formatted(date: .long, time: .omitted)).")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Nazwa użytkownika").font(.caption).foregroundStyle(.secondary)

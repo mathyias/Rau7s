@@ -45,7 +45,9 @@ final class FirebaseLibrary {
                 let avatar = data["avatarPostID"] as? String ?? ""
                 profiles[Person(rawValue: row.documentID)] = ProfileData(
                     name: name, handle: handle, bio: data["bio"] as? String ?? "",
-                    avatarPostID: avatar.isEmpty ? nil : avatar
+                    avatarPostID: avatar.isEmpty ? nil : avatar,
+                    nameChanged: (data["nameChanged"] as? Timestamp)?.dateValue(),
+                    invites: data["invites"] as? String ?? "everyone"
                 )
             }
             cloud.profiles = profiles
@@ -214,9 +216,25 @@ final class FirebaseLibrary {
             batch.setData(["uid": uid], forDocument: reservation)
             if let previous { batch.deleteDocument(index.document(previous)) }
         }
-        batch.setData(["name": title, "handle": username, "bio": bio, "avatarPostID": avatarPostID ?? ""],
-                      forDocument: db.collection("users").document(uid))
+        let profile = db.collection("users").document(uid)
+        var fields: [String: Any] = ["name": title, "handle": username, "bio": bio, "avatarPostID": avatarPostID ?? ""]
+        // A new name stamps the server time; the rules refuse a second change within 30 days.
+        let existing = try await profile.getDocument(source: .server)
+        if let oldName = existing.data()?["name"] as? String, oldName != title {
+            if let last = (existing.data()?["nameChanged"] as? Timestamp)?.dateValue(),
+               last.addingTimeInterval(ProfileData.nameCooldown) > Date() {
+                throw LibraryError.nameLocked(last.addingTimeInterval(ProfileData.nameCooldown))
+            }
+            fields["nameChanged"] = FieldValue.serverTimestamp()
+        }
+        // merge keeps settings stored on the document (nameChanged, invites).
+        batch.setData(fields, forDocument: profile, merge: true)
         try await batch.commit()
+    }
+
+    func setInvites(_ policy: String) async throws {
+        try requireSession()
+        try await user.updateData(["invites": policy])
     }
 
     func relation(_ status: Relation, to person: Person) async throws {

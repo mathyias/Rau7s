@@ -20,6 +20,21 @@ struct ProfileData: Codable {
     var handle: String
     var bio: String
     var avatarPostID: String?
+    /// When the name was last changed; it can change once every 30 days.
+    var nameChanged: Date?
+    /// Who may send this person an invitation: "everyone" or "nobody".
+    var invites = "everyone"
+
+    static let nameCooldown: TimeInterval = 30 * 24 * 3600
+
+    /// The first moment the name can change again, or nil when it can change now.
+    func nameUnlocks(now: Date = Date()) -> Date? {
+        guard let nameChanged else { return nil }
+        let unlock = nameChanged.addingTimeInterval(Self.nameCooldown)
+        return unlock > now ? unlock : nil
+    }
+
+    var acceptsInvites: Bool { invites != "nobody" }
 }
 
 enum Relation: String, Codable {
@@ -56,6 +71,7 @@ struct Post: Identifiable, Codable {
 
 enum LibraryError: LocalizedError {
     case forbidden, incomplete, name, handle, duplicate, bio
+    case nameLocked(Date)
 
     var errorDescription: String? {
         switch self {
@@ -65,6 +81,8 @@ enum LibraryError: LocalizedError {
         case .handle: "Użyj od 1 do 30 liter, cyfr, kropek lub znaków podkreślenia."
         case .duplicate: "Ta nazwa użytkownika jest już zajęta."
         case .bio: "Skróć biogram do 160 znaków."
+        case .nameLocked(let date):
+            "Nazwę możesz zmienić raz na 30 dni. Następna zmiana będzie możliwa \(date.formatted(date: .long, time: .omitted))."
         }
     }
 }
