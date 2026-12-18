@@ -39,6 +39,15 @@ struct Avatar: View {
 }
 
 enum MediaLoader {
+    /// Downloaded bytes stay in memory per signed-in viewer, so paging back and forth is instant
+    /// and a second account on the same device never sees the first one's files.
+    private static let cache: NSCache<NSString, NSData> = {
+        let cache = NSCache<NSString, NSData>()
+        cache.totalCostLimit = 96 * 1024 * 1024
+        return cache
+    }()
+    private static let flights = Flights()
+
     /// Return bytes, never a public download token. Access to every private
     /// frame is evaluated by Storage Rules for the currently signed-in viewer.
     static func data(_ url: URL) async throws -> Data {
@@ -46,14 +55,47 @@ enum MediaLoader {
         if url.isFileURL { return try Data(contentsOf: url) }
         guard url.scheme == "gs", FirebaseApp.app() != nil,
               let viewer = Auth.auth().currentUser?.uid else { throw LibraryError.forbidden }
-        // The throwing URL initializer also rejects a mismatched bucket.
-        let reference = try Storage.storage().reference(for: url)
-        let bytes = try await reference.data(maxSize: 12 * 1024 * 1024)
+        let key = "\(viewer)|\(url.absoluteString)"
+        if let hit = cache.object(forKey: key as NSString) { return hit as Data }
+        let bytes = try await flights.load(key) {
+            // The throwing URL initializer also rejects a mismatched bucket.
+            let reference = try Storage.storage().reference(for: url)
+            return try await reference.data(maxSize: 12 * 1024 * 1024)
+        }
         try Task.checkCancellation()
         guard Auth.auth().currentUser?.uid == viewer else { throw LibraryError.forbidden }
+        cache.setObject(bytes as NSData, forKey: key as NSString, cost: bytes.count)
         return bytes
     }
+
+    /// Warm the cache for pages the viewer is about to reach. Failures are ignored.
+    static func prefetch(_ urls: [URL]) {
+        for url in urls where !url.isFileURL {
+            Task(priority: .utility) { _ = try? await data(url) }
+        }
+    }
 }
+
+/// One download per file, however many views ask for it at once.
+private actor Flights {
+    private var tasks: [String: Task<Data, Error>] = [:]
+
+    func load(_ key: String, _ work: @escaping @Sendable () async throws -> Data) async throws -> Data {
+        if let running = tasks[key] { return try await running.value }
+        let task = Task { try await work() }
+        tasks[key] = task
+        defer { tasks[key] = nil }
+        return try await task.value
+    }
+}
+
+/// Decoded pictures, so a page that was already shown appears at once instead of after a decode.
+private final class DecodedImage { let image: CGImage; init(_ image: CGImage) { self.image = image } }
+private let decodedCache: NSCache<NSString, DecodedImage> = {
+    let cache = NSCache<NSString, DecodedImage>()
+    cache.totalCostLimit = 160 * 1024 * 1024
+    return cache
+}()
 
 struct Photo: View {
     let url: URL?
@@ -85,8 +127,6 @@ extension Photo {
                 Image(systemName: "photo.badge.exclamationmark")
                     .foregroundStyle(.secondary)
                     .accessibilityLabel("Nie udało się odczytać zdjęcia")
-            } else if url?.scheme == "gs" {
-                ProgressView().controlSize(.small)
             }
         }
         .clipped()
@@ -96,6 +136,13 @@ extension Photo {
             failed = false
             bitmap = nil
             guard let url else { failed = true; return }
+            let viewer = Auth.auth().currentUser?.uid ?? ""
+            let key = "\(viewer)|\(url.absoluteString)|\(Int(maxSide))" as NSString
+            if let hit = decodedCache.object(forKey: key) {
+                bitmap = hit.image
+                onReady?(url, hit.image)
+                return
+            }
             do {
                 let bytes = try await MediaLoader.data(url)
                 let limit = maxSide
@@ -104,6 +151,8 @@ extension Photo {
                 }.value
                 try Task.checkCancellation()
                 guard let decoded else { failed = true; return }
+                decodedCache.setObject(DecodedImage(decoded), forKey: key,
+                                       cost: decoded.bytesPerRow * decoded.height)
                 bitmap = decoded
                 onReady?(url, decoded)
             } catch {

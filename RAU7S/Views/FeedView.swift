@@ -97,6 +97,8 @@ private struct Timeline: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var friendsOnly: Bool
     @Binding var pageID: String?
+    @Environment(\.scenePhase) private var scene
+    @State private var rebuild = 0
 
     private var visible: [Post] {
         friendsOnly ? store.posts.filter { store.relation(to: $0.author) == .friend } : store.posts
@@ -143,6 +145,9 @@ private struct Timeline: View {
                         }
                         .scrollTargetBehavior(.paging)
                         .scrollIndicators(.hidden)
+                        // Coming back from the background can change the safe column while the scroll offset
+                        // stays put; rebuilding at the real width puts the page exactly where pageID says.
+                        .id("\(Int(width))/\(rebuild)")
                         .scrollPosition(id: $pageID, anchor: .center)
                         // Newest is at the right edge. Keep visual coordinates
                         // and accessibility hit testing in the same direction.
@@ -158,6 +163,8 @@ private struct Timeline: View {
         .background(NightBackdrop())
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: friendsOnly) { _, _ in pageID = visible.first?.id }
+        .onChange(of: scene) { _, new in if new == .active { rebuild += 1 } }
+        .onChange(of: pageID) { _, id in prefetch(around: id) }
         .onChange(of: ids, initial: true) { previous, current in
             guard let pageID else { self.pageID = current.first; return }
             guard !current.contains(pageID) else { return }
@@ -203,6 +210,14 @@ private struct Timeline: View {
         .dynamicTypeSize(...DynamicTypeSize.large)
         .padding(.horizontal, 12)
         .padding(.top, topInset < 8 ? 18 : 4)
+    }
+
+    /// Pictures a few pages either side of the open one are fetched ahead of the swipe.
+    private func prefetch(around id: String?) {
+        let list = visible
+        guard let id, let index = list.firstIndex(where: { $0.id == id }) else { return }
+        let range = max(0, index - 3)...min(list.count - 1, index + 3)
+        MediaLoader.prefetch(list[range].compactMap { store.photo($0) })
     }
 
     private func scopeButton(_ title: String, friends: Bool) -> some View {
