@@ -122,13 +122,33 @@ class Connect:
 
 
     def add_to_group(self, app_id, build_id, name):
-        """Hand a processed build to a TestFlight group (its testers see it without a manual step)."""
+        """Hand a processed build to a TestFlight group (its testers see it without a manual step).
+
+        Right after processing App Store Connect can still answer 404 for the new build, so retry for
+        several minutes, alternating between the two endpoints that create the same link."""
         groups = self.request("GET", "betaGroups", query={"filter[app]": app_id, "limit": "200"})
         ids = [g["id"] for g in groups if g["attributes"]["name"] == name]
         if len(ids) != 1:
             raise RuntimeError(f"Expected one TestFlight group named {name}, found {len(ids)}")
-        self.request("POST", f"betaGroups/{ids[0]}/relationships/builds",
-                     data=[{"type": "builds", "id": build_id}])
+        group = ids[0]
+        last = None
+        for attempt in range(20):
+            try:
+                if attempt % 2 == 0:
+                    self.request("POST", f"betaGroups/{group}/relationships/builds",
+                                 data=[{"type": "builds", "id": build_id}])
+                else:
+                    self.request("POST", f"builds/{build_id}/relationships/betaGroups",
+                                 data=[{"type": "betaGroups", "id": group}])
+                return
+            except RuntimeError as err:
+                if ": 409 " in str(err):  # already assigned
+                    return
+                if ": 404 " not in str(err) and ": 422 " not in str(err):
+                    raise
+                last = err
+                time.sleep(30)
+        raise last
 
 
 def next_build(builds):

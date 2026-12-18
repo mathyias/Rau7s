@@ -18,29 +18,14 @@ struct CameraView: View {
                     dismiss()
                 }
             } else {
-                VStack(spacing: 8) {
-                    header
-                    if case .unavailable(let message) = camera.phase {
+                if case .unavailable(let message) = camera.phase {
+                    VStack(spacing: 8) {
+                        header.padding(.horizontal, 12)
                         unavailable(message)
-                    } else {
-                        GeometryReader { proxy in
-                            if proxy.size.height < 210 {
-                                ScrollView {
-                                    finderAndShutter(in: CGSize(width: proxy.size.width, height: 280))
-                                }
-                            } else {
-                                finderAndShutter(in: proxy.size)
-                            }
-                        }
-                        Label("Aparat zapisuje też klatki przed i po zdjęciu.", systemImage: "lock")
-                            .font(.footnote)
-                            .foregroundStyle(.white.opacity(0.6))
-                            .multilineTextAlignment(.center)
-                            .padding(.bottom, 8)
                     }
+                } else {
+                    fullScreenFinder
                 }
-                .padding(.horizontal, 12)
-                .frame(maxWidth: 950)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -55,31 +40,82 @@ struct CameraView: View {
         .onDisappear { camera.pause() }
     }
 
+    // The picture fills the whole screen. Controls float over it; the saved frame is a 4:5 centre crop.
+    private var fullScreenFinder: some View {
+        GeometryReader { proxy in
+            let side = prefersTrailingControls(proxy.safeAreaInsets, size: proxy.size)
+            ZStack {
+                viewfinder.ignoresSafeArea()
+                if side {
+                    VStack(spacing: 14) {
+                        Spacer(minLength: 0)
+                        closeButton
+                        gridButton
+                        flipButton
+                        shutter(compact: proxy.size.height < 420)
+                            .frame(width: 88, height: 88)
+                    }
+                    .padding(.bottom, 12)
+                    .padding(.trailing, 8)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                } else {
+                    VStack(spacing: 0) {
+                        HStack(spacing: 10) {
+                            closeButton
+                            Spacer()
+                            gridButton
+                            flipButton
+                        }
+                        .padding(.horizontal, 12)
+                        Spacer(minLength: 0)
+                        Label("Aparat zapisuje też klatki przed i po zdjęciu.", systemImage: "lock")
+                            .font(.footnote)
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .background(.ultraThinMaterial, in: Capsule())
+                            .multilineTextAlignment(.center)
+                        shutter(compact: false).frame(height: 100)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var closeButton: some View {
+        Button { dismiss() } label: {
+            Image(systemName: "xmark").font(.body.weight(.semibold))
+                .frame(width: 44, height: 44)
+                .background(.ultraThinMaterial, in: Circle())
+        }
+        .accessibilityLabel("Zamknij aparat")
+    }
+
+    private var gridButton: some View {
+        Button { showsGrid.toggle() } label: {
+            Image(systemName: "grid").font(.body.weight(.medium))
+                .foregroundStyle(showsGrid ? Color.yellow : Color.white)
+                .frame(width: 44, height: 44)
+                .background(.ultraThinMaterial, in: Circle())
+        }
+        .accessibilityLabel(showsGrid ? "Ukryj siatkę" : "Pokaż siatkę")
+    }
+
+    @ViewBuilder private var flipButton: some View {
+        #if !targetEnvironment(simulator)
+        Button { camera.restart(flip: true) } label: {
+            Image(systemName: "arrow.triangle.2.circlepath.camera").font(.body.weight(.medium))
+                .frame(width: 44, height: 44)
+                .background(.ultraThinMaterial, in: Circle())
+        }
+        .accessibilityLabel("Zmień obiektyw")
+        .disabled(isCapturing)
+        #endif
+    }
+
     private var header: some View {
         HStack(spacing: 10) {
-            Button { dismiss() } label: {
-                Image(systemName: "xmark")
-                    .font(.body.weight(.semibold))
-                    .frame(width: 44, height: 44)
-            }
-            .accessibilityLabel("Zamknij aparat")
+            closeButton
             Spacer()
-            Button { showsGrid.toggle() } label: {
-                Image(systemName: "grid")
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(showsGrid ? Color.yellow : Color.white)
-                    .frame(width: 44, height: 44)
-            }
-            .accessibilityLabel(showsGrid ? "Ukryj siatkę" : "Pokaż siatkę")
-            #if !targetEnvironment(simulator)
-            Button { camera.restart(flip: true) } label: {
-                Image(systemName: "arrow.triangle.2.circlepath.camera")
-                    .font(.body.weight(.medium))
-                    .frame(width: 44, height: 44)
-            }
-            .accessibilityLabel("Zmień obiektyw")
-            .disabled(isCapturing)
-            #endif
         }
         .buttonStyle(.plain)
         .padding(.top, 2)
@@ -115,7 +151,7 @@ struct CameraView: View {
     }
 
     private var viewfinder: some View {
-        Color(white: 0.095)
+        Color.black
             .overlay {
                 if let session = camera.previewSession {
                     // Live picture straight from the capture session: smooth, no per-frame SwiftUI work.
@@ -149,7 +185,6 @@ struct CameraView: View {
                     .padding(14)
                 #endif
             }
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     private var grid: some View {

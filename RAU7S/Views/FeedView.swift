@@ -33,7 +33,7 @@ struct FeedView: View {
         // Duo status strip, and adapts it to the fold, so nothing is measured or drawn by hand here.
         TabView(selection: tabSelection) {
             NavigationStack(path: $homePath) {
-                Timeline(friendsOnly: $friendsOnly, pageID: $activeID, openSearch: { selected = .discover })
+                Timeline(friendsOnly: $friendsOnly, pageID: $activeID)
                     .id(timelineID)
                     .navigationDestination(for: Route.self, destination: destination)
             }
@@ -97,7 +97,6 @@ private struct Timeline: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var friendsOnly: Bool
     @Binding var pageID: String?
-    let openSearch: () -> Void
 
     private var visible: [Post] {
         friendsOnly ? store.posts.filter { store.relation(to: $0.author) == .friend } : store.posts
@@ -108,10 +107,7 @@ private struct Timeline: View {
         let ids = posts.map(\.id)
         GeometryReader { viewport in
             VStack(spacing: 0) {
-                header(ids)
-                if viewport.size.height >= 530 && !store.loading && store.syncError == nil && !posts.isEmpty {
-                    authors(posts)
-                }
+                header
                 if let error = store.syncError {
                     ContentUnavailableView {
                         Label("Nie udało się pobrać postów", systemImage: "icloud.slash")
@@ -168,93 +164,35 @@ private struct Timeline: View {
         }
     }
 
-    private func header(_ ids: [String]) -> some View {
-        ZStack {
-            HStack {
+    private var header: some View {
+        VStack(spacing: 2) {
+            HStack(spacing: 4) {
                 Wordmark().frame(width: 72, height: 18)
-                Spacer()
-                Button(action: openSearch) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .medium))
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Szukaj osób")
-                if ids.count > 1 {
-                    let current = pageID.flatMap { ids.firstIndex(of: $0) } ?? 0
-                    Text("\(current + 1)/\(ids.count)").font(.caption.monospacedDigit())
-                        .lineLimit(1).foregroundStyle(.secondary)
-                        .accessibilityLabel("Post \(current + 1) z \(ids.count)")
-                        .accessibilityAdjustableAction { direction in
-                            move(to: current + (direction == .increment ? 1 : -1), ids: ids)
-                        }
-                }
+                Spacer(minLength: 8)
             }
-            Menu {
-                Picker("Wpisy", selection: $friendsOnly) {
-                    Text("Dla Ciebie").tag(false)
-                    Text("Znajomi").tag(true)
-                }
-            } label: {
-                HStack(spacing: 5) {
-                    Text(friendsOnly ? "Znajomi" : "Dla Ciebie").font(.headline)
-                    Image(systemName: "chevron.down").font(.caption.bold())
-                }
-                .frame(minHeight: 44)
+            HStack(spacing: 6) {
+                scopeButton("Dla Ciebie", friends: false)
+                scopeButton("Znajomi", friends: true)
+                Spacer(minLength: 0)
             }
-            .buttonStyle(.plain)
+            .padding(.bottom, 4)
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
         .padding(.horizontal, 12)
     }
 
-    private func authors(_ posts: [Post]) -> some View {
-        var seen = Set<Person>()
-        let authors = posts.filter { $0.author != store.viewer && seen.insert($0.author).inserted }
-        return ScrollView(.horizontal) {
-            LazyHStack(spacing: 12) {
-                Button { store.openCamera() } label: {
-                    portrait(store.viewer, title: "Dodaj", create: true)
-                }
-                .accessibilityLabel("Dodaj zdjęcie")
-                .accessibilityIdentifier("add-photo")
-                ForEach(authors) { post in
-                    Button {
-                        withAnimation(reduceMotion ? nil : .snappy) { pageID = post.id }
-                    } label: {
-                        portrait(post.author, title: String(store.handle(post.author).dropFirst()), create: false)
-                    }
-                    .accessibilityLabel("Najnowszy post \(store.handle(post.author))")
-                }
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 12)
+    private func scopeButton(_ title: String, friends: Bool) -> some View {
+        let on = friendsOnly == friends
+        return Button {
+            withAnimation(reduceMotion ? nil : .snappy) { friendsOnly = friends }
+        } label: {
+            Text(title).font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 14).frame(minHeight: 34)
+                .foregroundStyle(on ? Color.canvas : Color.textPrimary)
+                .background(on ? Color.textPrimary : Color.surface, in: Capsule())
         }
-        .scrollIndicators(.hidden)
-        .frame(height: 84)
-
-    }
-
-    private func portrait(_ person: Person, title: String, create: Bool) -> some View {
-        VStack(spacing: 5) {
-            Avatar(person: person, size: 48)
-                .padding(3)
-                .overlay {
-                    Circle().strokeBorder(create ? Color.hairline : Color.white.opacity(0.75), lineWidth: 1.5)
-                }
-                .overlay(alignment: .bottomTrailing) {
-                    if create {
-                        Image(systemName: "plus").font(.caption.bold()).frame(width: 20, height: 20)
-                            .foregroundStyle(.white).background(Color.brand, in: Circle())
-                    }
-                }
-            Text(title).font(.caption).lineLimit(1)
-        }
-        .frame(width: 64)
-    }
-
-    private func move(to index: Int, ids: [String]) {
-        guard ids.indices.contains(index) else { return }
-        withAnimation(reduceMotion ? nil : .snappy) { pageID = ids[index] }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     @ViewBuilder private var empty: some View {

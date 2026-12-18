@@ -40,7 +40,7 @@ struct AuthView: View {
                         Wordmark().frame(width: wide || welcome ? 212 : 148, height: wide || welcome ? 53 : 37)
                         if welcome {
                             Text("Jedno zdjęcie. Pięć klatek.")
-                                .font(.subheadline.weight(.medium)).foregroundStyle(Color.brand)
+                                .font(.subheadline.weight(.medium)).foregroundStyle(Color.textSecondary)
                         }
                     }
                     .frame(maxWidth: wide ? 340 : .infinity, alignment: wide || welcome ? .center : .leading)
@@ -53,7 +53,8 @@ struct AuthView: View {
                             } label: {
                                 Text("Utwórz konto").font(.headline)
                                     .frame(maxWidth: .infinity, minHeight: 50)
-                                    .glassPanel(radius: 15)
+                                    .background(Color.surface, in: Capsule())
+                                    .overlay { Capsule().strokeBorder(Color.hairline) }
                             }
                             .buttonStyle(.plain)
                         } else if session.configured {
@@ -177,7 +178,8 @@ struct AuthView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                .glassPanel(radius: 14)
+                .background(Color.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.hairline) }
                 .accessibilityLabel(title)
         }
     }
@@ -185,13 +187,12 @@ struct AuthView: View {
     private func primaryButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
-                if isWorking { ProgressView().tint(Color.canvas) }
+                if isWorking { ProgressView().tint(.white) }
                 Text(title).font(.headline)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: 50)
-            .foregroundStyle(Color.canvas)
             .contentShape(Rectangle())
         }
         .buttonStyle(PrimaryButton())

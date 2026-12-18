@@ -8,8 +8,8 @@ private struct IdentityRow: View {
         HStack(spacing: 12) {
             Avatar(person: person, size: 46)
             VStack(alignment: .leading, spacing: 2) {
-                Text(store.name(person)).font(.headline)
-                Text(store.handle(person)).font(.subheadline).foregroundStyle(.secondary)
+                Text(store.name(person)).font(.subheadline.weight(.semibold))
+                Text(store.handle(person)).font(.footnote).foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.leading)
         }
@@ -46,9 +46,9 @@ struct FriendsView: View {
                     }
                 } else {
                     people(matches, relation: .incoming, title: "Zaproszenia")
+                    people(matches, relation: .stranger, title: "Osoby na RAU7S")
                     people(matches, relation: .friend, title: "Twoi znajomi")
                     people(matches, relation: .sent, title: "Wysłane zaproszenia")
-                    people(matches, relation: .stranger, title: "Pozostałe osoby")
                     Label {
                         Text("Po wzajemnej akceptacji zaproszenia znajomi widzą klatki przed i po. Usunięcie znajomego odbiera ten dostęp.")
                     } icon: {
@@ -74,22 +74,16 @@ struct FriendsView: View {
         let group = matches.filter { store.relation(to: $0) == relation }
         if !group.isEmpty {
             SectionTitle(title: title, count: group.count)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 305), spacing: 14)], spacing: 14) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: 24)], spacing: 6) {
                 ForEach(group) { person in
-                    VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 10) {
                         NavigationLink(value: Route.profile(person)) {
-                            HStack {
-                                IdentityRow(person: person)
-                                Image(systemName: "chevron.right")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
-                            }
-                            .contentShape(Rectangle())
+                            IdentityRow(person: person).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         RelationshipControls(person: person)
                     }
-                    .padding(16).glassPanel(radius: 20)
+                    .padding(.vertical, 6)
                 }
             }
         }
@@ -122,28 +116,26 @@ private struct RelationshipControls: View {
         Group {
             switch store.relation(to: person) {
             case .stranger:
-                Button("Zaproś do znajomych") { store.setRelation(.sent, to: person) }
+                Button("Zaproś") { store.setRelation(.sent, to: person) }
+                    .buttonStyle(PrimaryButton())
+                    .accessibilityLabel("Zaproś do znajomych")
             case .sent:
-                Button("Cofnij zaproszenie") { store.setRelation(.stranger, to: person) }
+                Button("Wysłano") { store.setRelation(.stranger, to: person) }
+                    .buttonStyle(SoftButton())
+                    .accessibilityLabel("Cofnij zaproszenie")
             case .incoming:
-                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout(spacing: 8))
                 layout {
                     Button("Akceptuj") { store.setRelation(.friend, to: person) }
+                        .buttonStyle(PrimaryButton())
                     Button("Odrzuć") { store.setRelation(.stranger, to: person) }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 44)
+                        .buttonStyle(SoftButton())
                 }
             case .friend:
                 friendMenu
             }
         }
         .font(.subheadline.weight(.semibold))
-        .buttonStyle(PrimaryButton())
-        .buttonBorderShape(.capsule)
-        .controlSize(.regular)
-        .frame(minHeight: 44)
     }
 
     private var friendMenu: some View {
@@ -152,11 +144,16 @@ private struct RelationshipControls: View {
                 Label("Usuń ze znajomych", systemImage: "person.badge.minus")
             }
         } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "person.crop.circle.badge.checkmark")
-                Text("Znajomy")
-                Image(systemName: "chevron.down").font(.caption)
+            HStack(spacing: 6) {
+                Text("Znajomi")
+                Image(systemName: "chevron.down").font(.caption2.weight(.bold))
             }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .foregroundStyle(Color.primary)
+            .background(Color.surface, in: Capsule())
+            .overlay { Capsule().strokeBorder(Color.hairline) }
         }
         .accessibilityHint("Usuń ze znajomych")
         .confirmationDialog("Usunąć \(store.handle(person)) ze znajomych?",
@@ -173,9 +170,6 @@ private struct RelationshipControls: View {
 
 struct ProfileView: View {
     @EnvironmentObject private var store: SocialStore
-    @EnvironmentObject private var session: AppSession
-    @State private var signingOut = false
-    @State private var signOutError: String?
     @State private var showSaved = false
     let person: Person
 
@@ -204,30 +198,13 @@ struct ProfileView: View {
         .toolbar {
             if isOwn {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button(role: .destructive) { signingOut = true } label: {
-                            Label(exitLabel, systemImage: "rectangle.portrait.and.arrow.right")
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis")
+                    NavigationLink { SettingsView() } label: {
+                        Image(systemName: "gearshape")
                     }
-                    .accessibilityLabel("Więcej")
-                    .confirmationDialog("Wylogować się z konta?",
-                                        isPresented: $signingOut, titleVisibility: .visible) {
-                        Button(exitLabel, role: .destructive) {
-                            do { try session.signOut() }
-                            catch { signOutError = error.localizedDescription }
-                        }
-                        Button("Anuluj", role: .cancel) {}
-                    }
+                    .accessibilityLabel("Ustawienia")
                 }
             }
         }
-        .alert("Nie udało się wylogować", isPresented: Binding(
-            get: { signOutError != nil }, set: { if !$0 { signOutError = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(signOutError ?? "") }
     }
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -272,31 +249,47 @@ struct ProfileView: View {
         }
     }
 
-    private var exitLabel: String { "Wyloguj się" }
-
     private var header: some View {
         let authored = store.posts.filter { $0.author == person }
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 20) {
-                Avatar(person: person, size: 84)
-                    .overlay { Circle().strokeBorder(Color.hairline, lineWidth: 1) }
-                HStack(spacing: 4) {
-                    metric("Posty", authored.count)
-                    if isOwn {
-                        metric("Znajomi", store.people.filter { store.relation(to: $0) == .friend }.count)
-                    }
-                    metric("Polubienia", authored.reduce(0) { $0 + $1.likeCount })
-                }
+        let friends = store.people.filter { store.relation(to: $0) == .friend }.count
+        let received = authored.reduce(0) { $0 + $1.likeCount }
+        return VStack(spacing: 16) {
+            ZStack(alignment: .bottom) {
+                LinearGradient(colors: [Color.white.opacity(0.16), Color.surface, Color.canvas],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .frame(height: 112)
+                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .strokeBorder(Color.hairline, lineWidth: 1))
+                Avatar(person: person, size: 96)
+                    .padding(4)
+                    .background(Color.canvas, in: Circle())
+                    .overlay { Circle().strokeBorder(Color.white.opacity(0.85), lineWidth: 2) }
+                    .offset(y: 48)
             }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(store.name(person)).font(.title3.bold())
+            .padding(.bottom, 48)
+            VStack(spacing: 4) {
+                Text(store.name(person)).font(.title2.bold())
                 Text(store.handle(person)).font(.subheadline).foregroundStyle(Color.textSecondary)
                 let bio = store.bio(person)
                 if !bio.isEmpty {
-                    Text(bio).font(.subheadline).foregroundStyle(Color.textSecondary)
-                        .padding(.top, 5).textSelection(.enabled)
+                    Text(bio).font(.subheadline).foregroundStyle(Color.textPrimary.opacity(0.85))
+                        .multilineTextAlignment(.center).padding(.top, 6).textSelection(.enabled)
                 }
             }
+            HStack(spacing: 0) {
+                metric("Posty", authored.count)
+                Divider().frame(height: 28)
+                if isOwn {
+                    metric("Znajomi", friends)
+                    Divider().frame(height: 28)
+                }
+                metric("Polubienia", received)
+            }
+            .padding(.vertical, 14)
+            .background(Color.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.hairline, lineWidth: 1))
             if isOwn {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) { profileActions }.fixedSize(horizontal: true, vertical: false)
@@ -307,12 +300,12 @@ struct ProfileView: View {
                 RelationshipControls(person: person)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
     }
 
     private func metric(_ label: String, _ count: Int) -> some View {
         VStack(spacing: 3) {
-            Text(count, format: .number.notation(.compactName)).font(.headline.monospacedDigit())
+            Text(count, format: .number.notation(.compactName)).font(.title3.weight(.bold).monospacedDigit())
             Text(label).font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)

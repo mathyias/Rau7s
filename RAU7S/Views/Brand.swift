@@ -228,3 +228,9 @@ struct LaunchMark: View {
         }
     }
 }
+
+/// True when the system keeps a control strip on the trailing edge (iPhone Duo folded or unfolded)
+/// or the window is wide. Custom controls then stack in the trailing column so one thumb reaches them.
+func prefersTrailingControls(_ insets: EdgeInsets, size: CGSize) -> Bool {
+    insets.trailing >= 40 || (size.width > size.height && size.width >= 360)
+}

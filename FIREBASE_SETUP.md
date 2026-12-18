@@ -282,7 +282,7 @@ service firebase.storage {
 
 ## Konto testowe dla CI
 
-Testy UI w workflow „iOS Simulator” logują się na prawdziwe konto w Twoim projekcie Firebase. Użyj osobnego konta, nie własnego.
+Testy UI (workflow „iOS UI tests”, uruchamiany ręcznie w Actions) logują się na prawdziwe konto w Twoim projekcie Firebase. Użyj osobnego konta, nie własnego.
 
 1. W aplikacji zarejestruj konto testowe (np. `rauls.ci@…`) z długim, losowym hasłem. Dla pełnego sprawdzenia klatek RAULS dodaj drugie konto testowe, zaprzyjaźnij je z pierwszym i opublikuj z niego co najmniej jedno zdjęcie.
 2. W repozytorium dodaj sekrety **`UITEST_EMAIL`** i **`UITEST_PASSWORD`** (Settings → Secrets and variables → Actions).

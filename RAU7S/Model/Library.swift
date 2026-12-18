@@ -32,6 +32,7 @@ struct Comment: Codable, Identifiable {
     let text: String
     /// Set on a reply; it points at a top-level comment (replies do not nest).
     var parent: UUID?
+    var created: Date?
 }
 
 struct Post: Identifiable, Codable {

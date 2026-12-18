@@ -28,6 +28,9 @@ test -n "$tablet"
 xcrun simctl list devices available | grep -F "$tablet"
 xcrun simctl list devices available | grep -F "$device"
 xcodegen generate --spec project-ui.yml
+# A clean build directory: the UI-test build reusing the simulator build above hung on CI,
+# while a fresh build passed (Xcode 27.2).
+rm -rf build
 xcodebuild test -project RAU7S.xcodeproj -scheme RAU7SUI \
   -destination "platform=iOS Simulator,id=$device" -destination "platform=iOS Simulator,id=$tablet" \
   -maximum-concurrent-test-simulator-destinations 1 -parallel-testing-enabled NO \
