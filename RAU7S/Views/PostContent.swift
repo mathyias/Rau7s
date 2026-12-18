@@ -25,6 +25,8 @@ struct PostContent: View {
     @State private var reporting = false
     @State private var pinch: CGFloat = 1
     @State private var pinchAnchor: UnitPoint = .center
+    @State private var pan: CGSize = .zero
+    @State private var composeTick = 0
 
     private var mine: Bool { post.author == store.viewer }
     private var liked: Bool { post.liked(by: store.viewer) }
@@ -89,20 +91,16 @@ struct PostContent: View {
         let layout = FeedLayout(size: size, regular: horizontalClass == .regular,
                                 accessibility: typeSize.isAccessibilitySize)
         if layout.split {
+            // Unfolded: the photo carries its own icons, the caption and the whole discussion sit to the right, and
+            // nothing here opens another page.
             HStack(spacing: layout.gap) {
-                hero(fill: false)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        byline
-                        Divider().padding(.horizontal, 16)
-                        actions
-                        if !post.caption.isEmpty { caption }
-                        conversation
-                    }
-                    .padding(.bottom, 12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                splitHero
+                VStack(alignment: .leading, spacing: 0) {
+                    byline
+                    Divider().padding(.horizontal, 16)
+                    if !post.caption.isEmpty { plainCaption.padding(.top, 12).padding(.bottom, 6) }
+                    DiscussionPanel(post: post, focusTick: composeTick) { EmptyView() }
                 }
-                .scrollBounceBehavior(.basedOnSize)
                 .frame(width: layout.panel)
                 .glassPanel()
             }
@@ -161,7 +159,9 @@ struct PostContent: View {
             .padding(.horizontal, 10).padding(.top, 4).padding(.bottom, flushBottom ? 0 : 8)
     }
 
-    private var rail: some View {
+    private var rail: some View { rail(inline: false) }
+
+    private func rail(inline: Bool) -> some View {
         VStack(spacing: 14) {
             Button { store.toggleLike(post.id) } label: {
                 railIcon(liked ? "heart.fill" : "heart", count: post.likeCount,
@@ -170,10 +170,16 @@ struct PostContent: View {
             .accessibilityLabel(liked ? LocalizedStringKey("Cofnij polubienie") : LocalizedStringKey("Polub"))
             .accessibilityValue("\(post.likeCount)")
             .accessibilityIdentifier("like-\(post.id)")
-            NavigationLink(value: Route.comments(post.id)) {
-                railIcon("bubble.left", count: post.comments.count)
+            if inline {
+                // The discussion is already beside the photo: the bubble only puts the cursor in the comment field.
+                Button { composeTick += 1 } label: { railIcon("bubble.left", count: post.comments.count) }
+                    .accessibilityLabel("Dodaj komentarz")
+            } else {
+                NavigationLink(value: Route.comments(post.id)) {
+                    railIcon("bubble.left", count: post.comments.count)
+                }
+                .accessibilityLabel("Komentarze, \(post.comments.count)")
             }
-            .accessibilityLabel("Komentarze, \(post.comments.count)")
             Button { store.toggleSave(post.id) } label: {
                 railIcon(saved ? "bookmark.fill" : "bookmark", count: nil)
             }
@@ -223,8 +229,16 @@ struct PostContent: View {
         return others > 0 ? String(localized: "Polubił \(store.handle(first)) i \(others) innych") : String(localized: "Polubił \(store.handle(first))")
     }
 
-    private func hero(fill: Bool) -> some View {
-        mainImage(fill: fill)
+    private var splitHero: some View {
+        hero(fill: false, navigates: false)
+            .overlay(alignment: .bottomTrailing) { rail(inline: true).padding(.trailing, 10).padding(.bottom, 12) }
+            .overlay(alignment: .bottomLeading) {
+                likedByRow.shadow(color: .black.opacity(0.7), radius: 4).padding(.bottom, 16).padding(.trailing, 76)
+            }
+    }
+
+    private func hero(fill: Bool, navigates: Bool = true) -> some View {
+        mainImage(fill: fill, navigates: navigates)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.surface)
             .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
@@ -313,7 +327,7 @@ struct PostContent: View {
         .padding(.vertical, 9)
     }
 
-    @ViewBuilder private func mainImage(fill: Bool) -> some View {
+    @ViewBuilder private func mainImage(fill: Bool, navigates: Bool = true) -> some View {
         let photo = Photo(url: store.photo(post), fill: fill, preview: store.preview(post), onReady: { url, bitmap in
             shareImage = (url, Image(decorative: bitmap, scale: 1))
             if let wash = Tint.wash(from: bitmap) { reportTint(post.id, wash) }
@@ -329,17 +343,32 @@ struct PostContent: View {
             }
         }
         .contentShape(Rectangle())
-        // Two fingers zoom the picture inside its card; letting go springs it back.
+        // Like on Instagram: two fingers zoom the picture inside its card and the same fingers move it around;
+        // letting go springs it back.
         let zoomable = photo
             .scaleEffect(pinch, anchor: pinchAnchor)
+            .offset(pan)
             .simultaneousGesture(
                 MagnifyGesture()
                     .onChanged { value in
                         pinchAnchor = value.startAnchor
-                        pinch = min(max(value.magnification, 1), 4)
+                        pinch = min(max(value.magnification, 1), 5)
                     }
                     .onEnded { _ in
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) { pinch = 1 }
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) { pinch = 1; pan = .zero }
+                    }
+            )
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 6)
+                    .onChanged { value in
+                        // Only while zoomed: a single finger still turns the pages of the feed.
+                        guard pinch > 1.02 else { return }
+                        let room = pinch - 1
+                        pan = CGSize(width: min(max(value.translation.width, -260 * room), 260 * room),
+                                     height: min(max(value.translation.height, -340 * room), 340 * room))
+                    }
+                    .onEnded { _ in
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) { pan = .zero }
                     }
             )
         if detail {
@@ -347,6 +376,10 @@ struct PostContent: View {
                 zoomable.aspectRatio(4/5, contentMode: .fit)
             }
             .accessibilityLabel("Powiększ zdjęcie")
+        } else if !navigates {
+            zoomable
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("photo-\(post.id)")
         } else {
             NavigationLink(value: Route.post(post.id)) {
                 zoomable.contentShape(Rectangle())
@@ -410,6 +443,16 @@ struct PostContent: View {
         Text(value, format: .number.notation(.compactName))
             .font(.subheadline.weight(.medium))
             .monospacedDigit().contentTransition(.numericText()).lineLimit(1)
+    }
+
+    /// The caption without a link: on the unfolded screen the discussion is already open next to it.
+    private var plainCaption: some View {
+        MentionText(post.caption)
+            .font(.body.weight(.medium)).lineSpacing(2)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .textSelection(.enabled)
     }
 
     @ViewBuilder private var caption: some View {
