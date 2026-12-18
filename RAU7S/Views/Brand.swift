@@ -598,3 +598,19 @@ extension EnvironmentValues {
         set { self[FlushBottomKey.self] = newValue }
     }
 }
+
+extension View {
+    /// Every page names itself the same way: a small bold title in the middle of the bar, as on Instagram.
+    func centeredTitle(_ title: LocalizedStringKey) -> some View {
+        navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .principal) { Text(title).font(.headline).lineLimit(1) } }
+    }
+
+    /// The same for a title that is not translated, such as a person's name.
+    func centeredTitle(verbatim title: String) -> some View {
+        navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .principal) { Text(verbatim: title).font(.headline).lineLimit(1) } }
+    }
+}

@@ -100,8 +100,7 @@ struct NotificationsView: View {
             }
         }
         .background(NightBackdrop())
-        .navigationTitle("Powiadomienia")
-        .navigationBarTitleDisplayMode(.inline)
+        .centeredTitle("Powiadomienia")
         .onAppear { store.notifications.markAllRead() }
     }
 

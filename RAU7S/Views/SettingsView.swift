@@ -45,12 +45,11 @@ private struct SettingsRow: View {
 
 private extension View {
     /// The common look of every settings page.
-    func settingsPage(_ title: String) -> some View {
+    func settingsPage(_ title: LocalizedStringKey) -> some View {
         self
             .scrollContentBackground(.hidden)
             .background(NightBackdrop())
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+            .centeredTitle(title)
             .tint(Color.brand)
     }
 }
@@ -576,7 +575,6 @@ struct BlockedView: View {
             }
         }
         .background(NightBackdrop())
-        .navigationTitle("Zablokowani")
-        .navigationBarTitleDisplayMode(.inline)
+        .centeredTitle("Zablokowani")
     }
 }

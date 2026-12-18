@@ -33,8 +33,7 @@ struct MessagesView: View {
             }
         }
         .background(NightBackdrop())
-        .navigationTitle("Wiadomości")
-        .navigationBarTitleDisplayMode(.inline)
+        .centeredTitle("Wiadomości")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 NavigationLink(value: Route.newMessage) {
@@ -46,32 +45,31 @@ struct MessagesView: View {
     }
 
     private var tabs: some View {
-        HStack(spacing: 22) {
+        HStack(spacing: 6) {
             tab("Rozmowy", selected: !showRequests, badge: 0) { showRequests = false }
             tab("Prośby", selected: showRequests, badge: messaging.requests.count) { showRequests = true }
-            Spacer()
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, 20)
-        .padding(.top, 8)
+        .padding(.top, 8).padding(.bottom, 6)
     }
 
+    /// The same pills as "Dla Ciebie / Znajomi" and the filters in Odkrywaj.
     private func tab(_ title: String, selected: Bool, badge: Int, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 6) {
-                HStack(spacing: 6) {
-                    Text(title).font(.subheadline.weight(selected ? .semibold : .regular))
-                    if badge > 0 {
-                        Text("\(badge)")
-                            .font(.caption2.weight(.bold))
-                            .padding(.horizontal, 6).padding(.vertical, 1)
-                            .background(Color.brand, in: Capsule())
-                    }
+            HStack(spacing: 6) {
+                Text(LocalizedStringKey(title)).font(.subheadline.weight(.semibold))
+                if badge > 0 {
+                    Text("\(badge)")
+                        .font(.caption2.weight(.bold)).foregroundStyle(.white)
+                        .padding(.horizontal, 6).padding(.vertical, 1)
+                        .background(Color.brand, in: Capsule())
                 }
-                Rectangle().fill(selected ? Color.ink : .clear).frame(height: 1.5)
             }
-            .foregroundStyle(selected ? Color.ink : Color.textSecondary)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            .padding(.horizontal, 14).frame(minHeight: 34)
+            .foregroundStyle(selected ? Color.canvas : Color.textPrimary)
+            .background(selected ? Color.textPrimary : Color.surface, in: Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -183,8 +181,7 @@ struct NewMessageView: View {
         }
         .background(NightBackdrop())
         .searchable(text: $search, prompt: "Szukaj osoby")
-        .navigationTitle("Nowa wiadomość")
-        .navigationBarTitleDisplayMode(.inline)
+        .centeredTitle("Nowa wiadomość")
     }
 }
 
@@ -242,8 +239,7 @@ struct ChatView: View {
         }
         .background(NightBackdrop())
         .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
-        .navigationTitle(store.name(person))
-        .navigationBarTitleDisplayMode(.inline)
+        .centeredTitle(verbatim: store.name(person))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 NavigationLink(value: Route.profile(person)) {

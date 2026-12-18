@@ -279,8 +279,7 @@ struct ProfileView: View {
             }
         }
         .background(NightBackdrop(tint: tint))
-        .navigationTitle(isOwn ? LocalizedStringKey("Twój profil") : LocalizedStringKey("Profil"))
-        .navigationBarTitleDisplayMode(.inline)
+        .centeredTitle(isOwn ? LocalizedStringKey("Twój profil") : LocalizedStringKey("Profil"))
         .tint(Color.brand)
         .toolbar {
             if isOwn {
@@ -649,8 +648,7 @@ struct ProfileEditor: View {
         .navigationBarBackButtonHidden(saving)
         .scrollDismissesKeyboard(.interactively)
         .background(NightBackdrop())
-        .navigationTitle("Edytuj profil")
-        .navigationBarTitleDisplayMode(.inline)
+        .centeredTitle("Edytuj profil")
         .tint(Color.brand)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -781,7 +779,6 @@ private struct AvatarPicker: View {
             .padding(16)
         }
         .background(NightBackdrop())
-        .navigationTitle("Wybierz zdjęcie")
-        .navigationBarTitleDisplayMode(.inline)
+        .centeredTitle("Wybierz zdjęcie")
     }
 }
