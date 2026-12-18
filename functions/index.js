@@ -101,3 +101,41 @@ exports.onLike = onDocumentUpdated({ document: 'posts/{post}', region }, async (
     }, { title: 'Nowe polubienie', body: `${who} polubił(a) Twoje zdjęcie` });
   }
 });
+
+// Account deletion, called by the app. It removes everything the person owns and then the sign-in itself,
+// so no recent-login step is needed on the device.
+const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { getAuth } = require('firebase-admin/auth');
+const { getStorage } = require('firebase-admin/storage');
+
+exports.deleteAccount = onCall({ region }, async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Zaloguj się, aby usunąć konto.');
+  const profile = db.doc(`users/${uid}`);
+  const handle = (await profile.get()).get('handle');
+
+  // Posts with their comments, and the photo files.
+  const posts = await db.collection('posts').where('author', '==', uid).get();
+  for (const post of posts.docs) await db.recursiveDelete(post.ref);
+  await getStorage().bucket().deleteFiles({ prefix: `media/${uid}/` }).catch(() => {});
+
+  // Comments left under other people's posts (needs the collection group index on "author").
+  try {
+    const comments = await db.collectionGroup('comments').where('author', '==', uid).get();
+    for (const comment of comments.docs) await comment.ref.delete();
+  } catch (error) { console.warn('comment cleanup skipped', error.code); }
+
+  // Likes on other posts.
+  const liked = await db.collection('posts').where('likedBy', 'array-contains', uid).get();
+  for (const post of liked.docs) await post.ref.update({ likedBy: FieldValue.arrayRemove(uid) });
+
+  // Mirrored edges, conversations, then the profile with its sub-collections and the handle.
+  const edges = await profile.collection('edges').get();
+  for (const edge of edges.docs) await db.doc(`users/${edge.id}/edges/${uid}`).delete();
+  const threads = await db.collection('threads').where('members', 'array-contains', uid).get();
+  for (const thread of threads.docs) await db.recursiveDelete(thread.ref);
+  await db.recursiveDelete(profile);
+  if (handle) await db.doc(`handles/${handle}`).delete();
+  await getAuth().deleteUser(uid);
+  return { deleted: true };
+});

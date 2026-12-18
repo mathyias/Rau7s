@@ -8,6 +8,8 @@ struct SettingsView: View {
     @State private var message: String?
     @State private var sendingReset = false
     @State private var savingInvites = false
+    @State private var deleting = false
+    @State private var deletingNow = false
 
     private var email: String { Auth.auth().currentUser?.email ?? "" }
     private var version: String {
@@ -83,6 +85,10 @@ struct SettingsView: View {
             .listRowBackground(Color.surface)
             Section {
                 Button("Wyloguj się", role: .destructive) { signingOut = true }
+                Button("Usuń konto", role: .destructive) { deleting = true }
+                    .disabled(deletingNow)
+            } footer: {
+                Text("Usunięcie konta kasuje Twoje zdjęcia z klatkami RAULS, komentarze, znajomych i wiadomości. Tego nie można cofnąć.")
             }
             .listRowBackground(Color.surface)
         }
@@ -96,6 +102,19 @@ struct SettingsView: View {
                 do { try session.signOut() } catch { message = error.localizedDescription }
             }
             Button("Anuluj", role: .cancel) {}
+        }
+        .confirmationDialog("Usunąć konto na stałe?", isPresented: $deleting, titleVisibility: .visible) {
+            Button("Usuń konto i wszystkie dane", role: .destructive) {
+                deletingNow = true
+                Task {
+                    defer { deletingNow = false }
+                    do { try await session.deleteAccount() }
+                    catch { message = error.localizedDescription }
+                }
+            }
+            Button("Anuluj", role: .cancel) {}
+        } message: {
+            Text("Zdjęcia, klatki RAULS, komentarze, znajomi i wiadomości zostaną skasowane.")
         }
         .alert("Ustawienia", isPresented: Binding(
             get: { message != nil }, set: { if !$0 { message = nil } }

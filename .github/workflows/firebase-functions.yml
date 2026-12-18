@@ -1,8 +1,15 @@
 name: Firebase functions
 
-# Manual only: Cloud Functions need the Blaze plan and extra roles on the service account
-# (Cloud Functions Admin, Service Account User, Artifact Registry Writer). See FIREBASE_SETUP.md.
+# Cloud Functions need the Blaze plan and extra roles on the service account (Cloud Functions Admin,
+# Service Account User, Artifact Registry Writer). See FIREBASE_SETUP.md. On a push to main this only
+# reports a failed deployment in the run summary, so a missing plan or role never turns main red;
+# a manual run fails loudly.
 on:
+  push:
+    branches: [main]
+    paths:
+      - functions/**
+      - .github/workflows/firebase-functions.yml
   workflow_dispatch:
 
 permissions:
@@ -32,13 +39,19 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "${FIREBASE_SERVICE_ACCOUNT}" || -z "${FIREBASE_PROJECT_ID}" ]]; then
-            echo "FIREBASE_SERVICE_ACCOUNT or FIREBASE_PROJECT_ID is not set." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "FIREBASE_SERVICE_ACCOUNT or FIREBASE_PROJECT_ID is not set; functions were not deployed." | tee -a "$GITHUB_STEP_SUMMARY"
+            [[ "${GITHUB_EVENT_NAME}" == "push" ]] && exit 0
             exit 1
           fi
           key="$(mktemp "${RUNNER_TEMP}/firebase-key.XXXXXX")"
           trap 'rm -f "$key"' EXIT
           printf '%s' "${FIREBASE_SERVICE_ACCOUNT}" > "$key"
           export GOOGLE_APPLICATION_CREDENTIALS="$key"
-          npx --yes firebase-tools@14.27.0 deploy --only functions \
-            --project "${FIREBASE_PROJECT_ID}" --non-interactive
-          echo "Functions deployed to ${FIREBASE_PROJECT_ID}." | tee -a "$GITHUB_STEP_SUMMARY"
+          if npx --yes firebase-tools@14.27.0 deploy --only functions \
+              --project "${FIREBASE_PROJECT_ID}" --non-interactive; then
+            echo "Functions deployed to ${FIREBASE_PROJECT_ID}." | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
+            echo "Functions were NOT deployed (see the log above: Blaze plan or service account roles). Run this workflow by hand after fixing it." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            exit 1
+          fi

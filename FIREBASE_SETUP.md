@@ -432,5 +432,6 @@ Katalog `functions/` zawiera funkcje, które po każdej wiadomości, zaproszeniu
 Funkcje wymagają planu **Blaze** w projekcie Firebase. Wdrożenie jest ręczne i osobne od reguł:
 
 1. W Google Cloud Console (IAM) nadaj kontu usługi z sekretu `FIREBASE_SERVICE_ACCOUNT` role: **Cloud Functions Admin**, **Service Account User** i **Artifact Registry Writer**.
-2. W GitHubie otwórz **Actions → Firebase functions → Run workflow**.
+2. Funkcje wdrażają się same po scaleniu zmian w `functions/` do `main`. Gdy wdrożenie się nie uda (brak planu Blaze lub ról), podsumowanie przebiegu to pokaże. Po poprawce uruchom ręcznie **Actions → Firebase functions → Run workflow**.
+   Funkcja `deleteAccount` obsługuje przycisk „Usuń konto” w Ustawieniach, więc bez wdrożenia usuwanie konta nie zadziała.
 3. Pierwsze wdrożenie może poprosić o włączenie interfejsów Cloud Build, Eventarc i Cloud Run. Włącz je w konsoli Google Cloud i uruchom workflow ponownie.
