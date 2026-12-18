@@ -6,7 +6,7 @@ struct AuthView: View {
     private enum Mode {
         case signIn, register, reset
 
-        var title: String {
+        var title: LocalizedStringKey {
             switch self {
             case .signIn: "Zaloguj się"
             case .register: "Utwórz konto"
@@ -101,7 +101,7 @@ struct AuthView: View {
             case .success(let authorization):
                 guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
                       let data = credential.identityToken, let token = String(data: data, encoding: .utf8) else {
-                    problem = "Apple nie zwróciło danych logowania."
+                    problem = String(localized: "Apple nie zwróciło danych logowania.")
                     return
                 }
                 let raw = nonce
@@ -162,9 +162,9 @@ struct AuthView: View {
                 .frame(minHeight: 44)
                 .disabled(isWorking)
         }
-        primaryButton(mode == .reset ? "Wyślij link" : mode.title, action: submit)
+        primaryButton(mode == .reset ? LocalizedStringKey("Wyślij link") : mode.title, action: submit)
         if mode != .reset { appleButton }
-        Button(mode == .signIn ? "Utwórz konto" : "Wróć do logowania") {
+        Button(mode == .signIn ? LocalizedStringKey("Utwórz konto") : LocalizedStringKey("Wróć do logowania")) {
             changeMode(mode == .signIn ? .register : .signIn)
         }
         .font(.subheadline.weight(.semibold))
@@ -199,7 +199,7 @@ struct AuthView: View {
 
     @ViewBuilder private var passwordFields: some View {
         entry("Hasło") {
-            SecureField(mode == .register ? "Co najmniej 6 znaków" : "Hasło", text: $password)
+            SecureField(mode == .register ? LocalizedStringKey("Co najmniej 6 znaków") : LocalizedStringKey("Hasło"), text: $password)
                 .textContentType(mode == .register ? .newPassword : .password)
                 .focused($focus, equals: .password)
                 .submitLabel(mode == .register ? .next : .go)
@@ -232,7 +232,7 @@ struct AuthView: View {
         }
     }
 
-    private func primaryButton(_ title: String, action: @escaping () -> Void) -> some View {
+    private func primaryButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
                 if isWorking { ProgressView().tint(.white) }
@@ -261,23 +261,23 @@ struct AuthView: View {
         let username = normalizedHandle(handle)
         if mode == .register {
             guard (1...50).contains(displayName.count) else {
-                problem = "Nazwa profilu musi zawierać od 1 do 50 znaków."
+                problem = String(localized: "Nazwa profilu musi zawierać od 1 do 50 znaków.")
                 return
             }
             guard validCloudHandle(username) else {
-                problem = "Wybierz inną nazwę użytkownika. Użyj od 1 do 30 liter a–z, cyfr, kropek lub podkreśleń."
+                problem = String(localized: "Wybierz inną nazwę użytkownika. Użyj od 1 do 30 liter a–z, cyfr, kropek lub podkreśleń.")
                 return
             }
         }
         let parts = address.split(separator: "@", omittingEmptySubsequences: false)
         guard parts.count == 2, !parts.contains(where: { $0.isEmpty }), !address.contains(where: { $0.isWhitespace }) else {
-            problem = "Podaj prawidłowy adres e-mail."
+            problem = String(localized: "Podaj prawidłowy adres e-mail.")
             return
         }
-        guard mode == .reset || !password.isEmpty else { problem = "Wpisz hasło."; return }
+        guard mode == .reset || !password.isEmpty else { problem = String(localized: "Wpisz hasło."); return }
         if mode == .register {
-            guard password.count >= 6 else { problem = "Wybierz hasło z co najmniej 6 znakami."; return }
-            guard password == confirmation else { problem = "Wpisane hasła nie są identyczne."; return }
+            guard password.count >= 6 else { problem = String(localized: "Wybierz hasło z co najmniej 6 znakami."); return }
+            guard password == confirmation else { problem = String(localized: "Wpisane hasła nie są identyczne."); return }
         }
         focus = nil
         isWorking = true

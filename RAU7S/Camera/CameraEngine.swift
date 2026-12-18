@@ -151,7 +151,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
     }
 
     private func permissionDenied() {
-        finish(.unavailable("Włącz dostęp do aparatu w ustawieniach prywatności i spróbuj ponownie."))
+        finish(.unavailable(String(localized: "Włącz dostęp do aparatu w ustawieniach prywatności i spróbuj ponownie.")))
     }
 
     private func configure(position: AVCaptureDevice.Position) {
@@ -160,7 +160,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position),
               let input = try? AVCaptureDeviceInput(device: device),
               session.canAddInput(input) else {
-            finish(.unavailable("Nie można uruchomić obiektywu."))
+            finish(.unavailable(String(localized: "Nie można uruchomić obiektywu.")))
             return
         }
         session.addInput(input)
@@ -168,7 +168,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
         output.alwaysDiscardsLateVideoFrames = true
         guard session.canAddOutput(output) else {
-            finish(.unavailable("Aparat nie może przekazać obrazu."))
+            finish(.unavailable(String(localized: "Aparat nie może przekazać obrazu.")))
             return
         }
         session.addOutput(output)
@@ -176,7 +176,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         let angle = coordinator.videoRotationAngleForHorizonLevelCapture
         guard let connection = output.connection(with: .video),
               connection.isVideoRotationAngleSupported(angle) else {
-            finish(.unavailable("Nie można ustawić orientacji aparatu."))
+            finish(.unavailable(String(localized: "Nie można ustawić orientacji aparatu.")))
             return
         }
         connection.videoRotationAngle = angle
@@ -208,7 +208,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
               let connection = output?.connection(with: .video),
               connection.videoRotationAngle != angle else { return }
         guard connection.isVideoRotationAngleSupported(angle) else {
-            finish(.unavailable("Nie można ustawić orientacji aparatu."))
+            finish(.unavailable(String(localized: "Nie można ustawić orientacji aparatu.")))
             return
         }
         connection.videoRotationAngle = angle
@@ -225,7 +225,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         queue.asyncAfter(deadline: .now() + 3) { [weak self] in
             guard let self, self.runID == id, self.callback != nil else { return }
             guard self.latestTimestamp != previous else {
-                self.finish(.unavailable("Aparat przestał przesyłać obraz. Spróbuj ponownie."))
+                self.finish(.unavailable(String(localized: "Aparat przestał przesyłać obraz. Spróbuj ponownie.")))
                 return
             }
             self.monitor(id, previous: self.latestTimestamp)
@@ -250,7 +250,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         if let frames = buffer.append(frame, at: time) {
             finish(.review(frames))
         } else if wasCapturing && !buffer.capturing {
-            finish(.unavailable("Przerwano ujęcie. Zrób zdjęcie ponownie."))
+            finish(.unavailable(String(localized: "Przerwano ujęcie. Zrób zdjęcie ponownie.")))
         } else if lastPreview?.ready != buffer.ready || lastPreview?.capturing != buffer.capturing {
             // The live picture comes from the preview layer. SwiftUI only hears about state changes.
             lastPreview = (buffer.ready, buffer.capturing)
@@ -277,7 +277,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
             return portrait(image)
         }
         guard simulatorFrames.count == 5 else {
-            finish(.unavailable("Nie udało się odczytać przykładowego ujęcia."))
+            finish(.unavailable(String(localized: "Nie udało się odczytać przykładowego ujęcia.")))
             return
         }
         show(.preview(simulatorFrames[2], ready: true, capturing: false))

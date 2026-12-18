@@ -198,7 +198,7 @@ struct PostDetail: View {
         return HStack(alignment: .center, spacing: 10) {
             Avatar(person: store.viewer, size: 34)
             HStack(alignment: .center, spacing: 6) {
-                TextField(replyTarget == nil ? "Dodaj komentarz…" : "Napisz odpowiedź…", text: $draft, axis: .vertical)
+                TextField(replyTarget == nil ? LocalizedStringKey("Dodaj komentarz…") : LocalizedStringKey("Napisz odpowiedź…"), text: $draft, axis: .vertical)
                     .lineLimit(1...4).focused($writing)
                     .padding(.vertical, 10)
                 Button {

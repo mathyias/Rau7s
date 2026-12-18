@@ -13,16 +13,16 @@ struct CloudFailure: LocalizedError {
         if let local = error as? LibraryError { return local.localizedDescription }
         let value = error as NSError
         switch value.code {
-        case 17007: return "Ten adres ma już konto. Zaloguj się lub odzyskaj hasło."
-        case 17008: return "Podaj prawidłowy adres e-mail."
-        case 17004, 17009, 17011: return "Niepoprawny e-mail lub hasło."
-        case 17026: return "Ustaw silniejsze hasło zgodne z wymaganiami projektu."
-        case 17005: return "To konto zostało wyłączone."
-        case 17010: return "Za dużo prób. Odczekaj chwilę i spróbuj ponownie."
-        case 17006: return "Logowanie e-mailem nie jest włączone w Firebase."
-        case 17020, 14, -1009, -13030: return "Nie udało się połączyć. Sprawdź dostęp do internetu."
-        case 7, -13021: return "Brak uprawnień. Sprawdź dostęp do danych i reguły Firebase."
-        default: return "Nie udało się ukończyć operacji. Spróbuj ponownie. (\(value.code))"
+        case 17007: return String(localized: "Ten adres ma już konto. Zaloguj się lub odzyskaj hasło.")
+        case 17008: return String(localized: "Podaj prawidłowy adres e-mail.")
+        case 17004, 17009, 17011: return String(localized: "Niepoprawny e-mail lub hasło.")
+        case 17026: return String(localized: "Ustaw silniejsze hasło zgodne z wymaganiami projektu.")
+        case 17005: return String(localized: "To konto zostało wyłączone.")
+        case 17010: return String(localized: "Za dużo prób. Odczekaj chwilę i spróbuj ponownie.")
+        case 17006: return String(localized: "Logowanie e-mailem nie jest włączone w Firebase.")
+        case 17020, 14, -1009, -13030: return String(localized: "Nie udało się połączyć. Sprawdź dostęp do internetu.")
+        case 7, -13021: return String(localized: "Brak uprawnień. Sprawdź dostęp do danych i reguły Firebase.")
+        default: return String(localized: "Nie udało się ukończyć operacji. Spróbuj ponownie. (\(value.code))")
         }
     }
 }
@@ -137,7 +137,7 @@ final class AppSession: ObservableObject {
     func deleteAccount() async throws {
         guard configured, let user = Auth.auth().currentUser, let project = FirebaseApp.app()?.options.projectID,
               let url = URL(string: "https://europe-west1-\(project).cloudfunctions.net/deleteAccount") else {
-            throw CloudFailure("Nie można usunąć konta. Spróbuj ponownie później.")
+            throw CloudFailure(String(localized: "Nie można usunąć konta. Spróbuj ponownie później."))
         }
         do {
             let token = try await user.getIDToken()
@@ -148,7 +148,7 @@ final class AppSession: ObservableObject {
             request.httpBody = Data(#"{"data":{}}"#.utf8)
             let (_, response) = try await URLSession.shared.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-                throw CloudFailure("Usuwanie konta jest chwilowo niedostępne. Spróbuj ponownie później.")
+                throw CloudFailure(String(localized: "Usuwanie konta jest chwilowo niedostępne. Spróbuj ponownie później."))
             }
         } catch let failure as CloudFailure {
             throw failure

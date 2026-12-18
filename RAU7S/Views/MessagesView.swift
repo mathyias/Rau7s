@@ -116,7 +116,7 @@ private struct ThreadRow: View {
                         Text(shortTime(updated)).font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                Text((mine ? "Ty: " : "") + thread.last)
+                Text((mine ? String(localized: "Ty: ") : "") + thread.last)
                     .font(.footnote)
                     .foregroundStyle(unread ? Color.ink : Color.textSecondary)
                     .lineLimit(1)
@@ -176,7 +176,7 @@ struct NewMessageView: View {
         .scrollContentBackground(.hidden)
         .overlay {
             if candidates.isEmpty {
-                ContentUnavailableView(query.isEmpty ? "Brak osób" : "Brak wyników",
+                ContentUnavailableView(query.isEmpty ? LocalizedStringKey("Brak osób") : LocalizedStringKey("Brak wyników"),
                                        systemImage: "person.crop.circle.badge.questionmark",
                                        description: Text("Spróbuj innej nazwy lub nazwy użytkownika."))
             }
@@ -221,7 +221,7 @@ struct ChatView: View {
             ScrollView {
                 LazyVStack(spacing: 6) {
                     if thread == nil || items.isEmpty {
-                        Text(friend ? "Zacznij rozmowę." : "Ta osoba nie jest Twoim znajomym. Wiadomość trafi do jej próśb i zobaczy ją dopiero po akceptacji.")
+                        Text(friend ? LocalizedStringKey("Zacznij rozmowę.") : LocalizedStringKey("Ta osoba nie jest Twoim znajomym. Wiadomość trafi do jej próśb i zobaczy ją dopiero po akceptacji."))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -309,7 +309,7 @@ struct ChatView: View {
         .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 0.5) }
     }
 
-    private func note(_ text: String) -> some View {
+    private func note(_ text: LocalizedStringKey) -> some View {
         Text(text).font(.footnote).foregroundStyle(.secondary)
             .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 40)
     }

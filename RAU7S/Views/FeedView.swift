@@ -434,8 +434,8 @@ private struct UploadPill: View {
             .transition(.opacity.combined(with: .scale(scale: 0.9)))
             .animation(.easeOut(duration: 0.2), value: upload)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(upload.failure != nil ? "Nie udało się opublikować"
-                                : upload.finished ? "Opublikowano" : "Publikowanie \(Int(upload.progress * 100)) procent")
+            .accessibilityLabel(upload.failure != nil ? LocalizedStringKey("Nie udało się opublikować")
+                                : upload.finished ? LocalizedStringKey("Opublikowano") : LocalizedStringKey("Publikowanie \(Int(upload.progress * 100)) procent"))
         }
     }
 }

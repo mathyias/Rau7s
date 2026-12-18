@@ -1,0 +1,46 @@
+{
+  "sourceLanguage": "pl",
+  "strings": {
+    "NSCameraUsageDescription": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aparat zapisuje zdjęcie oraz klatki z chwili przed i po naciśnięciu migawki. Klatki RAULS są przeznaczone tylko dla Ciebie i znajomych."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The camera saves the photo and the frames from just before and after you press the shutter. RAULS frames are meant only for you and your friends."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Kamera speichert das Foto sowie die Frames kurz vor und nach dem Auslösen. RAULS-Frames sind nur für dich und deine Freunde bestimmt."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'appareil photo enregistre la photo ainsi que les images juste avant et juste après le déclenchement. Les images RAULS ne sont destinées qu'à toi et à tes amis."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cámara guarda la foto y los fotogramas de justo antes y después de pulsar el disparador. Los fotogramas RAULS son solo para ti y tus amigos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La fotocamera salva la foto e i fotogrammi di subito prima e dopo la pressione dell'otturatore. I fotogrammi RAULS sono destinati solo a te e ai tuoi amici."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

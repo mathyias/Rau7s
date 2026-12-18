@@ -39,7 +39,7 @@ struct CameraView: View {
                                 Image(systemName: "grid")
                                     .foregroundStyle(showsGrid ? Color.yellow : Color.white)
                             }
-                            .accessibilityLabel(showsGrid ? "Ukryj siatkę" : "Pokaż siatkę")
+                            .accessibilityLabel(showsGrid ? LocalizedStringKey("Ukryj siatkę") : LocalizedStringKey("Pokaż siatkę"))
                             #if !targetEnvironment(simulator)
                             Button { camera.restart(flip: true) } label: {
                                 Image(systemName: "arrow.triangle.2.circlepath.camera")

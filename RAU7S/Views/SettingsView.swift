@@ -20,8 +20,8 @@ private struct SettingsTile: View {
 /// One line of a settings list: icon, title, optional explanation and optional value on the right.
 private struct SettingsRow: View {
     let icon: String
-    let title: String
-    var detail: String? = nil
+    let title: LocalizedStringKey
+    var detail: LocalizedStringKey? = nil
     var value: String? = nil
     var color: Color = .gray
 
@@ -146,7 +146,7 @@ private struct AccountSettings: View {
 
     private var email: String { Auth.auth().currentUser?.email ?? "" }
 
-    private var nameDetail: String {
+    private var nameDetail: LocalizedStringKey {
         if let unlock = store.nameUnlocks {
             return "Zmiana możliwa od \(unlock.formatted(date: .long, time: .omitted))."
         }
@@ -216,7 +216,7 @@ private struct AccountSettings: View {
         defer { sendingReset = false }
         do {
             try await session.reset(email: email)
-            message = "Wysłaliśmy link do zmiany hasła na \(email)."
+            message = String(localized: "Wysłaliśmy link do zmiany hasła na \(email).")
         } catch {
             message = error.localizedDescription
         }
@@ -348,7 +348,7 @@ private struct NotificationSettings: View {
         List {
             Section {
                 if push.allowed {
-                    SettingsRow(icon: "bell.badge", title: "Powiadomienia", value: "Włączone", color: .red)
+                    SettingsRow(icon: "bell.badge", title: "Powiadomienia", value: String(localized: "Włączone"), color: .red)
                 } else if push.status == .denied {
                     Button {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
@@ -376,11 +376,11 @@ private struct NotificationSettings: View {
 private struct HelpCenter: View {
     private struct Question: Identifiable {
         let id = UUID()
-        let title: String
-        let answer: String
+        let title: LocalizedStringKey
+        let answer: LocalizedStringKey
     }
 
-    private let sections: [(String, [Question])] = [
+    private let sections: [(LocalizedStringKey, [Question])] = [
         ("Zdjęcia i klatki RAULS", [
             Question(title: "Czym są klatki RAULS?",
                      answer: "Aparat zapisuje surowe klatki z chwili tuż przed i tuż po zdjęciu: −2, −1, zdjęcie główne, +1 i +2. Klatki nie są edytowane ani wybierane. Pokazują, co działo się wokół jednego momentu."),

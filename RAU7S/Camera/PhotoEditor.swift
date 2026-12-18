@@ -54,7 +54,7 @@ struct EditPostView: View {
 private enum EditStep: Int, CaseIterable {
     case look, finish, caption
 
-    var title: String {
+    var title: LocalizedStringKey {
         switch self {
         case .look: "Filtr"
         case .finish: "Dopracuj"
@@ -129,7 +129,7 @@ struct PhotoEditor: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if step == .look {
-                        Button(isEditing ? "Anuluj" : "Powtórz", action: cancel)
+                        Button(isEditing ? LocalizedStringKey("Anuluj") : LocalizedStringKey("Powtórz"), action: cancel)
                     } else {
                         Button { go(-1) } label: { Label("Wstecz", systemImage: "chevron.left") }
                     }
@@ -146,7 +146,7 @@ struct PhotoEditor: View {
                     if step == .caption {
                         Button(action: save) {
                             if isSaving { ProgressView() }
-                            else { Text(isEditing ? "Zapisz" : "Opublikuj").fontWeight(.semibold) }
+                            else { Text(isEditing ? LocalizedStringKey("Zapisz") : LocalizedStringKey("Opublikuj")).fontWeight(.semibold) }
                         }
                         .disabled(isSaving)
                     } else {
@@ -288,7 +288,7 @@ struct PhotoEditor: View {
                             .opacity(0.9)
                     }
                 }
-                Label(isEditing ? "Klatki zostają bez zmian." : "Surowe klatki przed i po zapisują się razem ze zdjęciem. Widzą je tylko znajomi.",
+                Label(isEditing ? LocalizedStringKey("Klatki zostają bez zmian.") : LocalizedStringKey("Surowe klatki przed i po zapisują się razem ze zdjęciem. Widzą je tylko znajomi."),
                       systemImage: "lock")
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.65))
@@ -336,7 +336,7 @@ private struct LookButton: View {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .strokeBorder(.white.opacity(selected ? 1 : 0), lineWidth: 1.5)
                     }
-                Text(look.rawValue)
+                Text(LocalizedStringKey(look.rawValue))
                     .font(.caption.weight(selected ? .semibold : .regular))
                     .lineLimit(1)
                     .minimumScaleFactor(0.76)
