@@ -224,20 +224,11 @@ struct ProfileView: View {
         let current: ProfileTab = (tab == .frames && !canSeeFrames) || (tab == .saved && !isOwn) ? .gallery : tab
         let shown = current == .saved ? store.posts.filter { $0.saved(by: store.viewer) } : posts
         VStack(alignment: .leading, spacing: 16) {
-            if isOwn || canSeeFrames {
-                Picker("Widok", selection: $tab) {
-                    Text("Galeria").tag(ProfileTab.gallery)
-                    if isOwn { Text("Zapisane").tag(ProfileTab.saved) }
-                    if canSeeFrames { Text("RAULS").tag(ProfileTab.frames) }
-                }
-                .pickerStyle(.segmented)
-            }
+            if isOwn || canSeeFrames { tabBar(current, canSeeFrames: canSeeFrames) }
             if current == .frames {
                 framesList(posts)
             } else if shown.isEmpty {
                 VStack(spacing: 10) {
-                    Image(systemName: current == .saved ? "bookmark" : "camera").font(.system(size: 30, weight: .light))
-                        .foregroundStyle(Color.textSecondary)
                     Text(current == .saved ? "Brak zapisanych zdjęć" : "Brak zdjęć").font(.headline)
                     if current == .saved {
                         Text("Stuknij zakładkę przy zdjęciu, by móc do niego wrócić.")
@@ -306,43 +297,23 @@ struct ProfileView: View {
         let authored = store.posts.filter { $0.author == person }
         let friends = store.people.filter { store.relation(to: $0) == .friend }.count
         let received = authored.reduce(0) { $0 + $1.likeCount }
-        return VStack(spacing: 16) {
-            ZStack(alignment: .bottom) {
-                LinearGradient(colors: [Color.white.opacity(0.16), Color.surface, Color.canvas],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .frame(height: 112)
-                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .strokeBorder(Color.hairline, lineWidth: 1))
-                Avatar(person: person, size: 96)
-                    .padding(4)
-                    .background(Color.canvas, in: Circle())
-                    .overlay { Circle().strokeBorder(Color.white.opacity(0.85), lineWidth: 2) }
-                    .offset(y: 48)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 18) {
+                Avatar(person: person, size: 76)
+                HStack(spacing: 0) {
+                    metric("Posty", authored.count)
+                    if isOwn { metric("Znajomi", friends) }
+                    metric("Polubienia", received)
+                }
             }
-            .padding(.bottom, 48)
-            VStack(spacing: 4) {
-                Text(store.name(person)).font(.title2.bold())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(store.name(person)).font(.headline)
                 Text(store.handle(person)).font(.subheadline).foregroundStyle(Color.textSecondary)
                 let bio = store.bio(person)
                 if !bio.isEmpty {
-                    Text(bio).font(.subheadline).foregroundStyle(Color.textPrimary.opacity(0.85))
-                        .multilineTextAlignment(.center).padding(.top, 6).textSelection(.enabled)
+                    Text(bio).font(.subheadline).padding(.top, 4).textSelection(.enabled)
                 }
             }
-            HStack(spacing: 0) {
-                metric("Posty", authored.count)
-                Divider().frame(height: 28)
-                if isOwn {
-                    metric("Znajomi", friends)
-                    Divider().frame(height: 28)
-                }
-                metric("Polubienia", received)
-            }
-            .padding(.vertical, 14)
-            .background(Color.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.hairline, lineWidth: 1))
             if isOwn {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) { profileActions }.fixedSize(horizontal: true, vertical: false)
@@ -353,13 +324,38 @@ struct ProfileView: View {
                 RelationshipControls(person: person)
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Plain text tabs with a thin underline: no boxes, nothing competing with the photos.
+    private func tabBar(_ current: ProfileTab, canSeeFrames: Bool) -> some View {
+        HStack(spacing: 22) {
+            tabButton("Galeria", .gallery, current)
+            if isOwn { tabButton("Zapisane", .saved, current) }
+            if canSeeFrames { tabButton("RAULS", .frames, current) }
+            Spacer(minLength: 0)
+        }
+        .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 1) }
+    }
+
+    private func tabButton(_ title: String, _ value: ProfileTab, _ current: ProfileTab) -> some View {
+        Button { tab = value } label: {
+            Text(title)
+                .font(.subheadline.weight(current == value ? .semibold : .regular))
+                .foregroundStyle(current == value ? Color.textPrimary : Color.textSecondary)
+                .padding(.vertical, 10)
+                .overlay(alignment: .bottom) {
+                    if current == value { Rectangle().fill(Color.textPrimary).frame(height: 2) }
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(current == value ? .isSelected : [])
     }
 
     private func metric(_ label: String, _ count: Int) -> some View {
-        VStack(spacing: 3) {
-            Text(count, format: .number.notation(.compactName)).font(.title3.weight(.bold).monospacedDigit())
-            Text(label).font(.caption).foregroundStyle(.secondary)
+        VStack(spacing: 2) {
+            Text(count, format: .number.notation(.compactName)).font(.headline.monospacedDigit())
+            Text(label).font(.caption).foregroundStyle(Color.textSecondary)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
@@ -381,32 +377,19 @@ private struct PhotoGrid<Content: View>: View {
     let cell: (Post, Photo) -> Content
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 3)], spacing: 3) {
             ForEach(posts) { post in
-                cell(post, Photo(url: store.photo(post), maxSide: 600))
+                cell(post, Photo(url: store.photo(post), maxSide: 500))
                     .aspectRatio(4 / 5, contentMode: .fit)
                     .background(Color.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(alignment: .bottomLeading) {
-                        if post.likeCount > 0 {
-                            Label { Text(post.likeCount, format: .number.notation(.compactName)) } icon: {
-                                Image(systemName: "heart.fill")
-                            }
-                            .font(.caption.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 9).padding(.vertical, 5)
-                            .background(.ultraThinMaterial, in: Capsule())
-                            .padding(8)
-                            .allowsHitTesting(false)
-                        }
-                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
         }
         .buttonStyle(.plain)
     }
 }
 
-private struct ProfileEditor: View {
+struct ProfileEditor: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.dismiss) private var dismiss
     @State var name: String
