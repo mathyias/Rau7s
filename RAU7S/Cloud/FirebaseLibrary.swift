@@ -307,6 +307,14 @@ final class FirebaseLibrary {
         ])
     }
 
+    /// A support request is only written; the support team answers by e-mail.
+    func sendSupport(subject: String, message: String) async throws {
+        try await posts.firestore.collection("support").document(UUID().uuidString).setData([
+            "uid": viewer.id, "subject": subject, "message": message,
+            "status": "open", "created": FieldValue.serverTimestamp()
+        ])
+    }
+
     /// Removes a comment together with the replies under it in one batch.
     func removeComment(_ ids: [UUID], on id: String) async throws {
         let batch = posts.firestore.batch()

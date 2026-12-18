@@ -47,6 +47,18 @@ final class SocialStore: ObservableObject {
         return ([viewer] + people).first { self.handle($0).lowercased() == target }
     }
 
+    /// Returns true when the request was sent.
+    func sendSupport(subject: String, message: String) async -> Bool {
+        do {
+            try cloud.requireSession()
+            try await cloud.sendSupport(subject: subject, message: message)
+            return true
+        } catch {
+            problem = CloudFailure.describe(error)
+            return false
+        }
+    }
+
     func report(_ post: Post, reason: ReportReason) async {
         do {
             try cloud.requireSession()

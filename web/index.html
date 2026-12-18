@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAULS — zdjęcia z klatkami sprzed i po</title>
+<meta name="description" content="RAULS to sieć społecznościowa ze zdjęciami, które pokazują też chwilę przed i po migawce. Pobierz aplikację na iPhone'a.">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <img src="/wordmark.png" alt="RAU7S">
+    <nav><a href="/support.html">Wsparcie</a><a href="/privacy.html">Prywatność</a></nav>
+  </header>
+
+  <section class="hero">
+    <div>
+      <h1>Zdjęcie to nie jeden moment.</h1>
+      <p>Aparat RAULS zachowuje surowe klatki tuż przed i tuż po migawce. Znajomi widzą całą chwilę, reszta świata widzi tylko zdjęcie główne.</p>
+      <div class="buttons" id="buttons"></div>
+    </div>
+    <div class="strip" aria-hidden="true">
+      <div class="frame">−2</div><div class="frame">−1</div><div class="frame main">0</div><div class="frame">+1</div><div class="frame">+2</div>
+    </div>
+  </section>
+
+  <section class="cards">
+    <div class="card"><h3>Klatki RAULS</h3><p>Dwie klatki przed i dwie po zdjęciu, bez filtrów i bez wybierania najlepszych. Tak jak naprawdę było.</p></div>
+    <div class="card"><h3>Feed w poziomie</h3><p>Przesuwasz zdjęcia na boki, jak karty. Serce, komentarze, odpowiedzi i oznaczanie znajomych.</p></div>
+    <div class="card"><h3>Prywatność znajomych</h3><p>Klatki odblokowuje dopiero wzajemna akceptacja zaproszenia. Usuń znajomego, a dostęp znika.</p></div>
+  </section>
+
+  <footer>
+    <div>© <span id="year"></span> RAULS</div>
+    <div><a href="/support.html">Wsparcie</a><a href="/privacy.html">Polityka prywatności</a></div>
+  </footer>
+</div>
+<script src="/config.js"></script>
+<script>
+  document.getElementById('year').textContent = new Date().getFullYear();
+  const c = window.RAULS || {};
+  const box = document.getElementById('buttons');
+  const add = (href, text, ghost) => { const a = document.createElement('a'); a.className = 'btn' + (ghost ? ' ghost' : ''); a.href = href; a.textContent = text; box.appendChild(a); };
+  if (c.appStoreUrl) add(c.appStoreUrl, 'Pobierz w App Store');
+  if (c.testflightUrl) add(c.testflightUrl, 'Dołącz do testów', !!c.appStoreUrl);
+</script>
+</body>
+</html>

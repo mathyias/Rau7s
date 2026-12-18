@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wsparcie — RAULS</title>
+<meta name="theme-color" content="#0b0b0d">
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap"><header class="top"><a href="/"><img src="/wordmark.png" alt="RAU7S" style="height:26px"></a><nav><a href="/privacy.html">Prywatność</a></nav></header></div>
+<main class="page">
+  <h1>Wsparcie</h1>
+  <p>Potrzebujesz pomocy z kontem, zdjęciami albo powiadomieniami? Najszybciej napiszesz do nas z aplikacji.</p>
+  <h2>Z aplikacji</h2>
+  <p>Profil → zębatka → <b>Centrum pomocy</b> → <b>Napisz do wsparcia</b>. Odpowiemy e-mailem na adres przypisany do Twojego konta.</p>
+  <h2>Zgłaszanie treści</h2>
+  <p>Stuknij „…” przy poście i wybierz „Zgłoś post”. Zgłoszenia sprawdza zespół, a posty łamiące zasady usuwamy.</p>
+  <h2>Usuwanie konta</h2>
+  <p>Profil → zębatka → Konto → <b>Usuń konto</b>. Zdjęcia, klatki, komentarze, znajomi i wiadomości zostaną skasowane.</p>
+  <h2 id="mail-title" hidden>E-mail</h2>
+  <p id="mail" hidden></p>
+</main>
+<script src="/config.js"></script>
+<script>
+  const mail = (window.RAULS || {}).supportEmail;
+  if (mail) {
+    document.getElementById('mail-title').hidden = false;
+    const p = document.getElementById('mail'); p.hidden = false;
+    const a = document.createElement('a'); a.href = 'mailto:' + mail; a.textContent = mail; p.appendChild(a);
+  }
+</script>
+</body>
+</html>

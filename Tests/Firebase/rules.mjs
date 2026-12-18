@@ -95,6 +95,18 @@ try {
   await assertFails(report(bob, { reason: 'because' }));
   await assertFails(report(bob, { extra: 1 }));
   await assertFails(report(guest));
+  const ticket = (who, extra = {}) => setDoc(doc(who.db, 'support/' + randomUUID()), {
+    uid: who === bob ? 'bob' : 'alice', subject: 'Pomoc', message: 'Nie działa aparat.', status: 'open', created: serverTimestamp(), ...extra });
+  await assertSucceeds(ticket(bob));
+  await assertFails(ticket(bob, { uid: 'alice' }));
+  await assertFails(ticket(bob, { status: 'closed' }));
+  await assertFails(ticket(bob, { subject: '' }));
+  await assertFails(ticket(bob, { message: 'x'.repeat(2001) }));
+  await assertFails(ticket(bob, { extra: 1 }));
+  await assertFails(ticket(guest));
+  await assertFails(getDocFromServer(doc(bob.db, 'support/' + randomUUID())));
+  await assertFails(getDocFromServer(doc(bob.db, 'admins/bob')));
+  await assertFails(setDoc(doc(bob.db, 'admins/bob'), { role: 'admin' }));
   await assertFails(getDocFromServer(doc(bob.db, 'reports/' + randomUUID())));
   await assertFails(read(guest, main));
   await assertSucceeds(read(bob, main));

@@ -396,8 +396,85 @@ private struct HelpCenter: View {
                 }
                 .listRowBackground(Color.surface)
             }
+            Section {
+                NavigationLink {
+                    SupportForm()
+                } label: {
+                    SettingsRow(icon: "envelope.fill", title: "Napisz do wsparcia", value: nil, color: Color.brand)
+                }
+            } footer: {
+                Text("Nie znalazłeś odpowiedzi? Zespół odpowie na Twój e-mail.")
+            }
+            .listRowBackground(Color.surface)
         }
         .settingsPage("Centrum pomocy")
+    }
+}
+
+/// A short form that reaches the support team's back office.
+private struct SupportForm: View {
+    @EnvironmentObject private var store: SocialStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var subject = ""
+    @State private var message = ""
+    @State private var sending = false
+    @State private var sent = false
+
+    private var valid: Bool {
+        !subject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var body: some View {
+        List {
+            if sent {
+                Section {
+                    VStack(spacing: 8) {
+                        Image(systemName: "checkmark.circle.fill").font(.largeTitle).foregroundStyle(Color.brand)
+                        Text("Dziękujemy, wiadomość dotarła do zespołu.").font(.headline)
+                        Text("Odpowiemy na adres e-mail przypisany do Twojego konta.")
+                            .font(.subheadline).foregroundStyle(Color.textSecondary).multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 16)
+                }
+                .listRowBackground(Color.surface)
+            } else {
+                Section("Temat") {
+                    TextField("Czego dotyczy sprawa?", text: $subject)
+                        .onChange(of: subject) { _, value in if value.count > 100 { subject = String(value.prefix(100)) } }
+                }
+                .listRowBackground(Color.surface)
+                Section {
+                    TextField("Opisz problem", text: $message, axis: .vertical)
+                        .lineLimit(5...12)
+                        .onChange(of: message) { _, value in if value.count > 2000 { message = String(value.prefix(2000)) } }
+                } header: {
+                    Text("Wiadomość")
+                } footer: {
+                    Text("\(message.count)/2000. Odpowiemy e-mailem na adres przypisany do Twojego konta.")
+                }
+                .listRowBackground(Color.surface)
+                Section {
+                    Button {
+                        sending = true
+                        Task {
+                            let ok = await store.sendSupport(subject: subject.trimmingCharacters(in: .whitespacesAndNewlines),
+                                                             message: message.trimmingCharacters(in: .whitespacesAndNewlines))
+                            sending = false
+                            if ok { sent = true }
+                        }
+                    } label: {
+                        HStack {
+                            Text("Wyślij do zespołu").font(.body.weight(.semibold))
+                            if sending { Spacer(); ProgressView() }
+                        }
+                    }
+                    .disabled(!valid || sending)
+                }
+                .listRowBackground(Color.surface)
+            }
+        }
+        .settingsPage("Napisz do wsparcia")
     }
 }
 

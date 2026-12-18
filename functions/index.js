@@ -38,6 +38,13 @@ async function handleOf(uid) {
 
 const clip = (text, n = 120) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
 
+// @handle mentions in a caption or comment: resolves the handles to people (at most 5 per text).
+async function mentioned(text) {
+  const names = [...new Set((text.match(/@[A-Za-z0-9._]{1,30}/g) ?? []).map((m) => m.slice(1).toLowerCase()))].slice(0, 5);
+  const found = await Promise.all(names.map((name) => db.doc(`handles/${name}`).get()));
+  return found.filter((d) => d.exists).map((d) => d.get('uid'));
+}
+
 // New message: one notification per conversation that keeps the latest text.
 exports.onMessage = onDocumentCreated({ document: 'threads/{thread}/messages/{id}', region }, async (event) => {
   const message = event.data.data();
@@ -89,6 +96,25 @@ exports.onComment = onDocumentCreated({ document: 'posts/{post}/comments/{id}', 
     await notify(uid, `${type}_${event.params.id}`, {
       type, from: comment.author, post: event.params.post, text: clip(comment.text),
     }, { title: type === 'reply' ? `${who} odpowiedział(a)` : `${who} skomentował(a)`, body: clip(comment.text) });
+  }
+  // Tagged people who were not already told above.
+  for (const uid of await mentioned(comment.text ?? '')) {
+    if (uid === comment.author || targets.has(uid)) continue;
+    await notify(uid, `mention_${event.params.id}`, {
+      type: 'mention', from: comment.author, post: event.params.post, text: clip(comment.text),
+    }, { title: `${who} oznaczył(a) Cię`, body: clip(comment.text) });
+  }
+});
+
+// Tags in a new post's caption.
+exports.onPostMention = onDocumentCreated({ document: 'posts/{post}', region }, async (event) => {
+  const post = event.data.data();
+  const who = await handleOf(post.author);
+  for (const uid of await mentioned(post.caption ?? '')) {
+    if (uid === post.author) continue;
+    await notify(uid, `mention_${event.params.post}`, {
+      type: 'mention', from: post.author, post: event.params.post, text: clip(post.caption),
+    }, { title: `${who} oznaczył(a) Cię`, body: clip(post.caption) });
   }
 });
 
@@ -142,3 +168,7 @@ exports.deleteAccount = onCall({ region }, async (request) => {
   await getAuth().deleteUser(uid);
   return { deleted: true };
 });
+
+// Back office for rau7s.com/admin (reports, support requests, accounts). See admin.js.
+const { onRequest } = require('firebase-functions/v2/https');
+exports.admin = onRequest({ region }, (req, res) => require('./admin').handle(req, res));
