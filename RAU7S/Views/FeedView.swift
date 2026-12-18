@@ -120,7 +120,7 @@ private struct Timeline: View {
                         Button("Połącz ponownie") { store.reconnect() }
                     }
                 } else if store.loading {
-                    ProgressView("Pobieranie postów…")
+                    FeedSkeleton()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if posts.isEmpty {
                     empty

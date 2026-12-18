@@ -89,6 +89,60 @@ private actor Flights {
     }
 }
 
+/// A grey block with a soft highlight sweeping across it: what a picture or a line of text looks
+/// like while it loads. Stays still when Reduce Motion is on.
+struct Skeleton: View {
+    var corner: CGFloat = 0
+    @State private var sweep = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { proxy in
+            Color.surface
+                .overlay {
+                    if !reduceMotion {
+                        LinearGradient(colors: [.clear, .white.opacity(0.08), .clear],
+                                       startPoint: .leading, endPoint: .trailing)
+                            .frame(width: proxy.size.width * 0.6)
+                            .offset(x: sweep ? proxy.size.width : -proxy.size.width * 0.6)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        }
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.linear(duration: 1.25).repeatForever(autoreverses: false)) { sweep = true }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The feed while the first posts arrive: the shape of a post card, filled with moving bars.
+struct FeedSkeleton: View {
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            Skeleton(corner: 26)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    Circle().fill(Color.white.opacity(0.08)).frame(width: 44, height: 44)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Capsule().fill(Color.white.opacity(0.1)).frame(width: 120, height: 12)
+                        Capsule().fill(Color.white.opacity(0.07)).frame(width: 80, height: 10)
+                    }
+                    Spacer()
+                }
+                Spacer()
+                Capsule().fill(Color.white.opacity(0.1)).frame(maxWidth: 240).frame(height: 14)
+                Capsule().fill(Color.white.opacity(0.07)).frame(maxWidth: 170).frame(height: 14)
+            }
+            .padding(18)
+        }
+        .padding(10)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Wczytywanie postów")
+    }
+}
+
 /// Decoded pictures, so a page that was already shown appears at once instead of after a decode.
 private final class DecodedImage { let image: CGImage; init(_ image: CGImage) { self.image = image } }
 private let decodedCache: NSCache<NSString, DecodedImage> = {
@@ -121,6 +175,9 @@ private enum ImageDecoder {
 extension Photo {
     var body: some View {
         (fill ? Color.surface : Color.clear).overlay {
+            if bitmap == nil && !failed && fill {
+                Skeleton()
+            }
             if let bitmap {
                 Image(decorative: bitmap, scale: 1).resizable().aspectRatio(contentMode: fill ? .fill : .fit)
             } else if failed {
