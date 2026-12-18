@@ -154,12 +154,25 @@ final class FirebaseLibrary {
     func showComments(_ id: String) {
         commentViews[id, default: 0] += 1
         guard commentListeners[id] == nil else { return }
+        listenToComments(id, attempt: 0)
+    }
+
+    /// A post that has just been published can be on screen before the server has it. The rules then refuse the
+    /// read, and a refused listener is dead for good, so it is dropped and tried again a moment later instead of
+    /// leaving the thread empty until the page is reopened.
+    private func listenToComments(_ id: String, attempt: Int) {
         let query = posts.document(id).collection("comments").order(by: "created")
         commentListeners[id] = query.addSnapshotListener { [weak self] snapshot, error in
             Task { @MainActor in
                 guard let self, self.owner != nil, self.commentViews[id] != nil else { return }
                 if let error {
-                    if self.timeline.contains(where: { $0.id == id }) {
+                    self.commentListeners.removeValue(forKey: id)?.remove()
+                    if attempt < 5 {
+                        try? await Task.sleep(for: .seconds(Double(attempt + 1) * 1.5))
+                        if self.owner != nil, self.commentViews[id] != nil, self.commentListeners[id] == nil {
+                            self.listenToComments(id, attempt: attempt + 1)
+                        }
+                    } else if self.timeline.contains(where: { $0.id == id }) {
                         self.owner?.problem = CloudFailure.describe(error)
                     }
                     return

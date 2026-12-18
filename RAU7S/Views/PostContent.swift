@@ -24,7 +24,6 @@ struct PostContent: View {
     @State private var deleting = false
     @State private var reporting = false
     @State private var pinch: CGFloat = 1
-    @State private var pinchAnchor: UnitPoint = .center
     @State private var pan: CGSize = .zero
     @State private var composeTick = 0
 
@@ -97,8 +96,14 @@ struct PostContent: View {
                 splitHero
                 VStack(alignment: .leading, spacing: 0) {
                     byline
-                    Divider().padding(.horizontal, 16)
-                    if !post.caption.isEmpty { plainCaption.padding(.top, 12).padding(.bottom, 6) }
+                    if !post.caption.isEmpty {
+                        plainCaption
+                            .padding(14)
+                            .background(Color.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .padding(.horizontal, 12).padding(.top, 4)
+                    }
+                    Rectangle().fill(Color.hairline).frame(height: 1)
+                        .padding(.horizontal, 16).padding(.top, 16)
                     DiscussionPanel(post: post, focusTick: composeTick) { EmptyView() }
                 }
                 .frame(width: layout.panel)
@@ -230,7 +235,7 @@ struct PostContent: View {
     }
 
     private var splitHero: some View {
-        hero(fill: false, navigates: false)
+        hero(fill: true, navigates: false)
             .overlay(alignment: .bottomTrailing) { rail(inline: true).padding(.trailing, 10).padding(.bottom, 12) }
             .overlay(alignment: .bottomLeading) {
                 likedByRow.shadow(color: .black.opacity(0.7), radius: 4).padding(.bottom, 16).padding(.trailing, 76)
@@ -306,7 +311,7 @@ struct PostContent: View {
                     .accessibilityLabel("Publiczne zdjęcie główne, klatka 0")
             }
             if let published = post.published, !typeSize.isAccessibilitySize {
-                Text(published, style: .relative)
+                AgeText(date: published)
                     .lineLimit(1).font(.caption).foregroundStyle(.secondary)
             }
             Menu {
@@ -332,45 +337,15 @@ struct PostContent: View {
             shareImage = (url, Image(decorative: bitmap, scale: 1))
             if let wash = Tint.wash(from: bitmap) { reportTint(post.id, wash) }
         })
-        .background {
-            if let rendered = shareImage, rendered.url == store.photo(post) {
-                GeometryReader { proxy in
-                    rendered.image.resizable().scaledToFill()
-                        .frame(width: proxy.size.width, height: proxy.size.height)
-                        .blur(radius: 26).opacity(0.31).clipped()
-                }
-                .allowsHitTesting(false)
-            }
-        }
         .contentShape(Rectangle())
         // Like on Instagram: two fingers zoom the picture inside its card and the same fingers move it around;
-        // letting go springs it back.
-        let zoomable = photo
-            .scaleEffect(pinch, anchor: pinchAnchor)
-            .offset(pan)
-            .simultaneousGesture(
-                MagnifyGesture()
-                    .onChanged { value in
-                        pinchAnchor = value.startAnchor
-                        pinch = min(max(value.magnification, 1), 5)
-                    }
-                    .onEnded { _ in
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) { pinch = 1; pan = .zero }
-                    }
-            )
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 6)
-                    .onChanged { value in
-                        // Only while zoomed: a single finger still turns the pages of the feed.
-                        guard pinch > 1.02 else { return }
-                        let room = pinch - 1
-                        pan = CGSize(width: min(max(value.translation.width, -260 * room), 260 * room),
-                                     height: min(max(value.translation.height, -340 * room), 340 * room))
-                    }
-                    .onEnded { _ in
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) { pan = .zero }
-                    }
-            )
+        // letting go springs it back. One finger is left to the feed, so the page still turns from the photo.
+        let zoomable = ZStack {
+            photo
+                .scaleEffect(pinch)
+                .offset(pan)
+        }
+        .background(PinchZoomLayer(scale: $pinch, offset: $pan))
         if detail {
             Button { selection = .photo } label: {
                 zoomable.aspectRatio(4/5, contentMode: .fit)
@@ -451,7 +426,6 @@ struct PostContent: View {
             .font(.body.weight(.medium)).lineSpacing(2)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
             .textSelection(.enabled)
     }
 
