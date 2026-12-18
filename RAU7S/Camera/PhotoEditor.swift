@@ -276,6 +276,7 @@ struct PhotoEditor: View {
                 .focused($writing)
                 .padding(14)
                 .background(Color(white: 0.13), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            MentionSuggestions(text: $caption)
             if !writing {
                 HStack(spacing: 8) {
                     ForEach([-2, -1, 1, 2], id: \.self) { offset in

@@ -1,122 +1,120 @@
 import FirebaseAuth
 import SwiftUI
 
+/// A coloured tile with an icon, like the rows of the system settings.
+private struct SettingsTile: View {
+    let icon: String
+    let color: Color
+
+    var body: some View {
+        Image(systemName: icon)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 30, height: 30)
+            .background(color.gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
+/// One line of a settings list: icon, title, optional explanation and optional value on the right.
+private struct SettingsRow: View {
+    let icon: String
+    let title: String
+    var detail: String? = nil
+    var value: String? = nil
+    var color: Color = .gray
+
+    var body: some View {
+        HStack(spacing: 12) {
+            SettingsTile(icon: icon, color: color)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                if let detail {
+                    Text(detail).font(.caption).foregroundStyle(Color.textSecondary)
+                }
+            }
+            if let value {
+                Spacer(minLength: 8)
+                Text(value).foregroundStyle(Color.textSecondary).lineLimit(1)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private extension View {
+    /// The common look of every settings page.
+    func settingsPage(_ title: String) -> some View {
+        self
+            .scrollContentBackground(.hidden)
+            .background(NightBackdrop())
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .tint(Color.brand)
+    }
+}
+
+private var appVersion: String {
+    let info = Bundle.main.infoDictionary
+    let short = info?["CFBundleShortVersionString"] as? String ?? "1.0"
+    let build = info?["CFBundleVersion"] as? String ?? "1"
+    return "\(short) (\(build))"
+}
+
+/// The start of the settings: who you are, then a short list of areas, each on its own page.
 struct SettingsView: View {
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var store: SocialStore
-    @ObservedObject private var push = PushCenter.shared
     @State private var signingOut = false
     @State private var message: String?
-    @State private var sendingReset = false
-    @State private var savingInvites = false
-    @State private var deleting = false
-    @State private var deletingNow = false
-
-    private var email: String { Auth.auth().currentUser?.email ?? "" }
-    private var version: String {
-        let info = Bundle.main.infoDictionary
-        let short = info?["CFBundleShortVersionString"] as? String ?? "1.0"
-        let build = info?["CFBundleVersion"] as? String ?? "1"
-        return "\(short) (\(build))"
-    }
 
     var body: some View {
         List {
-            Section("Konto") {
+            Section {
                 NavigationLink {
                     let me = store.viewer
                     ProfileEditor(name: store.name(me), handle: String(store.handle(me).dropFirst()),
                                   bio: store.bio(me), avatarPostID: store.avatarPostID(me))
                 } label: {
-                    row("person.crop.circle", "Edytuj profil i zdjęcie",
-                        detail: "Zdjęcie profilowe wybierasz ze swoich postów.")
-                }
-                row("textformat", "Nazwa", detail: nameDetail, value: store.name(store.viewer))
-                row("at", "Uchwyt", value: store.handle(store.viewer))
-                if !email.isEmpty { row("envelope", "E-mail", value: email) }
-                Button {
-                    Task { await resetPassword() }
-                } label: {
-                    HStack {
-                        row("key", "Zmień hasło", detail: "Wyślemy link na Twój e-mail.")
-                        if sendingReset { ProgressView() }
+                    HStack(spacing: 14) {
+                        Avatar(person: store.viewer, size: 56)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(store.name(store.viewer)).font(.headline)
+                            Text(store.handle(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary)
+                            Text("Edytuj profil i zdjęcie").font(.caption).foregroundStyle(Color.brand)
+                        }
                     }
+                    .padding(.vertical, 4)
                 }
-                .disabled(email.isEmpty || sendingReset)
             }
             .listRowBackground(Color.surface)
             Section {
-                Picker(selection: Binding(
-                    get: { everyone }, set: { setInvites($0) }
-                )) {
-                    Text("Wszyscy").tag(true)
-                    Text("Nikt").tag(false)
-                } label: {
-                    row("person.badge.plus", "Kto może Cię zapraszać")
+                NavigationLink { AccountSettings() } label: {
+                    SettingsRow(icon: "person.crop.circle", title: "Konto", detail: "Dane, hasło, usunięcie konta", color: .blue)
                 }
-                .disabled(savingInvites)
-                Picker(selection: Binding(
-                    get: { store.messagesPolicy }, set: { setMessages($0) }
-                )) {
-                    Text("Wszyscy").tag("everyone")
-                    Text("Znajomi").tag("friends")
-                    Text("Nikt").tag("nobody")
-                } label: {
-                    row("bubble.left", "Kto może do Ciebie pisać",
-                        detail: "Wiadomości od osób spoza znajomych trafiają do próśb.")
+                NavigationLink { PrivacySettings() } label: {
+                    SettingsRow(icon: "lock.shield", title: "Prywatność", detail: "Zaproszenia, wiadomości, zablokowani", color: .green)
                 }
-                .disabled(savingInvites)
-                NavigationLink {
-                    BlockedView()
-                } label: {
-                    row("nosign", "Zablokowani", value: store.blockedPeople.isEmpty ? nil : "\(store.blockedPeople.count)")
+                NavigationLink { NotificationSettings() } label: {
+                    SettingsRow(icon: "bell.badge", title: "Powiadomienia", color: .red)
                 }
-                row("photo", "Zdjęcie główne", detail: "Widzą je wszyscy.")
-                row("person.2", "Klatki RAULS", detail: "Tylko znajomi, po obustronnej akceptacji zaproszenia.")
-                row("person.fill.xmark", "Usunięcie znajomego", detail: "Od razu odbiera mu dostęp do klatek.")
-            } header: {
-                Text("Prywatność")
-            } footer: {
-                Text("Zestawu klatek RAULS nie można wyłączyć ani usunąć po zrobieniu zdjęcia.")
             }
             .listRowBackground(Color.surface)
             Section {
-                if push.allowed {
-                    row("bell.badge", "Powiadomienia", value: "Włączone")
-                } else if push.status == .denied {
-                    Button {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                    } label: {
-                        row("bell.slash", "Powiadomienia", detail: "Wyłączone w ustawieniach iPhone'a. Stuknij, aby je otworzyć.")
-                    }
-                } else {
-                    Button { Task { await push.enable() } } label: {
-                        row("bell", "Włącz powiadomienia", detail: "Wiadomości, zaproszenia, komentarze i polubienia.")
-                    }
+                NavigationLink { HelpCenter() } label: {
+                    SettingsRow(icon: "questionmark.circle", title: "Centrum pomocy", detail: "Pytania i odpowiedzi", color: .orange)
                 }
-            } header: {
-                Text("Powiadomienia")
-            }
-            .listRowBackground(Color.surface)
-            Section("O aplikacji") {
-                row("info.circle", "Wersja", value: version)
+                NavigationLink { AboutView() } label: {
+                    SettingsRow(icon: "info.circle", title: "O aplikacji", value: appVersion, color: .gray)
+                }
             }
             .listRowBackground(Color.surface)
             Section {
                 Button("Wyloguj się", role: .destructive) { signingOut = true }
-                Button("Usuń konto", role: .destructive) { deleting = true }
-                    .disabled(deletingNow)
-            } footer: {
-                Text("Usunięcie konta kasuje Twoje zdjęcia z klatkami RAULS, komentarze, znajomych i wiadomości. Tego nie można cofnąć.")
             }
             .listRowBackground(Color.surface)
         }
-        .scrollContentBackground(.hidden)
-        .background(NightBackdrop())
-        .navigationTitle("Ustawienia")
-        .task { await push.refresh() }
-        .navigationBarTitleDisplayMode(.inline)
-        .tint(Color.brand)
+        .settingsPage("Ustawienia")
         .confirmationDialog("Wylogować się z konta?", isPresented: $signingOut, titleVisibility: .visible) {
             Button("Wyloguj się", role: .destructive) {
                 Task {
@@ -125,6 +123,70 @@ struct SettingsView: View {
             }
             Button("Anuluj", role: .cancel) {}
         }
+        .alert("Ustawienia", isPresented: Binding(
+            get: { message != nil }, set: { if !$0 { message = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(message ?? "") }
+    }
+}
+
+/// Sign-in data, password and deleting the account.
+private struct AccountSettings: View {
+    @EnvironmentObject private var session: AppSession
+    @EnvironmentObject private var store: SocialStore
+    @State private var message: String?
+    @State private var sendingReset = false
+    @State private var deleting = false
+    @State private var deletingNow = false
+
+    private var email: String { Auth.auth().currentUser?.email ?? "" }
+
+    private var nameDetail: String {
+        if let unlock = store.nameUnlocks {
+            return "Zmiana możliwa od \(unlock.formatted(date: .long, time: .omitted))."
+        }
+        return "Nazwę możesz zmienić raz na 30 dni."
+    }
+
+    var body: some View {
+        List {
+            Section {
+                NavigationLink {
+                    let me = store.viewer
+                    ProfileEditor(name: store.name(me), handle: String(store.handle(me).dropFirst()),
+                                  bio: store.bio(me), avatarPostID: store.avatarPostID(me))
+                } label: {
+                    SettingsRow(icon: "person.crop.circle", title: "Edytuj profil i zdjęcie",
+                                detail: "Zdjęcie profilowe wybierasz ze swoich postów.", color: .blue)
+                }
+                SettingsRow(icon: "textformat", title: "Nazwa", detail: nameDetail,
+                            value: store.name(store.viewer), color: .indigo)
+                SettingsRow(icon: "at", title: "Uchwyt", value: store.handle(store.viewer), color: .purple)
+                if !email.isEmpty { SettingsRow(icon: "envelope", title: "E-mail", value: email, color: .teal) }
+            } header: { Text("Dane") }
+            .listRowBackground(Color.surface)
+            Section {
+                Button {
+                    Task { await resetPassword() }
+                } label: {
+                    HStack {
+                        SettingsRow(icon: "key", title: "Zmień hasło", detail: "Wyślemy link na Twój e-mail.", color: .orange)
+                        if sendingReset { ProgressView() }
+                    }
+                }
+                .disabled(email.isEmpty || sendingReset)
+            } header: { Text("Bezpieczeństwo") }
+            .listRowBackground(Color.surface)
+            Section {
+                Button("Usuń konto", role: .destructive) { deleting = true }
+                    .disabled(deletingNow)
+            } footer: {
+                Text("Usunięcie konta kasuje Twoje zdjęcia z klatkami RAULS, komentarze, znajomych i wiadomości. Tego nie można cofnąć.")
+            }
+            .listRowBackground(Color.surface)
+        }
+        .settingsPage("Konto")
         .confirmationDialog("Usunąć konto na stałe?", isPresented: $deleting, titleVisibility: .visible) {
             Button("Usuń konto i wszystkie dane", role: .destructive) {
                 deletingNow = true
@@ -138,59 +200,11 @@ struct SettingsView: View {
         } message: {
             Text("Zdjęcia, klatki RAULS, komentarze, znajomi i wiadomości zostaną skasowane.")
         }
-        .alert("Ustawienia", isPresented: Binding(
+        .alert("Konto", isPresented: Binding(
             get: { message != nil }, set: { if !$0 { message = nil } }
         )) {
             Button("OK", role: .cancel) {}
         } message: { Text(message ?? "") }
-    }
-
-    private var everyone: Bool { store.acceptsInvites(store.viewer) }
-
-    private var nameDetail: String? {
-        if let unlock = store.nameUnlocks {
-            return "Zmiana możliwa od \(unlock.formatted(date: .long, time: .omitted))."
-        }
-        return "Nazwę możesz zmienić raz na 30 dni."
-    }
-
-    private func row(_ icon: String, _ title: String, detail: String? = nil, value: String? = nil) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .frame(width: 26)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                if let detail {
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            if let value {
-                Spacer(minLength: 8)
-                Text(value).foregroundStyle(.secondary).lineLimit(1)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func setMessages(_ policy: String) {
-        savingInvites = true
-        Task {
-            defer { savingInvites = false }
-            do { try await store.setMessages(policy) }
-            catch { message = error.localizedDescription }
-        }
-    }
-
-    private func setInvites(_ value: Bool) {
-        savingInvites = true
-        Task {
-            defer { savingInvites = false }
-            do { try await store.setInvites(everyone: value) }
-            catch { message = error.localizedDescription }
-        }
     }
 
     private func resetPassword() async {
@@ -202,6 +216,215 @@ struct SettingsView: View {
         } catch {
             message = error.localizedDescription
         }
+    }
+}
+
+/// Who may invite and write, who is blocked, and what is visible to whom.
+private struct PrivacySettings: View {
+    @EnvironmentObject private var store: SocialStore
+    @State private var saving = false
+    @State private var message: String?
+
+    private var everyone: Bool { store.acceptsInvites(store.viewer) }
+
+    var body: some View {
+        List {
+            Section {
+                Picker(selection: Binding(
+                    get: { everyone }, set: { setInvites($0) }
+                )) {
+                    Text("Wszyscy").tag(true)
+                    Text("Nikt").tag(false)
+                } label: {
+                    SettingsRow(icon: "person.badge.plus", title: "Kto może Cię zapraszać", color: .green)
+                }
+                .disabled(saving)
+                Picker(selection: Binding(
+                    get: { store.messagesPolicy }, set: { setMessages($0) }
+                )) {
+                    Text("Wszyscy").tag("everyone")
+                    Text("Znajomi").tag("friends")
+                    Text("Nikt").tag("nobody")
+                } label: {
+                    SettingsRow(icon: "bubble.left", title: "Kto może do Ciebie pisać",
+                                detail: "Wiadomości od osób spoza znajomych trafiają do próśb.", color: .teal)
+                }
+                .disabled(saving)
+            } header: { Text("Kontakt") }
+            .listRowBackground(Color.surface)
+            Section {
+                NavigationLink {
+                    BlockedView()
+                } label: {
+                    SettingsRow(icon: "nosign", title: "Zablokowani",
+                                value: store.blockedPeople.isEmpty ? nil : "\(store.blockedPeople.count)", color: .red)
+                }
+            } header: { Text("Blokowanie") }
+            .listRowBackground(Color.surface)
+            Section {
+                SettingsRow(icon: "photo", title: "Zdjęcie główne", detail: "Widzą je wszyscy.", color: .blue)
+                SettingsRow(icon: "person.2", title: "Klatki RAULS",
+                            detail: "Tylko znajomi, po obustronnej akceptacji zaproszenia.", color: .purple)
+                SettingsRow(icon: "person.fill.xmark", title: "Usunięcie znajomego",
+                            detail: "Od razu odbiera mu dostęp do klatek.", color: .orange)
+            } header: { Text("Kto co widzi") } footer: {
+                Text("Zestawu klatek RAULS nie można wyłączyć ani usunąć po zrobieniu zdjęcia.")
+            }
+            .listRowBackground(Color.surface)
+        }
+        .settingsPage("Prywatność")
+        .alert("Prywatność", isPresented: Binding(
+            get: { message != nil }, set: { if !$0 { message = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(message ?? "") }
+    }
+
+    private func setMessages(_ policy: String) {
+        saving = true
+        Task {
+            defer { saving = false }
+            do { try await store.setMessages(policy) }
+            catch { message = error.localizedDescription }
+        }
+    }
+
+    private func setInvites(_ value: Bool) {
+        saving = true
+        Task {
+            defer { saving = false }
+            do { try await store.setInvites(everyone: value) }
+            catch { message = error.localizedDescription }
+        }
+    }
+}
+
+private struct NotificationSettings: View {
+    @ObservedObject private var push = PushCenter.shared
+
+    var body: some View {
+        List {
+            Section {
+                if push.allowed {
+                    SettingsRow(icon: "bell.badge", title: "Powiadomienia", value: "Włączone", color: .red)
+                } else if push.status == .denied {
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    } label: {
+                        SettingsRow(icon: "bell.slash", title: "Powiadomienia",
+                                    detail: "Wyłączone w ustawieniach iPhone'a. Stuknij, aby je otworzyć.", color: .red)
+                    }
+                } else {
+                    Button { Task { await push.enable() } } label: {
+                        SettingsRow(icon: "bell", title: "Włącz powiadomienia",
+                                    detail: "Wiadomości, zaproszenia, komentarze i polubienia.", color: .red)
+                    }
+                }
+            } footer: {
+                Text("Dostaniesz powiadomienie, gdy ktoś do Ciebie napisze, zaprosi Cię, skomentuje lub polubi Twoje zdjęcie albo Cię oznaczy.")
+            }
+            .listRowBackground(Color.surface)
+        }
+        .settingsPage("Powiadomienia")
+        .task { await push.refresh() }
+    }
+}
+
+/// Answers to the questions people ask most.
+private struct HelpCenter: View {
+    private struct Question: Identifiable {
+        let id = UUID()
+        let title: String
+        let answer: String
+    }
+
+    private let sections: [(String, [Question])] = [
+        ("Zdjęcia i klatki RAULS", [
+            Question(title: "Czym są klatki RAULS?",
+                     answer: "Aparat zapisuje surowe klatki z chwili tuż przed i tuż po zdjęciu: −2, −1, zdjęcie główne, +1 i +2. Klatki nie są edytowane ani wybierane. Pokazują, co działo się wokół jednego momentu."),
+            Question(title: "Kto widzi klatki?",
+                     answer: "Tylko Ty i znajomi, którzy zaakceptowali zaproszenie. Pozostali widzą wyłącznie zdjęcie główne. Gdy usuniesz znajomego, od razu traci dostęp do klatek."),
+            Question(title: "Czy mogę dodać zdjęcie z galerii?",
+                     answer: "Nie. Każde zdjęcie powstaje w aparacie RAULS, bo tylko wtedy ma klatki sprzed i po."),
+            Question(title: "Czy mogę usunąć klatki albo ich nie publikować?",
+                     answer: "Nie. Klatki są częścią zdjęcia. Możesz usunąć cały post razem z klatkami."),
+            Question(title: "Jak publikuje się w tle?",
+                     answer: "Po stuknięciu „Opublikuj” aparat się zamyka, a wysyłka trwa dalej. Postęp widać obok zakładek feedu i w aktywności na żywo na ekranie blokady.")
+        ]),
+        ("Znajomi i wiadomości", [
+            Question(title: "Jak dodać znajomego?",
+                     answer: "Wejdź w Odkrywaj, wyszukaj osobę i stuknij „Zaproś”. Gdy zaakceptuje, zobaczycie nawzajem klatki RAULS."),
+            Question(title: "Jak oznaczyć znajomego?",
+                     answer: "Wpisz @ w opisie, komentarzu albo opisie profilu i wybierz osobę z podpowiedzi. Oznaczenie jest podświetlone, a stuknięcie otwiera profil."),
+            Question(title: "Dlaczego nie mogę napisać do tej osoby?",
+                     answer: "Osoba mogła ograniczyć wiadomości do znajomych albo je wyłączyć. Wiadomość do osoby spoza znajomych trafia najpierw do jej próśb."),
+            Question(title: "Jak zablokować kogoś?",
+                     answer: "Wejdź na profil osoby, stuknij „…” i wybierz „Zablokuj”. Zablokowane osoby znajdziesz w Ustawieniach → Prywatność → Zablokowani.")
+        ]),
+        ("Zgłaszanie i bezpieczeństwo", [
+            Question(title: "Jak zgłosić post?",
+                     answer: "Stuknij „…” przy poście, wybierz „Zgłoś post” i podaj powód. Zgłoszenie jest anonimowe, a post znika z Twojego feedu."),
+            Question(title: "Co się dzieje ze zgłoszeniem?",
+                     answer: "Trafia do zespołu, który je sprawdza. Posty łamiące zasady są usuwane.")
+        ]),
+        ("Konto", [
+            Question(title: "Jak zmienić nazwę lub zdjęcie profilowe?",
+                     answer: "Ustawienia → Edytuj profil. Nazwę profilu zmienisz raz na 30 dni. Zdjęcie profilowe wybierasz ze swoich postów."),
+            Question(title: "Jak zmienić hasło?",
+                     answer: "Ustawienia → Konto → Zmień hasło. Wyślemy link na Twój e-mail."),
+            Question(title: "Jak usunąć konto?",
+                     answer: "Ustawienia → Konto → Usuń konto. Zdjęcia, klatki, komentarze, znajomi i wiadomości zostaną skasowane. Tego nie można cofnąć."),
+            Question(title: "Powiadomienia nie przychodzą.",
+                     answer: "Sprawdź Ustawienia → Powiadomienia w RAULS oraz ustawienia iPhone'a: Ustawienia → RAULS → Powiadomienia. Upewnij się też, że tryb skupienia ich nie wycisza.")
+        ])
+    ]
+
+    var body: some View {
+        List {
+            ForEach(Array(sections.enumerated()), id: \.offset) { _, group in
+                Section(group.0) {
+                    ForEach(group.1) { question in
+                        DisclosureGroup {
+                            Text(question.answer)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.textSecondary)
+                                .padding(.vertical, 4)
+                        } label: {
+                            Text(question.title).font(.subheadline.weight(.medium))
+                        }
+                    }
+                }
+                .listRowBackground(Color.surface)
+            }
+        }
+        .settingsPage("Centrum pomocy")
+    }
+}
+
+private struct AboutView: View {
+    var body: some View {
+        List {
+            Section {
+                VStack(spacing: 10) {
+                    Wordmark().frame(width: 120, height: 30).foregroundStyle(Color.textPrimary)
+                    Text("Zdjęcia z klatkami sprzed i po.")
+                        .font(.subheadline).foregroundStyle(Color.textSecondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .listRowBackground(Color.clear)
+            }
+            Section {
+                SettingsRow(icon: "app.badge", title: "Wersja", value: appVersion, color: .gray)
+            }
+            .listRowBackground(Color.surface)
+            Section("Zasady społeczności") {
+                Text("Szanuj innych: bez nękania, nienawiści i spamu. Publikuj tylko zdjęcia, do których masz prawo. Nie oznaczaj osób, które sobie tego nie życzą. Posty łamiące zasady usuwamy, a konta po powtarzających się naruszeniach blokujemy.")
+                    .font(.subheadline).foregroundStyle(Color.textSecondary)
+            }
+            .listRowBackground(Color.surface)
+        }
+        .settingsPage("O aplikacji")
     }
 }
 

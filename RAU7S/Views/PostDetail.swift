@@ -7,6 +7,7 @@ struct PostDetail: View {
     @State private var draft = ""
     @State private var sending = false
     @State private var replyTarget: Comment?
+    @State private var tint: Color?
     @FocusState private var writing: Bool
     let id: String
     let jumpToComments: Bool
@@ -31,8 +32,8 @@ struct PostDetail: View {
                 Color.clear.onAppear { dismiss() }
             }
         }
-        .background(NightBackdrop())
-        .navigationTitle(jumpToComments ? "Komentarze" : "Post")
+        .background(NightBackdrop(tint: tint))
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
     }
@@ -43,22 +44,22 @@ struct PostDetail: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if !wide { summary(post) }
                     VStack(alignment: .leading, spacing: 22) {
-                        HStack(spacing: 8) {
-                            Text("Komentarze").font(.headline)
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("Komentarze").font(.title3.weight(.bold))
                             Text(post.comments.count, format: .number)
-                                .font(.footnote.weight(.semibold).monospacedDigit())
-                                .padding(.horizontal, 8).padding(.vertical, 2)
-                                .background(Color.surface, in: Capsule())
+                                .font(.subheadline.weight(.medium).monospacedDigit())
                                 .foregroundStyle(Color.textSecondary)
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityAddTraits(.isHeader)
                         .id("thread")
                         if post.comments.isEmpty {
-                            ContentUnavailableView("Jeszcze cicho", systemImage: "bubble.left",
-                                description: Text("Napisz pierwszy komentarz."))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 24)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Jeszcze nikt nie skomentował").font(.subheadline.weight(.semibold))
+                                Text("Napisz pierwszy komentarz. Oznacz znajomego przez @.")
+                                    .font(.subheadline).foregroundStyle(Color.textSecondary)
+                            }
+                            .padding(.vertical, 6)
                         }
                         ForEach(post.topLevelComments) { item in
                             VStack(alignment: .leading, spacing: 16) {
@@ -98,34 +99,28 @@ struct PostDetail: View {
         }
     }
 
-    /// A small card: the conversation is the point, the picture is only a reminder of what it is about.
+    /// The post in one line: the conversation is the point, the picture only reminds what it is about.
     private func summary(_ post: Post) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            Photo(url: store.preview(post), maxSide: 240)
-                .frame(width: 64, height: 80)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 5) {
+        HStack(alignment: .center, spacing: 14) {
+            Photo(url: store.preview(post), maxSide: 240, onReady: { _, bitmap in
+                if let wash = Tint.wash(from: bitmap) { tint = wash }
+            })
+            .frame(width: 52, height: 65)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.14)) }
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
                 Text(store.handle(post.author)).font(.subheadline.weight(.semibold))
                 if !post.caption.isEmpty {
-                    Text(post.caption).font(.subheadline).lineLimit(3)
+                    MentionText(post.caption).font(.subheadline).lineLimit(2)
                         .foregroundStyle(Color.textSecondary)
                 }
-                Spacer(minLength: 2)
-                HStack(spacing: 16) {
-                    Label("\(post.likeCount)", systemImage: "heart")
-                    Label("\(post.comments.count)", systemImage: "bubble.left")
-                }
-                .font(.caption.weight(.medium).monospacedDigit())
-                .foregroundStyle(Color.textSecondary)
             }
             Spacer(minLength: 0)
         }
-        .padding(12)
+        .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
+        .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 1) }
         .accessibilityElement(children: .combine)
     }
 
@@ -143,7 +138,7 @@ struct PostDetail: View {
                             .font(.caption).foregroundStyle(Color.textSecondary)
                     }
                 }
-                Text(item.text)
+                MentionText(item.text)
                     .font(.subheadline)
                     .foregroundStyle(Color.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -191,9 +186,10 @@ struct PostDetail: View {
                 }
                 .padding(.leading, 18).padding(.trailing, 6).padding(.top, 6)
             }
+            MentionSuggestions(text: $draft).padding(.top, 8)
             composerRow
         }
-        .background(Color.canvas)
+        .background(.ultraThinMaterial)
         .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
     }
 

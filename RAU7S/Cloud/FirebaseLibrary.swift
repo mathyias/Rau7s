@@ -299,6 +299,14 @@ final class FirebaseLibrary {
         try await ref.setData(data)
     }
 
+    /// A report is only written, never read back: moderators see it in the Firebase console.
+    func report(post id: String, author: Person, reason: String) async throws {
+        try await posts.firestore.collection("reports").document(UUID().uuidString).setData([
+            "post": id, "author": author.id, "reporter": viewer.id,
+            "reason": reason, "created": FieldValue.serverTimestamp()
+        ])
+    }
+
     /// Removes a comment together with the replies under it in one batch.
     func removeComment(_ ids: [UUID], on id: String) async throws {
         let batch = posts.firestore.batch()

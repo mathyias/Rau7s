@@ -367,6 +367,18 @@ service cloud.firestore {
       }
     }
 
+    // A report goes to the moderators and cannot be read back by anybody in the app.
+    match /reports/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['post', 'author', 'reporter', 'reason', 'created'])
+        && request.resource.data.reporter == request.auth.uid
+        && request.resource.data.post is string && request.resource.data.post.size() <= 64
+        && request.resource.data.author is string && request.resource.data.author.size() <= 128
+        && request.resource.data.reason in ['spam', 'inappropriate', 'harassment', 'other']
+        && request.resource.data.created == request.time;
+      allow read, update, delete: if false;
+    }
+
     // Unmatched paths have no grants.
   }
 }
@@ -461,6 +473,14 @@ Ekran logowania ma przycisk „Kontynuuj z Apple”. Pierwsze logowanie tworzy k
 
 - Po opublikowaniu zdjęcia aparat zamyka się od razu, a wysyłka trwa w tle. Postęp widać w pigułce na górze feedu, na ekranie blokady i w Dynamic Island (aktywność na żywo „Publikowanie”). Przy błędzie pojawia się „Ponów”.
 - Rozszerzenie aplikacji ma osobny identyfikator `pl.rauls.live`. Skrypt TestFlight rejestruje go sam przy pierwszym buildzie i tworzy do niego tymczasowy profil. Nic nie trzeba robić w Apple Developer.
-- Włączenie: iPhone → Ustawienia → Rauls → Aktywności na żywo.
+- Włączenie: iPhone → Ustawienia → RAULS → Aktywności na żywo.
 - Do każdego nowego posta zapisywana jest też mała miniatura (`thumb_<rewizja>.jpg`). Siatki, profile i podgląd w feedzie pokazują ją od razu, a pełne zdjęcie doładowuje się w tle. Starsze posty miniatur nie mają i ładują się jak dotąd.
 - Pobrane zdjęcia są też zapisywane na urządzeniu (pamięć podręczna), więc kolejne wejście nie pobiera ich ponownie. Wylogowanie czyści ten zapis.
+
+## Zgłoszenia postów
+
+„Zgłoś post” (menu „…” przy cudzym poście) zapisuje dokument w kolekcji `reports`: `post`, `author`, `reporter`, `reason` (`spam`, `inappropriate`, `harassment` albo `other`) i `created`. Reguły pozwalają tylko dodawać zgłoszenia. Nikt w aplikacji nie może ich odczytać. Przeglądasz je w konsoli Firebase: Firestore Database → `reports`. Zgłoszony post znika z feedu zgłaszającego (lista ukrytych postów jest zapamiętana na jego telefonie). Usunięcie posta łamiącego zasady robisz ręcznie w konsoli.
+
+## Nazwa aplikacji
+
+Aplikacja nazywa się RAULS (nazwa pod ikoną, teksty w aplikacji i w Ustawieniach iPhone'a). Znak graficzny pozostaje RAU7S, w którym 7 to obrócone L.

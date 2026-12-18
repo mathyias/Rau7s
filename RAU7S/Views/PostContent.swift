@@ -22,6 +22,9 @@ struct PostContent: View {
     @State private var shareImage: (url: URL, image: Image)?
     @State private var editing = false
     @State private var deleting = false
+    @State private var reporting = false
+    @State private var pinch: CGFloat = 1
+    @State private var pinchAnchor: UnitPoint = .center
 
     private var mine: Bool { post.author == store.viewer }
     private var liked: Bool { post.liked(by: store.viewer) }
@@ -65,6 +68,14 @@ struct PostContent: View {
                     Button("Zamknij") { editing = false }
                 }
             }
+        }
+        .confirmationDialog("Dlaczego zgłaszasz ten post?", isPresented: $reporting, titleVisibility: .visible) {
+            ForEach(ReportReason.allCases) { reason in
+                Button(reason.title) { Task { await store.report(post, reason: reason) } }
+            }
+            Button("Anuluj", role: .cancel) {}
+        } message: {
+            Text("Zgłoszenie jest anonimowe. Ukryjemy ten post w Twoim feedzie.")
         }
         .confirmationDialog("Usunąć zdjęcie i wszystkie jego klatki?", isPresented: $deleting, titleVisibility: .visible) {
             Button("Usuń post", role: .destructive) { store.remove(post.id) }
@@ -285,14 +296,12 @@ struct PostContent: View {
                     .lineLimit(1).font(.caption).foregroundStyle(.secondary)
             }
             Menu {
-                Button { store.toggleSave(post.id) } label: {
-                    Label(saved ? "Usuń z zapisanych" : "Zapisz post", systemImage: saved ? "bookmark.slash" : "bookmark")
-                }
-                Button { selection = .photo } label: { Label("Powiększ", systemImage: "arrow.up.left.and.arrow.down.right") }
                 if mine {
                     Button { editing = true } label: { Label("Edytuj post", systemImage: "pencil") }
                     Divider()
                     Button(role: .destructive) { deleting = true } label: { Label("Usuń post", systemImage: "trash") }
+                } else {
+                    Button(role: .destructive) { reporting = true } label: { Label("Zgłoś post", systemImage: "flag") }
                 }
             } label: {
                 Image(systemName: "ellipsis").font(.body.weight(.semibold))
@@ -320,14 +329,27 @@ struct PostContent: View {
             }
         }
         .contentShape(Rectangle())
+        // Two fingers zoom the picture inside its card; letting go springs it back.
+        let zoomable = photo
+            .scaleEffect(pinch, anchor: pinchAnchor)
+            .simultaneousGesture(
+                MagnifyGesture()
+                    .onChanged { value in
+                        pinchAnchor = value.startAnchor
+                        pinch = min(max(value.magnification, 1), 4)
+                    }
+                    .onEnded { _ in
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) { pinch = 1 }
+                    }
+            )
         if detail {
             Button { selection = .photo } label: {
-                photo.aspectRatio(4/5, contentMode: .fit)
+                zoomable.aspectRatio(4/5, contentMode: .fit)
             }
             .accessibilityLabel("Powiększ zdjęcie")
         } else {
             NavigationLink(value: Route.post(post.id)) {
-                photo.contentShape(Rectangle())
+                zoomable.contentShape(Rectangle())
             }
             .accessibilityLabel("Otwórz zdjęcie i dyskusję")
             .accessibilityValue(fill ? post.caption : "")
@@ -391,7 +413,7 @@ struct PostContent: View {
     }
 
     @ViewBuilder private var caption: some View {
-        let content = Text(post.caption)
+        let content = MentionText(post.caption)
             .font(.body.weight(.medium)).lineSpacing(2)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)

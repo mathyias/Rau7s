@@ -94,6 +94,26 @@ struct FeedView: View {
         }
 
         .modifier(SocialError())
+        .background {
+            // Its own anchor view, so it never competes with the error alert of SocialError.
+            Color.clear.alert("Zgłoszenie wysłane", isPresented: Binding(
+                get: { store.notice != nil }, set: { if !$0 { store.notice = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: { Text(store.notice ?? "") }
+        }
+        // A tagged @handle anywhere in the app opens that person's profile in the tab being used.
+        .environment(\.openURL, OpenURLAction { url in
+            guard url.scheme == "rauls", url.host == "u",
+                  let person = store.person(handle: url.lastPathComponent) else { return .handled }
+            switch selected {
+            case .feed: homePath.append(.profile(person))
+            case .discover: discoverPath.append(.profile(person))
+            case .messages: messagesPath.append(.profile(person))
+            default: profilePath.append(.profile(person))
+            }
+            return .handled
+        })
         .task {
             await push.start()
             guard !pushAsked, push.status == .notDetermined else { return }
@@ -250,7 +270,7 @@ private struct Timeline: View {
                     .rotationEffect(.degrees(-90))
                     .frame(width: 18, height: 72)
                     .foregroundStyle(Color.textPrimary)
-                    .position(x: g.size.width + inset / 2, y: g.size.height * 0.60 - 56)
+                    .position(x: g.size.width + inset * 0.41, y: g.size.height * 0.60 - 56)
             }
         }
         .allowsHitTesting(false)

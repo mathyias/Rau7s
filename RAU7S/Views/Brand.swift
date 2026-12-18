@@ -12,7 +12,7 @@ extension Color {
 
 struct Wordmark: View {
     var body: some View {
-        Image("Wordmark").renderingMode(.template).resizable().scaledToFit().accessibilityLabel("RAU7S")
+        Image("Wordmark").renderingMode(.template).resizable().scaledToFit().accessibilityLabel("RAULS")
     }
 }
 
@@ -317,7 +317,7 @@ struct PhotoShareButton: View {
         if let rendered, rendered.url == url,
            (url.isFileURL || url.lastPathComponent.hasPrefix("public_")) &&
            !url.lastPathComponent.hasPrefix("frame") {
-            ShareLink(item: rendered.image, preview: SharePreview("Zdjęcie Rauls", image: rendered.image)) {
+            ShareLink(item: rendered.image, preview: SharePreview("Zdjęcie RAULS", image: rendered.image)) {
                 shareIcon
             }
         } else {
@@ -463,32 +463,69 @@ struct SoftButton: ButtonStyle {
 
 /// Opening screen. The logo stands exactly where the system launch image put it, so nothing jumps;
 /// then a soft light passes over the letters and a thin line fills while the session is restored.
+/// The launch screen. The wordmark builds itself letter by letter; the 7 first stands there as an L and then
+/// turns over into the 7 (in the logo the 7 is an L turned half a circle). The picture is the real wordmark,
+/// cut into its letters, so the last frame is exactly the logo.
 struct LaunchMark: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var revealed = false
+    @State private var lettersIn = false
+    @State private var sevenIn = false
+    @State private var turned = false
+    @State private var glow = false
     @State private var sweep: CGFloat = -1
     @State private var progress: CGFloat = 0
+
+    // Column ranges of the letters inside Wordmark.png (1600 pt wide): R, A+U, 7, S.
+    private let width: CGFloat = 300
+    private let r: ClosedRange<CGFloat> = 0.0...0.2037
+    private let au: ClosedRange<CGFloat> = 0.2037...0.6250
+    private let seven: ClosedRange<CGFloat> = 0.6250...0.7937
+    private let s: ClosedRange<CGFloat> = 0.7937...1.0
+    private var sevenCenter: CGFloat { 1134 / 1600 }
+
+    private func letters(_ range: ClosedRange<CGFloat>) -> some View {
+        Image("Wordmark").renderingMode(.template).resizable().scaledToFit()
+            .frame(width: width)
+            .mask(alignment: .leading) {
+                Rectangle()
+                    .frame(width: width * (range.upperBound - range.lowerBound))
+                    .offset(x: width * range.lowerBound)
+            }
+    }
+
+    private func rise(_ delay: Double) -> Animation { .spring(response: 0.7, dampingFraction: 0.78).delay(delay) }
 
     var body: some View {
         ZStack {
             Color.canvas.ignoresSafeArea()
             RadialGradient(colors: [Color.white.opacity(0.09), .clear], center: .init(x: 0.5, y: 0.42),
                            startRadius: 0, endRadius: 340)
-                .opacity(revealed ? 1 : 0)
+                .opacity(lettersIn ? 1 : 0)
                 .ignoresSafeArea()
-            Image("LaunchLogo")
+            // A soft pulse of the accent colour behind the 7 as it lands.
+            Circle()
+                .fill(Color.brand.opacity(0.5))
+                .frame(width: 120, height: 120)
+                .blur(radius: 34)
+                .scaleEffect(glow ? 2.2 : 0.3)
+                .opacity(glow ? 0 : (turned ? 0.9 : 0))
+                .offset(x: width * (sevenCenter - 0.5))
+                .animation(.easeOut(duration: 0.9), value: glow)
+            logo
+                .foregroundStyle(Color.textPrimary)
                 .overlay {
                     GeometryReader { proxy in
                         LinearGradient(colors: [.clear, Color.white.opacity(0.85), .clear],
                                        startPoint: .leading, endPoint: .trailing)
-                            .frame(width: proxy.size.width * 0.55)
+                            .frame(width: proxy.size.width * 0.5)
                             .offset(x: proxy.size.width * sweep)
                     }
-                    .mask(Image("LaunchLogo"))
+                    .mask(Image("Wordmark").renderingMode(.template).resizable().scaledToFit().frame(width: width))
                     .blendMode(.plusLighter)
                     .allowsHitTesting(false)
                 }
-                .accessibilityLabel("RAU7S")
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("RAULS")
                 .accessibilityIdentifier("launch-mark")
             Capsule()
                 .fill(Color.white.opacity(0.10))
@@ -497,19 +534,44 @@ struct LaunchMark: View {
                     Capsule().fill(Color.brand).frame(width: 96 * progress, height: 2)
                 }
                 .offset(y: 92)
-                .opacity(revealed ? 1 : 0)
+                .opacity(lettersIn ? 1 : 0)
                 .accessibilityHidden(true)
         }
-        .onAppear {
+        .task {
             if reduceMotion {
-                revealed = true
-                progress = 1
+                lettersIn = true; sevenIn = true; turned = true; progress = 1
                 return
             }
-            withAnimation(.easeOut(duration: 0.5)) { revealed = true }
-            withAnimation(.easeInOut(duration: 1.25).delay(0.2)) { sweep = 1.25 }
-            withAnimation(.easeInOut(duration: 1.5).delay(0.1)) { progress = 1 }
+            withAnimation(.easeOut(duration: 0.5)) { lettersIn = true }
+            withAnimation(.easeInOut(duration: 2.0)) { progress = 1 }
+            try? await Task.sleep(for: .milliseconds(450))
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.7)) { sevenIn = true }
+            try? await Task.sleep(for: .milliseconds(650))
+            // The L turns half a circle and becomes the 7.
+            withAnimation(.spring(response: 0.85, dampingFraction: 0.55)) { turned = true }
+            try? await Task.sleep(for: .milliseconds(380))
+            glow = true
+            withAnimation(.easeInOut(duration: 0.9)) { sweep = 1.25 }
         }
+    }
+
+    private var logo: some View {
+        ZStack {
+            letters(r)
+                .opacity(lettersIn ? 1 : 0).offset(y: lettersIn ? 0 : 14).blur(radius: lettersIn ? 0 : 6)
+                .animation(rise(0.0), value: lettersIn)
+            letters(au)
+                .opacity(lettersIn ? 1 : 0).offset(y: lettersIn ? 0 : 14).blur(radius: lettersIn ? 0 : 6)
+                .animation(rise(0.1), value: lettersIn)
+            letters(s)
+                .opacity(lettersIn ? 1 : 0).offset(y: lettersIn ? 0 : 14).blur(radius: lettersIn ? 0 : 6)
+                .animation(rise(0.2), value: lettersIn)
+            letters(seven)
+                .rotationEffect(.degrees(turned ? 0 : 180), anchor: UnitPoint(x: sevenCenter, y: 0.5))
+                .opacity(sevenIn ? 1 : 0)
+                .scaleEffect(sevenIn ? 1 : 0.6, anchor: UnitPoint(x: sevenCenter, y: 0.5))
+        }
+        .frame(width: width, height: width / 4)
     }
 }
 

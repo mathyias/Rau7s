@@ -261,6 +261,18 @@ service cloud.firestore {
       }
     }
 
+    // A report goes to the moderators and cannot be read back by anybody in the app.
+    match /reports/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['post', 'author', 'reporter', 'reason', 'created'])
+        && request.resource.data.reporter == request.auth.uid
+        && request.resource.data.post is string && request.resource.data.post.size() <= 64
+        && request.resource.data.author is string && request.resource.data.author.size() <= 128
+        && request.resource.data.reason in ['spam', 'inappropriate', 'harassment', 'other']
+        && request.resource.data.created == request.time;
+      allow read, update, delete: if false;
+    }
+
     // Unmatched paths have no grants.
   }
 }

@@ -46,7 +46,7 @@ struct RAU7SApp: App {
             .task {
                 // Run once per cold launch. Auth callbacks never reset this clock.
                 do {
-                    try await Task.sleep(for: .milliseconds(1350))
+                    try await Task.sleep(for: .milliseconds(2600))
                     for _ in 0..<20 {
                         if !session.restoring && session.store?.loading != true { break }
                         try await Task.sleep(for: .milliseconds(100))
