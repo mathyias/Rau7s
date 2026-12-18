@@ -185,6 +185,8 @@ private struct Timeline: View {
     @State private var tints: [String: Color] = [:]
     /// How far the newest post has been pulled past the right edge, and what the last refresh said.
     @State private var pull: CGFloat = 0
+    /// How far the pages are from standing still on one page; 0 at rest. The right edge softens while it is not.
+    @State private var drift: CGFloat = 0
     @State private var refreshing = false
     @State private var notice: String?
     private let pullThreshold: CGFloat = 72
@@ -249,7 +251,25 @@ private struct Timeline: View {
                         .frame(width: width, height: height)
                         .clipped()
                         .contentMargins(.all, 0, for: .scrollContent)
-                        .modifier(TrailingPull(pull: $pull, threshold: pullThreshold) { refresh() })
+                        .modifier(TrailingPull(pull: $pull, drift: $drift, threshold: pullThreshold) { refresh() })
+                        // Pages do not stop dead at the system strip: while they move, they melt out in a blur.
+                        .mask {
+                            HStack(spacing: 0) {
+                                Rectangle()
+                                LinearGradient(colors: [.black, .black.opacity(1 - min(1, drift / 24))],
+                                               startPoint: .leading, endPoint: .trailing)
+                                    .frame(width: side ? 44 : 0)
+                            }
+                        }
+                        .overlay(alignment: .trailing) {
+                            if side {
+                                Rectangle().fill(.ultraThinMaterial)
+                                    .frame(width: 44)
+                                    .mask(LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing))
+                                    .opacity(min(1, drift / 24))
+                                    .allowsHitTesting(false)
+                            }
+                        }
                         .overlay(alignment: .trailing) {
                             PullHint(pull: pull, threshold: pullThreshold, refreshing: refreshing)
                         }
@@ -495,6 +515,7 @@ private struct UploadPill: View {
 /// Needs the scroll phase and geometry readers of iOS 18; before that the feed simply has no pull.
 private struct TrailingPull: ViewModifier {
     @Binding var pull: CGFloat
+    @Binding var drift: CGFloat
     let threshold: CGFloat
     let onRelease: () -> Void
 
@@ -506,6 +527,13 @@ private struct TrailingPull: ViewModifier {
                 } action: { _, new in
                     pull = new
                 }
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    let page = max(1, geometry.containerSize.width)
+                    let offset = geometry.contentOffset.x
+                    return abs(offset - (offset / page).rounded() * page)
+                } action: { _, new in
+                    drift = new
+                }
                 .onScrollPhaseChange { old, new in
                     if old == .interacting, new != .interacting, pull >= threshold { onRelease() }
                 }
@@ -515,7 +543,8 @@ private struct TrailingPull: ViewModifier {
     }
 }
 
-/// A small ring that fills as the newest post is pulled to the left, in the gap that opens on the right.
+/// The 7 of the logo in the gap that opens on the right as the newest post is pulled to the left. It starts as the
+/// L it was made from and turns into the 7 as the pull nears the threshold; while the feed refreshes it keeps turning.
 private struct PullHint: View {
     let pull: CGFloat
     let threshold: CGFloat
@@ -524,28 +553,23 @@ private struct PullHint: View {
 
     var body: some View {
         let progress = min(1, pull / threshold)
-        ZStack {
-            Circle().stroke(Color.hairline, lineWidth: 2)
-            Circle().trim(from: 0, to: refreshing ? 0.7 : progress)
-                .stroke(Color.textPrimary, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                .rotationEffect(.degrees(refreshing ? (spin ? 270 : -90) : -90))
-            Image(systemName: "arrow.clockwise")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color.textPrimary)
-                .rotationEffect(.degrees(progress >= 1 ? 180 : 0))
-                .animation(.snappy, value: progress >= 1)
-        }
-        .frame(width: 36, height: 36)
-        .background(.ultraThinMaterial, in: Circle())
-        .scaleEffect(0.6 + 0.4 * progress)
-        .frame(width: max(pull, refreshing ? 56 : 0))
-        .opacity(refreshing ? 1 : min(1, pull / 30))
-        .animation(.snappy, value: refreshing)
-        .onChange(of: refreshing) { _, now in
-            if now { withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) { spin = true } }
-            else { spin = false }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        SevenMark(height: 30, turn: refreshing ? (spin ? 2 : 0) : 1 - progress)
+            .foregroundStyle(Color.textPrimary)
+            .padding(14)
+            .background(.ultraThinMaterial, in: Circle())
+            .overlay(Circle().strokeBorder(Color.hairline))
+            .scaleEffect(0.55 + 0.45 * progress)
+            .frame(width: max(pull, refreshing ? 72 : 0))
+            .opacity(refreshing ? 1 : min(1, pull / 30))
+            .animation(.snappy, value: refreshing)
+            .onChange(of: refreshing) { _, now in
+                if now {
+                    withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: false)) { spin = true }
+                } else {
+                    withAnimation(.snappy) { spin = false }
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }

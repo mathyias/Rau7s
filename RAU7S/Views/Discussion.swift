@@ -98,7 +98,7 @@ struct DiscussionPanel<Top: View>: View {
                 HStack(spacing: 8) {
                     Text(store.handle(item.author)).font(.subheadline.weight(.semibold))
                     if let created = item.created {
-                        Text(created, style: .relative)
+                        AgeText(date: created)
                             .font(.caption).foregroundStyle(Color.textSecondary)
                     }
                 }
@@ -153,8 +153,6 @@ struct DiscussionPanel<Top: View>: View {
             MentionSuggestions(text: $draft).padding(.top, 8)
             composerRow
         }
-        .background(.ultraThinMaterial, ignoresSafeAreaEdges: .bottom)
-        .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
     }
 
     private var composerRow: some View {

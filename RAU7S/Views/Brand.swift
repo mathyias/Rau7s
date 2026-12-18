@@ -506,7 +506,6 @@ struct LaunchMark: View {
         letters(range)
             .opacity(lettersIn ? 1 : 0)
             .offset(y: lettersIn ? 0 : 22)
-            .blur(radius: lettersIn ? 0 : 8)
             .animation(rise(delay), value: lettersIn)
     }
 
@@ -515,6 +514,8 @@ struct LaunchMark: View {
             Color.canvas.ignoresSafeArea()
             logo
                 .foregroundStyle(Color.textPrimary)
+                // One flattened layer: the letters move as a picture instead of being redrawn every frame.
+                .compositingGroup()
                 // Once the L has become the 7 the whole mark breathes out and settles, tracking tightening a little.
                 .scaleEffect(x: settled ? 1 : 1.07, y: settled ? 1 : 1.07)
                 .animation(.spring(response: 0.9, dampingFraction: 0.62), value: settled)
@@ -582,5 +583,44 @@ extension View {
         navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .principal) { Text(verbatim: title).font(.headline).lineLimit(1) } }
+    }
+}
+
+
+/// The 7 of the logo on its own, turned by `turn`: 0 is the 7, 1 is the L it comes from (half a circle round).
+struct SevenMark: View {
+    var height: CGFloat = 26
+    var turn: Double = 0
+
+    var body: some View {
+        // The wordmark is four times as wide as it is high; the 7 is the column between 62.5% and 79.4% of it.
+        let whole = height * 4
+        Image("Wordmark").renderingMode(.template).resizable().scaledToFit()
+            .frame(width: whole, height: height)
+            .offset(x: -(1134 / 1600 - 0.5) * whole)
+            .frame(width: height * 0.675, height: height)
+            .clipped()
+            .rotationEffect(.degrees(180 * turn))
+            .accessibilityHidden(true)
+    }
+}
+
+/// How long ago something happened, counted in whole minutes so it changes rarely: "teraz", "5 minut temu",
+/// "1 godzinę temu", "2 godziny temu"...
+struct AgeText: View {
+    let date: Date
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            Text(Self.label(date, now: context.date))
+        }
+    }
+
+    static func label(_ date: Date, now: Date) -> String {
+        if now.timeIntervalSince(date) < 60 { return String(localized: "teraz") }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .full
+        formatter.dateTimeStyle = .numeric
+        return formatter.localizedString(for: date, relativeTo: now)
     }
 }
