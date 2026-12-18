@@ -37,7 +37,7 @@ struct RAU7SApp: App {
             .accessibilityHidden(launching)
             .overlay {
                 if launching {
-                    LaunchMark().transition(.opacity)
+                    LaunchMark().transition(.opacity.combined(with: .scale(scale: 1.05)))
                 }
             }
             .task {

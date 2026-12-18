@@ -313,24 +313,54 @@ struct SoftButton: ButtonStyle {
     }
 }
 
+/// Opening screen. The logo stands exactly where the system launch image put it, so nothing jumps;
+/// then a soft light passes over the letters and a thin line fills while the session is restored.
 struct LaunchMark: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var revealed = false
+    @State private var sweep: CGFloat = -1
+    @State private var progress: CGFloat = 0
 
     var body: some View {
         ZStack {
             Color.canvas.ignoresSafeArea()
-            RadialGradient(colors: [.white.opacity(0.06), .clear], center: .center,
-                           startRadius: 0, endRadius: 260)
+            RadialGradient(colors: [Color.white.opacity(0.09), .clear], center: .init(x: 0.5, y: 0.42),
+                           startRadius: 0, endRadius: 340)
                 .opacity(revealed ? 1 : 0)
                 .ignoresSafeArea()
             Image("LaunchLogo")
-                .scaleEffect(revealed && !reduceMotion ? 1.14 : 1)
+                .overlay {
+                    GeometryReader { proxy in
+                        LinearGradient(colors: [.clear, Color.white.opacity(0.85), .clear],
+                                       startPoint: .leading, endPoint: .trailing)
+                            .frame(width: proxy.size.width * 0.55)
+                            .offset(x: proxy.size.width * sweep)
+                    }
+                    .mask(Image("LaunchLogo"))
+                    .blendMode(.plusLighter)
+                    .allowsHitTesting(false)
+                }
                 .accessibilityLabel("RAU7S")
                 .accessibilityIdentifier("launch-mark")
+            Capsule()
+                .fill(Color.white.opacity(0.10))
+                .frame(width: 96, height: 2)
+                .overlay(alignment: .leading) {
+                    Capsule().fill(Color.brand).frame(width: 96 * progress, height: 2)
+                }
+                .offset(y: 92)
+                .opacity(revealed ? 1 : 0)
+                .accessibilityHidden(true)
         }
         .onAppear {
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 1.16)) { revealed = true }
+            if reduceMotion {
+                revealed = true
+                progress = 1
+                return
+            }
+            withAnimation(.easeOut(duration: 0.5)) { revealed = true }
+            withAnimation(.easeInOut(duration: 1.25).delay(0.2)) { sweep = 1.25 }
+            withAnimation(.easeInOut(duration: 1.5).delay(0.1)) { progress = 1 }
         }
     }
 }
