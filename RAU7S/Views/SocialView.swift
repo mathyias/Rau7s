@@ -119,9 +119,9 @@ struct FriendsView: View {
                     .accessibilityLabel("Wyczyść wyszukiwanie")
                 }
             }
-            .padding(.horizontal, 12).frame(minHeight: 44)
-            .background(Color.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.hairline) }
+            .padding(.leading, 16).padding(.trailing, 6).frame(minHeight: 46)
+            .background(Color.surface, in: Capsule())
+            .tint(.white)
             HStack(spacing: 6) {
                 ForEach(DiscoverScope.allCases) { item in
                     let on = scope == item

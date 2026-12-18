@@ -20,7 +20,7 @@ struct PostDetail: View {
                         if wide {
                             ScrollView { PostContent(post: post, detail: true).padding(.bottom) }
                                 .frame(width: min(proxy.size.width / 2, 540))
-                            Divider()
+                            Rectangle().fill(Color.hairline).frame(width: 1)
                         }
                         conversation(post, wide: wide)
                             .frame(maxWidth: 540)
@@ -42,11 +42,14 @@ struct PostDetail: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if !wide { summary(post) }
-                    VStack(alignment: .leading, spacing: 20) {
-                        HStack {
+                    VStack(alignment: .leading, spacing: 22) {
+                        HStack(spacing: 8) {
                             Text("Komentarze").font(.headline)
                             Text(post.comments.count, format: .number)
-                                .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                                .font(.footnote.weight(.semibold).monospacedDigit())
+                                .padding(.horizontal, 8).padding(.vertical, 2)
+                                .background(Color.surface, in: Capsule())
+                                .foregroundStyle(Color.textSecondary)
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityAddTraits(.isHeader)
@@ -58,16 +61,27 @@ struct PostDetail: View {
                                 .padding(.vertical, 24)
                         }
                         ForEach(post.topLevelComments) { item in
-                            VStack(alignment: .leading, spacing: 14) {
+                            VStack(alignment: .leading, spacing: 16) {
                                 comment(item, on: post)
-                                ForEach(post.replies(to: item)) { reply in
-                                    comment(reply, on: post, root: item).padding(.leading, 44).id(reply.id)
+                                let replies = post.replies(to: item)
+                                if !replies.isEmpty {
+                                    // A thin line down the left joins the answers to the comment above them.
+                                    HStack(alignment: .top, spacing: 0) {
+                                        Rectangle().fill(Color.hairline).frame(width: 2)
+                                            .clipShape(Capsule())
+                                            .padding(.leading, 17).padding(.trailing, 17)
+                                        VStack(alignment: .leading, spacing: 16) {
+                                            ForEach(replies) { reply in
+                                                comment(reply, on: post, root: item).id(reply.id)
+                                            }
+                                        }
+                                    }
                                 }
                             }
                             .id(item.id)
                         }
                     }
-                    .padding(16)
+                    .padding(.horizontal, 16).padding(.vertical, 20)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -84,60 +98,65 @@ struct PostDetail: View {
         }
     }
 
-    /// A small header: the conversation is the point, the picture is only a reminder of what it is about.
+    /// A small card: the conversation is the point, the picture is only a reminder of what it is about.
     private func summary(_ post: Post) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: 14) {
             Photo(url: store.preview(post), maxSide: 240)
-                .frame(width: 56, height: 70)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .frame(width: 64, height: 80)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 5) {
                 Text(store.handle(post.author)).font(.subheadline.weight(.semibold))
                 if !post.caption.isEmpty {
                     Text(post.caption).font(.subheadline).lineLimit(3)
                         .foregroundStyle(Color.textSecondary)
                 }
-                HStack(spacing: 14) {
+                Spacer(minLength: 2)
+                HStack(spacing: 16) {
                     Label("\(post.likeCount)", systemImage: "heart")
                     Label("\(post.comments.count)", systemImage: "bubble.left")
                 }
-                .font(.caption.monospacedDigit())
+                .font(.caption.weight(.medium).monospacedDigit())
                 .foregroundStyle(Color.textSecondary)
             }
             Spacer(minLength: 0)
         }
-        .padding(16)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.surface.opacity(0.6))
-        .overlay(alignment: .bottom) { Divider() }
+        .background(Color.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
         .accessibilityElement(children: .combine)
     }
 
     private func comment(_ item: Comment, on post: Post, root: Comment? = nil) -> some View {
         HStack(alignment: .top, spacing: 12) {
             NavigationLink(value: Route.profile(item.author)) {
-                Avatar(person: item.author, size: root == nil ? 36 : 28)
+                Avatar(person: item.author, size: root == nil ? 36 : 32)
             }
             .accessibilityLabel("Profil \(store.name(item.author))")
-            VStack(alignment: .leading, spacing: 4) {
-                (Text(store.handle(item.author)).fontWeight(.semibold) + Text("  ") + Text(item.text))
-                    .font(.subheadline)
-                    .textSelection(.enabled)
-                HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
+                    Text(store.handle(item.author)).font(.subheadline.weight(.semibold))
                     if let created = item.created {
                         Text(created, style: .relative)
+                            .font(.caption).foregroundStyle(Color.textSecondary)
                     }
-                    Button {
-                        replyTarget = root ?? item
-                        writing = true
-                    } label: {
-                        Text("Odpowiedz").fontWeight(.semibold)
-                            .frame(minHeight: 32, alignment: .leading)
-                    }
-                    .accessibilityLabel("Odpowiedz użytkownikowi \(store.handle(item.author))")
                 }
-                .font(.caption)
-                .foregroundStyle(Color.textSecondary)
+                Text(item.text)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                Button {
+                    replyTarget = root ?? item
+                    writing = true
+                } label: {
+                    Text("Odpowiedz").font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.textSecondary)
+                        .frame(minHeight: 32, alignment: .leading)
+                }
+                .accessibilityLabel("Odpowiedz użytkownikowi \(store.handle(item.author))")
             }
             Spacer(minLength: 0)
             if item.author == store.viewer || post.author == store.viewer {
@@ -174,16 +193,18 @@ struct PostDetail: View {
             }
             composerRow
         }
-        .background(.regularMaterial)
-        .overlay(alignment: .top) { Divider() }
+        .background(Color.canvas)
+        .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
     }
 
     private var composerRow: some View {
-        HStack(alignment: .center, spacing: 10) {
+        let empty = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return HStack(alignment: .center, spacing: 10) {
             Avatar(person: store.viewer, size: 34)
-            HStack(alignment: .center, spacing: 8) {
+            HStack(alignment: .center, spacing: 6) {
                 TextField(replyTarget == nil ? "Dodaj komentarz…" : "Napisz odpowiedź…", text: $draft, axis: .vertical)
                     .lineLimit(1...4).focused($writing)
+                    .padding(.vertical, 10)
                 Button {
                     guard !sending else { return }
                     let text = draft
@@ -197,20 +218,22 @@ struct PostDetail: View {
                         }
                     }
                 } label: {
-                    Group {
-                        if sending { ProgressView() }
-                        else { Text("Opublikuj").font(.subheadline.weight(.semibold)) }
+                    ZStack {
+                        Circle().fill(empty ? Color.white.opacity(0.10) : Color.brand)
+                        if sending { ProgressView().tint(.white) }
+                        else { Image(systemName: "arrow.up").font(.subheadline.weight(.bold)).foregroundStyle(.white) }
                     }
-                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(width: 32, height: 32)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
                 }
-                .foregroundStyle(Color.brand)
-                .disabled(sending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(sending || empty)
+                .animation(.easeOut(duration: 0.15), value: empty)
                 .accessibilityLabel("Wyślij komentarz")
             }
-            .padding(.leading, 14).padding(.trailing, 4)
-            .background(Color.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.hairline) }
+            .padding(.leading, 16).padding(.trailing, 2)
+            .background(Color.surface, in: Capsule())
         }
-        .padding(.horizontal, 14).padding(.vertical, 8)
+        .padding(.horizontal, 12).padding(.vertical, 8)
     }
 }

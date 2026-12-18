@@ -12,6 +12,7 @@ private enum ImageSelection: Identifiable {
 }
 
 struct PostContent: View {
+    @Environment(\.reportTint) private var reportTint
     @EnvironmentObject private var store: SocialStore
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.flushBottom) private var flushBottom
@@ -306,6 +307,7 @@ struct PostContent: View {
     @ViewBuilder private func mainImage(fill: Bool) -> some View {
         let photo = Photo(url: store.photo(post), fill: fill, preview: store.preview(post), onReady: { url, bitmap in
             shareImage = (url, Image(decorative: bitmap, scale: 1))
+            if let wash = Tint.wash(from: bitmap) { reportTint(post.id, wash) }
         })
         .background {
             if let rendered = shareImage, rendered.url == store.photo(post) {
