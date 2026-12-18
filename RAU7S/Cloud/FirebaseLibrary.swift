@@ -62,20 +62,35 @@ final class FirebaseLibrary {
             cloud.blocked = Set(rows.map { Person(rawValue: $0.documentID) })
         }
         observe(posts.order(by: "published", descending: true)) { cloud, rows in
-            cloud.timeline = rows.compactMap { row -> Post? in
-                let data = row.data()
-                guard let author = data["author"] as? String,
-                      let revision = UUID(uuidString: data["revision"] as? String ?? ""),
-                      UUID(uuidString: row.documentID) != nil else { return nil }
-                let liked = (data["likedBy"] as? [String] ?? []).map { Person(rawValue: $0) }
-                var post = Post(id: row.documentID, author: Person(rawValue: author),
-                                caption: data["caption"] as? String ?? "",
-                                published: (data["published"] as? Timestamp)?.dateValue(),
-                                revision: revision, likedBy: Set(liked))
-                post.hasThumb = data["thumb"] as? Bool ?? false
-                return post
-            }
+            cloud.timeline = cloud.timelinePosts(rows)
         }
+    }
+
+    private func timelinePosts(_ rows: [QueryDocumentSnapshot]) -> [Post] {
+        rows.compactMap { row -> Post? in
+            let data = row.data()
+            guard let author = data["author"] as? String,
+                  let revision = UUID(uuidString: data["revision"] as? String ?? ""),
+                  UUID(uuidString: row.documentID) != nil else { return nil }
+            let liked = (data["likedBy"] as? [String] ?? []).map { Person(rawValue: $0) }
+            var post = Post(id: row.documentID, author: Person(rawValue: author),
+                            caption: data["caption"] as? String ?? "",
+                            published: (data["published"] as? Timestamp)?.dateValue(),
+                            revision: revision, likedBy: Set(liked))
+            post.hasThumb = data["thumb"] as? Bool ?? false
+            return post
+        }
+    }
+
+    /// Asks the server for the newest posts right now, instead of waiting for the live connection.
+    /// Returns false when the server could not be reached.
+    func refreshTimeline() async -> Bool {
+        guard owner != nil,
+              let snapshot = try? await posts.order(by: "published", descending: true).getDocuments(source: .server)
+        else { return false }
+        timeline = timelinePosts(snapshot.documents)
+        emit()
+        return true
     }
 
     private func observe(_ query: Query, action: @escaping @MainActor (FirebaseLibrary, [QueryDocumentSnapshot]) -> Void) {

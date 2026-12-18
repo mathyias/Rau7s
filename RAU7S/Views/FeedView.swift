@@ -183,6 +183,11 @@ private struct Timeline: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var rebuild = 0
     @State private var tints: [String: Color] = [:]
+    /// How far the newest post has been pulled past the right edge, and what the last refresh said.
+    @State private var pull: CGFloat = 0
+    @State private var refreshing = false
+    @State private var notice: String?
+    private let pullThreshold: CGFloat = 72
 
     private var visible: [Post] {
         friendsOnly ? store.posts.filter { store.relation(to: $0.author) == .friend } : store.posts
@@ -244,6 +249,24 @@ private struct Timeline: View {
                         .frame(width: width, height: height)
                         .clipped()
                         .contentMargins(.all, 0, for: .scrollContent)
+                        .modifier(TrailingPull(pull: $pull, threshold: pullThreshold) { refresh() })
+                        .overlay(alignment: .trailing) {
+                            PullHint(pull: pull, threshold: pullThreshold, refreshing: refreshing)
+                        }
+                        .overlay(alignment: .top) {
+                            if let notice {
+                                Text(notice)
+                                    .font(.footnote.weight(.semibold))
+                                    .padding(.horizontal, 14).padding(.vertical, 8)
+                                    .background(.ultraThinMaterial, in: Capsule())
+                                    .overlay(Capsule().strokeBorder(Color.hairline))
+                                    .padding(.top, 10)
+                                    .transition(.move(edge: .top).combined(with: .opacity))
+                                    .accessibilityAddTraits(.updatesFrequently)
+                            }
+                        }
+                        .sensoryFeedback(.impact(weight: .medium), trigger: pull >= pullThreshold) { _, armed in armed }
+                        .sensoryFeedback(.success, trigger: notice) { _, new in new != nil }
                     }
                 }
             }
@@ -301,6 +324,28 @@ private struct Timeline: View {
         .dynamicTypeSize(...DynamicTypeSize.large)
         .padding(.horizontal, 12 + lead)
         .padding(.top, topInset < 8 ? 18 : 4)
+    }
+
+    /// Pull the newest post to the left and let go: the newest posts are fetched from the server right away.
+    private func refresh() {
+        guard !refreshing else { return }
+        refreshing = true
+        let before = visible.first?.id
+        Task {
+            let ok = await store.refreshFeed()
+            refreshing = false
+            let now = visible.first?.id
+            if ok, let now, now != before {
+                withAnimation(.snappy) { pageID = now }
+                withAnimation(.snappy) { notice = String(localized: "Nowe posty") }
+            } else {
+                withAnimation(.snappy) {
+                    notice = ok ? String(localized: "Zaktualizowano") : String(localized: "Brak połączenia")
+                }
+            }
+            try? await Task.sleep(for: .seconds(1.8))
+            withAnimation(.snappy) { notice = nil }
+        }
     }
 
     /// Pictures a few pages either side of the open one are fetched ahead of the swipe.
@@ -442,5 +487,65 @@ private struct UploadPill: View {
             .accessibilityLabel(upload.failure != nil ? LocalizedStringKey("Nie udało się opublikować")
                                 : upload.finished ? LocalizedStringKey("Opublikowano") : LocalizedStringKey("Publikowanie \(Int(upload.progress * 100)) procent"))
         }
+    }
+}
+
+
+/// Listens for the newest post being pulled past the right edge: past the threshold, letting go asks for a refresh.
+/// Needs the scroll phase and geometry readers of iOS 18; before that the feed simply has no pull.
+private struct TrailingPull: ViewModifier {
+    @Binding var pull: CGFloat
+    let threshold: CGFloat
+    let onRelease: () -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    max(0, geometry.contentOffset.x + geometry.containerSize.width - geometry.contentSize.width)
+                } action: { _, new in
+                    pull = new
+                }
+                .onScrollPhaseChange { old, new in
+                    if old == .interacting, new != .interacting, pull >= threshold { onRelease() }
+                }
+        } else {
+            content
+        }
+    }
+}
+
+/// A small ring that fills as the newest post is pulled to the left, in the gap that opens on the right.
+private struct PullHint: View {
+    let pull: CGFloat
+    let threshold: CGFloat
+    let refreshing: Bool
+    @State private var spin = false
+
+    var body: some View {
+        let progress = min(1, pull / threshold)
+        ZStack {
+            Circle().stroke(Color.hairline, lineWidth: 2)
+            Circle().trim(from: 0, to: refreshing ? 0.7 : progress)
+                .stroke(Color.textPrimary, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .rotationEffect(.degrees(refreshing ? (spin ? 270 : -90) : -90))
+            Image(systemName: "arrow.clockwise")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.textPrimary)
+                .rotationEffect(.degrees(progress >= 1 ? 180 : 0))
+                .animation(.snappy, value: progress >= 1)
+        }
+        .frame(width: 36, height: 36)
+        .background(.ultraThinMaterial, in: Circle())
+        .scaleEffect(0.6 + 0.4 * progress)
+        .frame(width: max(pull, refreshing ? 56 : 0))
+        .opacity(refreshing ? 1 : min(1, pull / 30))
+        .animation(.snappy, value: refreshing)
+        .onChange(of: refreshing) { _, now in
+            if now { withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) { spin = true } }
+            else { spin = false }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

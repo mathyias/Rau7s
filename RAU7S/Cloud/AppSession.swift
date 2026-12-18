@@ -205,7 +205,7 @@ struct CompleteProfileView: View {
                     }
                 }
             }
-            .navigationTitle("Twój profil")
+            .centeredTitle("Twój profil")
             .onAppear {
                 // Sign in with Apple hands over the name only the first time.
                 if name.isEmpty, let known = Auth.auth().currentUser?.displayName { name = known }

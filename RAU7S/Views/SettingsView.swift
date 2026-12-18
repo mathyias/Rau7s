@@ -45,12 +45,14 @@ private struct SettingsRow: View {
 
 private extension View {
     /// The common look of every settings page.
-    func settingsPage(_ title: String) -> some View {
+    func settingsPage(_ title: LocalizedStringKey, maxWidth: CGFloat = 720) -> some View {
         self
             .scrollContentBackground(.hidden)
+            // On a wide screen a list does not run edge to edge: it keeps a readable width in the middle.
+            .frame(maxWidth: maxWidth)
+            .frame(maxWidth: .infinity)
             .background(NightBackdrop())
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+            .centeredTitle(title)
             .tint(Color.brand)
     }
 }
@@ -69,56 +71,94 @@ struct SettingsView: View {
     @State private var signingOut = false
     @State private var message: String?
 
+    private var profileEditor: some View {
+        let me = store.viewer
+        return ProfileEditor(name: store.name(me), handle: String(store.handle(me).dropFirst()),
+                             bio: store.bio(me), avatarPostID: store.avatarPostID(me))
+    }
+
+    /// Everything below the person: the areas, help, sign out.
+    @ViewBuilder private var areas: some View {
+        Section {
+            NavigationLink { AccountSettings() } label: {
+                SettingsRow(icon: "person.crop.circle", title: "Konto", detail: "Dane, hasło, usunięcie konta", color: .blue)
+            }
+            NavigationLink { PrivacySettings() } label: {
+                SettingsRow(icon: "lock.shield", title: "Prywatność", detail: "Zaproszenia, wiadomości, zablokowani", color: .green)
+            }
+            NavigationLink { NotificationSettings() } label: {
+                SettingsRow(icon: "bell.badge", title: "Powiadomienia", color: .red)
+            }
+            NavigationLink { AppearanceSettings() } label: {
+                SettingsRow(icon: "circle.lefthalf.filled", title: "Wygląd", detail: "Jasny, ciemny lub automatyczny", color: .indigo)
+            }
+        }
+        .listRowBackground(Color.surface)
+        Section {
+            NavigationLink { HelpCenter() } label: {
+                SettingsRow(icon: "questionmark.circle", title: "Centrum pomocy", detail: "Pytania i odpowiedzi", color: .orange)
+            }
+            NavigationLink { AboutView() } label: {
+                SettingsRow(icon: "info.circle", title: "O aplikacji", value: appVersion, color: .gray)
+            }
+        }
+        .listRowBackground(Color.surface)
+        Section {
+            Button("Wyloguj się", role: .destructive) { signingOut = true }
+        }
+        .listRowBackground(Color.surface)
+    }
+
     var body: some View {
-        List {
-            Section {
-                NavigationLink {
-                    let me = store.viewer
-                    ProfileEditor(name: store.name(me), handle: String(store.handle(me).dropFirst()),
-                                  bio: store.bio(me), avatarPostID: store.avatarPostID(me))
-                } label: {
-                    HStack(spacing: 14) {
-                        Avatar(person: store.viewer, size: 56)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(store.name(store.viewer)).font(.headline)
+        GeometryReader { proxy in
+            if proxy.size.width >= 630 {
+                // Unfolded: the person in a panel of their own, the areas in another, like the profile.
+                let margin = FeedLayout.margin(forWidth: proxy.size.width)
+                HStack(alignment: .top, spacing: 20) {
+                    NavigationLink { profileEditor } label: {
+                        VStack(spacing: 10) {
+                            Avatar(person: store.viewer, size: 96)
+                            Text(store.name(store.viewer)).font(.title3.weight(.semibold))
                             Text(store.handle(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary)
-                            Text("Edytuj profil i zdjęcie").font(.caption).foregroundStyle(Color.brand)
+                            Text("Edytuj profil i zdjęcie").font(.footnote.weight(.semibold)).foregroundStyle(Color.brand)
+                                .padding(.top, 4)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 28).padding(.horizontal, 18)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .frame(width: min(320, proxy.size.width * 0.32), alignment: .top)
+                    .glassPanel(radius: 26)
+                    List { areas }
+                        .scrollContentBackground(.hidden)
+                        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .padding(.horizontal, margin)
+                .padding(.vertical, 12)
+            } else {
+                List {
+                    Section {
+                        NavigationLink { profileEditor } label: {
+                            HStack(spacing: 14) {
+                                Avatar(person: store.viewer, size: 56)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(store.name(store.viewer)).font(.headline)
+                                    Text(store.handle(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary)
+                                    Text("Edytuj profil i zdjęcie").font(.caption).foregroundStyle(Color.brand)
+                                }
+                            }
+                            .padding(.vertical, 4)
                         }
                     }
-                    .padding(.vertical, 4)
+                    .listRowBackground(Color.surface)
+                    areas
                 }
+                .scrollContentBackground(.hidden)
             }
-            .listRowBackground(Color.surface)
-            Section {
-                NavigationLink { AccountSettings() } label: {
-                    SettingsRow(icon: "person.crop.circle", title: "Konto", detail: "Dane, hasło, usunięcie konta", color: .blue)
-                }
-                NavigationLink { PrivacySettings() } label: {
-                    SettingsRow(icon: "lock.shield", title: "Prywatność", detail: "Zaproszenia, wiadomości, zablokowani", color: .green)
-                }
-                NavigationLink { NotificationSettings() } label: {
-                    SettingsRow(icon: "bell.badge", title: "Powiadomienia", color: .red)
-                }
-                NavigationLink { AppearanceSettings() } label: {
-                    SettingsRow(icon: "circle.lefthalf.filled", title: "Wygląd", detail: "Jasny, ciemny lub automatyczny", color: .indigo)
-                }
-            }
-            .listRowBackground(Color.surface)
-            Section {
-                NavigationLink { HelpCenter() } label: {
-                    SettingsRow(icon: "questionmark.circle", title: "Centrum pomocy", detail: "Pytania i odpowiedzi", color: .orange)
-                }
-                NavigationLink { AboutView() } label: {
-                    SettingsRow(icon: "info.circle", title: "O aplikacji", value: appVersion, color: .gray)
-                }
-            }
-            .listRowBackground(Color.surface)
-            Section {
-                Button("Wyloguj się", role: .destructive) { signingOut = true }
-            }
-            .listRowBackground(Color.surface)
         }
-        .settingsPage("Ustawienia")
+        .settingsPage("Ustawienia", maxWidth: 1120)
         .confirmationDialog("Wylogować się z konta?", isPresented: $signingOut, titleVisibility: .visible) {
             Button("Wyloguj się", role: .destructive) {
                 Task {
@@ -576,7 +616,6 @@ struct BlockedView: View {
             }
         }
         .background(NightBackdrop())
-        .navigationTitle("Zablokowani")
-        .navigationBarTitleDisplayMode(.inline)
+        .centeredTitle("Zablokowani")
     }
 }

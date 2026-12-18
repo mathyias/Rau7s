@@ -479,9 +479,7 @@ struct LaunchMark: View {
     @State private var lettersIn = false
     @State private var sevenIn = false
     @State private var turned = false
-    @State private var glow = false
-    @State private var sweep: CGFloat = -1
-    @State private var progress: CGFloat = 0
+    @State private var settled = false
 
     // Column ranges of the letters inside Wordmark.png (1600 pt wide): R, A+U, 7, S.
     private let width: CGFloat = 300
@@ -503,81 +501,53 @@ struct LaunchMark: View {
 
     private func rise(_ delay: Double) -> Animation { .spring(response: 0.7, dampingFraction: 0.78).delay(delay) }
 
+    /// One letter of the name: it climbs in from below out of a blur, one after the other.
+    private func letter(_ range: ClosedRange<CGFloat>, delay: Double) -> some View {
+        letters(range)
+            .opacity(lettersIn ? 1 : 0)
+            .offset(y: lettersIn ? 0 : 22)
+            .blur(radius: lettersIn ? 0 : 8)
+            .animation(rise(delay), value: lettersIn)
+    }
+
     var body: some View {
         ZStack {
             Color.canvas.ignoresSafeArea()
-            RadialGradient(colors: [Color.ink.opacity(0.09), .clear], center: .init(x: 0.5, y: 0.42),
-                           startRadius: 0, endRadius: 340)
-                .opacity(lettersIn ? 1 : 0)
-                .ignoresSafeArea()
-            // A soft pulse of the accent colour behind the 7 as it lands.
-            Circle()
-                .fill(Color.brand.opacity(0.5))
-                .frame(width: 120, height: 120)
-                .blur(radius: 34)
-                .scaleEffect(glow ? 2.2 : 0.3)
-                .opacity(glow ? 0 : (turned ? 0.9 : 0))
-                .offset(x: width * (sevenCenter - 0.5))
-                .animation(.easeOut(duration: 0.9), value: glow)
             logo
                 .foregroundStyle(Color.textPrimary)
-                .overlay {
-                    GeometryReader { proxy in
-                        LinearGradient(colors: [.clear, Color.ink.opacity(0.85), .clear],
-                                       startPoint: .leading, endPoint: .trailing)
-                            .frame(width: proxy.size.width * 0.5)
-                            .offset(x: proxy.size.width * sweep)
-                    }
-                    .mask(Image("Wordmark").renderingMode(.template).resizable().scaledToFit().frame(width: width))
-                    .blendMode(.plusLighter)
-                    .allowsHitTesting(false)
-                }
+                // Once the L has become the 7 the whole mark breathes out and settles, tracking tightening a little.
+                .scaleEffect(x: settled ? 1 : 1.07, y: settled ? 1 : 1.07)
+                .animation(.spring(response: 0.9, dampingFraction: 0.62), value: settled)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("RAULS")
                 .accessibilityIdentifier("launch-mark")
-            Capsule()
-                .fill(Color.ink.opacity(0.10))
-                .frame(width: 96, height: 2)
-                .overlay(alignment: .leading) {
-                    Capsule().fill(Color.brand).frame(width: 96 * progress, height: 2)
-                }
-                .offset(y: 92)
-                .opacity(lettersIn ? 1 : 0)
-                .accessibilityHidden(true)
         }
         .task {
             if reduceMotion {
-                lettersIn = true; sevenIn = true; turned = true; progress = 1
+                lettersIn = true; sevenIn = true; turned = true; settled = true
                 return
             }
-            withAnimation(.easeOut(duration: 0.5)) { lettersIn = true }
-            withAnimation(.easeInOut(duration: 2.0)) { progress = 1 }
+            // R, A, U, S climb in, then the L falls in upside down and turns into the 7.
+            lettersIn = true
             try? await Task.sleep(for: .milliseconds(450))
             withAnimation(.spring(response: 0.55, dampingFraction: 0.7)) { sevenIn = true }
             try? await Task.sleep(for: .milliseconds(650))
-            // The L turns half a circle and becomes the 7.
             withAnimation(.spring(response: 0.85, dampingFraction: 0.55)) { turned = true }
-            try? await Task.sleep(for: .milliseconds(380))
-            glow = true
-            withAnimation(.easeInOut(duration: 0.9)) { sweep = 1.25 }
+            try? await Task.sleep(for: .milliseconds(320))
+            settled = true
         }
     }
 
     private var logo: some View {
         ZStack {
-            letters(r)
-                .opacity(lettersIn ? 1 : 0).offset(y: lettersIn ? 0 : 14).blur(radius: lettersIn ? 0 : 6)
-                .animation(rise(0.0), value: lettersIn)
-            letters(au)
-                .opacity(lettersIn ? 1 : 0).offset(y: lettersIn ? 0 : 14).blur(radius: lettersIn ? 0 : 6)
-                .animation(rise(0.1), value: lettersIn)
-            letters(s)
-                .opacity(lettersIn ? 1 : 0).offset(y: lettersIn ? 0 : 14).blur(radius: lettersIn ? 0 : 6)
-                .animation(rise(0.2), value: lettersIn)
+            letter(r, delay: 0.0)
+            letter(au, delay: 0.1)
+            letter(s, delay: 0.2)
             letters(seven)
                 .rotationEffect(.degrees(turned ? 0 : 180), anchor: UnitPoint(x: sevenCenter, y: 0.5))
                 .opacity(sevenIn ? 1 : 0)
                 .scaleEffect(sevenIn ? 1 : 0.6, anchor: UnitPoint(x: sevenCenter, y: 0.5))
+                .offset(y: sevenIn ? 0 : -26)
         }
         .frame(width: width, height: width / 4)
     }
@@ -596,5 +566,21 @@ extension EnvironmentValues {
     var flushBottom: Bool {
         get { self[FlushBottomKey.self] }
         set { self[FlushBottomKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Every page names itself the same way: a small bold title in the middle of the bar, as on Instagram.
+    func centeredTitle(_ title: LocalizedStringKey) -> some View {
+        navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .principal) { Text(title).font(.headline).lineLimit(1) } }
+    }
+
+    /// The same for a title that is not translated, such as a person's name.
+    func centeredTitle(verbatim title: String) -> some View {
+        navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .principal) { Text(verbatim: title).font(.headline).lineLimit(1) } }
     }
 }

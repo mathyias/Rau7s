@@ -86,6 +86,9 @@ final class SocialStore: ObservableObject {
         replacement.start(self)
     }
 
+    /// Pull the newest posts from the server now. True when it worked.
+    func refreshFeed() async -> Bool { await cloud.refreshTimeline() }
+
     func close() {
         cloud.stop()
         messaging.stop()

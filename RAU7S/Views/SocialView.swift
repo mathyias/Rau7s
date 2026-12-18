@@ -64,8 +64,8 @@ struct FriendsView: View {
                 LazyVStack(alignment: .leading, spacing: 26) {
                     if scope != .people {
                         if !posts.isEmpty {
-                            if scope == .all && query.isEmpty { SectionTitle(title: "Dla Ciebie", count: posts.count) }
-                            else if !query.isEmpty { SectionTitle(title: "Posty", count: posts.count) }
+                            if scope == .all && query.isEmpty { SectionTitle(title: "Dla Ciebie") }
+                            else if !query.isEmpty { SectionTitle(title: "Posty") }
                             Mosaic(posts: posts)
                         } else if scope == .posts {
                             empty("Brak postów", query.isEmpty ? "Gdy inni dodadzą zdjęcia, znajdziesz je tutaj." : "Nic nie pasuje do „\(query)”.")
@@ -122,8 +122,8 @@ struct FriendsView: View {
                     .accessibilityLabel("Wyczyść wyszukiwanie")
                 }
             }
-            .padding(.leading, 16).padding(.trailing, 6).frame(minHeight: 46)
-            .background(Color.surface, in: Capsule())
+            .padding(.leading, 14).padding(.trailing, 6).frame(minHeight: 46)
+            .glassPanel(radius: 16)
             .tint(Color.ink)
             HStack(spacing: 6) {
                 ForEach(DiscoverScope.allCases) { item in
@@ -152,7 +152,7 @@ struct FriendsView: View {
     private func people(_ matches: [Person], relation: Relation, title: String) -> some View {
         let group = matches.filter { store.relation(to: $0) == relation }
         if !group.isEmpty {
-            SectionTitle(title: title, count: group.count)
+            SectionTitle(title: title)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: 24)], spacing: 6) {
                 ForEach(group) { person in
                     HStack(spacing: 10) {
@@ -171,17 +171,10 @@ struct FriendsView: View {
 
 private struct SectionTitle: View {
     let title: String
-    let count: Int
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title).font(.headline)
-            Text(count, format: .number)
-                .font(.subheadline.monospacedDigit())
-                .foregroundStyle(.secondary)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
+        Text(title).font(.headline)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -273,21 +266,36 @@ struct ProfileView: View {
         let posts = store.posts.filter { $0.author == person }
         GeometryReader { proxy in
             let wide = proxy.size.width >= 720 && !typeSize.isAccessibilitySize
-            let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 32))
+            let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 20))
                               : AnyLayout(VStackLayout(spacing: 24))
+            let margin = FeedLayout.margin(forWidth: proxy.size.width)
             ScrollView {
                 layout {
-                    header.frame(maxWidth: wide ? min(340, proxy.size.width * 0.34) : .infinity)
-                    gallery(posts).frame(maxWidth: .infinity)
+                    if wide {
+                        // Unfolded: two separate glass panels, the person on the left and the pictures on the right,
+                        // like the photo and the discussion in the feed. Both reach the bottom of the screen.
+                        let height = max(0, proxy.size.height - 24)
+                        header
+                            .padding(18)
+                            .frame(maxWidth: min(360, proxy.size.width * 0.34), minHeight: height, alignment: .top)
+                            .glassPanel(radius: 26)
+                        gallery(posts)
+                            .padding(18)
+                            .frame(maxWidth: .infinity, minHeight: height, alignment: .top)
+                            .glassPanel(radius: 26)
+                    } else {
+                        header.frame(maxWidth: .infinity)
+                        gallery(posts).frame(maxWidth: .infinity)
+                    }
                 }
                 .frame(maxWidth: wide ? 1120 : 680)
-                .padding(16)
+                .padding(.horizontal, wide ? margin : 16)
+                .padding(.vertical, wide ? 12 : 16)
                 .frame(maxWidth: .infinity)
             }
         }
         .background(NightBackdrop(tint: tint))
-        .navigationTitle(isOwn ? LocalizedStringKey("Twój profil") : LocalizedStringKey("Profil"))
-        .navigationBarTitleDisplayMode(.inline)
+        .centeredTitle(isOwn ? LocalizedStringKey("Twój profil") : LocalizedStringKey("Profil"))
         .tint(Color.brand)
         .toolbar {
             if isOwn {
@@ -656,8 +664,7 @@ struct ProfileEditor: View {
         .navigationBarBackButtonHidden(saving)
         .scrollDismissesKeyboard(.interactively)
         .background(NightBackdrop())
-        .navigationTitle("Edytuj profil")
-        .navigationBarTitleDisplayMode(.inline)
+        .centeredTitle("Edytuj profil")
         .tint(Color.brand)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -788,7 +795,6 @@ private struct AvatarPicker: View {
             .padding(16)
         }
         .background(NightBackdrop())
-        .navigationTitle("Wybierz zdjęcie")
-        .navigationBarTitleDisplayMode(.inline)
+        .centeredTitle("Wybierz zdjęcie")
     }
 }
