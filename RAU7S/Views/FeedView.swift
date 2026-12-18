@@ -179,6 +179,8 @@ private struct Timeline: View {
     @Binding var friendsOnly: Bool
     @Binding var pageID: String?
     @Environment(\.scenePhase) private var scene
+    @Environment(\.horizontalSizeClass) private var horizontalClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var rebuild = 0
     @State private var tints: [String: Color] = [:]
 
@@ -192,7 +194,10 @@ private struct Timeline: View {
         GeometryReader { viewport in
             let side = prefersTrailingControls(viewport.safeAreaInsets, size: viewport.size)
             VStack(spacing: 0) {
-                header(side: side, topInset: viewport.safeAreaInsets.top)
+                // On the split page the card sits `inset` in from the edge; the pills line up with it.
+                let probe = FeedLayout(size: CGSize(width: viewport.size.width, height: max(0, viewport.size.height - 64)),
+                                       regular: horizontalClass == .regular, accessibility: typeSize.isAccessibilitySize)
+                header(side: side, topInset: viewport.safeAreaInsets.top, lead: probe.split ? probe.inset : 0)
                 if let error = store.syncError {
                     ContentUnavailableView {
                         Label("Nie udało się pobrać postów", systemImage: "icloud.slash")
@@ -277,7 +282,7 @@ private struct Timeline: View {
     }
 
     /// On Duo the wordmark leaves the top (which is cramped) and stands above the system menu.
-    private func header(side: Bool, topInset: CGFloat) -> some View {
+    private func header(side: Bool, topInset: CGFloat, lead: CGFloat) -> some View {
         VStack(spacing: 2) {
             if !side {
                 HStack(spacing: 4) {
@@ -294,7 +299,7 @@ private struct Timeline: View {
             .padding(.bottom, 4)
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 12 + lead)
         .padding(.top, topInset < 8 ? 18 : 4)
     }
 

@@ -56,8 +56,10 @@ struct FriendsView: View {
     var body: some View {
         let matches = results
         let posts = discoverable
+        GeometryReader { proxy in
+        let margin = FeedLayout.margin(forWidth: proxy.size.width)
         VStack(spacing: 0) {
-            searchBar
+            searchBar(margin: margin)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 26) {
                     if scope != .people {
@@ -90,11 +92,12 @@ struct FriendsView: View {
                     }
                 }
                 .frame(maxWidth: 940, alignment: .leading)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, margin)
                 .padding(.top, 8).padding(.bottom, 20)
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
+        }
         }
         .background(NightBackdrop())
         .toolbar(.hidden, for: .navigationBar)
@@ -102,7 +105,7 @@ struct FriendsView: View {
     }
 
     /// A fixed search field and scope pills: nothing slides, collapses or overlaps the content.
-    private var searchBar: some View {
+    private func searchBar(margin: CGFloat) -> some View {
         VStack(spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -137,7 +140,7 @@ struct FriendsView: View {
                 Spacer(minLength: 0)
             }
         }
-        .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 6)
+        .padding(.horizontal, margin).padding(.top, 8).padding(.bottom, 6)
     }
 
     private func empty(_ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
