@@ -110,6 +110,7 @@ struct NotificationsView: View {
         switch item.type {
         case "message", "request": return .chat(from)
         case "comment", "reply": return item.post.map { Route.comments($0) } ?? Route.profile(from)
+        case "mention": return item.post.map { Route.post($0) } ?? Route.profile(from)
         case "like": return item.post.map { Route.post($0) } ?? Route.profile(from)
         default: return .profile(from)
         }
@@ -125,6 +126,7 @@ struct NotificationsView: View {
         case "comment": return "Komentarz od \(who)"
         case "reply": return "Odpowiedź od \(who)"
         case "like": return "Polubienie od \(who)"
+        case "mention": return "\(who) oznaczył(a) Cię"
         default: return who
         }
     }

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>RAULS — zaplecze</title>
+<meta name="theme-color" content="#0b0b0d">
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+<style>
+  .panel { max-width:960px; margin:0 auto; padding:0 20px 80px; }
+  .bar { display:flex; align-items:center; justify-content:space-between; padding:18px 0; gap:12px; flex-wrap:wrap; }
+  .bar img { height:22px; }
+  .who { color:var(--muted); font-size:14px; }
+  .tabs { display:flex; gap:8px; margin:6px 0 18px; flex-wrap:wrap; }
+  .tab { border:0; background:rgba(255,255,255,.07); color:var(--text); padding:10px 16px; border-radius:999px; font:inherit; font-size:15px; cursor:pointer; }
+  .tab.on { background:var(--brand); color:#fff; font-weight:600; }
+  .box { background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:14px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .muted { color:var(--muted); font-size:14px; }
+  .pill { display:inline-block; padding:3px 10px; border-radius:999px; font-size:12px; background:rgba(255,255,255,.1); }
+  .pill.open { background:rgba(255,149,0,.18); color:#ffb340; }
+  .pill.done { background:rgba(52,199,89,.18); color:#4cd964; }
+  input, textarea { width:100%; background:#0f0f12; color:var(--text); border:1px solid var(--line); border-radius:12px; padding:12px 14px; font:inherit; }
+  textarea { min-height:70px; }
+  button.act { border:0; border-radius:999px; padding:10px 16px; font:inherit; font-weight:600; cursor:pointer; background:var(--brand); color:#fff; }
+  button.act.ghost { background:rgba(255,255,255,.1); color:var(--text); }
+  button.act.danger { background:#ff453a; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+  .stat b { display:block; font-size:30px; }
+  .thumb { max-width:220px; border-radius:12px; display:block; margin:10px 0; }
+  .login { max-width:380px; margin:12vh auto 0; }
+  .err { color:#ff6961; margin:10px 0 0; min-height:1.2em; }
+  .msg { white-space:pre-wrap; margin:8px 0; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged }
+  from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+
+const app = document.getElementById('app');
+const el = (tag, props = {}, ...kids) => {
+  const node = Object.assign(document.createElement(tag), props);
+  for (const kid of kids.flat()) if (kid != null) node.append(kid);
+  return node;
+};
+const when = (iso) => iso ? new Date(iso).toLocaleString('pl-PL') : '';
+const reasons = { spam: 'Spam', inappropriate: 'Nieodpowiednie treści', harassment: 'Nękanie', other: 'Inny powód' };
+
+let auth, me = null, tab = 'reports';
+
+async function api(path, options = {}) {
+  const token = await auth.currentUser.getIdToken();
+  const res = await fetch('/api' + path, {
+    method: options.method ?? 'GET',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Błąd ' + res.status);
+  return data;
+}
+
+function loginView(error = '') {
+  const email = el('input', { type: 'email', placeholder: 'E-mail', autocomplete: 'username' });
+  const password = el('input', { type: 'password', placeholder: 'Hasło', autocomplete: 'current-password' });
+  const err = el('p', { className: 'err', textContent: error });
+  const go = el('button', { className: 'act', textContent: 'Zaloguj', style: 'width:100%;margin-top:12px' });
+  go.onclick = async () => {
+    err.textContent = '';
+    try { await signInWithEmailAndPassword(auth, email.value.trim(), password.value); }
+    catch { err.textContent = 'Nie udało się zalogować. Sprawdź e-mail i hasło.'; }
+  };
+  password.onkeydown = (e) => { if (e.key === 'Enter') go.click(); };
+  app.replaceChildren(el('div', { className: 'login wrap' },
+    el('img', { src: '/wordmark.png', alt: 'RAU7S', style: 'height:26px;margin-bottom:22px' }),
+    el('div', { className: 'box' }, el('h2', { textContent: 'Zaplecze', style: 'margin-top:0' }),
+      email, el('div', { style: 'height:10px' }), password, go, err)));
+}
+
+async function shell() {
+  const body = el('div');
+  const tabs = el('div', { className: 'tabs' }, [['reports', 'Zgłoszenia'], ['support', 'Wsparcie'], ['users', 'Użytkownicy'], ['stats', 'Statystyki']]
+    .map(([id, name]) => {
+      const b = el('button', { className: 'tab' + (tab === id ? ' on' : ''), textContent: name });
+      b.onclick = () => { tab = id; shell(); };
+      return b;
+    }));
+  const out = el('button', { className: 'act ghost', textContent: 'Wyloguj' });
+  out.onclick = () => signOut(auth);
+  app.replaceChildren(el('div', { className: 'panel' },
+    el('div', { className: 'bar' }, el('img', { src: '/wordmark.png', alt: 'RAU7S' }),
+      el('div', { className: 'row' }, el('span', { className: 'who', textContent: `${me.email} · ${me.role === 'admin' ? 'administrator' : 'wsparcie'}` }), out)),
+    tabs, body));
+  body.append(el('p', { className: 'muted', textContent: 'Wczytywanie…' }));
+  try { body.replaceChildren(await ({ reports, support, users, stats })[tab]()); }
+  catch (e) { body.replaceChildren(el('p', { className: 'err', textContent: e.message })); }
+}
+
+async function stats() {
+  const s = await api('/stats');
+  const item = (label, value) => el('div', { className: 'box stat' }, el('b', { textContent: value }), el('span', { className: 'muted', textContent: label }));
+  return el('div', { className: 'stats' }, item('Użytkownicy', s.users), item('Posty', s.posts),
+    item('Otwarte zgłoszenia', s.reportsOpen), item('Otwarte wiadomości do wsparcia', s.supportOpen));
+}
+
+async function reports() {
+  const { items } = await api('/reports');
+  if (!items.length) return el('p', { className: 'muted', textContent: 'Brak zgłoszeń.' });
+  return el('div', {}, items.map((r) => {
+    const act = async (action, ask) => { if (ask && !confirm(ask)) return; try { await api('/reports/' + r.id, { method: 'POST', body: { action } }); shell(); } catch (e) { alert(e.message); } };
+    const dismiss = el('button', { className: 'act ghost', textContent: 'Odrzuć zgłoszenie' });
+    dismiss.onclick = () => act('dismiss');
+    const remove = el('button', { className: 'act danger', textContent: 'Usuń post' });
+    remove.onclick = () => act('remove', 'Usunąć post i jego zdjęcia? Tego nie można cofnąć.');
+    return el('div', { className: 'box' },
+      el('div', { className: 'row' }, el('span', { className: 'pill ' + (r.status === 'open' ? 'open' : 'done'), textContent: r.status === 'open' ? 'otwarte' : r.status === 'removed' ? 'post usunięty' : 'odrzucone' }),
+        el('b', { textContent: reasons[r.reason] ?? r.reason }), el('span', { className: 'muted', textContent: when(r.created) })),
+      el('p', { className: 'muted', textContent: `Autor: @${r.author.handle} · zgłaszający: @${r.reporter.handle}` }),
+      r.image ? el('img', { className: 'thumb', src: r.image, alt: '' }) : null,
+      r.postExists ? el('p', { className: 'msg', textContent: r.caption ? '„' + r.caption + '”' : '(bez opisu)' }) : el('p', { className: 'muted', textContent: 'Post nie istnieje.' }),
+      r.status === 'open' ? el('div', { className: 'row' }, dismiss, r.postExists && me.role === 'admin' ? remove : null) : el('p', { className: 'muted', textContent: r.handledBy ? 'Obsłużył: ' + r.handledBy : '' }));
+  }));
+}
+
+async function support() {
+  const { items } = await api('/support');
+  if (!items.length) return el('p', { className: 'muted', textContent: 'Brak wiadomości.' });
+  return el('div', {}, items.map((t) => {
+    const note = el('textarea', { placeholder: 'Notatka wewnętrzna', value: t.note });
+    const save = (status) => async () => { try { await api('/support/' + t.id, { method: 'POST', body: { status, note: note.value } }); shell(); } catch (e) { alert(e.message); } };
+    const done = el('button', { className: 'act', textContent: t.status === 'done' ? 'Otwórz ponownie' : 'Oznacz jako załatwione' });
+    done.onclick = save(t.status === 'done' ? 'open' : 'done');
+    const keep = el('button', { className: 'act ghost', textContent: 'Zapisz notatkę' });
+    keep.onclick = save(t.status);
+    const reply = t.email ? el('a', { href: 'mailto:' + t.email + '?subject=' + encodeURIComponent('Re: ' + t.subject), textContent: 'Odpowiedz e-mailem' }) : null;
+    return el('div', { className: 'box' },
+      el('div', { className: 'row' }, el('span', { className: 'pill ' + t.status, textContent: t.status === 'done' ? 'załatwione' : 'otwarte' }),
+        el('b', { textContent: t.subject }), el('span', { className: 'muted', textContent: when(t.created) })),
+      el('p', { className: 'muted', textContent: `@${t.user.handle || '—'} · ${t.email || 'brak e-maila'}` }),
+      el('p', { className: 'msg', textContent: t.message }), note,
+      el('div', { className: 'row', style: 'margin-top:10px' }, done, keep, reply),
+      t.handledBy ? el('p', { className: 'muted', textContent: 'Ostatnio: ' + t.handledBy }) : null);
+  }));
+}
+
+async function users() {
+  const q = el('input', { placeholder: 'Uchwyt, np. ola', autocapitalize: 'none' });
+  const result = el('div');
+  const find = async () => {
+    result.replaceChildren(el('p', { className: 'muted', textContent: 'Szukam…' }));
+    try {
+      const { user } = await api('/users?q=' + encodeURIComponent(q.value));
+      if (!user) return result.replaceChildren(el('p', { className: 'muted', textContent: 'Nie znaleziono.' }));
+      const toggle = el('button', { className: 'act ' + (user.disabled ? '' : 'danger'), textContent: user.disabled ? 'Odblokuj konto' : 'Zablokuj logowanie' });
+      toggle.onclick = async () => {
+        if (!user.disabled && !confirm('Zablokować logowanie tej osoby?')) return;
+        try { await api('/users/' + user.uid, { method: 'POST', body: { disabled: !user.disabled } }); find(); } catch (e) { alert(e.message); }
+      };
+      result.replaceChildren(el('div', { className: 'box' },
+        el('div', { className: 'row' }, el('b', { textContent: `${user.name} (@${user.handle})` }), user.disabled ? el('span', { className: 'pill open', textContent: 'zablokowane' }) : null),
+        el('p', { className: 'muted', textContent: `${user.email || 'brak e-maila'} · założone ${when(user.created)}` }),
+        el('p', { className: 'muted', textContent: `Posty: ${user.posts} · zgłoszenia na tę osobę: ${user.reportsAgainst}` }),
+        me.role === 'admin' ? toggle : el('p', { className: 'muted', textContent: 'Blokować konta może tylko administrator.' })));
+    } catch (e) { result.replaceChildren(el('p', { className: 'err', textContent: e.message })); }
+  };
+  q.onkeydown = (e) => { if (e.key === 'Enter') find(); };
+  const go = el('button', { className: 'act', textContent: 'Szukaj' });
+  go.onclick = find;
+  return el('div', {}, el('div', { className: 'row', style: 'margin-bottom:14px' }, el('div', { style: 'flex:1;min-width:200px' }, q), go), result);
+}
+
+async function start() {
+  try {
+    const config = await (await fetch('/__/firebase/init.json')).json();
+    if (!config.apiKey) throw new Error('config');
+    auth = getAuth(initializeApp(config));
+  } catch {
+    app.replaceChildren(el('div', { className: 'login wrap' }, el('div', { className: 'box' },
+      el('h2', { textContent: 'Brak konfiguracji', style: 'margin-top:0' }),
+      el('p', { className: 'muted', textContent: 'Dodaj aplikację internetową w konsoli Firebase (Ustawienia projektu → Dodaj aplikację → Web), a potem odśwież tę stronę.' }))));
+    return;
+  }
+  onAuthStateChanged(auth, async (user) => {
+    if (!user) { me = null; return loginView(); }
+    try { me = await api('/me'); await shell(); }
+    catch { await signOut(auth); loginView('To konto nie ma dostępu do zaplecza.'); }
+  });
+}
+start();
+</script>
+</body>
+</html>

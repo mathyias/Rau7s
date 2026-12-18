@@ -367,7 +367,33 @@ service cloud.firestore {
       }
     }
 
-    // Unmatched paths have no grants.
+    // A report goes to the moderators and cannot be read back by anybody in the app.
+    match /reports/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['post', 'author', 'reporter', 'reason', 'created'])
+        && request.resource.data.reporter == request.auth.uid
+        && request.resource.data.post is string && request.resource.data.post.size() <= 64
+        && request.resource.data.author is string && request.resource.data.author.size() <= 128
+        && request.resource.data.reason in ['spam', 'inappropriate', 'harassment', 'other']
+        && request.resource.data.created == request.time;
+      allow read, update, delete: if false;
+    }
+
+    // A support request goes to the support team (web back office) and cannot be read back in the app.
+    match /support/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'subject', 'message', 'status', 'created'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.subject is string
+        && request.resource.data.subject.size() >= 1 && request.resource.data.subject.size() <= 100
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 1 && request.resource.data.message.size() <= 2000
+        && request.resource.data.status == 'open'
+        && request.resource.data.created == request.time;
+      allow read, update, delete: if false;
+    }
+
+    // Unmatched paths have no grants (the "admins" collection is written only in the console).
   }
 }
 ```
@@ -461,6 +487,39 @@ Ekran logowania ma przycisk „Kontynuuj z Apple”. Pierwsze logowanie tworzy k
 
 - Po opublikowaniu zdjęcia aparat zamyka się od razu, a wysyłka trwa w tle. Postęp widać w pigułce na górze feedu, na ekranie blokady i w Dynamic Island (aktywność na żywo „Publikowanie”). Przy błędzie pojawia się „Ponów”.
 - Rozszerzenie aplikacji ma osobny identyfikator `pl.rauls.live`. Skrypt TestFlight rejestruje go sam przy pierwszym buildzie i tworzy do niego tymczasowy profil. Nic nie trzeba robić w Apple Developer.
-- Włączenie: iPhone → Ustawienia → Rauls → Aktywności na żywo.
+- Włączenie: iPhone → Ustawienia → RAULS → Aktywności na żywo.
 - Do każdego nowego posta zapisywana jest też mała miniatura (`thumb_<rewizja>.jpg`). Siatki, profile i podgląd w feedzie pokazują ją od razu, a pełne zdjęcie doładowuje się w tle. Starsze posty miniatur nie mają i ładują się jak dotąd.
 - Pobrane zdjęcia są też zapisywane na urządzeniu (pamięć podręczna), więc kolejne wejście nie pobiera ich ponownie. Wylogowanie czyści ten zapis.
+
+## Zgłoszenia postów
+
+„Zgłoś post” (menu „…” przy cudzym poście) zapisuje dokument w kolekcji `reports`: `post`, `author`, `reporter`, `reason` (`spam`, `inappropriate`, `harassment` albo `other`) i `created`. Reguły pozwalają tylko dodawać zgłoszenia. Nikt w aplikacji nie może ich odczytać. Przeglądasz je w konsoli Firebase: Firestore Database → `reports`. Zgłoszony post znika z feedu zgłaszającego (lista ukrytych postów jest zapamiętana na jego telefonie). Usunięcie posta łamiącego zasady robisz ręcznie w konsoli.
+
+## Nazwa aplikacji
+
+Aplikacja nazywa się RAULS (nazwa pod ikoną, teksty w aplikacji i w Ustawieniach iPhone'a). Znak graficzny pozostaje RAU7S, w którym 7 to obrócone L.
+
+## Strona rau7s.com i zaplecze (admin / wsparcie)
+
+Folder `web/` to strona wizytówka (pobranie aplikacji, polityka prywatności, wsparcie) oraz panel `/admin`
+ze zgłoszeniami postów, wiadomościami do wsparcia, wyszukiwarką użytkowników i statystykami. Publikuje go
+workflow **Firebase hosting** po scaleniu zmian w `web/` do `main`. Panel korzysta z funkcji `admin`
+(`functions/admin.js`), którą wdraża workflow **Firebase functions**.
+
+Jednorazowo, z telefonu:
+1. **Rola konta usługi.** W Google Cloud Console → IAM dodaj kontu `firebase-adminsdk-…` rolę **Firebase Hosting Admin**
+   (filtr: `Firebase Hosting`) oraz **Firebase Admin** (filtr: `firebase.admin`), jeśli workflow nie może utworzyć
+   aplikacji internetowej. Potem uruchom ręcznie **Actions → Firebase hosting → Run workflow**.
+2. **Aplikacja internetowa.** Jeśli panel pokazuje „Brak konfiguracji”, w konsoli Firebase dodaj aplikację
+   internetową: Ustawienia projektu → Ogólne → Dodaj aplikację → Web. Hosting sam udostępni jej konfigurację.
+3. **Konto administratora.** Panel loguje e-mailem i hasłem (nie przez Apple). Załóż takie konto w aplikacji
+   albo w konsoli: Authentication → Użytkownicy → Dodaj użytkownika. Skopiuj jego **UID**.
+4. **Uprawnienia.** W konsoli Firestore utwórz kolekcję `admins`, dokument o identyfikatorze równym tym UID
+   i polu tekstowym `role` równym `admin` (pełny dostęp) albo `support` (zgłoszenia i wsparcie bez usuwania
+   postów i blokowania kont). Reguły zabraniają zapisu do `admins` z aplikacji i z internetu.
+5. **Domena rau7s.com.** Firebase → Hosting → Dodaj domenę niestandardową → `rau7s.com` i `www.rau7s.com`.
+   U rejestratora domeny dodaj rekordy DNS, które pokaże konsola (zwykle `A` i `TXT`), i poczekaj na certyfikat.
+   Domena trafia automatycznie na listę autoryzowanych domen logowania.
+6. **Linki.** W `web/config.js` ustaw `testflightUrl` (publiczny link TestFlight) i `supportEmail`, jeśli chcesz je
+   pokazać na stronie. Zgłoszenia i wsparcie z aplikacji trafiają do kolekcji `reports` i `support`.
+

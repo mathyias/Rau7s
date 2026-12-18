@@ -1,0 +1,171 @@
+// Back office API for rau7s.com/admin. The page signs in with Firebase Auth and calls /api/* with the ID token.
+// Roles live in the Firestore document admins/{uid} = { role: 'admin' | 'support' }, which nobody can write
+// from an app or the web (rules deny it); only the Firebase console and this server can.
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { getAuth } = require('firebase-admin/auth');
+const { getStorage } = require('firebase-admin/storage');
+
+const db = getFirestore();
+
+function send(res, status, body) {
+  res.status(status).set('Cache-Control', 'no-store').json(body);
+}
+
+async function roleOf(req) {
+  const header = req.get('Authorization') ?? '';
+  if (!header.startsWith('Bearer ')) return null;
+  let token;
+  try { token = await getAuth().verifyIdToken(header.slice(7)); } catch { return null; }
+  const role = (await db.doc(`admins/${token.uid}`).get()).get('role');
+  return role === 'admin' || role === 'support' ? { uid: token.uid, email: token.email ?? '', role } : null;
+}
+
+const iso = (ts) => (ts?.toDate ? ts.toDate().toISOString() : null);
+
+async function profile(uid) {
+  const snap = await db.doc(`users/${uid}`).get();
+  return snap.exists ? { uid, handle: snap.get('handle') ?? '', name: snap.get('name') ?? '' } : { uid, handle: '', name: '' };
+}
+
+// A small preview of a post so the moderator sees what was reported (no signing permission needed).
+async function preview(author, post) {
+  try {
+    const [files] = await getStorage().bucket().getFiles({ prefix: `media/${author}/${post}/`, maxResults: 20 });
+    const file = files.find((f) => /thumb_/.test(f.name)) ?? files.find((f) => /public_/.test(f.name));
+    if (!file || Number(file.metadata.size) > 600000) return null;
+    const [data] = await file.download();
+    return `data:image/jpeg;base64,${data.toString('base64')}`;
+  } catch { return null; }
+}
+
+async function removePost(author, post) {
+  await db.recursiveDelete(db.doc(`posts/${post}`));
+  await getStorage().bucket().deleteFiles({ prefix: `media/${author}/${post}/` }).catch(() => {});
+}
+
+const count = async (query) => (await query.count().get()).data().count;
+
+const routes = {
+  'GET /me': async (_req, _body, who) => who,
+
+  'GET /stats': async () => ({
+    users: await count(db.collection('users')),
+    posts: await count(db.collection('posts')),
+    // New reports carry no status field yet, so open = all minus the handled ones.
+    reportsOpen: (await count(db.collection('reports')))
+      - (await count(db.collection('reports').where('status', 'in', ['removed', 'dismissed']))),
+    supportOpen: await count(db.collection('support').where('status', '==', 'open')),
+  }),
+
+  'GET /reports': async () => {
+    const snap = await db.collection('reports').orderBy('created', 'desc').limit(100).get();
+    const items = [];
+    for (const doc of snap.docs) {
+      const r = doc.data();
+      const status = r.status ?? 'open';
+      const post = (await db.doc(`posts/${r.post}`).get()).data();
+      items.push({
+        id: doc.id, status, reason: r.reason, created: iso(r.created), postId: r.post,
+        author: await profile(r.author), reporter: await profile(r.reporter),
+        caption: post?.caption ?? null, postExists: Boolean(post),
+        image: status === 'open' && post ? await preview(r.author, r.post) : null,
+        handledBy: r.handledBy ?? null,
+      });
+    }
+    return { items };
+  },
+
+  // action: dismiss (support or admin) | remove (admin only: deletes the post and its photo files)
+  'POST /reports/:id': async (_req, body, who, params) => {
+    const ref = db.doc(`reports/${params.id}`);
+    const report = (await ref.get()).data();
+    if (!report) return [404, { error: 'Nie ma takiego zgłoszenia.' }];
+    if (body.action === 'remove') {
+      if (who.role !== 'admin') return [403, { error: 'Usuwać posty może tylko administrator.' }];
+      await removePost(report.author, report.post);
+      await ref.update({ status: 'removed', handledBy: who.email, handled: FieldValue.serverTimestamp() });
+    } else if (body.action === 'dismiss') {
+      await ref.update({ status: 'dismissed', handledBy: who.email, handled: FieldValue.serverTimestamp() });
+    } else {
+      return [400, { error: 'Nieznana akcja.' }];
+    }
+    return { ok: true };
+  },
+
+  'GET /support': async () => {
+    const snap = await db.collection('support').orderBy('created', 'desc').limit(100).get();
+    const items = [];
+    for (const doc of snap.docs) {
+      const t = doc.data();
+      let email = '';
+      try { email = (await getAuth().getUser(t.uid)).email ?? ''; } catch { /* account may be gone */ }
+      items.push({
+        id: doc.id, status: t.status ?? 'open', subject: t.subject, message: t.message, created: iso(t.created),
+        user: await profile(t.uid), email, note: t.note ?? '', handledBy: t.handledBy ?? null,
+      });
+    }
+    return { items };
+  },
+
+  'POST /support/:id': async (_req, body, who, params) => {
+    const ref = db.doc(`support/${params.id}`);
+    if (!(await ref.get()).exists) return [404, { error: 'Nie ma takiego zgłoszenia.' }];
+    const status = body.status === 'done' ? 'done' : 'open';
+    await ref.update({
+      status, note: String(body.note ?? '').slice(0, 2000), handledBy: who.email, handled: FieldValue.serverTimestamp(),
+    });
+    return { ok: true };
+  },
+
+  'GET /users': async (req) => {
+    const handle = String(req.query.q ?? '').trim().replace(/^@/, '').toLowerCase();
+    if (!handle) return { user: null };
+    const entry = await db.doc(`handles/${handle}`).get();
+    if (!entry.exists) return { user: null };
+    const uid = entry.get('uid');
+    const auth = await getAuth().getUser(uid).catch(() => null);
+    return {
+      user: {
+        ...(await profile(uid)), email: auth?.email ?? '', disabled: auth?.disabled ?? false,
+        created: auth?.metadata?.creationTime ?? null,
+        posts: await count(db.collection('posts').where('author', '==', uid)),
+        reportsAgainst: await count(db.collection('reports').where('author', '==', uid)),
+      },
+    };
+  },
+
+  // Blocks or unblocks signing in (admin only). The person keeps their data.
+  'POST /users/:uid': async (_req, body, who, params) => {
+    if (who.role !== 'admin') return [403, { error: 'Konta blokuje tylko administrator.' }];
+    if (params.uid === who.uid) return [400, { error: 'Nie można zablokować własnego konta.' }];
+    await getAuth().updateUser(params.uid, { disabled: Boolean(body.disabled) });
+    return { ok: true };
+  },
+};
+
+function match(method, path) {
+  for (const [key, handler] of Object.entries(routes)) {
+    const [m, pattern] = key.split(' ');
+    if (m !== method) continue;
+    const names = [];
+    const regex = new RegExp(`^${pattern.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; })}$`);
+    const found = path.match(regex);
+    if (found) return { handler, params: Object.fromEntries(names.map((n, i) => [n, decodeURIComponent(found[i + 1])])) };
+  }
+  return null;
+}
+
+exports.handle = async (req, res) => {
+  const who = await roleOf(req);
+  if (!who) return send(res, 401, { error: 'Zaloguj się kontem z uprawnieniami.' });
+  const path = req.path.replace(/^\/api/, '').replace(/\/$/, '') || '/';
+  const found = match(req.method, path);
+  if (!found) return send(res, 404, { error: 'Nie ma takiej akcji.' });
+  try {
+    const result = await found.handler(req, req.body ?? {}, who, found.params);
+    return Array.isArray(result) ? send(res, result[0], result[1]) : send(res, 200, result);
+  } catch (error) {
+    console.error(error);
+    return send(res, 500, { error: 'Błąd serwera. Spróbuj ponownie.' });
+  }
+};

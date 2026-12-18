@@ -72,11 +72,11 @@ struct FriendsView: View {
                     if scope != .posts {
                         if matches.isEmpty {
                             if scope == .people || posts.isEmpty {
-                                empty("Brak osób", query.isEmpty ? "Gdy inne osoby dołączą do Rauls, znajdziesz je tutaj." : "Nikt nie pasuje do „\(query)”.")
+                                empty("Brak osób", query.isEmpty ? "Gdy inne osoby dołączą do RAULS, znajdziesz je tutaj." : "Nikt nie pasuje do „\(query)”.")
                             }
                         } else {
                             people(matches, relation: .incoming, title: "Zaproszenia")
-                            people(matches, relation: .stranger, title: "Osoby w Rauls")
+                            people(matches, relation: .stranger, title: "Osoby w RAULS")
                             people(matches, relation: .friend, title: "Twoi znajomi")
                             people(matches, relation: .sent, title: "Wysłane zaproszenia")
                             Label {
@@ -261,6 +261,7 @@ struct ProfileView: View {
     @EnvironmentObject private var store: SocialStore
     @State private var tab = ProfileTab.gallery
     @State private var frameViewer: FrameRoute?
+    @State private var tint: Color?
     let person: Person
 
     private var isOwn: Bool { person == store.viewer }
@@ -281,7 +282,7 @@ struct ProfileView: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .background(NightBackdrop())
+        .background(NightBackdrop(tint: tint))
         .navigationTitle(isOwn ? "Twój profil" : "Profil")
         .navigationBarTitleDisplayMode(.inline)
         .tint(Color.brand)
@@ -410,37 +411,62 @@ struct ProfileView: View {
         let authored = store.posts.filter { $0.author == person }
         let friends = store.people.filter { store.relation(to: $0) == .friend }.count
         let received = authored.reduce(0) { $0 + $1.likeCount }
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 18) {
-                Avatar(person: person, size: 76)
-                HStack(spacing: 0) {
-                    metric("Posty", authored.count)
-                    if isOwn { metric("Znajomi", friends) }
-                    metric("Polubienia", received)
+        let bio = store.bio(person)
+        return VStack(spacing: 16) {
+            Avatar(person: person, size: 104)
+                .overlay { Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 2) }
+                .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
+                .background {
+                    // The profile takes its colour from the profile picture.
+                    Photo(url: store.avatar(person), maxSide: 160, onReady: { _, bitmap in
+                        if let wash = Tint.wash(from: bitmap) { tint = wash }
+                    })
+                    .frame(width: 1, height: 1).opacity(0).accessibilityHidden(true)
                 }
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(store.name(person)).font(.headline)
+            VStack(spacing: 4) {
+                Text(store.name(person)).font(.title2.weight(.bold))
                 Text(store.handle(person)).font(.subheadline).foregroundStyle(Color.textSecondary)
-                let bio = store.bio(person)
-                if !bio.isEmpty {
-                    Text(bio).font(.subheadline).padding(.top, 4).textSelection(.enabled)
-                }
             }
+            if !bio.isEmpty {
+                MentionText(bio)
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Color.textPrimary)
+                    .padding(.horizontal, 6)
+            } else if isOwn {
+                NavigationLink { editor } label: {
+                    Label("Dodaj opis profilu", systemImage: "plus")
+                        .font(.footnote.weight(.semibold))
+                        .padding(.horizontal, 14).frame(minHeight: 34)
+                        .background(Color.surface, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            HStack(spacing: 0) {
+                metric("Posty", authored.count)
+                if isOwn { metric("Znajomi", friends) }
+                metric("Polubienia", received)
+            }
+            .padding(.vertical, 12)
+            .background(Color.surface.opacity(0.8), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             if isOwn {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { profileActions }.fixedSize(horizontal: true, vertical: false)
-                    VStack(spacing: 10) { profileActions }
+                NavigationLink { editor } label: {
+                    Label("Edytuj profil", systemImage: "pencil").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(SoftButton())
             } else {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) { otherActions }.fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: 10) { otherActions }
+                    VStack(spacing: 10) { otherActions }
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var editor: some View {
+        ProfileEditor(name: store.name(person), handle: String(store.handle(person).dropFirst()),
+                      bio: store.bio(person), avatarPostID: store.avatarPostID(person))
     }
 
     @ViewBuilder private var otherActions: some View {
@@ -453,23 +479,23 @@ struct ProfileView: View {
         }
     }
 
-    /// Plain text tabs with a thin underline: no boxes, nothing competing with the photos.
+    /// Icon tabs of equal width with a thin underline: no boxes, nothing competing with the photos.
     private func tabBar(_ current: ProfileTab, canSeeFrames: Bool) -> some View {
-        HStack(spacing: 22) {
-            tabButton("Galeria", .gallery, current)
-            if isOwn { tabButton("Zapisane", .saved, current) }
-            if canSeeFrames { tabButton("RAULS", .frames, current) }
-            Spacer(minLength: 0)
+        HStack(spacing: 0) {
+            tabButton("Galeria", "square.grid.2x2", .gallery, current)
+            if isOwn { tabButton("Zapisane", "bookmark", .saved, current) }
+            if canSeeFrames { tabButton("RAULS", "film", .frames, current) }
         }
         .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 1) }
     }
 
-    private func tabButton(_ title: String, _ value: ProfileTab, _ current: ProfileTab) -> some View {
-        Button { tab = value } label: {
-            Text(title)
+    private func tabButton(_ title: String, _ icon: String, _ value: ProfileTab, _ current: ProfileTab) -> some View {
+        Button { withAnimation(.snappy) { tab = value } } label: {
+            Label(title, systemImage: icon)
+                .labelStyle(.titleAndIcon)
                 .font(.subheadline.weight(current == value ? .semibold : .regular))
                 .foregroundStyle(current == value ? Color.textPrimary : Color.textSecondary)
-                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .overlay(alignment: .bottom) {
                     if current == value { Rectangle().fill(Color.textPrimary).frame(height: 2) }
                 }
@@ -485,15 +511,6 @@ struct ProfileView: View {
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder
-    private var profileActions: some View {
-        NavigationLink("Edytuj profil") {
-            ProfileEditor(name: store.name(person), handle: String(store.handle(person).dropFirst()),
-                          bio: store.bio(person), avatarPostID: store.avatarPostID(person))
-        }
-
     }
 }
 
@@ -586,48 +603,59 @@ struct ProfileEditor: View {
     }
 
     var body: some View {
-        Form {
-            avatarSection
-            Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Nazwa profilu").font(.caption).foregroundStyle(.secondary)
-                    TextField("Imię i nazwisko", text: $name)
-                        .textInputAutocapitalization(.words)
-                        .disabled(store.nameUnlocks != nil)
+        ScrollView {
+            VStack(spacing: 22) {
+                avatarHeader
+                card {
+                    field("Nazwa profilu") {
+                        TextField("Imię i nazwisko", text: $name)
+                            .textInputAutocapitalization(.words)
+                            .disabled(store.nameUnlocks != nil)
+                            .opacity(store.nameUnlocks != nil ? 0.55 : 1)
+                    }
                     if let unlock = store.nameUnlocks {
-                        Text("Nazwę możesz zmienić raz na 30 dni. Następna zmiana: \(unlock.formatted(date: .long, time: .omitted)).")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        Label("Nazwę zmienisz raz na 30 dni. Następna zmiana: \(unlock.formatted(date: .long, time: .omitted)).",
+                              systemImage: "lock")
+                            .font(.caption).foregroundStyle(Color.textSecondary)
+                    }
+                    Rectangle().fill(Color.hairline).frame(height: 1)
+                    field("Nazwa użytkownika") {
+                        HStack(spacing: 2) {
+                            Text("@").foregroundStyle(Color.textSecondary)
+                            TextField("nazwa", text: $handle)
+                                .autocorrectionDisabled()
+                                .textInputAutocapitalization(.never)
+                        }
                     }
                 }
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Nazwa użytkownika").font(.caption).foregroundStyle(.secondary)
-                    HStack(spacing: 2) {
-                        Text("@").foregroundStyle(.secondary)
-                        TextField("Nazwa użytkownika", text: $handle)
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
+                card {
+                    field("O mnie") {
+                        TextField("Napisz coś o sobie. Oznacz znajomych przez @.", text: $bio, axis: .vertical)
+                            .lineLimit(3...6)
                     }
+                    HStack {
+                        Spacer()
+                        Text("\(bio.count) / 160")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(bio.count > 160 ? Color.red : Color.textSecondary)
+                    }
+                    MentionSuggestions(text: $bio).padding(.horizontal, -14)
                 }
-            } footer: {
-                Text("Nazwa profilu może mieć 50 znaków. W nazwie użytkownika możesz użyć do 30 znaków z literami a–z, cyframi, kropkami i podkreśleniami.")
+                Text("Nazwa profilu może mieć 50 znaków. W nazwie użytkownika użyj do 30 znaków: liter a–z, cyfr, kropek i podkreśleń.")
+                    .font(.footnote).foregroundStyle(Color.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Section {
-                TextField("Napisz coś o sobie", text: $bio, axis: .vertical)
-                    .lineLimit(3...6)
-            } header: {
-                Text("O mnie")
-            } footer: {
-                Text("\(bio.count) / 160")
-                    .monospacedDigit()
-                    .foregroundStyle(bio.count > 160 ? Color.red : Color.secondary)
-            }
+            .padding(16)
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
         }
         .disabled(saving)
         .navigationBarBackButtonHidden(saving)
         .scrollDismissesKeyboard(.interactively)
+        .background(NightBackdrop())
         .navigationTitle("Edytuj profil")
         .navigationBarTitleDisplayMode(.inline)
+        .tint(Color.brand)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 if saving {
@@ -646,36 +674,66 @@ struct ProfileEditor: View {
         }
     }
 
-    private var avatarSection: some View {
-        Section {
+    private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12, content: content)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private func field<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(Color.textSecondary)
+            content()
+        }
+    }
+
+    /// The picture is chosen from the person's own posts: every photo in RAULS comes from the RAULS camera.
+    private var avatarHeader: some View {
+        VStack(spacing: 14) {
+            Group {
+                if let selected = posts.first(where: { $0.id == avatarPostID }) {
+                    Photo(url: store.preview(selected), maxSide: 320)
+                        .frame(width: 112, height: 112)
+                        .clipShape(Circle())
+                } else {
+                    Image(systemName: "person.fill")
+                        .font(.system(size: 44))
+                        .foregroundStyle(Color.textSecondary)
+                        .frame(width: 112, height: 112)
+                        .background(Color.surface, in: Circle())
+                }
+            }
+            .overlay { Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 2) }
+            .shadow(color: .black.opacity(0.35), radius: 14, y: 5)
             if posts.isEmpty {
                 Text("Po publikacji możesz wybrać zdjęcie profilowe ze swoich postów.")
-                    .foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Color.textSecondary)
+                    .multilineTextAlignment(.center)
             } else {
-                NavigationLink {
-                    AvatarPicker(posts: posts, selection: $avatarPostID)
-                } label: {
-                    HStack(spacing: 16) {
-                        if let selected = posts.first(where: { $0.id == avatarPostID }) {
-                            Photo(url: store.preview(selected), maxSide: 200)
-                                .frame(width: 56, height: 56)
-                                .clipShape(Circle())
-                        } else {
-                            Image(systemName: "person.fill")
-                                .font(.title2)
-                                .frame(width: 56, height: 56)
-                                .background(Color.surface, in: Circle())
+                HStack(spacing: 10) {
+                    NavigationLink {
+                        AvatarPicker(posts: posts, selection: $avatarPostID)
+                    } label: {
+                        Label(avatarPostID == nil ? "Wybierz zdjęcie" : "Zmień zdjęcie", systemImage: "photo.on.rectangle")
+                            .font(.footnote.weight(.semibold))
+                            .padding(.horizontal, 14).frame(minHeight: 36)
+                            .background(Color.surface, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    if avatarPostID != nil {
+                        Button { avatarPostID = nil } label: {
+                            Text("Usuń").font(.footnote.weight(.semibold)).foregroundStyle(.red)
+                                .padding(.horizontal, 14).frame(minHeight: 36)
+                                .background(Color.surface, in: Capsule())
                         }
-                        Text("Wybierz z postów")
+                        .buttonStyle(.plain)
                     }
                 }
             }
-            if avatarPostID != nil {
-                Button("Usuń zdjęcie profilowe", role: .destructive) { avatarPostID = nil }
-            }
-        } header: {
-            Text("Zdjęcie profilowe")
         }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 6)
     }
 
     private func save() {

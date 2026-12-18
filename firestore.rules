@@ -261,6 +261,32 @@ service cloud.firestore {
       }
     }
 
-    // Unmatched paths have no grants.
+    // A report goes to the moderators and cannot be read back by anybody in the app.
+    match /reports/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['post', 'author', 'reporter', 'reason', 'created'])
+        && request.resource.data.reporter == request.auth.uid
+        && request.resource.data.post is string && request.resource.data.post.size() <= 64
+        && request.resource.data.author is string && request.resource.data.author.size() <= 128
+        && request.resource.data.reason in ['spam', 'inappropriate', 'harassment', 'other']
+        && request.resource.data.created == request.time;
+      allow read, update, delete: if false;
+    }
+
+    // A support request goes to the support team (web back office) and cannot be read back in the app.
+    match /support/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'subject', 'message', 'status', 'created'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.subject is string
+        && request.resource.data.subject.size() >= 1 && request.resource.data.subject.size() <= 100
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 1 && request.resource.data.message.size() <= 2000
+        && request.resource.data.status == 'open'
+        && request.resource.data.created == request.time;
+      allow read, update, delete: if false;
+    }
+
+    // Unmatched paths have no grants (the "admins" collection is written only in the console).
   }
 }

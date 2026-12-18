@@ -28,12 +28,48 @@ final class SocialStore: ObservableObject {
         notifications = Notifications(me: cloud.viewer)
         messaging.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &forwarding)
         notifications.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &forwarding)
+        hiddenPosts = Set(UserDefaults.standard.stringArray(forKey: "hidden-posts-" + cloud.viewer.id) ?? [])
         messaging.start()
         notifications.start()
         cloud.start(self)
     }
 
-    var posts: [Post] { library.posts }
+    /// Posts the viewer reported are hidden for them on this device and never come back.
+    @Published private(set) var hiddenPosts: Set<String> = []
+    @Published var notice: String?
+
+    var posts: [Post] { library.posts.filter { !hiddenPosts.contains($0.id) } }
+
+    private var hiddenKey: String { "hidden-posts-" + cloud.viewer.id }
+
+    func person(handle: String) -> Person? {
+        let target = "@" + handle.lowercased()
+        return ([viewer] + people).first { self.handle($0).lowercased() == target }
+    }
+
+    /// Returns true when the request was sent.
+    func sendSupport(subject: String, message: String) async -> Bool {
+        do {
+            try cloud.requireSession()
+            try await cloud.sendSupport(subject: subject, message: message)
+            return true
+        } catch {
+            problem = CloudFailure.describe(error)
+            return false
+        }
+    }
+
+    func report(_ post: Post, reason: ReportReason) async {
+        do {
+            try cloud.requireSession()
+            try await cloud.report(post: post.id, author: post.author, reason: reason.rawValue)
+            hiddenPosts.insert(post.id)
+            UserDefaults.standard.set(Array(hiddenPosts), forKey: hiddenKey)
+            notice = "Dziękujemy. Zgłoszenie zostało wysłane, a ten post jest dla Ciebie ukryty."
+        } catch {
+            problem = CloudFailure.describe(error)
+        }
+    }
     var viewer: Person { library.viewer }
     var people: [Person] { cloud.people.filter { !library.isBlocked($0) } }
     var blockedPeople: [Person] { library.blockedPeople }
@@ -238,12 +274,25 @@ private final class BackgroundGrant {
     private var identifier = UIBackgroundTaskIdentifier.invalid
 
     func begin() {
-        identifier = UIApplication.shared.beginBackgroundTask(withName: "Rauls publish") { [weak self] in self?.end() }
+        identifier = UIApplication.shared.beginBackgroundTask(withName: "RAULS publish") { [weak self] in self?.end() }
     }
 
     func end() {
         guard identifier != .invalid else { return }
         UIApplication.shared.endBackgroundTask(identifier)
         identifier = .invalid
+    }
+}
+
+enum ReportReason: String, CaseIterable, Identifiable {
+    case spam, inappropriate, harassment, other
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .spam: "Spam"
+        case .inappropriate: "Nieodpowiednie treści"
+        case .harassment: "Nękanie lub nienawiść"
+        case .other: "Inny powód"
+        }
     }
 }

@@ -1,4 +1,4 @@
-# RAU7S
+# RAULS
 
 ![Logo RAU7S](RAU7S/Assets.xcassets/Wordmark.imageset/Wordmark.png)
 
