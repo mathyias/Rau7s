@@ -273,6 +273,10 @@ try {
   await assertSucceeds(setDoc(doc(alice.db, 'users/alice/devices/token-1'), { created: serverTimestamp() }));
   await assertFails(getDocFromServer(doc(bob.db, 'users/alice/devices/token-1')));
   await assertFails(setDoc(doc(bob.db, 'users/alice/devices/token-2'), { created: serverTimestamp() }));
+  await assertSucceeds(updateDoc(doc(alice.db, 'users/alice/devices/token-1'), { lang: 'de' }));
+  await assertFails(updateDoc(doc(alice.db, 'users/alice/devices/token-1'), { lang: 'x'.repeat(20) }));
+  await assertFails(updateDoc(doc(alice.db, 'users/alice/devices/token-1'), { created: serverTimestamp(), lang: 'de' }));
+  await assertFails(updateDoc(doc(bob.db, 'users/alice/devices/token-1'), { lang: 'fr' }));
 
   await assertFails(deleteObject(path(bob, main)));
   await assertFails(deleteDoc(post(bob)));
