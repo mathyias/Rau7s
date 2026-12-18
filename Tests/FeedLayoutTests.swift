@@ -25,6 +25,8 @@ struct FeedLayoutTests {
         }
         let unfolded = CGSize(width: 850 - 60, height: 690 - 140)
         precondition(FeedLayout(size: unfolded, regular: true, accessibility: false).split)
+        // The first row of a page keeps clear of the rounded frame once the screen is wide.
+        precondition(FeedLayout.margin(forWidth: 390) == 12 && FeedLayout.margin(forWidth: 790) == 24)
         print("FeedLayoutTests passed")
     }
 }

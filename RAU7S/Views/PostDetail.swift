@@ -19,8 +19,11 @@ struct PostDetail: View {
                     let wide = proxy.size.width >= 680 && !typeSize.isAccessibilitySize
                     HStack(spacing: 0) {
                         if wide {
+                            // The picture is 4:5, so the pane is as wide as the screen's height lets it be:
+                            // byline, picture, action row and caption then fit without cutting the actions off.
+                            let paneWidth = min(proxy.size.width / 2, 540, max(300, (proxy.size.height - 200) * 0.8))
                             ScrollView { PostContent(post: post, detail: true).padding(.bottom) }
-                                .frame(width: min(proxy.size.width / 2, 540))
+                                .frame(width: paneWidth)
                             Rectangle().fill(Color.hairline).frame(width: 1)
                         }
                         conversation(post, wide: wide)
@@ -189,7 +192,7 @@ struct PostDetail: View {
             MentionSuggestions(text: $draft).padding(.top, 8)
             composerRow
         }
-        .background(.ultraThinMaterial)
+        .background(.ultraThinMaterial, ignoresSafeAreaEdges: .bottom)
         .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
     }
 

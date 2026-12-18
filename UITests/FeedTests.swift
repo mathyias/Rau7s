@@ -21,6 +21,8 @@ final class FeedTests: XCTestCase {
         }
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
+        // The app follows the system language, and these tests look labels up by their Polish text.
+        app.launchArguments += ["-AppleLanguages", "(pl)", "-AppleLocale", "pl_PL"]
         app.launch()
         let signIn = app.buttons["Zaloguj się"].firstMatch
         XCTAssertTrue(signIn.waitForExistence(timeout: 30))
