@@ -1,0 +1,165 @@
+import Combine
+import FirebaseFirestore
+import SwiftUI
+
+struct MessageThread: Identifiable, Equatable {
+    let id: String
+    let other: Person
+    var last: String
+    var lastFrom: Person?
+    var updated: Date?
+    /// "open", "request" (waiting for the recipient) or "declined".
+    var status: String
+    var starter: Person
+    var seen: Date?
+}
+
+struct ChatMessage: Identifiable, Equatable {
+    let id: String
+    let from: Person
+    let text: String
+    let created: Date?
+}
+
+/// Private conversations for the signed-in user. Friends talk right away; anyone else
+/// writes a request that waits in the recipient's "Prośby" until it is accepted.
+@MainActor
+final class Messaging: ObservableObject {
+    @Published private(set) var threads: [MessageThread] = []
+    @Published private(set) var messages: [String: [ChatMessage]] = [:]
+
+    private let me: Person
+    private let db = Firestore.firestore()
+    private var listener: ListenerRegistration?
+    private var chatListeners: [String: ListenerRegistration] = [:]
+    private var chatViews: [String: Int] = [:]
+    private var marking: Set<String> = []
+
+    init(me: Person) { self.me = me }
+
+    static func threadID(_ a: Person, _ b: Person) -> String {
+        [a.id, b.id].sorted().joined(separator: "_")
+    }
+
+    /// Conversations that are not waiting for my decision.
+    var conversations: [MessageThread] {
+        threads.filter { !($0.status == "request" && $0.starter != me) }
+    }
+
+    /// Requests from people who are not friends, waiting for me.
+    var requests: [MessageThread] {
+        threads.filter { $0.status == "request" && $0.starter != me }
+    }
+
+    var unreadCount: Int { threads.filter(isUnread).count }
+
+    func isUnread(_ thread: MessageThread) -> Bool {
+        guard thread.lastFrom != nil, thread.lastFrom != me, let updated = thread.updated else { return false }
+        return updated > (thread.seen ?? .distantPast)
+    }
+
+    func thread(with person: Person) -> MessageThread? {
+        threads.first { $0.other == person }
+    }
+
+    func start() {
+        guard listener == nil else { return }
+        listener = db.collection("threads").whereField("members", arrayContains: me.id)
+            .addSnapshotListener { [weak self] snapshot, _ in
+                Task { @MainActor in
+                    guard let self, let snapshot else { return }
+                    self.threads = snapshot.documents.compactMap { self.parse($0) }
+                        .sorted { ($0.updated ?? .distantFuture) > ($1.updated ?? .distantFuture) }
+                }
+            }
+    }
+
+    func stop() {
+        listener?.remove()
+        listener = nil
+        for registration in chatListeners.values { registration.remove() }
+        chatListeners = [:]
+        chatViews = [:]
+    }
+
+    private func parse(_ row: QueryDocumentSnapshot) -> MessageThread? {
+        let data = row.data(with: .estimate)
+        guard let members = data["members"] as? [String],
+              let otherID = members.first(where: { $0 != me.id }),
+              let starter = data["starter"] as? String else { return nil }
+        let seen = (data["seen"] as? [String: Any])?[me.id] as? Timestamp
+        return MessageThread(
+            id: row.documentID, other: Person(rawValue: otherID),
+            last: data["last"] as? String ?? "",
+            lastFrom: (data["lastFrom"] as? String).map { Person(rawValue: $0) },
+            updated: (data["updated"] as? Timestamp)?.dateValue(),
+            status: data["status"] as? String ?? "open",
+            starter: Person(rawValue: starter), seen: seen?.dateValue()
+        )
+    }
+
+    // The messages of a thread are listened to only while its screen is open.
+    func open(_ id: String) {
+        chatViews[id, default: 0] += 1
+        guard chatListeners[id] == nil else { return }
+        let query = db.collection("threads").document(id).collection("messages")
+            .order(by: "created").limit(toLast: 300)
+        chatListeners[id] = query.addSnapshotListener { [weak self] snapshot, _ in
+            Task { @MainActor in
+                guard let self, let snapshot, self.chatViews[id] != nil else { return }
+                self.messages[id] = snapshot.documents.compactMap { row -> ChatMessage? in
+                    let data = row.data(with: .estimate)
+                    guard let from = data["from"] as? String, let text = data["text"] as? String else { return nil }
+                    return ChatMessage(id: row.documentID, from: Person(rawValue: from), text: text,
+                                       created: (data["created"] as? Timestamp)?.dateValue())
+                }
+            }
+        }
+    }
+
+    func close(_ id: String) {
+        guard let count = chatViews[id] else { return }
+        if count > 1 { chatViews[id] = count - 1; return }
+        chatViews[id] = nil
+        chatListeners.removeValue(forKey: id)?.remove()
+        messages[id] = nil
+    }
+
+    func send(_ text: String, to other: Person, friend: Bool) async throws {
+        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !body.isEmpty else { return }
+        guard body.count <= 2000 else { throw LibraryError.message }
+        let id = Self.threadID(me, other)
+        let ref = db.collection("threads").document(id)
+        let preview = String(body.prefix(200))
+        let batch = db.batch()
+        if threads.contains(where: { $0.id == id }) {
+            batch.updateData(["last": preview, "lastFrom": me.id, "updated": FieldValue.serverTimestamp()],
+                             forDocument: ref)
+        } else {
+            batch.setData([
+                "members": [me.id, other.id].sorted(), "starter": me.id,
+                "status": friend ? "open" : "request",
+                "last": preview, "lastFrom": me.id, "updated": FieldValue.serverTimestamp(),
+                "seen": [me.id: FieldValue.serverTimestamp()],
+            ], forDocument: ref)
+        }
+        batch.setData(["from": me.id, "text": body, "created": FieldValue.serverTimestamp()],
+                      forDocument: ref.collection("messages").document())
+        try await batch.commit()
+    }
+
+    func respond(_ id: String, accept: Bool) async throws {
+        try await db.collection("threads").document(id).updateData(["status": accept ? "open" : "declined"])
+    }
+
+    func markSeen(_ id: String) {
+        guard marking.insert(id).inserted else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            try? await self.db.collection("threads").document(id)
+                .updateData(["seen.\(self.me.id)": FieldValue.serverTimestamp()])
+            self.marking.remove(id)
+        }
+    }
+}

@@ -70,12 +70,17 @@ Plik klienta trafia do paczki aplikacji. Zabezpieczenia zapewniają uwierzytelni
 
 | Ścieżka | Zawartość i zasady |
 |---|---|
-| `users/{uid}` | Nazwa, unikatowy identyfikator, bio i opcjonalne ID własnego zdjęcia. Odczyt po zalogowaniu. |
+| `users/{uid}` | Nazwa (zmiana raz na 30 dni, `nameChanged` ustawia serwer), unikatowy identyfikator, bio, opcjonalne ID własnego zdjęcia oraz ustawienia: `invites` (`everyone`/`nobody`) i `messages` (`everyone`/`friends`/`nobody`). Odczyt po zalogowaniu. |
 | `handles/{handle}` | Rezerwacja identyfikatora razem z profilem w jednym zapisie atomowym. |
 | `users/{uid}/edges/{other}` | Dwa kierunki zaproszenia. Akceptuje wyłącznie odbiorca. Pole `status` to `sent`, `incoming` lub `friend`. Dokument nie ma przełączników dostępu. |
+| `users/{uid}/blocks/{other}` | Lista zablokowanych osób, widoczna tylko dla właściciela. Blokada zatrzymuje zaproszenia i wiadomości w obu kierunkach. |
+| `users/{uid}/notifications/{id}` | Powiadomienia (wiadomość, zaproszenie, przyjęcie, komentarz, odpowiedź, polubienie). Tworzą je wyłącznie funkcje Cloud Functions. Właściciel czyta, oznacza jako przeczytane i usuwa. |
+| `users/{uid}/devices/{token}` | Tokeny push urządzeń właściciela. |
 | `users/{uid}/saved/{postID}` | Prywatne zakładki użytkownika. |
 | `posts/{postID}` | Autor, opis, czas serwera, wersja zdjęcia, i polubienia. Widoczność zdjęcia głównego obejmuje zalogowanych użytkowników. |
 | `posts/{postID}/comments/{id}` | Komentarze i odpowiedzi (pole `parent` wskazuje komentarz główny, bez zagnieżdżania). Usuwa autor komentarza, właściciel posta lub autor komentarza nadrzędnego. |
+| `threads/{a_b}` | Rozmowa dwóch osób, identyfikator to ich ID w kolejności alfabetycznej. Znajomi piszą od razu (`status` `open`). Pozostali wysyłają prośbę (`request`), którą odbiorca akceptuje (`open`) albo odrzuca (`declined`). Odbiorca ustawieniem `messages` decyduje, kto może zacząć rozmowę. |
+| `threads/{a_b}/messages/{id}` | Wiadomości. Czyta je tylko dwoje uczestników, usuwa tylko autor. Tekst do 2000 znaków. |
 | `media/{uid}/{postID}/public_{revision}.jpg` | Opublikowana wersja zdjęcia. Udostępnianie przekazuje obraz, bez adresu pliku w Storage. |
 | `media/{uid}/{postID}/frame0.jpg` … `frame4.jpg` | Cztery klatki dla uprawnionych osób. Środkowa `frame2.jpg` jest oryginałem do edycji tylko dla autora. |
 
@@ -114,6 +119,14 @@ service cloud.firestore {
     function profile(uid) {
       return /databases/$(database)/documents/users/$(uid);
     }
+    // Recipients can switch invitations off in their settings; the default is open.
+    function acceptsInvites(uid) {
+      return get(profile(uid)).data.get('invites', 'everyone') != 'nobody';
+    }
+    // Blocking is one-sided and stored under the blocker. Both directions stop invitations and messages.
+    function blocked(owner, who) {
+      return exists(/databases/$(database)/documents/users/$(owner)/blocks/$(who));
+    }
     function handleIndex(name) {
       return /databases/$(database)/documents/handles/$(name);
     }
@@ -128,20 +141,58 @@ service cloud.firestore {
     match /users/{uid} {
       function validProfile() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['name', 'handle', 'bio', 'avatarPostID'])
+        return d.keys().hasOnly(['name', 'handle', 'bio', 'avatarPostID', 'nameChanged', 'invites', 'messages'])
           && d.name is string && d.name.size() > 0 && d.name.size() <= 50
           && d.handle is string && d.handle.matches('^[a-z0-9._]{1,30}$')
           && !(d.handle in ['.', '..']) && !d.handle.matches('^__.*__$')
           && getAfter(handleIndex(d.handle)).data.uid == uid
           && d.bio is string && d.bio.size() <= 160
           && (d.avatarPostID == '' ||
-             (uuid(d.avatarPostID) && getAfter(post(d.avatarPostID)).data.author == uid));
+             (uuid(d.avatarPostID) && getAfter(post(d.avatarPostID)).data.author == uid))
+          && (!('invites' in d) || d.invites in ['everyone', 'nobody'])
+          && (!('messages' in d) || d.messages in ['everyone', 'friends', 'nobody']);
+      }
+      // The name can change once every 30 days. A change stamps the server time; any
+      // other edit must leave the stamp exactly as it was.
+      function nameRule() {
+        let d = request.resource.data;
+        let o = resource.data;
+        return d.name == o.name
+          ? d.get('nameChanged', null) == o.get('nameChanged', null)
+          : (d.get('nameChanged', null) == request.time
+              && (!('nameChanged' in o) || request.time >= o.nameChanged + duration.value(30, 'd')));
       }
       allow read: if signedIn();
-      allow create: if self(uid) && validProfile();
-      allow update: if self(uid) && validProfile()
+      allow create: if self(uid) && validProfile() && !('nameChanged' in request.resource.data);
+      allow update: if self(uid) && validProfile() && nameRule()
         && (request.resource.data.handle == resource.data.handle ||
             !existsAfter(handleIndex(resource.data.handle)));
+
+      // Only the blocker reads and edits the list; rules elsewhere check it with exists().
+      match /blocks/{other} {
+        allow read: if self(uid);
+        allow create: if self(uid) && uid != other
+          && request.resource.data.keys().hasOnly(['created'])
+          && request.resource.data.created == request.time;
+        allow delete: if self(uid);
+      }
+
+      // Notifications are written by Cloud Functions only. The owner reads them, marks them
+      // read (nothing else may change) and deletes them.
+      match /notifications/{id} {
+        allow read: if self(uid);
+        allow update: if self(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+          && request.resource.data.read is bool;
+        allow delete: if self(uid);
+      }
+
+      // Push tokens of the owner's devices; the document id is the token.
+      match /devices/{token} {
+        allow read, delete: if self(uid);
+        allow create: if self(uid) && request.resource.data.keys().hasOnly(['created'])
+          && request.resource.data.created == request.time;
+      }
 
       // An invitation creates two directed edges in one batch. Only its recipient
       // can convert both into a friendship. A friendship always unlocks RAULS frames.
@@ -156,8 +207,10 @@ service cloud.firestore {
         function invite() {
           let ours = request.resource.data;
           let theirs = getAfter(edge(other, uid)).data;
-          return ((self(uid) && ours.status == 'sent' && theirs.status == 'incoming') ||
-                (self(other) && ours.status == 'incoming' && theirs.status == 'sent'));
+          return ((self(uid) && ours.status == 'sent' && theirs.status == 'incoming' && acceptsInvites(other)
+                  && !blocked(other, uid) && !blocked(uid, other)) ||
+                (self(other) && ours.status == 'incoming' && theirs.status == 'sent' && acceptsInvites(uid)
+                  && !blocked(uid, other) && !blocked(other, uid)));
         }
         function accept() {
           let theirs = getAfter(edge(other, uid)).data;
@@ -238,6 +291,81 @@ service cloud.firestore {
       }
     }
 
+    // Private conversations. The thread id is the two member ids joined in sorted order.
+    // Friends talk right away; anyone else starts a "request" the recipient must accept,
+    // and the recipient's message setting decides whether a request may be sent at all.
+    match /threads/{thread} {
+      function isMember() {
+        return signedIn() && request.auth.uid in resource.data.members;
+      }
+      function friends(a, b) {
+        return exists(edge(a, b)) && get(edge(a, b)).data.status == 'friend';
+      }
+      function messagePolicy(uid) {
+        return get(profile(uid)).data.get('messages', 'everyone');
+      }
+      function clear(other) {
+        return !blocked(other, request.auth.uid) && !blocked(request.auth.uid, other);
+      }
+      function otherMember(members) {
+        return members[0] == request.auth.uid ? members[1] : members[0];
+      }
+      function validNew() {
+        let d = request.resource.data;
+        let other = otherMember(d.members);
+        return d.keys().hasOnly(['members', 'starter', 'status', 'last', 'lastFrom', 'updated', 'seen'])
+          && d.members is list && d.members.size() == 2 && d.members[0] < d.members[1]
+          && request.auth.uid in d.members
+          && thread == d.members[0] + '_' + d.members[1]
+          && d.starter == request.auth.uid && d.lastFrom == request.auth.uid
+          && d.last is string && d.last.size() > 0 && d.last.size() <= 200
+          && d.updated == request.time
+          && d.seen.keys().hasOnly([request.auth.uid]) && d.seen[request.auth.uid] == request.time
+          && exists(profile(other)) && messagePolicy(other) != 'nobody' && clear(other)
+          && ((friends(request.auth.uid, other) && friends(other, request.auth.uid))
+                ? d.status == 'open'
+                : (d.status == 'request' && messagePolicy(other) == 'everyone'));
+      }
+      function validChange() {
+        let d = request.resource.data;
+        let o = resource.data;
+        let changed = d.diff(o).affectedKeys();
+        return (changed.hasOnly(['last', 'lastFrom', 'updated'])
+            && d.lastFrom == request.auth.uid && d.updated == request.time
+            && d.last is string && d.last.size() > 0 && d.last.size() <= 200
+            && messagePolicy(otherMember(o.members)) != 'nobody' && clear(otherMember(o.members))
+            && (o.status == 'open' || (o.status == 'request' && o.starter == request.auth.uid)))
+          || (changed.hasOnly(['status']) && o.status == 'request' && o.starter != request.auth.uid
+            && d.status in ['open', 'declined'])
+          || (changed.hasOnly(['seen'])
+            && d.seen.diff(o.seen).affectedKeys().hasOnly([request.auth.uid])
+            && d.seen[request.auth.uid] == request.time);
+      }
+      allow get, list: if isMember();
+      allow create: if signedIn() && validNew();
+      allow update: if isMember() && validChange();
+
+      match /messages/{message} {
+        function parent() {
+          return /databases/$(database)/documents/threads/$(thread);
+        }
+        allow get, list: if signedIn() && request.auth.uid in get(parent()).data.members;
+        allow create: if signedIn()
+          && request.auth.uid in getAfter(parent()).data.members
+          && request.resource.data.keys().hasOnly(['from', 'text', 'created'])
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
+          && request.resource.data.created == request.time
+          && messagePolicy(otherMember(getAfter(parent()).data.members)) != 'nobody'
+          && clear(otherMember(getAfter(parent()).data.members))
+          && (getAfter(parent()).data.status == 'open'
+            || (getAfter(parent()).data.status == 'request'
+              && getAfter(parent()).data.starter == request.auth.uid));
+        allow delete: if signedIn() && resource.data.from == request.auth.uid;
+      }
+    }
+
     // Unmatched paths have no grants.
   }
 }
@@ -296,3 +424,14 @@ Zamiast wklejać reguły ręcznie, workflow `Firebase rules` może je wdrożyć 
 2. `FIREBASE_PROJECT_ID`: identyfikator projektu z ustawień projektu.
 
 Bez tych sekretów krok wdrożenia nic nie robi i zapisuje o tym wpis w podsumowaniu przebiegu. Po zapisaniu sekretu usuń pobrany plik JSON. Workflow uruchamia się przy zmianie plików reguł albo ręcznie (Actions → Firebase rules → Run workflow na gałęzi `main`).
+
+## Powiadomienia i Cloud Functions
+
+Katalog `functions/` zawiera funkcje, które po każdej wiadomości, zaproszeniu, przyjęciu zaproszenia, komentarzu, odpowiedzi i polubieniu zapisują dokument w `users/{uid}/notifications`. Aplikacja pokazuje je na ekranie Powiadomienia (dzwonek w Profilu). Wysyłka push do telefonu działa po stronie funkcji, ale aplikacja nie rejestruje jeszcze tokenów, więc na razie widać tylko listę w aplikacji.
+
+Funkcje wymagają planu **Blaze** w projekcie Firebase. Wdrożenie jest ręczne i osobne od reguł:
+
+1. W Google Cloud Console (IAM) nadaj kontu usługi z sekretu `FIREBASE_SERVICE_ACCOUNT` role: **Cloud Functions Admin**, **Service Account User** i **Artifact Registry Writer**.
+2. Funkcje wdrażają się same po scaleniu zmian w `functions/` do `main`. Gdy wdrożenie się nie uda (brak planu Blaze lub ról), podsumowanie przebiegu to pokaże. Po poprawce uruchom ręcznie **Actions → Firebase functions → Run workflow**.
+   Funkcja `deleteAccount` obsługuje przycisk „Usuń konto” w Ustawieniach, więc bez wdrożenia usuwanie konta nie zadziała.
+3. Pierwsze wdrożenie może poprosić o włączenie interfejsów Cloud Build, Eventarc i Cloud Run. Włącz je w konsoli Google Cloud i uruchom workflow ponownie.

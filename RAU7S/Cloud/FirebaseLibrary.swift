@@ -17,6 +17,7 @@ final class FirebaseLibrary {
     private var relationships: [Person: Relation] = [:]
     private var allowedBy: Set<Person> = []
     private var saved: Set<String> = []
+    private var blocked: Set<Person> = []
     private var awaitingFirstSnapshot: Set<String> = []
     private var timeline: [Post] = []
     private var threads: [String: [Comment]] = [:]
@@ -45,7 +46,10 @@ final class FirebaseLibrary {
                 let avatar = data["avatarPostID"] as? String ?? ""
                 profiles[Person(rawValue: row.documentID)] = ProfileData(
                     name: name, handle: handle, bio: data["bio"] as? String ?? "",
-                    avatarPostID: avatar.isEmpty ? nil : avatar
+                    avatarPostID: avatar.isEmpty ? nil : avatar,
+                    nameChanged: (data["nameChanged"] as? Timestamp)?.dateValue(),
+                    invites: data["invites"] as? String ?? "everyone",
+                    messages: data["messages"] as? String ?? "everyone"
                 )
             }
             cloud.profiles = profiles
@@ -54,6 +58,9 @@ final class FirebaseLibrary {
             cloud.saved = Set(rows.map(\.documentID))
         }
         observe(user.collection("edges")) { cloud, rows in cloud.replaceEdges(rows) }
+        observe(user.collection("blocks")) { cloud, rows in
+            cloud.blocked = Set(rows.map { Person(rawValue: $0.documentID) })
+        }
         observe(posts.order(by: "published", descending: true)) { cloud, rows in
             cloud.timeline = rows.compactMap { row -> Post? in
                 let data = row.data()
@@ -173,7 +180,7 @@ final class FirebaseLibrary {
             return post
         }
         owner?.receive(Library(viewer: viewer, profiles: profiles, posts: items, edges: relationships,
-                               allowedBy: allowedBy))
+                               allowedBy: allowedBy, blocked: blocked))
     }
 
     func stop() {
@@ -214,9 +221,42 @@ final class FirebaseLibrary {
             batch.setData(["uid": uid], forDocument: reservation)
             if let previous { batch.deleteDocument(index.document(previous)) }
         }
-        batch.setData(["name": title, "handle": username, "bio": bio, "avatarPostID": avatarPostID ?? ""],
-                      forDocument: db.collection("users").document(uid))
+        let profile = db.collection("users").document(uid)
+        var fields: [String: Any] = ["name": title, "handle": username, "bio": bio, "avatarPostID": avatarPostID ?? ""]
+        // A new name stamps the server time; the rules refuse a second change within 30 days.
+        let existing = try await profile.getDocument(source: .server)
+        if let oldName = existing.data()?["name"] as? String, oldName != title {
+            if let last = (existing.data()?["nameChanged"] as? Timestamp)?.dateValue(),
+               last.addingTimeInterval(ProfileData.nameCooldown) > Date() {
+                throw LibraryError.nameLocked(last.addingTimeInterval(ProfileData.nameCooldown))
+            }
+            fields["nameChanged"] = FieldValue.serverTimestamp()
+        }
+        // merge keeps settings stored on the document (nameChanged, invites).
+        batch.setData(fields, forDocument: profile, merge: true)
         try await batch.commit()
+    }
+
+    func setInvites(_ policy: String) async throws {
+        try requireSession()
+        try await user.updateData(["invites": policy])
+    }
+
+    /// Blocking also ends any friendship or open invitation between the two people.
+    func block(_ person: Person, _ value: Bool) async throws {
+        try requireSession()
+        let ref = user.collection("blocks").document(person.id)
+        guard value else { try await ref.delete(); return }
+        let batch = db.batch()
+        batch.setData(["created": FieldValue.serverTimestamp()], forDocument: ref)
+        batch.deleteDocument(user.collection("edges").document(person.id))
+        batch.deleteDocument(users.document(person.id).collection("edges").document(viewer.id))
+        try await batch.commit()
+    }
+
+    func setMessages(_ policy: String) async throws {
+        try requireSession()
+        try await user.updateData(["messages": policy])
     }
 
     func relation(_ status: Relation, to person: Person) async throws {

@@ -44,10 +44,12 @@ struct Viewer: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.dismiss) private var dismiss
     let id: String
+    let showFrames: Bool
     @State private var selected: Int
 
-    init(id: String, initialFrame: Int) {
+    init(id: String, initialFrame: Int, showFrames: Bool = false) {
         self.id = id
+        self.showFrames = showFrames
         _selected = State(initialValue: initialFrame)
     }
 
@@ -71,7 +73,7 @@ struct Viewer: View {
                         ZoomPhoto(url: source)
                             .id(source)
                             .accessibilityLabel(isFrame ? "Oryginalna klatka" : "Opublikowane zdjęcie")
-                        if frames.count == 4 {
+                        if showFrames && frames.count == 4 {
                             FrameStrip(frames: frames, selected: isFrame ? selected : -1,
                                        published: store.photo(post)) { selected = $0 }
                                 .frame(width: max(0, min(proxy.size.width - 30, proxy.size.height * 0.85, 390)))

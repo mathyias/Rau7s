@@ -7,6 +7,8 @@ struct LibraryTests {
         profilesAndRelations()
         handles()
         replies()
+        settings()
+        blocking()
         print("LibraryTests passed")
     }
 
@@ -74,5 +76,33 @@ struct LibraryTests {
         check(thread.topLevelComments.map(\.id) == [first.id, second.id])
         check(thread.replies(to: first).map(\.id) == [reply.id])
         check(thread.replies(to: second).isEmpty)
+    }
+
+    private static func settings() {
+        let now = Date()
+        var profile = ProfileData(name: "Ania", handle: "a.nia", bio: "", avatarPostID: nil)
+        check(profile.nameUnlocks(now: now) == nil)
+        check(profile.acceptsInvites)
+        profile.nameChanged = now.addingTimeInterval(-10 * 24 * 3600)
+        let unlock = profile.nameUnlocks(now: now)
+        check(unlock != nil && abs(unlock!.timeIntervalSince(now) - 20 * 24 * 3600) < 1)
+        profile.nameChanged = now.addingTimeInterval(-31 * 24 * 3600)
+        check(profile.nameUnlocks(now: now) == nil)
+        profile.invites = "nobody"
+        check(!profile.acceptsInvites)
+    }
+
+    private static func blocking() {
+        var chatty = post
+        chatty.comments = [Comment(author: author, text: "Hej"), Comment(author: reader, text: "Cześć")]
+        let open = Library(viewer: reader, profiles: [:], posts: [chatty], edges: [:], allowedBy: [])
+        check(open.posts.count == 1 && open.posts[0].comments.count == 2 && !open.isBlocked(author))
+        let hidden = Library(viewer: reader, profiles: [:], posts: [chatty], edges: [:], allowedBy: [],
+                             blocked: [author])
+        check(hidden.posts.isEmpty && hidden.isBlocked(author) && hidden.blockedPeople == [author])
+        let other = Person(rawValue: "user-003")
+        let partial = Library(viewer: reader, profiles: [:], posts: [chatty], edges: [:], allowedBy: [],
+                              blocked: [other])
+        check(partial.posts.count == 1)
     }
 }

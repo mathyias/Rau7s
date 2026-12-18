@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import FirebaseFirestore
 
@@ -9,16 +10,28 @@ final class SocialStore: ObservableObject {
     @Published var loading = true
     @Published var syncError: String?
     private var cloud: FirebaseLibrary
+    let messaging: Messaging
+    let notifications: Notifications
+    private var forwarding = Set<AnyCancellable>()
 
     init(cloud: FirebaseLibrary) {
         self.cloud = cloud
         library = Library(viewer: cloud.viewer, profiles: [:], posts: [], edges: [:], allowedBy: [])
+        messaging = Messaging(me: cloud.viewer)
+        // Views read conversations through the store, so they refresh when messaging changes.
+        notifications = Notifications(me: cloud.viewer)
+        messaging.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &forwarding)
+        notifications.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &forwarding)
+        messaging.start()
+        notifications.start()
         cloud.start(self)
     }
 
     var posts: [Post] { library.posts }
     var viewer: Person { library.viewer }
-    var people: [Person] { cloud.people }
+    var people: [Person] { cloud.people.filter { !library.isBlocked($0) } }
+    var blockedPeople: [Person] { library.blockedPeople }
+    func isBlocked(_ person: Person) -> Bool { library.isBlocked(person) }
     func receive(_ state: Library) { if state.viewer == cloud.viewer { library = state } }
 
     func reconnect() {
@@ -31,13 +44,26 @@ final class SocialStore: ObservableObject {
         replacement.start(self)
     }
 
-    func close() { cloud.stop() }
+    func close() {
+        cloud.stop()
+        messaging.stop()
+        notifications.stop()
+    }
     func showComments(_ id: String) { cloud.showComments(id) }
     func hideComments(_ id: String) { cloud.hideComments(id) }
     func name(_ person: Person) -> String { library.profile(person).name }
     func handle(_ person: Person) -> String { "@" + library.profile(person).handle }
     func bio(_ person: Person) -> String { library.profile(person).bio }
     func avatarPostID(_ person: Person) -> String? { library.profile(person).avatarPostID }
+    func acceptsInvites(_ person: Person) -> Bool { library.profile(person).acceptsInvites }
+    func acceptsMessages(_ person: Person) -> Bool { library.profile(person).acceptsMessages }
+    /// True when a new conversation with this person may be started.
+    func canMessage(_ person: Person) -> Bool {
+        person != viewer && !library.isBlocked(person) && library.profile(person).allowsMessages(fromFriend: relation(to: person) == .friend)
+    }
+    var messagesPolicy: String { library.profile(viewer).messages }
+    /// The date the viewer's name can change again, or nil when it can change now.
+    var nameUnlocks: Date? { library.profile(viewer).nameUnlocks() }
     func avatar(_ person: Person) -> URL? {
         guard let id = avatarPostID(person), let post = library.post(id), post.author == person else { return nil }
         return photo(post)
@@ -64,6 +90,24 @@ final class SocialStore: ObservableObject {
             try await FirebaseLibrary.saveProfile(uid: viewer.id, name: name, handle: handle,
                 bio: bio, avatarPostID: avatarPostID, previous: library.profile(viewer).handle)
         } catch { throw CloudFailure(CloudFailure.describe(error)) }
+    }
+
+    func setBlocked(_ person: Person, _ value: Bool) async throws {
+        try cloud.requireSession()
+        do { try await cloud.block(person, value) }
+        catch { throw CloudFailure(CloudFailure.describe(error)) }
+    }
+
+    func setMessages(_ policy: String) async throws {
+        try cloud.requireSession()
+        do { try await cloud.setMessages(policy) }
+        catch { throw CloudFailure(CloudFailure.describe(error)) }
+    }
+
+    func setInvites(everyone: Bool) async throws {
+        try cloud.requireSession()
+        do { try await cloud.setInvites(everyone ? "everyone" : "nobody") }
+        catch { throw CloudFailure(CloudFailure.describe(error)) }
     }
 
     func setRelation(_ relation: Relation, to person: Person) {

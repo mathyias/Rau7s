@@ -33,10 +33,22 @@ struct FriendsView: View {
         }
     }
 
+    /// Recent photos from people who are not friends yet: something to discover beyond the feed.
+    private var suggested: [Post] {
+        Array(store.posts.filter { $0.author != store.viewer && store.relation(to: $0.author) != .friend }.prefix(12))
+    }
+
     var body: some View {
         let matches = results
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 26) {
+                if query.isEmpty && !suggested.isEmpty {
+                    SectionTitle(title: "Proponowane", count: suggested.count)
+                    PhotoGrid(posts: suggested) { post, thumbnail in
+                        NavigationLink(value: Route.post(post.id)) { thumbnail }
+                            .accessibilityLabel(post.caption.isEmpty ? "Otwórz zdjęcie" : post.caption)
+                    }
+                }
                 if matches.isEmpty {
                     if query.isEmpty {
                         ContentUnavailableView("Brak innych profili", systemImage: "person.2",
@@ -115,6 +127,11 @@ private struct RelationshipControls: View {
     var body: some View {
         Group {
             switch store.relation(to: person) {
+            case .stranger where !store.acceptsInvites(person):
+                Text("Zaproszenia wyłączone")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(minHeight: 44)
             case .stranger:
                 Button("Zaproś") { store.setRelation(.sent, to: person) }
                     .buttonStyle(PrimaryButton())
@@ -168,9 +185,18 @@ private struct RelationshipControls: View {
     }
 }
 
+private enum ProfileTab: Hashable { case gallery, saved, frames }
+
+private struct FrameRoute: Identifiable {
+    let post: String
+    let frame: Int
+    var id: String { "\(post)#\(frame)" }
+}
+
 struct ProfileView: View {
     @EnvironmentObject private var store: SocialStore
-    @State private var showSaved = false
+    @State private var tab = ProfileTab.gallery
+    @State private var frameViewer: FrameRoute?
     let person: Person
 
     private var isOwn: Bool { person == store.viewer }
@@ -197,34 +223,63 @@ struct ProfileView: View {
         .tint(Color.brand)
         .toolbar {
             if isOwn {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    NavigationLink { NotificationsView() } label: {
+                        Image(systemName: store.notifications.unreadCount > 0 ? "bell.badge" : "bell")
+                    }
+                    .accessibilityLabel(store.notifications.unreadCount > 0
+                                        ? "Powiadomienia, nowe: \(store.notifications.unreadCount)" : "Powiadomienia")
                     NavigationLink { SettingsView() } label: {
                         Image(systemName: "gearshape")
                     }
                     .accessibilityLabel("Ustawienia")
                 }
+            } else {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        if store.isBlocked(person) {
+                            Button("Odblokuj \(store.handle(person))") { setBlocked(false) }
+                        } else {
+                            Button("Zablokuj \(store.handle(person))", role: .destructive) { blocking = true }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                    }
+                    .accessibilityLabel("Więcej")
+                }
             }
+        }
+        .confirmationDialog("Zablokować \(store.handle(person))?", isPresented: $blocking, titleVisibility: .visible) {
+            Button("Zablokuj", role: .destructive) { setBlocked(true) }
+            Button("Anuluj", role: .cancel) {}
+        } message: {
+            Text("Ta osoba nie wyśle Ci zaproszenia ani wiadomości, a jej posty znikną z Twojego feedu. Znajomość zostanie zakończona.")
+        }
+    }
+
+    private func setBlocked(_ value: Bool) {
+        Task {
+            do { try await store.setBlocked(person, value) }
+            catch { store.problem = error.localizedDescription }
         }
     }
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var blocking = false
 
     @ViewBuilder private func gallery(_ posts: [Post]) -> some View {
-        let shown = isOwn && showSaved ? store.posts.filter { $0.saved(by: store.viewer) } : posts
+        // Only the owner and accepted friends are offered the RAULS frames; everyone else sees no trace of them.
+        let canSeeFrames = isOwn || store.relation(to: person) == .friend
+        let current: ProfileTab = (tab == .frames && !canSeeFrames) || (tab == .saved && !isOwn) ? .gallery : tab
+        let shown = current == .saved ? store.posts.filter { $0.saved(by: store.viewer) } : posts
         VStack(alignment: .leading, spacing: 16) {
-            if isOwn {
-                Picker("Widok", selection: $showSaved) {
-                    Text("Galeria").tag(false)
-                    Text("Zapisane").tag(true)
-                }
-                .pickerStyle(.segmented)
-            }
-            if shown.isEmpty {
+            if isOwn || canSeeFrames { tabBar(current, canSeeFrames: canSeeFrames) }
+            if current == .frames {
+                framesList(posts)
+            } else if shown.isEmpty {
                 VStack(spacing: 10) {
-                    Image(systemName: showSaved ? "bookmark" : "camera").font(.system(size: 30, weight: .light))
-                        .foregroundStyle(Color.textSecondary)
-                    Text(showSaved ? "Brak zapisanych zdjęć" : "Brak zdjęć").font(.headline)
-                    if showSaved {
+                    Text(current == .saved ? "Brak zapisanych zdjęć" : "Brak zdjęć").font(.headline)
+                    if current == .saved {
                         Text("Stuknij zakładkę przy zdjęciu, by móc do niego wrócić.")
                             .font(.subheadline).foregroundStyle(Color.textSecondary)
                             .multilineTextAlignment(.center)
@@ -247,49 +302,67 @@ struct ProfileView: View {
                 }
             }
         }
+        .fullScreenCover(item: $frameViewer) { route in
+            Viewer(id: route.post, initialFrame: route.frame, showFrames: true)
+        }
+    }
+
+    /// The RAULS frames of each post: -2, -1, the main photo, +1, +2, raw and unedited.
+    @ViewBuilder private func framesList(_ posts: [Post]) -> some View {
+        let rows = posts.compactMap { post -> (Post, [URL])? in
+            let frames = store.film(post)
+            return frames.count == 4 ? (post, frames) : nil
+        }
+        if rows.isEmpty {
+            VStack(spacing: 10) {
+                Image(systemName: "film").font(.system(size: 30, weight: .light))
+                    .foregroundStyle(Color.textSecondary)
+                Text("Brak klatek do pokazania").font(.headline)
+                Text("Klatki sprzed i po zdjęciu pojawią się tu, gdy będą dostępne.")
+                    .font(.subheadline).foregroundStyle(Color.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 40)
+        } else {
+            LazyVStack(alignment: .leading, spacing: 18) {
+                ForEach(rows, id: \.0.id) { post, frames in
+                    VStack(alignment: .leading, spacing: 8) {
+                        if !post.caption.isEmpty {
+                            Text(post.caption).font(.subheadline).lineLimit(2)
+                                .foregroundStyle(Color.textSecondary)
+                        }
+                        FrameStrip(frames: frames, selected: nil, published: store.photo(post)) { index in
+                            frameViewer = FrameRoute(post: post.id, frame: index)
+                        }
+                        .aspectRatio(5.2, contentMode: .fit)
+                    }
+                }
+            }
+        }
     }
 
     private var header: some View {
         let authored = store.posts.filter { $0.author == person }
         let friends = store.people.filter { store.relation(to: $0) == .friend }.count
         let received = authored.reduce(0) { $0 + $1.likeCount }
-        return VStack(spacing: 16) {
-            ZStack(alignment: .bottom) {
-                LinearGradient(colors: [Color.white.opacity(0.16), Color.surface, Color.canvas],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .frame(height: 112)
-                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .strokeBorder(Color.hairline, lineWidth: 1))
-                Avatar(person: person, size: 96)
-                    .padding(4)
-                    .background(Color.canvas, in: Circle())
-                    .overlay { Circle().strokeBorder(Color.white.opacity(0.85), lineWidth: 2) }
-                    .offset(y: 48)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 18) {
+                Avatar(person: person, size: 76)
+                HStack(spacing: 0) {
+                    metric("Posty", authored.count)
+                    if isOwn { metric("Znajomi", friends) }
+                    metric("Polubienia", received)
+                }
             }
-            .padding(.bottom, 48)
-            VStack(spacing: 4) {
-                Text(store.name(person)).font(.title2.bold())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(store.name(person)).font(.headline)
                 Text(store.handle(person)).font(.subheadline).foregroundStyle(Color.textSecondary)
                 let bio = store.bio(person)
                 if !bio.isEmpty {
-                    Text(bio).font(.subheadline).foregroundStyle(Color.textPrimary.opacity(0.85))
-                        .multilineTextAlignment(.center).padding(.top, 6).textSelection(.enabled)
+                    Text(bio).font(.subheadline).padding(.top, 4).textSelection(.enabled)
                 }
             }
-            HStack(spacing: 0) {
-                metric("Posty", authored.count)
-                Divider().frame(height: 28)
-                if isOwn {
-                    metric("Znajomi", friends)
-                    Divider().frame(height: 28)
-                }
-                metric("Polubienia", received)
-            }
-            .padding(.vertical, 14)
-            .background(Color.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.hairline, lineWidth: 1))
             if isOwn {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) { profileActions }.fixedSize(horizontal: true, vertical: false)
@@ -297,16 +370,54 @@ struct ProfileView: View {
                 }
                 .buttonStyle(SoftButton())
             } else {
-                RelationshipControls(person: person)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { otherActions }.fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 10) { otherActions }
+                }
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var otherActions: some View {
+        RelationshipControls(person: person)
+        if store.canMessage(person) || store.messaging.thread(with: person) != nil {
+            NavigationLink(value: Route.chat(person)) {
+                Label("Napisz", systemImage: "bubble.left")
+            }
+            .buttonStyle(SoftButton())
+        }
+    }
+
+    /// Plain text tabs with a thin underline: no boxes, nothing competing with the photos.
+    private func tabBar(_ current: ProfileTab, canSeeFrames: Bool) -> some View {
+        HStack(spacing: 22) {
+            tabButton("Galeria", .gallery, current)
+            if isOwn { tabButton("Zapisane", .saved, current) }
+            if canSeeFrames { tabButton("RAULS", .frames, current) }
+            Spacer(minLength: 0)
+        }
+        .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 1) }
+    }
+
+    private func tabButton(_ title: String, _ value: ProfileTab, _ current: ProfileTab) -> some View {
+        Button { tab = value } label: {
+            Text(title)
+                .font(.subheadline.weight(current == value ? .semibold : .regular))
+                .foregroundStyle(current == value ? Color.textPrimary : Color.textSecondary)
+                .padding(.vertical, 10)
+                .overlay(alignment: .bottom) {
+                    if current == value { Rectangle().fill(Color.textPrimary).frame(height: 2) }
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(current == value ? .isSelected : [])
     }
 
     private func metric(_ label: String, _ count: Int) -> some View {
-        VStack(spacing: 3) {
-            Text(count, format: .number.notation(.compactName)).font(.title3.weight(.bold).monospacedDigit())
-            Text(label).font(.caption).foregroundStyle(.secondary)
+        VStack(spacing: 2) {
+            Text(count, format: .number.notation(.compactName)).font(.headline.monospacedDigit())
+            Text(label).font(.caption).foregroundStyle(Color.textSecondary)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
@@ -328,32 +439,19 @@ private struct PhotoGrid<Content: View>: View {
     let cell: (Post, Photo) -> Content
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 3)], spacing: 3) {
             ForEach(posts) { post in
-                cell(post, Photo(url: store.photo(post), maxSide: 600))
+                cell(post, Photo(url: store.photo(post), maxSide: 500))
                     .aspectRatio(4 / 5, contentMode: .fit)
                     .background(Color.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(alignment: .bottomLeading) {
-                        if post.likeCount > 0 {
-                            Label { Text(post.likeCount, format: .number.notation(.compactName)) } icon: {
-                                Image(systemName: "heart.fill")
-                            }
-                            .font(.caption.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 9).padding(.vertical, 5)
-                            .background(.ultraThinMaterial, in: Capsule())
-                            .padding(8)
-                            .allowsHitTesting(false)
-                        }
-                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
         }
         .buttonStyle(.plain)
     }
 }
 
-private struct ProfileEditor: View {
+struct ProfileEditor: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.dismiss) private var dismiss
     @State var name: String
@@ -365,6 +463,13 @@ private struct ProfileEditor: View {
 
     private var posts: [Post] { store.posts.filter { $0.author == store.viewer } }
 
+    init(name: String, handle: String, bio: String, avatarPostID: String?) {
+        _name = State(initialValue: name)
+        _handle = State(initialValue: handle)
+        _bio = State(initialValue: bio)
+        _avatarPostID = State(initialValue: avatarPostID)
+    }
+
     var body: some View {
         Form {
             avatarSection
@@ -373,6 +478,12 @@ private struct ProfileEditor: View {
                     Text("Nazwa profilu").font(.caption).foregroundStyle(.secondary)
                     TextField("Imię i nazwisko", text: $name)
                         .textInputAutocapitalization(.words)
+                        .disabled(store.nameUnlocks != nil)
+                    if let unlock = store.nameUnlocks {
+                        Text("Nazwę możesz zmienić raz na 30 dni. Następna zmiana: \(unlock.formatted(date: .long, time: .omitted)).")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Nazwa użytkownika").font(.caption).foregroundStyle(.secondary)

@@ -39,6 +39,15 @@ struct Avatar: View {
 }
 
 enum MediaLoader {
+    /// Downloaded bytes stay in memory per signed-in viewer, so paging back and forth is instant
+    /// and a second account on the same device never sees the first one's files.
+    private static let cache: NSCache<NSString, NSData> = {
+        let cache = NSCache<NSString, NSData>()
+        cache.totalCostLimit = 96 * 1024 * 1024
+        return cache
+    }()
+    private static let flights = Flights()
+
     /// Return bytes, never a public download token. Access to every private
     /// frame is evaluated by Storage Rules for the currently signed-in viewer.
     static func data(_ url: URL) async throws -> Data {
@@ -46,14 +55,101 @@ enum MediaLoader {
         if url.isFileURL { return try Data(contentsOf: url) }
         guard url.scheme == "gs", FirebaseApp.app() != nil,
               let viewer = Auth.auth().currentUser?.uid else { throw LibraryError.forbidden }
-        // The throwing URL initializer also rejects a mismatched bucket.
-        let reference = try Storage.storage().reference(for: url)
-        let bytes = try await reference.data(maxSize: 12 * 1024 * 1024)
+        let key = "\(viewer)|\(url.absoluteString)"
+        if let hit = cache.object(forKey: key as NSString) { return hit as Data }
+        let bytes = try await flights.load(key) {
+            // The throwing URL initializer also rejects a mismatched bucket.
+            let reference = try Storage.storage().reference(for: url)
+            return try await reference.data(maxSize: 12 * 1024 * 1024)
+        }
         try Task.checkCancellation()
         guard Auth.auth().currentUser?.uid == viewer else { throw LibraryError.forbidden }
+        cache.setObject(bytes as NSData, forKey: key as NSString, cost: bytes.count)
         return bytes
     }
+
+    /// Warm the cache for pages the viewer is about to reach. Failures are ignored.
+    static func prefetch(_ urls: [URL]) {
+        for url in urls where !url.isFileURL {
+            Task(priority: .utility) { _ = try? await data(url) }
+        }
+    }
 }
+
+/// One download per file, however many views ask for it at once.
+private actor Flights {
+    private var tasks: [String: Task<Data, Error>] = [:]
+
+    func load(_ key: String, _ work: @escaping @Sendable () async throws -> Data) async throws -> Data {
+        if let running = tasks[key] { return try await running.value }
+        let task = Task { try await work() }
+        tasks[key] = task
+        defer { tasks[key] = nil }
+        return try await task.value
+    }
+}
+
+/// A grey block with a soft highlight sweeping across it: what a picture or a line of text looks
+/// like while it loads. Stays still when Reduce Motion is on.
+struct Skeleton: View {
+    var corner: CGFloat = 0
+    @State private var sweep = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { proxy in
+            Color.surface
+                .overlay {
+                    if !reduceMotion {
+                        LinearGradient(colors: [.clear, .white.opacity(0.08), .clear],
+                                       startPoint: .leading, endPoint: .trailing)
+                            .frame(width: proxy.size.width * 0.6)
+                            .offset(x: sweep ? proxy.size.width : -proxy.size.width * 0.6)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        }
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.linear(duration: 1.25).repeatForever(autoreverses: false)) { sweep = true }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The feed while the first posts arrive: the shape of a post card, filled with moving bars.
+struct FeedSkeleton: View {
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            Skeleton(corner: 26)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    Circle().fill(Color.white.opacity(0.08)).frame(width: 44, height: 44)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Capsule().fill(Color.white.opacity(0.1)).frame(width: 120, height: 12)
+                        Capsule().fill(Color.white.opacity(0.07)).frame(width: 80, height: 10)
+                    }
+                    Spacer()
+                }
+                Spacer()
+                Capsule().fill(Color.white.opacity(0.1)).frame(maxWidth: 240).frame(height: 14)
+                Capsule().fill(Color.white.opacity(0.07)).frame(maxWidth: 170).frame(height: 14)
+            }
+            .padding(18)
+        }
+        .padding(10)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Wczytywanie postów")
+    }
+}
+
+/// Decoded pictures, so a page that was already shown appears at once instead of after a decode.
+private final class DecodedImage { let image: CGImage; init(_ image: CGImage) { self.image = image } }
+private let decodedCache: NSCache<NSString, DecodedImage> = {
+    let cache = NSCache<NSString, DecodedImage>()
+    cache.totalCostLimit = 160 * 1024 * 1024
+    return cache
+}()
 
 struct Photo: View {
     let url: URL?
@@ -79,14 +175,15 @@ private enum ImageDecoder {
 extension Photo {
     var body: some View {
         (fill ? Color.surface : Color.clear).overlay {
+            if bitmap == nil && !failed && fill {
+                Skeleton()
+            }
             if let bitmap {
                 Image(decorative: bitmap, scale: 1).resizable().aspectRatio(contentMode: fill ? .fill : .fit)
             } else if failed {
                 Image(systemName: "photo.badge.exclamationmark")
                     .foregroundStyle(.secondary)
                     .accessibilityLabel("Nie udało się odczytać zdjęcia")
-            } else if url?.scheme == "gs" {
-                ProgressView().controlSize(.small)
             }
         }
         .clipped()
@@ -96,6 +193,13 @@ extension Photo {
             failed = false
             bitmap = nil
             guard let url else { failed = true; return }
+            let viewer = Auth.auth().currentUser?.uid ?? ""
+            let key = "\(viewer)|\(url.absoluteString)|\(Int(maxSide))" as NSString
+            if let hit = decodedCache.object(forKey: key) {
+                bitmap = hit.image
+                onReady?(url, hit.image)
+                return
+            }
             do {
                 let bytes = try await MediaLoader.data(url)
                 let limit = maxSide
@@ -104,6 +208,8 @@ extension Photo {
                 }.value
                 try Task.checkCancellation()
                 guard let decoded else { failed = true; return }
+                decodedCache.setObject(DecodedImage(decoded), forKey: key,
+                                       cost: decoded.bytesPerRow * decoded.height)
                 bitmap = decoded
                 onReady?(url, decoded)
             } catch {
@@ -207,24 +313,54 @@ struct SoftButton: ButtonStyle {
     }
 }
 
+/// Opening screen. The logo stands exactly where the system launch image put it, so nothing jumps;
+/// then a soft light passes over the letters and a thin line fills while the session is restored.
 struct LaunchMark: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var revealed = false
+    @State private var sweep: CGFloat = -1
+    @State private var progress: CGFloat = 0
 
     var body: some View {
         ZStack {
             Color.canvas.ignoresSafeArea()
-            RadialGradient(colors: [.white.opacity(0.06), .clear], center: .center,
-                           startRadius: 0, endRadius: 260)
+            RadialGradient(colors: [Color.white.opacity(0.09), .clear], center: .init(x: 0.5, y: 0.42),
+                           startRadius: 0, endRadius: 340)
                 .opacity(revealed ? 1 : 0)
                 .ignoresSafeArea()
             Image("LaunchLogo")
-                .scaleEffect(revealed && !reduceMotion ? 1.14 : 1)
+                .overlay {
+                    GeometryReader { proxy in
+                        LinearGradient(colors: [.clear, Color.white.opacity(0.85), .clear],
+                                       startPoint: .leading, endPoint: .trailing)
+                            .frame(width: proxy.size.width * 0.55)
+                            .offset(x: proxy.size.width * sweep)
+                    }
+                    .mask(Image("LaunchLogo"))
+                    .blendMode(.plusLighter)
+                    .allowsHitTesting(false)
+                }
                 .accessibilityLabel("RAU7S")
                 .accessibilityIdentifier("launch-mark")
+            Capsule()
+                .fill(Color.white.opacity(0.10))
+                .frame(width: 96, height: 2)
+                .overlay(alignment: .leading) {
+                    Capsule().fill(Color.brand).frame(width: 96 * progress, height: 2)
+                }
+                .offset(y: 92)
+                .opacity(revealed ? 1 : 0)
+                .accessibilityHidden(true)
         }
         .onAppear {
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 1.16)) { revealed = true }
+            if reduceMotion {
+                revealed = true
+                progress = 1
+                return
+            }
+            withAnimation(.easeOut(duration: 0.5)) { revealed = true }
+            withAnimation(.easeInOut(duration: 1.25).delay(0.2)) { sweep = 1.25 }
+            withAnimation(.easeInOut(duration: 1.5).delay(0.1)) { progress = 1 }
         }
     }
 }
@@ -233,4 +369,14 @@ struct LaunchMark: View {
 /// or the window is wide. Custom controls then stack in the trailing column so one thumb reaches them.
 func prefersTrailingControls(_ insets: EdgeInsets, size: CGSize) -> Bool {
     insets.trailing >= 40 || (size.width > size.height && size.width >= 360)
+}
+
+private struct FlushBottomKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// True when the system menu stands in a trailing column: the page then ends exactly where the menu does.
+    var flushBottom: Bool {
+        get { self[FlushBottomKey.self] }
+        set { self[FlushBottomKey.self] = newValue }
+    }
 }

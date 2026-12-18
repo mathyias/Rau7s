@@ -2,7 +2,7 @@
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import {
   arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocFromServer, getDocsFromServer,
-  serverTimestamp, setDoc, setLogLevel, updateDoc, writeBatch,
+  serverTimestamp, setDoc, setLogLevel, Timestamp, updateDoc, writeBatch,
 } from 'firebase/firestore';
 import { deleteObject, getBytes, ref, uploadBytes } from 'firebase/storage';
 
@@ -145,6 +145,109 @@ try {
   await assertSucceeds(deleteDoc(item(alice)));
   await assertSucceeds(setDoc(doc(bob.db, 'users/bob/saved', id), { postID: id }));
   await assertFails(getDocFromServer(doc(alice.db, 'users/bob/saved', id)));
+
+  // Settings: one name change per 30 days; invitations can be switched off by the recipient.
+  await assertSucceeds(updateDoc(profile(alice), { name: 'Alicja', nameChanged: serverTimestamp() }));
+  await assertFails(updateDoc(profile(alice), { name: 'Alicja Nowak', nameChanged: serverTimestamp() }));
+  await assertFails(updateDoc(profile(alice), { name: 'Alicja Nowak' }));
+  await assertFails(updateDoc(profile(bob), { name: 'Bobby' })); // the first change stamps the time too
+  await assertSucceeds(updateDoc(profile(bob), { name: 'Bobby', nameChanged: serverTimestamp() }));
+  await assertFails(updateDoc(profile(charlie), { name: 'Karol', nameChanged: Timestamp.fromDate(new Date(0)) }));
+  await assertSucceeds(updateDoc(profile(alice), { bio: 'Nowy opis' })); // other edits stay free
+  await assertFails(updateDoc(profile(alice), { nameChanged: serverTimestamp() })); // the clock cannot be reset
+  await assertSucceeds(updateDoc(profile(alice), { invites: 'nobody' }));
+  await assertFails(updateDoc(profile(alice), { invites: 'friends' }));
+  const invitation = (actor) => {
+    const batch = writeBatch(actor.db);
+    batch.set(doc(actor.db, 'users/charlie/edges/alice'), { status: 'sent' });
+    batch.set(doc(actor.db, 'users/alice/edges/charlie'), { status: 'incoming' });
+    return batch.commit();
+  };
+  await assertFails(invitation(charlie));
+  await assertSucceeds(updateDoc(profile(alice), { invites: 'everyone' }));
+  await assertSucceeds(invitation(charlie));
+
+  // Private messages: friends talk at once, others send a request the recipient accepts.
+  const thread = (actor, a, b) => doc(actor.db, 'threads', [a.uid, b.uid].sort().join('_'));
+  const line = (actor, a, b, id) => doc(actor.db, 'threads', [a.uid, b.uid].sort().join('_'), 'messages', id);
+  const start = (actor, other, status, text = 'Cześć') => {
+    const batch = writeBatch(actor.db);
+    batch.set(thread(actor, actor, other), {
+      members: [actor.uid, other.uid].sort(), starter: actor.uid, status, last: text, lastFrom: actor.uid,
+      updated: serverTimestamp(), seen: { [actor.uid]: serverTimestamp() },
+    });
+    batch.set(line(actor, actor, other, 'm1'), { from: actor.uid, text, created: serverTimestamp() });
+    return batch.commit();
+  };
+  const answer = (actor, other, id, text = 'Odp') => {
+    const batch = writeBatch(actor.db);
+    batch.update(thread(actor, actor, other), { last: text, lastFrom: actor.uid, updated: serverTimestamp() });
+    batch.set(line(actor, actor, other, id), { from: actor.uid, text, created: serverTimestamp() });
+    return batch.commit();
+  };
+  await assertSucceeds(pair(alice, 'sent', 'incoming'));
+  await assertSucceeds(pair(bob, 'friend', 'friend'));
+  await assertFails(start(alice, bob, 'request')); // friends cannot skip into a request
+  await assertFails(start(guest, bob, 'open'));
+  await assertSucceeds(start(alice, bob, 'open'));
+  await assertSucceeds(answer(bob, alice, 'm2'));
+  await assertFails(getDocFromServer(thread(charlie, alice, bob)));
+  await assertFails(getDocFromServer(line(charlie, alice, bob, 'm1')));
+  await assertSucceeds(getDocFromServer(line(bob, alice, bob, 'm1')));
+  await assertFails(setDoc(line(charlie, alice, bob, 'm3'), { from: 'charlie', text: 'x', created: serverTimestamp() }));
+  await assertFails(setDoc(line(bob, alice, bob, 'm4'), { from: 'alice', text: 'x', created: serverTimestamp() }));
+  await assertSucceeds(updateDoc(thread(alice, alice, bob), { 'seen.alice': serverTimestamp() }));
+  await assertFails(updateDoc(thread(alice, alice, bob), { 'seen.bob': serverTimestamp() }));
+  await assertFails(updateDoc(thread(alice, alice, bob), { status: 'declined' }));
+  await assertSucceeds(deleteDoc(line(bob, alice, bob, 'm2')));
+  await assertFails(deleteDoc(line(alice, alice, bob, 'm2')));
+  // A stranger writes a request; the recipient's settings decide.
+  await assertSucceeds(updateDoc(profile(bob), { messages: 'friends' }));
+  await assertFails(start(charlie, bob, 'request'));
+  await assertSucceeds(updateDoc(profile(bob), { messages: 'everyone' }));
+  await assertFails(start(charlie, bob, 'open'));
+  await assertSucceeds(start(charlie, bob, 'request', 'Hej, znamy się?'));
+  await assertFails(updateDoc(thread(charlie, charlie, bob), { status: 'open' })); // the sender cannot accept
+  await assertSucceeds(updateDoc(thread(bob, charlie, bob), { status: 'open' }));
+  await assertSucceeds(answer(charlie, bob, 'm5'));
+  await assertSucceeds(updateDoc(profile(bob), { messages: 'nobody' }));
+  await assertFails(answer(charlie, bob, 'm6')); // switched off: nothing more arrives
+  await assertFails(answer(alice, bob, 'm7'));
+  await assertFails(updateDoc(profile(bob), { messages: 'anyone' }));
+  await assertSucceeds(updateDoc(profile(bob), { messages: 'everyone' }));
+  await assertSucceeds(pair(bob, null, null));
+
+  // Blocking: one-sided, stops invitations and messages in both directions.
+  const blockDoc = (actor, target) => doc(actor.db, 'users', actor.uid, 'blocks', target.uid);
+  await assertFails(setDoc(blockDoc(alice, alice), { created: serverTimestamp() }));
+  await assertFails(setDoc(blockDoc(bob, alice), { created: Timestamp.fromDate(new Date(0)) }));
+  await assertSucceeds(setDoc(blockDoc(alice, bob), { created: serverTimestamp() }));
+  await assertFails(getDocFromServer(doc(bob.db, 'users', 'alice', 'blocks', 'bob')));
+  await assertFails(answer(bob, alice, 'm8'));
+  await assertFails(answer(alice, bob, 'm9'));
+  await assertFails(pair(bob, 'incoming', 'sent'));
+  await assertFails(start(bob, alice, 'request'));
+  await assertSucceeds(deleteDoc(blockDoc(alice, bob)));
+  await assertSucceeds(answer(bob, alice, 'm8'));
+  await assertSucceeds(pair(bob, 'incoming', 'sent'));
+  await assertSucceeds(pair(bob, null, null));
+
+  // Notifications come from Cloud Functions (admin); the owner may only mark them read or delete them.
+  const note = (actor) => doc(actor.db, 'users', 'alice', 'notifications', 'n1');
+  await env.withSecurityRulesDisabled(async (admin) => {
+    await setDoc(doc(admin.firestore(), 'users/alice/notifications/n1'),
+      { type: 'like', from: 'bob', read: false, created: Timestamp.now(), text: '' });
+  });
+  await assertFails(setDoc(doc(alice.db, 'users/alice/notifications/n2'), { type: 'like', read: false }));
+  await assertFails(getDocFromServer(note(bob)));
+  await assertSucceeds(getDocFromServer(note(alice)));
+  await assertFails(updateDoc(note(bob), { read: true }));
+  await assertFails(updateDoc(note(alice), { text: 'edited' }));
+  await assertSucceeds(updateDoc(note(alice), { read: true }));
+  await assertSucceeds(deleteDoc(note(alice)));
+  await assertSucceeds(setDoc(doc(alice.db, 'users/alice/devices/token-1'), { created: serverTimestamp() }));
+  await assertFails(getDocFromServer(doc(bob.db, 'users/alice/devices/token-1')));
+  await assertFails(setDoc(doc(bob.db, 'users/alice/devices/token-2'), { created: serverTimestamp() }));
 
   await assertFails(deleteObject(path(bob, main)));
   await assertFails(deleteDoc(post(bob)));

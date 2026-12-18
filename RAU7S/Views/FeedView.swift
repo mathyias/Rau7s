@@ -4,6 +4,8 @@ enum Route: Hashable {
     case profile(Person)
     case post(String)
     case comments(String)
+    case chat(Person)
+    case newMessage
 }
 
 private enum SectionTab: Hashable { case feed, discover, create, messages, profile }
@@ -55,6 +57,7 @@ struct FeedView: View {
                 MessagesView().navigationDestination(for: Route.self, destination: destination)
             }
             .tabItem { Label("Wiadomości", systemImage: "bubble.left") }
+            .badge(store.messaging.unreadCount)
             .tag(SectionTab.messages)
 
             NavigationStack(path: $profilePath) {
@@ -87,6 +90,8 @@ struct FeedView: View {
         case .profile(let person): ProfileView(person: person)
         case .post(let id): PostDetail(id: id, jumpToComments: false)
         case .comments(let id): PostDetail(id: id, jumpToComments: true)
+        case .chat(let person): ChatView(person: person)
+        case .newMessage: NewMessageView()
         }
     }
 }
@@ -97,6 +102,8 @@ private struct Timeline: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var friendsOnly: Bool
     @Binding var pageID: String?
+    @Environment(\.scenePhase) private var scene
+    @State private var rebuild = 0
 
     private var visible: [Post] {
         friendsOnly ? store.posts.filter { store.relation(to: $0.author) == .friend } : store.posts
@@ -106,8 +113,9 @@ private struct Timeline: View {
         let posts = visible
         let ids = posts.map(\.id)
         GeometryReader { viewport in
+            let side = prefersTrailingControls(viewport.safeAreaInsets, size: viewport.size)
             VStack(spacing: 0) {
-                header
+                header(side: side, topInset: viewport.safeAreaInsets.top)
                 if let error = store.syncError {
                     ContentUnavailableView {
                         Label("Nie udało się pobrać postów", systemImage: "icloud.slash")
@@ -117,7 +125,7 @@ private struct Timeline: View {
                         Button("Połącz ponownie") { store.reconnect() }
                     }
                 } else if store.loading {
-                    ProgressView("Pobieranie postów…")
+                    FeedSkeleton()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if posts.isEmpty {
                     empty
@@ -128,11 +136,12 @@ private struct Timeline: View {
                         // the safe content column. Duo propagates its status strip
                         // inset to nested readers too. Do not subtract it again.
                         let width = proxy.size.width
-                        let height = max(0, proxy.size.height - 12)
+                        let height = max(0, proxy.size.height - (side ? 0 : 12))
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 0) {
                                 ForEach(posts.reversed()) { post in
                                     PostContent(post: post, detail: false)
+                                        .environment(\.flushBottom, side)
                                         .frame(width: width, height: height)
                                         .id(post.id)
                                 }
@@ -141,6 +150,9 @@ private struct Timeline: View {
                         }
                         .scrollTargetBehavior(.paging)
                         .scrollIndicators(.hidden)
+                        // Coming back from the background can change the safe column while the scroll offset
+                        // stays put; rebuilding at the real width puts the page exactly where pageID says.
+                        .id("\(Int(width))/\(rebuild)")
                         .scrollPosition(id: $pageID, anchor: .center)
                         // Newest is at the right edge. Keep visual coordinates
                         // and accessibility hit testing in the same direction.
@@ -152,9 +164,12 @@ private struct Timeline: View {
                 }
             }
         }
+        .overlay(alignment: .bottomTrailing) { sideLogo }
         .background(NightBackdrop())
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: friendsOnly) { _, _ in pageID = visible.first?.id }
+        .onChange(of: scene) { _, new in if new == .active { rebuild += 1 } }
+        .onChange(of: pageID) { _, id in prefetch(around: id) }
         .onChange(of: ids, initial: true) { previous, current in
             guard let pageID else { self.pageID = current.first; return }
             guard !current.contains(pageID) else { return }
@@ -164,11 +179,31 @@ private struct Timeline: View {
         }
     }
 
-    private var header: some View {
+    /// Stands upright in the system column: below the clock and network indicator, above the tab menu.
+    private var sideLogo: some View {
+        GeometryReader { g in
+            let inset = g.safeAreaInsets.trailing
+            if prefersTrailingControls(g.safeAreaInsets, size: g.size) && inset >= 40 {
+                Wordmark()
+                    .frame(width: 72, height: 18)
+                    .rotationEffect(.degrees(-90))
+                    .frame(width: 18, height: 72)
+                    .foregroundStyle(Color.textPrimary)
+                    .position(x: g.size.width + inset / 2, y: min(290, g.size.height * 0.56 - 80))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// On Duo the wordmark leaves the top (which is cramped) and stands above the system menu.
+    private func header(side: Bool, topInset: CGFloat) -> some View {
         VStack(spacing: 2) {
-            HStack(spacing: 4) {
-                Wordmark().frame(width: 72, height: 18)
-                Spacer(minLength: 8)
+            if !side {
+                HStack(spacing: 4) {
+                    Wordmark().frame(width: 72, height: 18)
+                    Spacer(minLength: 8)
+                }
             }
             HStack(spacing: 6) {
                 scopeButton("Dla Ciebie", friends: false)
@@ -179,6 +214,15 @@ private struct Timeline: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
         .padding(.horizontal, 12)
+        .padding(.top, topInset < 8 ? 18 : 4)
+    }
+
+    /// Pictures a few pages either side of the open one are fetched ahead of the swipe.
+    private func prefetch(around id: String?) {
+        let list = visible
+        guard let id, let index = list.firstIndex(where: { $0.id == id }) else { return }
+        let range = max(0, index - 3)...min(list.count - 1, index + 3)
+        MediaLoader.prefetch(list[range].compactMap { store.photo($0) })
     }
 
     private func scopeButton(_ title: String, friends: Bool) -> some View {

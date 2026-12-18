@@ -21,12 +21,18 @@ enum FilmLook: String, CaseIterable {
 struct PhotoAdjustments: Equatable {
     var look = FilmLook.original
     var contrast = 1.0
+    var brightness = 0.0
+    var saturation = 1.0
 
     fileprivate func apply(to frame: CGImage) -> CIImage {
         var image = CIImage(cgImage: frame)
         if let filter = look.filter { image = image.applyingFilter(filter) }
-        if contrast != 1 {
-            image = image.applyingFilter("CIColorControls", parameters: [kCIInputContrastKey: contrast])
+        if contrast != 1 || brightness != 0 || saturation != 1 {
+            image = image.applyingFilter("CIColorControls", parameters: [
+                kCIInputContrastKey: contrast,
+                kCIInputBrightnessKey: brightness,
+                kCIInputSaturationKey: saturation,
+            ])
         }
         return image
     }

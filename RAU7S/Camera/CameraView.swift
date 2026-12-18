@@ -47,17 +47,29 @@ struct CameraView: View {
             ZStack {
                 viewfinder.ignoresSafeArea()
                 if side {
-                    VStack(spacing: 14) {
-                        Spacer(minLength: 0)
-                        closeButton
-                        gridButton
-                        flipButton
-                        shutter(compact: proxy.size.height < 420)
-                            .frame(width: 88, height: 88)
+                    // Same column as the system menu on the home screen: a glass capsule of tools above the shutter.
+                    let inset = proxy.safeAreaInsets.trailing
+                    let center = inset >= 40 ? proxy.size.width + inset / 2 : proxy.size.width - 52
+                    VStack(spacing: 18) {
+                        VStack(spacing: 2) {
+                            railIcon("xmark", "Zamknij aparat") { dismiss() }
+                            railIcon("grid", showsGrid ? "Ukryj siatkę" : "Pokaż siatkę",
+                                     tint: showsGrid ? .yellow : .white) { showsGrid.toggle() }
+                            #if !targetEnvironment(simulator)
+                            railIcon("arrow.triangle.2.circlepath.camera", "Zmień obiektyw") {
+                                camera.restart(flip: true)
+                            }
+                            .disabled(isCapturing)
+                            #endif
+                        }
+                        .padding(.vertical, 6)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.hairline))
+                        shutter(compact: false)
+                            .frame(width: 78, height: 78)
                     }
-                    .padding(.bottom, 12)
-                    .padding(.trailing, 8)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .frame(width: 72)
+                    .position(x: center, y: proxy.size.height - 142)
                 } else {
                     VStack(spacing: 0) {
                         HStack(spacing: 10) {
@@ -79,6 +91,17 @@ struct CameraView: View {
             }
             .buttonStyle(.plain)
         }
+    }
+
+    private func railIcon(_ name: String, _ label: String, tint: Color = .white,
+                          action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: name).font(.body.weight(.medium))
+                .foregroundStyle(tint)
+                .frame(width: 52, height: 46)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(label)
     }
 
     private var closeButton: some View {

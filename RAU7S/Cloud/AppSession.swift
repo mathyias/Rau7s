@@ -123,6 +123,32 @@ final class AppSession: ObservableObject {
         }
     }
 
+    /// Asks the deleteAccount Cloud Function to remove the account and all of its data, then signs out locally.
+    func deleteAccount() async throws {
+        guard configured, let user = Auth.auth().currentUser, let project = FirebaseApp.app()?.options.projectID,
+              let url = URL(string: "https://europe-west1-\(project).cloudfunctions.net/deleteAccount") else {
+            throw CloudFailure("Nie można usunąć konta. Spróbuj ponownie później.")
+        }
+        do {
+            let token = try await user.getIDToken()
+            var request = URLRequest(url: url, timeoutInterval: 120)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            request.httpBody = Data(#"{"data":{}}"#.utf8)
+            let (_, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+                throw CloudFailure("Usuwanie konta jest chwilowo niedostępne. Spróbuj ponownie później.")
+            }
+        } catch let failure as CloudFailure {
+            throw failure
+        } catch {
+            throw CloudFailure(CloudFailure.describe(error))
+        }
+        try? Auth.auth().signOut()
+        closeCloud()
+    }
+
     private func closeCloud() {
         restoring = false
         restoreError = nil

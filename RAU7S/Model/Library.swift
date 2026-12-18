@@ -20,6 +20,28 @@ struct ProfileData: Codable {
     var handle: String
     var bio: String
     var avatarPostID: String?
+    /// When the name was last changed; it can change once every 30 days.
+    var nameChanged: Date?
+    /// Who may send this person an invitation: "everyone" or "nobody".
+    var invites = "everyone"
+    /// Who may write to this person: "everyone" (strangers land in requests), "friends" or "nobody".
+    var messages = "everyone"
+
+    static let nameCooldown: TimeInterval = 30 * 24 * 3600
+
+    /// The first moment the name can change again, or nil when it can change now.
+    func nameUnlocks(now: Date = Date()) -> Date? {
+        guard let nameChanged else { return nil }
+        let unlock = nameChanged.addingTimeInterval(Self.nameCooldown)
+        return unlock > now ? unlock : nil
+    }
+
+    var acceptsInvites: Bool { invites != "nobody" }
+    var acceptsMessages: Bool { messages != "nobody" }
+
+    func allowsMessages(fromFriend: Bool) -> Bool {
+        messages == "everyone" || (messages == "friends" && fromFriend)
+    }
 }
 
 enum Relation: String, Codable {
@@ -56,6 +78,7 @@ struct Post: Identifiable, Codable {
 
 enum LibraryError: LocalizedError {
     case forbidden, incomplete, name, handle, duplicate, bio
+    case nameLocked(Date), message
 
     var errorDescription: String? {
         switch self {
@@ -65,6 +88,9 @@ enum LibraryError: LocalizedError {
         case .handle: "Użyj od 1 do 30 liter, cyfr, kropek lub znaków podkreślenia."
         case .duplicate: "Ta nazwa użytkownika jest już zajęta."
         case .bio: "Skróć biogram do 160 znaków."
+        case .message: "Wiadomość może mieć do 2000 znaków."
+        case .nameLocked(let date):
+            "Nazwę możesz zmienić raz na 30 dni. Następna zmiana będzie możliwa \(date.formatted(date: .long, time: .omitted))."
         }
     }
 }
@@ -85,16 +111,27 @@ struct Library {
     /// Friendships the other side has not confirmed yet give no film access.
     private var excluded: Set<Link> = []
 
+    /// People the viewer blocked. Their posts and comments are left out of every list.
+    private(set) var blocked: Set<Person> = []
+
     init(viewer: Person, profiles: [Person: ProfileData], posts: [Post],
-         edges: [Person: Relation], allowedBy: Set<Person>) {
+         edges: [Person: Relation], allowedBy: Set<Person>, blocked: Set<Person> = []) {
         self.viewer = viewer
         self.profiles = profiles
-        self.posts = posts
+        self.blocked = blocked
+        self.posts = posts.filter { !blocked.contains($0.author) }.map { item in
+            var post = item
+            post.comments = item.comments.filter { !blocked.contains($0.author) }
+            return post
+        }
         for (person, state) in edges where person != viewer {
             connect(state, to: person)
             if !allowedBy.contains(person) { excluded.insert(Link(from: person, to: viewer)) }
         }
     }
+
+    func isBlocked(_ person: Person) -> Bool { blocked.contains(person) }
+    var blockedPeople: [Person] { blocked.sorted { profile($0).handle < profile($1).handle } }
 
     func profile(_ person: Person) -> ProfileData { profiles[person] ?? person.placeholderProfile }
     func post(_ id: String) -> Post? { posts.first { $0.id == id } }

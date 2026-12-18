@@ -14,6 +14,7 @@ private enum ImageSelection: Identifiable {
 struct PostContent: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.flushBottom) private var flushBottom
     let post: Post
     let detail: Bool
     @State private var selection: ImageSelection?
@@ -26,7 +27,6 @@ struct PostContent: View {
     private var saved: Bool { post.saved(by: store.viewer) }
 
     var body: some View {
-        let frames = store.film(post)
         Group {
             if detail {
                 VStack(alignment: .leading, spacing: 0) {
@@ -34,11 +34,10 @@ struct PostContent: View {
                     mainImage(fill: false)
                     actions
                     if !post.caption.isEmpty { caption }
-                    if frames.count == 4 { film(frames) }
                 }
             } else {
                 GeometryReader { proxy in
-                    page(size: proxy.size, frames: frames)
+                    page(size: proxy.size)
                 }
             }
         }
@@ -74,7 +73,7 @@ struct PostContent: View {
 
     @Environment(\.horizontalSizeClass) private var horizontalClass
 
-    @ViewBuilder private func page(size: CGSize, frames: [URL]) -> some View {
+    @ViewBuilder private func page(size: CGSize) -> some View {
         let layout = FeedLayout(size: size, regular: horizontalClass == .regular,
                                 accessibility: typeSize.isAccessibilitySize)
         if layout.split {
@@ -86,7 +85,6 @@ struct PostContent: View {
                         Divider().padding(.horizontal, 16)
                         actions
                         if !post.caption.isEmpty { caption }
-                        if frames.count == 4 { film(frames, includeCenter: true) }
                         conversation
                     }
                     .padding(.bottom, 12)
@@ -106,17 +104,13 @@ struct PostContent: View {
                     byline
                     hero(fill: false).layoutPriority(-1)
                     ScrollView {
-                        discussionPreview(frames: frames, stripWidth: 310)
+                        discussionPreview()
                     }
                     .scrollBounceBehavior(.basedOnSize)
                     .frame(height: max(0, size.height - 70) * 0.54)
                 } else {
                     // A rounded photo card with a floating action rail; friends get the RAULS strip beneath it.
                     photoCard
-                    if frames.count == 4 {
-                        let width = min(440, size.width - 28)
-                        film(frames, maxWidth: width).frame(height: width / 4.2 + 40)
-                    }
                 }
             }
             .modifier(PagePanel(enabled: layout.scrollDetails, inset: layout.inset))
@@ -152,7 +146,7 @@ struct PostContent: View {
                 RoundedRectangle(cornerRadius: 26, style: .continuous)
                     .strokeBorder(Color.hairline).allowsHitTesting(false)
             }
-            .padding(.horizontal, 10).padding(.top, 4).padding(.bottom, 8)
+            .padding(.horizontal, 10).padding(.top, 4).padding(.bottom, flushBottom ? 0 : 8)
     }
 
     private var rail: some View {
@@ -258,11 +252,10 @@ struct PostContent: View {
         .padding(16)
     }
 
-    private func discussionPreview(frames: [URL], stripWidth: CGFloat) -> some View {
+    private func discussionPreview() -> some View {
         VStack(alignment: .leading, spacing: 0) {
             actions
             if !post.caption.isEmpty { caption }
-            if frames.count == 4 { film(frames, maxWidth: stripWidth) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -407,21 +400,6 @@ struct PostContent: View {
             NavigationLink(value: Route.post(post.id)) { content.lineLimit(3) }
                 .accessibilityIdentifier("caption-\(post.id)")
         }
-    }
-
-    private func film(_ frames: [URL], maxWidth: CGFloat = 440, includeCenter: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Text("RAULS").foregroundStyle(Color.textSecondary).tracking(1.8).font(.caption.weight(.semibold))
-                Spacer()
-            }
-            FrameStrip(frames: frames, selected: nil, published: includeCenter ? store.photo(post) : nil) { index in
-                selection = index < 0 ? .photo : .frame(index)
-            }
-                .frame(maxWidth: maxWidth)
-                .aspectRatio(includeCenter ? 5.2 : 4.2, contentMode: .fit)
-        }
-        .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 12)
     }
 }
 
