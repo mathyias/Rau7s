@@ -168,9 +168,18 @@ private struct RelationshipControls: View {
     }
 }
 
+private enum ProfileTab: Hashable { case gallery, saved, frames }
+
+private struct FrameRoute: Identifiable {
+    let post: String
+    let frame: Int
+    var id: String { "\(post)#\(frame)" }
+}
+
 struct ProfileView: View {
     @EnvironmentObject private var store: SocialStore
-    @State private var showSaved = false
+    @State private var tab = ProfileTab.gallery
+    @State private var frameViewer: FrameRoute?
     let person: Person
 
     private var isOwn: Bool { person == store.viewer }
@@ -210,21 +219,27 @@ struct ProfileView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     @ViewBuilder private func gallery(_ posts: [Post]) -> some View {
-        let shown = isOwn && showSaved ? store.posts.filter { $0.saved(by: store.viewer) } : posts
+        // Only the owner and accepted friends are offered the RAULS frames; everyone else sees no trace of them.
+        let canSeeFrames = isOwn || store.relation(to: person) == .friend
+        let current: ProfileTab = (tab == .frames && !canSeeFrames) || (tab == .saved && !isOwn) ? .gallery : tab
+        let shown = current == .saved ? store.posts.filter { $0.saved(by: store.viewer) } : posts
         VStack(alignment: .leading, spacing: 16) {
-            if isOwn {
-                Picker("Widok", selection: $showSaved) {
-                    Text("Galeria").tag(false)
-                    Text("Zapisane").tag(true)
+            if isOwn || canSeeFrames {
+                Picker("Widok", selection: $tab) {
+                    Text("Galeria").tag(ProfileTab.gallery)
+                    if isOwn { Text("Zapisane").tag(ProfileTab.saved) }
+                    if canSeeFrames { Text("RAULS").tag(ProfileTab.frames) }
                 }
                 .pickerStyle(.segmented)
             }
-            if shown.isEmpty {
+            if current == .frames {
+                framesList(posts)
+            } else if shown.isEmpty {
                 VStack(spacing: 10) {
-                    Image(systemName: showSaved ? "bookmark" : "camera").font(.system(size: 30, weight: .light))
+                    Image(systemName: current == .saved ? "bookmark" : "camera").font(.system(size: 30, weight: .light))
                         .foregroundStyle(Color.textSecondary)
-                    Text(showSaved ? "Brak zapisanych zdjęć" : "Brak zdjęć").font(.headline)
-                    if showSaved {
+                    Text(current == .saved ? "Brak zapisanych zdjęć" : "Brak zdjęć").font(.headline)
+                    if current == .saved {
                         Text("Stuknij zakładkę przy zdjęciu, by móc do niego wrócić.")
                             .font(.subheadline).foregroundStyle(Color.textSecondary)
                             .multilineTextAlignment(.center)
@@ -244,6 +259,44 @@ struct ProfileView: View {
                 PhotoGrid(posts: shown) { post, thumbnail in
                     NavigationLink(value: Route.post(post.id)) { thumbnail }
                         .accessibilityLabel(post.caption.isEmpty ? "Otwórz zdjęcie" : post.caption)
+                }
+            }
+        }
+        .fullScreenCover(item: $frameViewer) { route in
+            Viewer(id: route.post, initialFrame: route.frame, showFrames: true)
+        }
+    }
+
+    /// The RAULS frames of each post: -2, -1, the main photo, +1, +2, raw and unedited.
+    @ViewBuilder private func framesList(_ posts: [Post]) -> some View {
+        let rows = posts.compactMap { post -> (Post, [URL])? in
+            let frames = store.film(post)
+            return frames.count == 4 ? (post, frames) : nil
+        }
+        if rows.isEmpty {
+            VStack(spacing: 10) {
+                Image(systemName: "film").font(.system(size: 30, weight: .light))
+                    .foregroundStyle(Color.textSecondary)
+                Text("Brak klatek do pokazania").font(.headline)
+                Text("Klatki sprzed i po zdjęciu pojawią się tu, gdy będą dostępne.")
+                    .font(.subheadline).foregroundStyle(Color.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 40)
+        } else {
+            LazyVStack(alignment: .leading, spacing: 18) {
+                ForEach(rows, id: \.0.id) { post, frames in
+                    VStack(alignment: .leading, spacing: 8) {
+                        if !post.caption.isEmpty {
+                            Text(post.caption).font(.subheadline).lineLimit(2)
+                                .foregroundStyle(Color.textSecondary)
+                        }
+                        FrameStrip(frames: frames, selected: nil, published: store.photo(post)) { index in
+                            frameViewer = FrameRoute(post: post.id, frame: index)
+                        }
+                        .aspectRatio(5.2, contentMode: .fit)
+                    }
                 }
             }
         }
