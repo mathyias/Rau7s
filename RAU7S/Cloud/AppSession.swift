@@ -93,6 +93,16 @@ final class AppSession: ObservableObject {
         } catch { throw CloudFailure(CloudFailure.describe(error)) }
     }
 
+    /// Sign in with Apple: the Apple identity token is exchanged for a Firebase credential. A first-time person
+    /// has no profile document yet, so the normal "complete your profile" step follows.
+    func signInWithApple(idToken: String, rawNonce: String, fullName: PersonNameComponents?) async throws {
+        do {
+            let credential = OAuthProvider.appleCredential(withIDToken: idToken, rawNonce: rawNonce, fullName: fullName)
+            let result = try await Auth.auth().signIn(with: credential)
+            try await open(result.user.uid)
+        } catch { throw CloudFailure(CloudFailure.describe(error)) }
+    }
+
     func register(name: String, handle: String, email: String, password: String) async throws {
         do {
             let account = try await Auth.auth().createUser(withEmail: email, password: password)
@@ -195,6 +205,10 @@ struct CompleteProfileView: View {
                 }
             }
             .navigationTitle("Twój profil")
+            .onAppear {
+                // Sign in with Apple hands over the name only the first time.
+                if name.isEmpty, let known = Auth.auth().currentUser?.displayName { name = known }
+            }
             .disabled(busy)
             .overlay { if busy { ProgressView() } }
         }
