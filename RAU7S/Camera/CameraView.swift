@@ -18,13 +18,37 @@ struct CameraView: View {
                     dismiss()
                 }
             } else {
-                if case .unavailable(let message) = camera.phase {
-                    VStack(spacing: 8) {
-                        header.padding(.horizontal, 12)
-                        unavailable(message)
+                NavigationStack {
+                    Group {
+                        if case .unavailable(let message) = camera.phase {
+                            unavailable(message)
+                        } else {
+                            finder
+                        }
                     }
-                } else {
-                    fullScreenFinder
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbarBackground(.hidden, for: .navigationBar)
+                    .toolbarColorScheme(.dark, for: .navigationBar)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button { dismiss() } label: { Image(systemName: "xmark") }
+                                .accessibilityLabel("Zamknij aparat")
+                        }
+                        ToolbarItemGroup(placement: .topBarTrailing) {
+                            Button { showsGrid.toggle() } label: {
+                                Image(systemName: "grid")
+                                    .foregroundStyle(showsGrid ? Color.yellow : Color.white)
+                            }
+                            .accessibilityLabel(showsGrid ? "Ukryj siatkę" : "Pokaż siatkę")
+                            #if !targetEnvironment(simulator)
+                            Button { camera.restart(flip: true) } label: {
+                                Image(systemName: "arrow.triangle.2.circlepath.camera")
+                            }
+                            .accessibilityLabel("Zmień obiektyw")
+                            .disabled(isCapturing)
+                            #endif
+                        }
+                    }
                 }
             }
         }
@@ -40,108 +64,22 @@ struct CameraView: View {
         .onDisappear { camera.pause() }
     }
 
-    // The picture fills the whole screen. Controls float over it; the saved frame is a 4:5 centre crop.
-    private var fullScreenFinder: some View {
+    // The picture fills the whole screen. Tools are the system toolbar; the shutter sits on the side of the
+    // thumb: at the bottom, or in the trailing column when the system keeps its strip there (Duo).
+    private var finder: some View {
         GeometryReader { proxy in
             let side = prefersTrailingControls(proxy.safeAreaInsets, size: proxy.size)
             ZStack {
                 viewfinder.ignoresSafeArea()
-                if side {
-                    // Same column as the system menu on the home screen: a glass capsule of tools above the shutter.
-                    let inset = proxy.safeAreaInsets.trailing
-                    let center = inset >= 40 ? proxy.size.width + inset / 2 : proxy.size.width - 52
-                    VStack(spacing: 18) {
-                        VStack(spacing: 2) {
-                            railIcon("xmark", "Zamknij aparat") { dismiss() }
-                            railIcon("grid", showsGrid ? "Ukryj siatkę" : "Pokaż siatkę",
-                                     tint: showsGrid ? .yellow : .white) { showsGrid.toggle() }
-                            #if !targetEnvironment(simulator)
-                            railIcon("arrow.triangle.2.circlepath.camera", "Zmień obiektyw") {
-                                camera.restart(flip: true)
-                            }
-                            .disabled(isCapturing)
-                            #endif
-                        }
-                        .padding(.vertical, 6)
-                        .background(.ultraThinMaterial, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Color.hairline))
-                        shutter(compact: false)
-                            .frame(width: 78, height: 78)
-                    }
-                    .frame(width: 72)
-                    .position(x: center, y: proxy.size.height - 142)
-                } else {
-                    VStack(spacing: 0) {
-                        HStack(spacing: 10) {
-                            closeButton
-                            Spacer()
-                            gridButton
-                            flipButton
-                        }
-                        .padding(.horizontal, 12)
-                        Spacer(minLength: 0)
-                        Label("Aparat zapisuje też klatki przed i po zdjęciu.", systemImage: "lock")
-                            .font(.footnote)
-                            .padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(.ultraThinMaterial, in: Capsule())
-                            .multilineTextAlignment(.center)
-                        shutter(compact: false).frame(height: 100)
-                    }
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    shutter
+                        .frame(maxWidth: .infinity, alignment: side ? .trailing : .center)
+                        .padding(.trailing, side ? 26 : 0)
+                        .padding(.bottom, 22)
                 }
             }
-            .buttonStyle(.plain)
         }
-    }
-
-    private func railIcon(_ name: String, _ label: String, tint: Color = .white,
-                          action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: name).font(.body.weight(.medium))
-                .foregroundStyle(tint)
-                .frame(width: 52, height: 46)
-                .contentShape(Rectangle())
-        }
-        .accessibilityLabel(label)
-    }
-
-    private var closeButton: some View {
-        Button { dismiss() } label: {
-            Image(systemName: "xmark").font(.body.weight(.semibold))
-                .frame(width: 44, height: 44)
-                .background(.ultraThinMaterial, in: Circle())
-        }
-        .accessibilityLabel("Zamknij aparat")
-    }
-
-    private var gridButton: some View {
-        Button { showsGrid.toggle() } label: {
-            Image(systemName: "grid").font(.body.weight(.medium))
-                .foregroundStyle(showsGrid ? Color.yellow : Color.white)
-                .frame(width: 44, height: 44)
-                .background(.ultraThinMaterial, in: Circle())
-        }
-        .accessibilityLabel(showsGrid ? "Ukryj siatkę" : "Pokaż siatkę")
-    }
-
-    @ViewBuilder private var flipButton: some View {
-        #if !targetEnvironment(simulator)
-        Button { camera.restart(flip: true) } label: {
-            Image(systemName: "arrow.triangle.2.circlepath.camera").font(.body.weight(.medium))
-                .frame(width: 44, height: 44)
-                .background(.ultraThinMaterial, in: Circle())
-        }
-        .accessibilityLabel("Zmień obiektyw")
-        .disabled(isCapturing)
-        #endif
-    }
-
-    private var header: some View {
-        HStack(spacing: 10) {
-            closeButton
-            Spacer()
-        }
-        .buttonStyle(.plain)
-        .padding(.top, 2)
     }
 
     private func unavailable(_ message: String) -> some View {
@@ -157,20 +95,6 @@ struct CameraView: View {
             .containerRelativeFrame(.vertical) { height, _ in max(240, height) }
             .frame(maxWidth: .infinity)
         }
-    }
-
-    // The 4:5 frame is exactly what gets saved. In wide windows the shutter sits to its right.
-    private func finderAndShutter(in size: CGSize) -> some View {
-        let rail = size.width > size.height && size.width >= 360
-        let layout = rail ? AnyLayout(HStackLayout(spacing: 18)) : AnyLayout(VStackLayout(spacing: 16))
-        let width = max(0, min(size.width - (rail ? 100 : 0), (size.height - (rail ? 0 : 96)) * 0.8))
-        return layout {
-            viewfinder.frame(width: width, height: width * 1.25)
-            shutter(compact: rail && size.height < 232)
-                .frame(width: rail ? 80 : min(360, size.width),
-                       height: rail ? min(360, size.height) : 80)
-        }
-        .frame(width: size.width, height: size.height)
     }
 
     private var viewfinder: some View {
@@ -227,19 +151,18 @@ struct CameraView: View {
         .allowsHitTesting(false)
     }
 
-    private func shutter(compact: Bool) -> some View {
+    private var shutter: some View {
         Button { camera.shoot() } label: {
             Circle()
                 .fill(.white.opacity(canShoot ? 1 : 0.28))
                 .padding(6)
                 .overlay { Circle().strokeBorder(.white.opacity(canShoot ? 1 : 0.4), lineWidth: 3) }
-                .frame(width: compact ? 62 : 78, height: compact ? 62 : 78)
+                .frame(width: 78, height: 78)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Zrób zdjęcie")
         .disabled(!canShoot)
         .sensoryFeedback(.impact(weight: .medium), trigger: isCapturing) { _, capturing in capturing }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var canShoot: Bool {

@@ -51,6 +51,19 @@ struct EditPostView: View {
     }
 }
 
+private enum EditStep: Int, CaseIterable {
+    case look, finish, caption
+
+    var title: String {
+        switch self {
+        case .look: "Filtr"
+        case .finish: "Dopracuj"
+        case .caption: "Opis"
+        }
+    }
+}
+
+/// Full-screen, one step at a time: filter, finishing touches, caption. The bar is the system one.
 @MainActor
 struct PhotoEditor: View {
     private let frames: [CGImage]
@@ -61,6 +74,7 @@ struct PhotoEditor: View {
     @State private var adjustments: PhotoAdjustments
     @State private var caption: String
     @State private var preview: CGImage?
+    @State private var step = EditStep.look
     @State private var isSaving = false
     @State private var error: String?
     @FocusState private var writing: Bool
@@ -94,20 +108,56 @@ struct PhotoEditor: View {
     private var isEditing: Bool { published != nil }
 
     var body: some View {
-        GeometryReader { outer in
-            let side = prefersTrailingControls(outer.safeAreaInsets, size: outer.size)
-            let inset = outer.safeAreaInsets.trailing
-            let center = inset >= 40 ? outer.size.width + inset / 2 : outer.size.width - 40
-            ZStack {
-                content(side: side)
-                    .padding(.top, outer.safeAreaInsets.top < 8 ? 18 : 0)
-                if side {
-                    actionColumn
-                        .frame(width: 72)
-                        .position(x: center, y: outer.size.height - 110)
+        NavigationStack {
+            GeometryReader { proxy in
+                let wide = proxy.size.width > proxy.size.height * 1.1
+                let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+                layout {
+                    mainImage
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(wide ? 12 : 8)
+                    panel
+                        .frame(maxWidth: wide ? min(360, proxy.size.width * 0.4) : .infinity)
+                        .frame(maxHeight: wide ? .infinity : nil, alignment: .top)
+                        .background(Color(white: 0.07))
+                }
+            }
+            .background(Color.black.ignoresSafeArea())
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.black, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    if step == .look {
+                        Button(isEditing ? "Anuluj" : "Powtórz", action: cancel)
+                    } else {
+                        Button { go(-1) } label: { Label("Wstecz", systemImage: "chevron.left") }
+                    }
+                }
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 1) {
+                        Text(step.title).font(.headline)
+                        Text("Krok \(step.rawValue + 1) z \(EditStep.allCases.count)")
+                            .font(.caption2).foregroundStyle(.white.opacity(0.6))
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    if step == .caption {
+                        Button(action: save) {
+                            if isSaving { ProgressView() }
+                            else { Text(isEditing ? "Zapisz" : "Opublikuj").fontWeight(.semibold) }
+                        }
+                        .disabled(isSaving)
+                    } else {
+                        Button { go(1) } label: { Text("Dalej").fontWeight(.semibold) }
+                    }
                 }
             }
         }
+        .foregroundStyle(.white)
+        .tint(.white)
+        .preferredColorScheme(.dark)
         .disabled(isSaving)
         .interactiveDismissDisabled(isSaving)
         .task(id: adjustments) {
@@ -127,104 +177,11 @@ struct PhotoEditor: View {
         }
     }
 
-    private func content(side: Bool) -> some View {
-        VStack(spacing: 8) {
-            if !side { header }
-            GeometryReader { proxy in
-                let size = proxy.size
-                if size.width >= 660 || (size.width >= 490 && size.height < 415) {
-                    HStack(spacing: 24) {
-                        mainImage
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        ScrollView {
-                            tools.frame(minHeight: size.height)
-                        }
-                        .frame(width: min(440, max(276, size.width * 0.44)))
-                    }
-                } else {
-                    ScrollView {
-                        VStack(spacing: 20) {
-                            mainImage.frame(maxHeight: min(490, max(240, size.height * 0.54)))
-                            tools
-                        }
-                        .frame(maxWidth: 480)
-                        .frame(maxWidth: .infinity)
-                    }
-                }
-            }
-            .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.interactively)
+    private func go(_ delta: Int) {
+        writing = false
+        if let next = EditStep(rawValue: step.rawValue + delta) {
+            withAnimation(.snappy) { step = next }
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 16)
-        .frame(maxWidth: 1090)
-    }
-
-    private var actionColumn: some View {
-        VStack(spacing: 14) {
-            Menu {
-                Button(action: cancel) {
-                    Label(isEditing ? "Anuluj" : "Powtórz zdjęcie",
-                          systemImage: isEditing ? "xmark" : "arrow.counterclockwise")
-                }
-            } label: {
-                Image(systemName: "ellipsis").font(.body.weight(.semibold))
-                    .frame(width: 52, height: 52)
-                    .background(.ultraThinMaterial, in: Circle())
-                    .overlay(Circle().strokeBorder(Color.hairline))
-            }
-            .accessibilityLabel("Więcej")
-            Button(action: save) {
-                Group {
-                    if isSaving {
-                        ProgressView().tint(.black)
-                            .accessibilityLabel(isEditing ? "Zapisywanie zmian" : "Publikowanie zdjęcia")
-                    } else {
-                        Image(systemName: isEditing ? "checkmark" : "arrow.up").font(.title3.weight(.bold))
-                            .accessibilityLabel(isEditing ? "Zapisz" : "Opublikuj")
-                    }
-                }
-                .frame(width: 64, height: 64)
-                .foregroundStyle(.black)
-                .background(.white, in: Circle())
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    private var header: some View {
-        HStack(spacing: 12) {
-            Spacer()
-            Menu {
-                Button(action: cancel) {
-                    Label(isEditing ? "Anuluj" : "Powtórz zdjęcie",
-                          systemImage: isEditing ? "xmark" : "arrow.counterclockwise")
-                }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.body.weight(.semibold))
-                    .frame(width: 44, height: 44)
-                    .background(.white.opacity(0.14), in: Circle())
-            }
-            .accessibilityLabel("Więcej")
-            Button(action: save) {
-                Group {
-                    if isSaving {
-                        ProgressView().tint(.black)
-                            .accessibilityLabel(isEditing ? "Zapisywanie zmian" : "Publikowanie zdjęcia")
-                    } else {
-                        Text(isEditing ? "Zapisz" : "Opublikuj").fontWeight(.semibold)
-                    }
-                }
-                .padding(.horizontal, 19)
-                .frame(minHeight: 42)
-                .foregroundStyle(.black)
-                .background(.white, in: Capsule())
-            }
-            .buttonStyle(.plain)
-        }
-        .font(.subheadline)
-        .padding(.vertical, 6)
     }
 
     private var mainImage: some View {
@@ -232,106 +189,112 @@ struct PhotoEditor: View {
         return Image(decorative: photo ?? frames[2], scale: 1)
             .resizable()
             .scaledToFit()
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .accessibilityLabel("Publiczne zdjęcie główne")
             .onTapGesture { writing = false }
     }
 
-    private var tools: some View {
-        VStack(spacing: 16) {
-            VStack(spacing: 10) {
-                HStack(spacing: 8) {
-                    ForEach(FilmLook.allCases, id: \.self) { look in
-                        if look != .published || isEditing {
-                            LookButton(look: look,
-                                       original: look == .published ? published ?? frames[2] : frames[2],
-                                       selected: adjustments.look == look) {
-                                if look == .published {
-                                    adjustments.contrast = 1
-                                    adjustments.brightness = 0
-                                    adjustments.saturation = 1
-                                }
-                                adjustments.look = look
-                            }
+    @ViewBuilder private var panel: some View {
+        VStack(spacing: 12) {
+            switch step {
+            case .look: looks
+            case .finish: finishing
+            case .caption: captionStep
+            }
+        }
+        .padding(.top, 14)
+        .padding(.bottom, 10)
+        .animation(.snappy, value: step)
+    }
+
+    private var looks: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                ForEach(FilmLook.allCases, id: \.self) { look in
+                    if look != .published || isEditing {
+                        LookButton(look: look,
+                                   original: look == .published ? published ?? frames[2] : frames[2],
+                                   selected: adjustments.look == look) {
+                            if look == .published { adjustments = PhotoAdjustments(look: .published) }
+                            else { adjustments.look = look }
                         }
+                        .frame(width: 76)
                     }
                 }
-                adjustmentSliders
-                if isEditing {
-                    Text("Filtry i kontrast są nakładane na oryginał.")
-                        .font(.footnote)
-                        .foregroundStyle(.white.opacity(0.65))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
             }
+            .padding(.horizontal, 16)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private var finishing: some View {
+        VStack(spacing: 14) {
+            level("Winieta", "circle.dashed", \.vignette)
+            level("Poświata", "sparkles", \.glow)
+            level("Ziarno", "circle.grid.3x3", \.grain)
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Temperatura", systemImage: "thermometer.medium").font(.subheadline)
+                Picker("Temperatura", selection: Binding(
+                    get: { adjustments.warmth },
+                    set: { touch(); adjustments.warmth = $0 }
+                )) {
+                    Text("Chłodno").tag(-1)
+                    Text("Neutralnie").tag(0)
+                    Text("Ciepło").tag(1)
+                }
+                .pickerStyle(.segmented)
+            }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private func level(_ title: String, _ icon: String,
+                       _ path: WritableKeyPath<PhotoAdjustments, Int>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(title, systemImage: icon).font(.subheadline)
+            Picker(title, selection: Binding(
+                get: { adjustments[keyPath: path] },
+                set: { touch(); adjustments[keyPath: path] = $0 }
+            )) {
+                Text("Wył.").tag(0)
+                Text("Lekko").tag(1)
+                Text("Mocno").tag(2)
+            }
+            .pickerStyle(.segmented)
+        }
+    }
+
+    /// Effects are always applied to the unfiltered original, never on top of the published file.
+    private func touch() {
+        if adjustments.look == .published { adjustments.look = .original }
+    }
+
+    private var captionStep: some View {
+        VStack(spacing: 14) {
             TextField("Dodaj opis…", text: $caption, axis: .vertical)
                 .lineLimit(1...4)
                 .focused($writing)
                 .padding(14)
-                .background(Color(white: 0.105), in: RoundedRectangle(cornerRadius: 14))
-            Divider().overlay(.white.opacity(0.12))
-            originals
-        }
-        .padding(.vertical, 8)
-    }
-
-    private var adjustmentSliders: some View {
-        VStack(spacing: 2) {
-            adjustment("sun.max", "Jasność", \.brightness, -0.3...0.3, neutral: 0)
-            adjustment("circle.lefthalf.filled", "Kontrast", \.contrast, 0.6...1.4, neutral: 1)
-            adjustment("drop", "Nasycenie", \.saturation, 0...2, neutral: 1)
-        }
-    }
-
-    private func adjustment(_ icon: String, _ title: String, _ path: WritableKeyPath<PhotoAdjustments, Double>,
-                            _ range: ClosedRange<Double>, neutral: Double) -> some View {
-        let value = Binding<Double>(
-            get: { adjustments[keyPath: path] },
-            set: { newValue in
-                if adjustments.look == .published { adjustments.look = .original }
-                adjustments[keyPath: path] = newValue
-            }
-        )
-        let shown = Int(((value.wrappedValue - (neutral == 0 ? 0 : neutral)) * 100).rounded())
-        return HStack(spacing: 10) {
-            Image(systemName: icon).frame(width: 22).accessibilityHidden(true)
-            Text(title).font(.subheadline).frame(width: 84, alignment: .leading)
-            Slider(value: value, in: range, step: 0.01)
-                .accessibilityLabel(title)
-            Button { value.wrappedValue = neutral } label: {
-                Text(shown > 0 ? "+\(shown)" : "\(shown)")
-                    .font(.footnote.monospacedDigit())
-                    .frame(minWidth: 40, minHeight: 44)
-            }
-            .accessibilityLabel("\(title) \(shown)")
-            .accessibilityHint("Przywróć domyślną wartość")
-        }
-    }
-
-    private var originals: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Text("Przed i po").font(.subheadline.weight(.semibold))
-                Spacer()
-                Label(isEditing ? "Bez zmian" : "Dla znajomych", systemImage: isEditing ? "checkmark" : "lock")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.7))
-            }
-            HStack(spacing: 8) {
-                ForEach([-2, -1, 1, 2], id: \.self) { offset in
-                    VStack(spacing: 6) {
+                .background(Color(white: 0.13), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            if !writing {
+                HStack(spacing: 8) {
+                    ForEach([-2, -1, 1, 2], id: \.self) { offset in
                         Image(decorative: frames[2 + offset], scale: 1)
                             .resizable()
-                            .scaledToFit()
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                        Text(offset < 0 ? "−\(-offset)" : "+\(offset)")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.white.opacity(0.7))
+                            .scaledToFill()
+                            .frame(height: 48)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .opacity(0.9)
                     }
                 }
+                Label(isEditing ? "Klatki zostają bez zmian." : "Surowe klatki przed i po zapisują się razem ze zdjęciem. Widzą je tylko znajomi.",
+                      systemImage: "lock")
+                    .font(.footnote)
+                    .foregroundStyle(.white.opacity(0.65))
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(.bottom, 12)
+        .padding(.horizontal, 16)
     }
 
     private func save() {
@@ -360,16 +323,16 @@ private struct LookButton: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 Color.clear
-                    .aspectRatio(1, contentMode: .fit)
+                    .aspectRatio(0.8, contentMode: .fit)
                     .overlay {
                         Image(decorative: thumbnail ?? original, scale: 1)
                             .resizable()
                             .scaledToFill()
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 9))
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                     .padding(3)
                     .overlay {
-                        RoundedRectangle(cornerRadius: 12)
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .strokeBorder(.white.opacity(selected ? 1 : 0), lineWidth: 1.5)
                     }
                 Text(look.rawValue)
@@ -378,7 +341,6 @@ private struct LookButton: View {
                     .minimumScaleFactor(0.76)
                     .foregroundStyle(.white.opacity(selected ? 1 : 0.67))
             }
-            .frame(maxWidth: .infinity)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

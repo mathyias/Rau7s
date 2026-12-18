@@ -136,7 +136,8 @@ private struct Timeline: View {
                         // the safe content column. Duo propagates its status strip
                         // inset to nested readers too. Do not subtract it again.
                         let width = proxy.size.width
-                        let height = max(0, proxy.size.height - (side ? 0 : 12))
+                        // On Duo the page runs on to the bottom edge of the system menu (17 pt below the content box).
+                        let height = max(0, proxy.size.height + (side ? 17 : -12))
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 0) {
                                 ForEach(posts.reversed()) { post in
