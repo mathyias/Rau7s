@@ -71,6 +71,23 @@ service cloud.firestore {
         allow delete: if self(uid);
       }
 
+      // Notifications are written by Cloud Functions only. The owner reads them, marks them
+      // read (nothing else may change) and deletes them.
+      match /notifications/{id} {
+        allow read: if self(uid);
+        allow update: if self(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+          && request.resource.data.read is bool;
+        allow delete: if self(uid);
+      }
+
+      // Push tokens of the owner's devices; the document id is the token.
+      match /devices/{token} {
+        allow read, delete: if self(uid);
+        allow create: if self(uid) && request.resource.data.keys().hasOnly(['created'])
+          && request.resource.data.created == request.time;
+      }
+
       // An invitation creates two directed edges in one batch. Only its recipient
       // can convert both into a friendship. A friendship always unlocks RAULS frames.
       match /edges/{other} {

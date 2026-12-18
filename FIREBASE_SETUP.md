@@ -74,6 +74,8 @@ Plik klienta trafia do paczki aplikacji. Zabezpieczenia zapewniają uwierzytelni
 | `handles/{handle}` | Rezerwacja identyfikatora razem z profilem w jednym zapisie atomowym. |
 | `users/{uid}/edges/{other}` | Dwa kierunki zaproszenia. Akceptuje wyłącznie odbiorca. Pole `status` to `sent`, `incoming` lub `friend`. Dokument nie ma przełączników dostępu. |
 | `users/{uid}/blocks/{other}` | Lista zablokowanych osób, widoczna tylko dla właściciela. Blokada zatrzymuje zaproszenia i wiadomości w obu kierunkach. |
+| `users/{uid}/notifications/{id}` | Powiadomienia (wiadomość, zaproszenie, przyjęcie, komentarz, odpowiedź, polubienie). Tworzą je wyłącznie funkcje Cloud Functions. Właściciel czyta, oznacza jako przeczytane i usuwa. |
+| `users/{uid}/devices/{token}` | Tokeny push urządzeń właściciela. |
 | `users/{uid}/saved/{postID}` | Prywatne zakładki użytkownika. |
 | `posts/{postID}` | Autor, opis, czas serwera, wersja zdjęcia, i polubienia. Widoczność zdjęcia głównego obejmuje zalogowanych użytkowników. |
 | `posts/{postID}/comments/{id}` | Komentarze i odpowiedzi (pole `parent` wskazuje komentarz główny, bez zagnieżdżania). Usuwa autor komentarza, właściciel posta lub autor komentarza nadrzędnego. |
@@ -173,6 +175,23 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['created'])
           && request.resource.data.created == request.time;
         allow delete: if self(uid);
+      }
+
+      // Notifications are written by Cloud Functions only. The owner reads them, marks them
+      // read (nothing else may change) and deletes them.
+      match /notifications/{id} {
+        allow read: if self(uid);
+        allow update: if self(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+          && request.resource.data.read is bool;
+        allow delete: if self(uid);
+      }
+
+      // Push tokens of the owner's devices; the document id is the token.
+      match /devices/{token} {
+        allow read, delete: if self(uid);
+        allow create: if self(uid) && request.resource.data.keys().hasOnly(['created'])
+          && request.resource.data.created == request.time;
       }
 
       // An invitation creates two directed edges in one batch. Only its recipient
@@ -405,3 +424,13 @@ Zamiast wklejać reguły ręcznie, workflow `Firebase rules` może je wdrożyć 
 2. `FIREBASE_PROJECT_ID`: identyfikator projektu z ustawień projektu.
 
 Bez tych sekretów krok wdrożenia nic nie robi i zapisuje o tym wpis w podsumowaniu przebiegu. Po zapisaniu sekretu usuń pobrany plik JSON. Workflow uruchamia się przy zmianie plików reguł albo ręcznie (Actions → Firebase rules → Run workflow na gałęzi `main`).
+
+## Powiadomienia i Cloud Functions
+
+Katalog `functions/` zawiera funkcje, które po każdej wiadomości, zaproszeniu, przyjęciu zaproszenia, komentarzu, odpowiedzi i polubieniu zapisują dokument w `users/{uid}/notifications`. Aplikacja pokazuje je na ekranie Powiadomienia (dzwonek w Profilu). Wysyłka push do telefonu działa po stronie funkcji, ale aplikacja nie rejestruje jeszcze tokenów, więc na razie widać tylko listę w aplikacji.
+
+Funkcje wymagają planu **Blaze** w projekcie Firebase. Wdrożenie jest ręczne i osobne od reguł:
+
+1. W Google Cloud Console (IAM) nadaj kontu usługi z sekretu `FIREBASE_SERVICE_ACCOUNT` role: **Cloud Functions Admin**, **Service Account User** i **Artifact Registry Writer**.
+2. W GitHubie otwórz **Actions → Firebase functions → Run workflow**.
+3. Pierwsze wdrożenie może poprosić o włączenie interfejsów Cloud Build, Eventarc i Cloud Run. Włącz je w konsoli Google Cloud i uruchom workflow ponownie.

@@ -232,6 +232,23 @@ try {
   await assertSucceeds(pair(bob, 'incoming', 'sent'));
   await assertSucceeds(pair(bob, null, null));
 
+  // Notifications come from Cloud Functions (admin); the owner may only mark them read or delete them.
+  const note = (actor) => doc(actor.db, 'users', 'alice', 'notifications', 'n1');
+  await env.withSecurityRulesDisabled(async (admin) => {
+    await setDoc(doc(admin.firestore(), 'users/alice/notifications/n1'),
+      { type: 'like', from: 'bob', read: false, created: Timestamp.now(), text: '' });
+  });
+  await assertFails(setDoc(doc(alice.db, 'users/alice/notifications/n2'), { type: 'like', read: false }));
+  await assertFails(getDocFromServer(note(bob)));
+  await assertSucceeds(getDocFromServer(note(alice)));
+  await assertFails(updateDoc(note(bob), { read: true }));
+  await assertFails(updateDoc(note(alice), { text: 'edited' }));
+  await assertSucceeds(updateDoc(note(alice), { read: true }));
+  await assertSucceeds(deleteDoc(note(alice)));
+  await assertSucceeds(setDoc(doc(alice.db, 'users/alice/devices/token-1'), { created: serverTimestamp() }));
+  await assertFails(getDocFromServer(doc(bob.db, 'users/alice/devices/token-1')));
+  await assertFails(setDoc(doc(bob.db, 'users/alice/devices/token-2'), { created: serverTimestamp() }));
+
   await assertFails(deleteObject(path(bob, main)));
   await assertFails(deleteDoc(post(bob)));
   await assertSucceeds(deleteDoc(post(alice)));

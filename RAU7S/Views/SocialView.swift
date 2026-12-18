@@ -211,7 +211,12 @@ struct ProfileView: View {
         .tint(Color.brand)
         .toolbar {
             if isOwn {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    NavigationLink { NotificationsView() } label: {
+                        Image(systemName: store.notifications.unreadCount > 0 ? "bell.badge" : "bell")
+                    }
+                    .accessibilityLabel(store.notifications.unreadCount > 0
+                                        ? "Powiadomienia, nowe: \(store.notifications.unreadCount)" : "Powiadomienia")
                     NavigationLink { SettingsView() } label: {
                         Image(systemName: "gearshape")
                     }

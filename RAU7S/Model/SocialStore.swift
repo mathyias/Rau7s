@@ -11,15 +11,19 @@ final class SocialStore: ObservableObject {
     @Published var syncError: String?
     private var cloud: FirebaseLibrary
     let messaging: Messaging
-    private var forwarding: AnyCancellable?
+    let notifications: Notifications
+    private var forwarding = Set<AnyCancellable>()
 
     init(cloud: FirebaseLibrary) {
         self.cloud = cloud
         library = Library(viewer: cloud.viewer, profiles: [:], posts: [], edges: [:], allowedBy: [])
         messaging = Messaging(me: cloud.viewer)
         // Views read conversations through the store, so they refresh when messaging changes.
-        forwarding = messaging.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        notifications = Notifications(me: cloud.viewer)
+        messaging.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &forwarding)
+        notifications.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &forwarding)
         messaging.start()
+        notifications.start()
         cloud.start(self)
     }
 
@@ -43,6 +47,7 @@ final class SocialStore: ObservableObject {
     func close() {
         cloud.stop()
         messaging.stop()
+        notifications.stop()
     }
     func showComments(_ id: String) { cloud.showComments(id) }
     func hideComments(_ id: String) { cloud.hideComments(id) }

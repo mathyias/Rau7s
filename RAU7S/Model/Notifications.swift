@@ -1,0 +1,155 @@
+import FirebaseFirestore
+import SwiftUI
+
+struct AppNotification: Identifiable, Equatable {
+    let id: String
+    /// message, request, invite, accepted, comment, reply or like.
+    let type: String
+    let from: Person?
+    let post: String?
+    let thread: String?
+    let text: String
+    let created: Date?
+    let read: Bool
+}
+
+/// The signed-in user's notifications, written by Cloud Functions and only read here.
+@MainActor
+final class Notifications: ObservableObject {
+    @Published private(set) var items: [AppNotification] = []
+
+    private let me: Person
+    private let db = Firestore.firestore()
+    private var listener: ListenerRegistration?
+
+    init(me: Person) { self.me = me }
+
+    var unreadCount: Int { items.filter { !$0.read }.count }
+
+    private var collection: CollectionReference {
+        db.collection("users").document(me.id).collection("notifications")
+    }
+
+    func start() {
+        guard listener == nil else { return }
+        listener = collection.order(by: "created", descending: true).limit(to: 60)
+            .addSnapshotListener { [weak self] snapshot, _ in
+                Task { @MainActor in
+                    guard let self, let snapshot else { return }
+                    self.items = snapshot.documents.map { row in
+                        let data = row.data(with: .estimate)
+                        return AppNotification(
+                            id: row.documentID, type: data["type"] as? String ?? "",
+                            from: (data["from"] as? String).map { Person(rawValue: $0) },
+                            post: data["post"] as? String, thread: data["thread"] as? String,
+                            text: data["text"] as? String ?? "",
+                            created: (data["created"] as? Timestamp)?.dateValue(),
+                            read: data["read"] as? Bool ?? false
+                        )
+                    }
+                }
+            }
+    }
+
+    func stop() {
+        listener?.remove()
+        listener = nil
+    }
+
+    func markAllRead() {
+        let unread = items.filter { !$0.read }
+        guard !unread.isEmpty else { return }
+        let batch = db.batch()
+        for item in unread { batch.updateData(["read": true], forDocument: collection.document(item.id)) }
+        Task { try? await batch.commit() }
+    }
+
+    func remove(_ id: String) {
+        Task { try? await collection.document(id).delete() }
+    }
+}
+
+struct NotificationsView: View {
+    @EnvironmentObject private var store: SocialStore
+
+    private var items: [AppNotification] { store.notifications.items }
+
+    var body: some View {
+        List {
+            ForEach(items) { item in
+                if let route = route(item) {
+                    NavigationLink(value: route) { row(item) }
+                        .listRowBackground(Color.clear)
+                        .listRowSeparatorTint(Color.hairline)
+                } else {
+                    row(item)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparatorTint(Color.hairline)
+                }
+            }
+            .onDelete { offsets in
+                for index in offsets { store.notifications.remove(items[index].id) }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .overlay {
+            if items.isEmpty {
+                ContentUnavailableView("Brak powiadomień", systemImage: "bell",
+                                       description: Text("Polubienia, komentarze, zaproszenia i wiadomości pojawią się tutaj."))
+            }
+        }
+        .background(NightBackdrop())
+        .navigationTitle("Powiadomienia")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { store.notifications.markAllRead() }
+    }
+
+    private func route(_ item: AppNotification) -> Route? {
+        guard let from = item.from else { return nil }
+        switch item.type {
+        case "message", "request": return .chat(from)
+        case "comment", "reply": return item.post.map { Route.comments($0) } ?? Route.profile(from)
+        case "like": return item.post.map { Route.post($0) } ?? Route.profile(from)
+        default: return .profile(from)
+        }
+    }
+
+    private func title(_ item: AppNotification) -> String {
+        let who = item.from.map { store.handle($0) } ?? "Ktoś"
+        switch item.type {
+        case "message": return "Wiadomość od \(who)"
+        case "request": return "Prośba o rozmowę od \(who)"
+        case "invite": return "Zaproszenie od \(who)"
+        case "accepted": return "Zaproszenie przyjęte: \(who)"
+        case "comment": return "Komentarz od \(who)"
+        case "reply": return "Odpowiedź od \(who)"
+        case "like": return "Polubienie od \(who)"
+        default: return who
+        }
+    }
+
+    private func row(_ item: AppNotification) -> some View {
+        HStack(spacing: 12) {
+            if let from = item.from {
+                Avatar(person: from, size: 44)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title(item)).font(.subheadline.weight(item.read ? .regular : .semibold))
+                if !item.text.isEmpty {
+                    Text(item.text).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                }
+                if let created = item.created {
+                    Text(created.formatted(.relative(presentation: .named)))
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+            if !item.read {
+                Circle().fill(Color.brand).frame(width: 9, height: 9).accessibilityLabel("Nowe")
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
