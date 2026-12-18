@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import FirebaseFirestore
 
@@ -9,10 +10,16 @@ final class SocialStore: ObservableObject {
     @Published var loading = true
     @Published var syncError: String?
     private var cloud: FirebaseLibrary
+    let messaging: Messaging
+    private var forwarding: AnyCancellable?
 
     init(cloud: FirebaseLibrary) {
         self.cloud = cloud
         library = Library(viewer: cloud.viewer, profiles: [:], posts: [], edges: [:], allowedBy: [])
+        messaging = Messaging(me: cloud.viewer)
+        // Views read conversations through the store, so they refresh when messaging changes.
+        forwarding = messaging.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        messaging.start()
         cloud.start(self)
     }
 
@@ -31,7 +38,10 @@ final class SocialStore: ObservableObject {
         replacement.start(self)
     }
 
-    func close() { cloud.stop() }
+    func close() {
+        cloud.stop()
+        messaging.stop()
+    }
     func showComments(_ id: String) { cloud.showComments(id) }
     func hideComments(_ id: String) { cloud.hideComments(id) }
     func name(_ person: Person) -> String { library.profile(person).name }
@@ -39,6 +49,12 @@ final class SocialStore: ObservableObject {
     func bio(_ person: Person) -> String { library.profile(person).bio }
     func avatarPostID(_ person: Person) -> String? { library.profile(person).avatarPostID }
     func acceptsInvites(_ person: Person) -> Bool { library.profile(person).acceptsInvites }
+    func acceptsMessages(_ person: Person) -> Bool { library.profile(person).acceptsMessages }
+    /// True when a new conversation with this person may be started.
+    func canMessage(_ person: Person) -> Bool {
+        person != viewer && library.profile(person).allowsMessages(fromFriend: relation(to: person) == .friend)
+    }
+    var messagesPolicy: String { library.profile(viewer).messages }
     /// The date the viewer's name can change again, or nil when it can change now.
     var nameUnlocks: Date? { library.profile(viewer).nameUnlocks() }
     func avatar(_ person: Person) -> URL? {
@@ -67,6 +83,12 @@ final class SocialStore: ObservableObject {
             try await FirebaseLibrary.saveProfile(uid: viewer.id, name: name, handle: handle,
                 bio: bio, avatarPostID: avatarPostID, previous: library.profile(viewer).handle)
         } catch { throw CloudFailure(CloudFailure.describe(error)) }
+    }
+
+    func setMessages(_ policy: String) async throws {
+        try cloud.requireSession()
+        do { try await cloud.setMessages(policy) }
+        catch { throw CloudFailure(CloudFailure.describe(error)) }
     }
 
     func setInvites(everyone: Bool) async throws {

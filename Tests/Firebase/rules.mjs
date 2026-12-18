@@ -167,6 +167,56 @@ try {
   await assertSucceeds(updateDoc(profile(alice), { invites: 'everyone' }));
   await assertSucceeds(invitation(charlie));
 
+  // Private messages: friends talk at once, others send a request the recipient accepts.
+  const thread = (actor, a, b) => doc(actor.db, 'threads', [a.uid, b.uid].sort().join('_'));
+  const line = (actor, a, b, id) => doc(actor.db, 'threads', [a.uid, b.uid].sort().join('_'), 'messages', id);
+  const start = (actor, other, status, text = 'Cześć') => {
+    const batch = writeBatch(actor.db);
+    batch.set(thread(actor, actor, other), {
+      members: [actor.uid, other.uid].sort(), starter: actor.uid, status, last: text, lastFrom: actor.uid,
+      updated: serverTimestamp(), seen: { [actor.uid]: serverTimestamp() },
+    });
+    batch.set(line(actor, actor, other, 'm1'), { from: actor.uid, text, created: serverTimestamp() });
+    return batch.commit();
+  };
+  const answer = (actor, other, id, text = 'Odp') => {
+    const batch = writeBatch(actor.db);
+    batch.update(thread(actor, actor, other), { last: text, lastFrom: actor.uid, updated: serverTimestamp() });
+    batch.set(line(actor, actor, other, id), { from: actor.uid, text, created: serverTimestamp() });
+    return batch.commit();
+  };
+  await assertSucceeds(pair(alice, 'sent', 'incoming'));
+  await assertSucceeds(pair(bob, 'friend', 'friend'));
+  await assertFails(start(alice, bob, 'request')); // friends cannot skip into a request
+  await assertFails(start(guest, bob, 'open'));
+  await assertSucceeds(start(alice, bob, 'open'));
+  await assertSucceeds(answer(bob, alice, 'm2'));
+  await assertFails(getDocFromServer(thread(charlie, alice, bob)));
+  await assertFails(getDocFromServer(line(charlie, alice, bob, 'm1')));
+  await assertSucceeds(getDocFromServer(line(bob, alice, bob, 'm1')));
+  await assertFails(setDoc(line(charlie, alice, bob, 'm3'), { from: 'charlie', text: 'x', created: serverTimestamp() }));
+  await assertFails(setDoc(line(bob, alice, bob, 'm4'), { from: 'alice', text: 'x', created: serverTimestamp() }));
+  await assertSucceeds(updateDoc(thread(alice, alice, bob), { 'seen.alice': serverTimestamp() }));
+  await assertFails(updateDoc(thread(alice, alice, bob), { 'seen.bob': serverTimestamp() }));
+  await assertFails(updateDoc(thread(alice, alice, bob), { status: 'declined' }));
+  await assertSucceeds(deleteDoc(line(bob, alice, bob, 'm2')));
+  await assertFails(deleteDoc(line(alice, alice, bob, 'm2')));
+  // A stranger writes a request; the recipient's settings decide.
+  await assertSucceeds(updateDoc(profile(bob), { messages: 'friends' }));
+  await assertFails(start(charlie, bob, 'request'));
+  await assertSucceeds(updateDoc(profile(bob), { messages: 'everyone' }));
+  await assertFails(start(charlie, bob, 'open'));
+  await assertSucceeds(start(charlie, bob, 'request', 'Hej, znamy się?'));
+  await assertFails(updateDoc(thread(charlie, charlie, bob), { status: 'open' })); // the sender cannot accept
+  await assertSucceeds(updateDoc(thread(bob, charlie, bob), { status: 'open' }));
+  await assertSucceeds(answer(charlie, bob, 'm5'));
+  await assertSucceeds(updateDoc(profile(bob), { messages: 'nobody' }));
+  await assertFails(answer(charlie, bob, 'm6')); // switched off: nothing more arrives
+  await assertFails(answer(alice, bob, 'm7'));
+  await assertFails(updateDoc(profile(bob), { messages: 'anyone' }));
+  await assertSucceeds(updateDoc(profile(bob), { messages: 'everyone' }));
+  await assertSucceeds(pair(bob, null, null));
+
   await assertFails(deleteObject(path(bob, main)));
   await assertFails(deleteDoc(post(bob)));
   await assertSucceeds(deleteDoc(post(alice)));

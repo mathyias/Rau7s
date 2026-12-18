@@ -24,6 +24,8 @@ struct ProfileData: Codable {
     var nameChanged: Date?
     /// Who may send this person an invitation: "everyone" or "nobody".
     var invites = "everyone"
+    /// Who may write to this person: "everyone" (strangers land in requests), "friends" or "nobody".
+    var messages = "everyone"
 
     static let nameCooldown: TimeInterval = 30 * 24 * 3600
 
@@ -35,6 +37,11 @@ struct ProfileData: Codable {
     }
 
     var acceptsInvites: Bool { invites != "nobody" }
+    var acceptsMessages: Bool { messages != "nobody" }
+
+    func allowsMessages(fromFriend: Bool) -> Bool {
+        messages == "everyone" || (messages == "friends" && fromFriend)
+    }
 }
 
 enum Relation: String, Codable {
@@ -71,7 +78,7 @@ struct Post: Identifiable, Codable {
 
 enum LibraryError: LocalizedError {
     case forbidden, incomplete, name, handle, duplicate, bio
-    case nameLocked(Date)
+    case nameLocked(Date), message
 
     var errorDescription: String? {
         switch self {
@@ -81,6 +88,7 @@ enum LibraryError: LocalizedError {
         case .handle: "Użyj od 1 do 30 liter, cyfr, kropek lub znaków podkreślenia."
         case .duplicate: "Ta nazwa użytkownika jest już zajęta."
         case .bio: "Skróć biogram do 160 znaków."
+        case .message: "Wiadomość może mieć do 2000 znaków."
         case .nameLocked(let date):
             "Nazwę możesz zmienić raz na 30 dni. Następna zmiana będzie możliwa \(date.formatted(date: .long, time: .omitted))."
         }

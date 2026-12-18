@@ -70,12 +70,14 @@ Plik klienta trafia do paczki aplikacji. Zabezpieczenia zapewniają uwierzytelni
 
 | Ścieżka | Zawartość i zasady |
 |---|---|
-| `users/{uid}` | Nazwa, unikatowy identyfikator, bio i opcjonalne ID własnego zdjęcia. Odczyt po zalogowaniu. |
+| `users/{uid}` | Nazwa (zmiana raz na 30 dni, `nameChanged` ustawia serwer), unikatowy identyfikator, bio, opcjonalne ID własnego zdjęcia oraz ustawienia: `invites` (`everyone`/`nobody`) i `messages` (`everyone`/`friends`/`nobody`). Odczyt po zalogowaniu. |
 | `handles/{handle}` | Rezerwacja identyfikatora razem z profilem w jednym zapisie atomowym. |
 | `users/{uid}/edges/{other}` | Dwa kierunki zaproszenia. Akceptuje wyłącznie odbiorca. Pole `status` to `sent`, `incoming` lub `friend`. Dokument nie ma przełączników dostępu. |
 | `users/{uid}/saved/{postID}` | Prywatne zakładki użytkownika. |
 | `posts/{postID}` | Autor, opis, czas serwera, wersja zdjęcia, i polubienia. Widoczność zdjęcia głównego obejmuje zalogowanych użytkowników. |
 | `posts/{postID}/comments/{id}` | Komentarze i odpowiedzi (pole `parent` wskazuje komentarz główny, bez zagnieżdżania). Usuwa autor komentarza, właściciel posta lub autor komentarza nadrzędnego. |
+| `threads/{a_b}` | Rozmowa dwóch osób, identyfikator to ich ID w kolejności alfabetycznej. Znajomi piszą od razu (`status` `open`). Pozostali wysyłają prośbę (`request`), którą odbiorca akceptuje (`open`) albo odrzuca (`declined`). Odbiorca ustawieniem `messages` decyduje, kto może zacząć rozmowę. |
+| `threads/{a_b}/messages/{id}` | Wiadomości. Czyta je tylko dwoje uczestników, usuwa tylko autor. Tekst do 2000 znaków. |
 | `media/{uid}/{postID}/public_{revision}.jpg` | Opublikowana wersja zdjęcia. Udostępnianie przekazuje obraz, bez adresu pliku w Storage. |
 | `media/{uid}/{postID}/frame0.jpg` … `frame4.jpg` | Cztery klatki dla uprawnionych osób. Środkowa `frame2.jpg` jest oryginałem do edycji tylko dla autora. |
 
@@ -132,7 +134,7 @@ service cloud.firestore {
     match /users/{uid} {
       function validProfile() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['name', 'handle', 'bio', 'avatarPostID', 'nameChanged', 'invites'])
+        return d.keys().hasOnly(['name', 'handle', 'bio', 'avatarPostID', 'nameChanged', 'invites', 'messages'])
           && d.name is string && d.name.size() > 0 && d.name.size() <= 50
           && d.handle is string && d.handle.matches('^[a-z0-9._]{1,30}$')
           && !(d.handle in ['.', '..']) && !d.handle.matches('^__.*__$')
@@ -140,7 +142,8 @@ service cloud.firestore {
           && d.bio is string && d.bio.size() <= 160
           && (d.avatarPostID == '' ||
              (uuid(d.avatarPostID) && getAfter(post(d.avatarPostID)).data.author == uid))
-          && (!('invites' in d) || d.invites in ['everyone', 'nobody']);
+          && (!('invites' in d) || d.invites in ['everyone', 'nobody'])
+          && (!('messages' in d) || d.messages in ['everyone', 'friends', 'nobody']);
       }
       // The name can change once every 30 days. A change stamps the server time; any
       // other edit must leave the stamp exactly as it was.
@@ -250,6 +253,77 @@ service cloud.firestore {
           && request.resource.data.text.size() <= 3000;
         allow delete: if signedIn() && (self(resource.data.author) || self(get(post(id)).data.author)
           || ('parent' in resource.data && self(get(comment(resource.data.parent)).data.author)));
+      }
+    }
+
+    // Private conversations. The thread id is the two member ids joined in sorted order.
+    // Friends talk right away; anyone else starts a "request" the recipient must accept,
+    // and the recipient's message setting decides whether a request may be sent at all.
+    match /threads/{thread} {
+      function isMember() {
+        return signedIn() && request.auth.uid in resource.data.members;
+      }
+      function friends(a, b) {
+        return exists(edge(a, b)) && get(edge(a, b)).data.status == 'friend';
+      }
+      function messagePolicy(uid) {
+        return get(profile(uid)).data.get('messages', 'everyone');
+      }
+      function otherMember(members) {
+        return members[0] == request.auth.uid ? members[1] : members[0];
+      }
+      function validNew() {
+        let d = request.resource.data;
+        let other = otherMember(d.members);
+        return d.keys().hasOnly(['members', 'starter', 'status', 'last', 'lastFrom', 'updated', 'seen'])
+          && d.members is list && d.members.size() == 2 && d.members[0] < d.members[1]
+          && request.auth.uid in d.members
+          && thread == d.members[0] + '_' + d.members[1]
+          && d.starter == request.auth.uid && d.lastFrom == request.auth.uid
+          && d.last is string && d.last.size() > 0 && d.last.size() <= 200
+          && d.updated == request.time
+          && d.seen.keys().hasOnly([request.auth.uid]) && d.seen[request.auth.uid] == request.time
+          && exists(profile(other)) && messagePolicy(other) != 'nobody'
+          && ((friends(request.auth.uid, other) && friends(other, request.auth.uid))
+                ? d.status == 'open'
+                : (d.status == 'request' && messagePolicy(other) == 'everyone'));
+      }
+      function validChange() {
+        let d = request.resource.data;
+        let o = resource.data;
+        let changed = d.diff(o).affectedKeys();
+        return (changed.hasOnly(['last', 'lastFrom', 'updated'])
+            && d.lastFrom == request.auth.uid && d.updated == request.time
+            && d.last is string && d.last.size() > 0 && d.last.size() <= 200
+            && messagePolicy(otherMember(o.members)) != 'nobody'
+            && (o.status == 'open' || (o.status == 'request' && o.starter == request.auth.uid)))
+          || (changed.hasOnly(['status']) && o.status == 'request' && o.starter != request.auth.uid
+            && d.status in ['open', 'declined'])
+          || (changed.hasOnly(['seen'])
+            && d.seen.diff(o.seen).affectedKeys().hasOnly([request.auth.uid])
+            && d.seen[request.auth.uid] == request.time);
+      }
+      allow get, list: if isMember();
+      allow create: if signedIn() && validNew();
+      allow update: if isMember() && validChange();
+
+      match /messages/{message} {
+        function parent() {
+          return /databases/$(database)/documents/threads/$(thread);
+        }
+        allow get, list: if signedIn() && request.auth.uid in get(parent()).data.members;
+        allow create: if signedIn()
+          && request.auth.uid in getAfter(parent()).data.members
+          && request.resource.data.keys().hasOnly(['from', 'text', 'created'])
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
+          && request.resource.data.created == request.time
+          && messagePolicy(otherMember(getAfter(parent()).data.members)) != 'nobody'
+          && (getAfter(parent()).data.status == 'open'
+            || (getAfter(parent()).data.status == 'request'
+              && getAfter(parent()).data.starter == request.auth.uid));
+        allow delete: if signedIn() && resource.data.from == request.auth.uid;
       }
     }
 

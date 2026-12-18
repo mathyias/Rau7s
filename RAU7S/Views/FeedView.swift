@@ -4,6 +4,8 @@ enum Route: Hashable {
     case profile(Person)
     case post(String)
     case comments(String)
+    case chat(Person)
+    case newMessage
 }
 
 private enum SectionTab: Hashable { case feed, discover, create, messages, profile }
@@ -55,6 +57,7 @@ struct FeedView: View {
                 MessagesView().navigationDestination(for: Route.self, destination: destination)
             }
             .tabItem { Label("Wiadomości", systemImage: "bubble.left") }
+            .badge(store.messaging.unreadCount)
             .tag(SectionTab.messages)
 
             NavigationStack(path: $profilePath) {
@@ -87,6 +90,8 @@ struct FeedView: View {
         case .profile(let person): ProfileView(person: person)
         case .post(let id): PostDetail(id: id, jumpToComments: false)
         case .comments(let id): PostDetail(id: id, jumpToComments: true)
+        case .chat(let person): ChatView(person: person)
+        case .newMessage: NewMessageView()
         }
     }
 }

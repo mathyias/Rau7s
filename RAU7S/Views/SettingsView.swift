@@ -52,6 +52,17 @@ struct SettingsView: View {
                     row("person.badge.plus", "Kto może Cię zapraszać")
                 }
                 .disabled(savingInvites)
+                Picker(selection: Binding(
+                    get: { store.messagesPolicy }, set: { setMessages($0) }
+                )) {
+                    Text("Wszyscy").tag("everyone")
+                    Text("Znajomi").tag("friends")
+                    Text("Nikt").tag("nobody")
+                } label: {
+                    row("bubble.left", "Kto może do Ciebie pisać",
+                        detail: "Wiadomości od osób spoza znajomych trafiają do próśb.")
+                }
+                .disabled(savingInvites)
                 row("photo", "Zdjęcie główne", detail: "Widzą je wszyscy.")
                 row("person.2", "Klatki RAULS", detail: "Tylko znajomi, po obustronnej akceptacji zaproszenia.")
                 row("person.fill.xmark", "Usunięcie znajomego", detail: "Od razu odbiera mu dostęp do klatek.")
@@ -116,6 +127,15 @@ struct SettingsView: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func setMessages(_ policy: String) {
+        savingInvites = true
+        Task {
+            defer { savingInvites = false }
+            do { try await store.setMessages(policy) }
+            catch { message = error.localizedDescription }
+        }
     }
 
     private func setInvites(_ value: Bool) {

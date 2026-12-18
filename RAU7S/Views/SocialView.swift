@@ -326,10 +326,23 @@ struct ProfileView: View {
                 }
                 .buttonStyle(SoftButton())
             } else {
-                RelationshipControls(person: person)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { otherActions }.fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 10) { otherActions }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var otherActions: some View {
+        RelationshipControls(person: person)
+        if store.canMessage(person) || store.messaging.thread(with: person) != nil {
+            NavigationLink(value: Route.chat(person)) {
+                Label("Napisz", systemImage: "bubble.left")
+            }
+            .buttonStyle(SoftButton())
+        }
     }
 
     /// Plain text tabs with a thin underline: no boxes, nothing competing with the photos.

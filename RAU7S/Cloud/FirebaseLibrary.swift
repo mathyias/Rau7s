@@ -47,7 +47,8 @@ final class FirebaseLibrary {
                     name: name, handle: handle, bio: data["bio"] as? String ?? "",
                     avatarPostID: avatar.isEmpty ? nil : avatar,
                     nameChanged: (data["nameChanged"] as? Timestamp)?.dateValue(),
-                    invites: data["invites"] as? String ?? "everyone"
+                    invites: data["invites"] as? String ?? "everyone",
+                    messages: data["messages"] as? String ?? "everyone"
                 )
             }
             cloud.profiles = profiles
@@ -235,6 +236,11 @@ final class FirebaseLibrary {
     func setInvites(_ policy: String) async throws {
         try requireSession()
         try await user.updateData(["invites": policy])
+    }
+
+    func setMessages(_ policy: String) async throws {
+        try requireSession()
+        try await user.updateData(["messages": policy])
     }
 
     func relation(_ status: Relation, to person: Person) async throws {
