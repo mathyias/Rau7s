@@ -106,8 +106,9 @@ private struct Timeline: View {
         let posts = visible
         let ids = posts.map(\.id)
         GeometryReader { viewport in
+            let side = prefersTrailingControls(viewport.safeAreaInsets, size: viewport.size)
             VStack(spacing: 0) {
-                header
+                header(side: side, topInset: viewport.safeAreaInsets.top)
                 if let error = store.syncError {
                     ContentUnavailableView {
                         Label("Nie udało się pobrać postów", systemImage: "icloud.slash")
@@ -152,6 +153,7 @@ private struct Timeline: View {
                 }
             }
         }
+        .overlay(alignment: .bottomTrailing) { sideLogo }
         .background(NightBackdrop())
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: friendsOnly) { _, _ in pageID = visible.first?.id }
@@ -164,11 +166,31 @@ private struct Timeline: View {
         }
     }
 
-    private var header: some View {
+    /// Stands in the system strip above the tab menu, turned to run along the column.
+    private var sideLogo: some View {
+        GeometryReader { g in
+            let inset = g.safeAreaInsets.trailing
+            if prefersTrailingControls(g.safeAreaInsets, size: g.size) && inset >= 40 {
+                Wordmark()
+                    .frame(width: 72, height: 18)
+                    .rotationEffect(.degrees(-90))
+                    .frame(width: 18, height: 72)
+                    .foregroundStyle(Color.textPrimary)
+                    .position(x: g.size.width + inset / 2, y: g.size.height * 0.60 - 44)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// On Duo the wordmark leaves the top (which is cramped) and stands above the system menu.
+    private func header(side: Bool, topInset: CGFloat) -> some View {
         VStack(spacing: 2) {
-            HStack(spacing: 4) {
-                Wordmark().frame(width: 72, height: 18)
-                Spacer(minLength: 8)
+            if !side {
+                HStack(spacing: 4) {
+                    Wordmark().frame(width: 72, height: 18)
+                    Spacer(minLength: 8)
+                }
             }
             HStack(spacing: 6) {
                 scopeButton("Dla Ciebie", friends: false)
@@ -179,6 +201,7 @@ private struct Timeline: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
         .padding(.horizontal, 12)
+        .padding(.top, topInset < 8 ? 18 : 4)
     }
 
     private func scopeButton(_ title: String, friends: Bool) -> some View {
