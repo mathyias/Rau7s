@@ -141,12 +141,13 @@ service cloud.firestore {
     match /posts/{id} {
       function validFields() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['author', 'caption', 'published', 'revision', 'likedBy'])
+        return d.keys().hasOnly(['author', 'caption', 'published', 'revision', 'likedBy', 'thumb'])
+          && (!('thumb' in d) || d.thumb is bool)
           && d.caption is string && d.caption.size() <= 5000 && uuid(d.revision);
       }
       function edit() {
         return self(resource.data.author)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'revision'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'revision', 'thumb'])
           && validFields();
       }
       function react() {

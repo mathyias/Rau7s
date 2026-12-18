@@ -87,7 +87,7 @@ struct PostDetail: View {
     /// A small header: the conversation is the point, the picture is only a reminder of what it is about.
     private func summary(_ post: Post) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Photo(url: store.photo(post), maxSide: 240)
+            Photo(url: store.preview(post), maxSide: 240)
                 .frame(width: 56, height: 70)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .accessibilityHidden(true)

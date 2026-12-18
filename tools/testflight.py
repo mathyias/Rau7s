@@ -236,9 +236,22 @@ def enable_capabilities(api, bundle_id):
                     print(f"::warning::Could not enable {capability} on the App ID: {err}")
 
 
-def profile_bytes(api, bundle_id, certificate, owned):
-    """Use the fixed profile from Secrets, or create a temporary one for the fixed certificate."""
-    fixed = os.environ.pop("DISTRIBUTION_PROFILE", "").strip()
+def ensure_bundle_id(api, identifier, name):
+    """The App ID of the Live Activity extension is registered the first time it is needed."""
+    try:
+        return api.lookup("bundleIds", "identifier", identifier)
+    except RuntimeError:
+        created = api.request("POST", "bundleIds", data={
+            "type": "bundleIds",
+            "attributes": {"identifier": identifier, "name": name, "platform": "IOS"}
+        })
+        print("Registered App ID", identifier)
+        return created["id"]
+
+
+def profile_bytes(api, bundle_id, certificate, owned, use_fixed=True):
+    """Use the fixed profile from Secrets (main app only), or create a temporary one for the fixed certificate."""
+    fixed = os.environ.pop("DISTRIBUTION_PROFILE", "").strip() if use_fixed else ""
     if fixed:
         try:
             return base64.b64decode("".join(fixed.split()), validate=True)
@@ -260,7 +273,7 @@ def profile_bytes(api, bundle_id, certificate, owned):
 
 
 def install_profile(work, raw, certificate, bundle_id, stack):
-    file_path = work / "distribution.mobileprovision"
+    file_path = work / (bundle_id + ".mobileprovision")
     file_path.write_bytes(raw)
     info = plistlib.loads(run("security", "cms", "-D", "-i", file_path))
     if (certificate not in info["DeveloperCertificates"] or
@@ -282,7 +295,7 @@ def install_profile(work, raw, certificate, bundle_id, stack):
     return info["TeamIdentifier"][0], info["Name"], granted
 
 
-def export_ipa(work, bundle_id, build, team, profile_name, fingerprint, granted):
+def export_ipa(work, bundle_id, build, team, profile_name, fingerprint, granted, live_id, live_profile):
     archive = work / "RAU7S.xcarchive"
     entitlements = work / "RAU7S.entitlements"
     entitlements.write_bytes(plistlib.dumps(granted))
@@ -290,12 +303,14 @@ def export_ipa(work, bundle_id, build, team, profile_name, fingerprint, granted)
     # bundles must not inherit the app's provisioning profile or distribution identity.
     run(*PROJECT, "-archivePath", archive, "archive", f"CURRENT_PROJECT_VERSION={build}",
         f"RAU7S_TEAM={team}", "RAU7S_SIGN_STYLE=Manual", "RAU7S_SIGN_IDENTITY=Apple Distribution",
-        f"RAU7S_PROFILE={profile_name}", f"RAU7S_ENTITLEMENTS={entitlements if granted else ''}", capture=False)
+        f"RAU7S_PROFILE={profile_name}", f"RAU7S_LIVE_PROFILE={live_profile}",
+        f"RAU7S_ENTITLEMENTS={entitlements if granted else ''}", capture=False)
     options = work / "ExportOptions.plist"
     options.write_bytes(plistlib.dumps({
         "method": "app-store-connect", "teamID": team, "destination": "export",
         "signingStyle": "manual", "signingCertificate": fingerprint,
-        "provisioningProfiles": {bundle_id: profile_name}, "manageAppVersionAndBuildNumber": False
+        "provisioningProfiles": {bundle_id: profile_name, live_id: live_profile},
+        "manageAppVersionAndBuildNumber": False
     }))
     output = work / "export"
     run("xcodebuild", "-exportArchive", "-archivePath", archive, "-exportPath", output,
@@ -310,6 +325,8 @@ def export_ipa(work, bundle_id, build, team, profile_name, fingerprint, granted)
         if plistlib.loads(package.read(resource)) != plistlib.loads(source.read_bytes()):
             raise RuntimeError("Unexpected Firebase configuration in the exported IPA")
         print("Firebase configuration verified in IPA")
+        if not any(n.startswith("Payload/RAU7S.app/PlugIns/") and n.endswith("Info.plist") for n in package.namelist()):
+            raise RuntimeError("The Live Activity extension is missing from the exported IPA")
         print("Exported IPA SDK:", info.get("DTSDKName", "unknown"))
         if info.get("DTSDKName") != "iphoneos" + run("xcrun", "--sdk", "iphoneos", "--show-sdk-version").decode().strip():
             raise RuntimeError("The exported IPA must match the selected iOS 27 SDK")
@@ -326,6 +343,8 @@ def publish(work):
     app_id = api.lookup("apps", "bundleId", bundle)
     bundle_id = api.lookup("bundleIds", "identifier", bundle)
     enable_capabilities(api, bundle_id)
+    live = bundle + ".live"
+    live_bundle_id = ensure_bundle_id(api, live, "RAU7S Live Activity")
     number = next_build(api.builds(app_id, limit=200))
     print(f"Preparing {bundle} build {number}")
     p12, p12_password, certificate = load_identity(work)
@@ -334,10 +353,12 @@ def publish(work):
     in_flight = False
     try:
         raw_profile = profile_bytes(api, bundle_id, certificate, owned)
+        raw_live = profile_bytes(api, live_bundle_id, certificate, owned, use_fixed=False)
         with ExitStack() as stack:
             fingerprint = install_identity(work, p12, p12_password, certificate, stack)
             team, name, granted = install_profile(work, raw_profile, certificate, bundle, stack)
-            ipa, marketing = export_ipa(work, bundle, number, team, name, fingerprint, granted)
+            _, live_name, _ = install_profile(work, raw_live, certificate, live, stack)
+            ipa, marketing = export_ipa(work, bundle, number, team, name, fingerprint, granted, live, live_name)
         in_flight = True
         run("xcrun", "altool", "--upload-app", "--type", "ios", "-f", ipa,
             "--apiKey", api.key_id, "--apiIssuer", api.issuer, capture=False,

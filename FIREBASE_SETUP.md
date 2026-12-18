@@ -247,12 +247,13 @@ service cloud.firestore {
     match /posts/{id} {
       function validFields() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['author', 'caption', 'published', 'revision', 'likedBy'])
+        return d.keys().hasOnly(['author', 'caption', 'published', 'revision', 'likedBy', 'thumb'])
+          && (!('thumb' in d) || d.thumb is bool)
           && d.caption is string && d.caption.size() <= 5000 && uuid(d.revision);
       }
       function edit() {
         return self(resource.data.author)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'revision'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'revision', 'thumb'])
           && validFields();
       }
       function react() {
@@ -389,6 +390,7 @@ service firebase.storage {
         let post = firestore.get(/databases/(default)/documents/posts/$(id)).data;
         return post.author == owner && (
           file == 'public_' + post.revision + '.jpg' ||
+          file == 'thumb_' + post.revision + '.jpg' ||
           (file in ['frame0.jpg', 'frame1.jpg', 'frame3.jpg', 'frame4.jpg'] && sharedWithViewer())
         );
       }
@@ -399,7 +401,7 @@ service firebase.storage {
       allow create: if author()
         && id.matches('^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$')
         && (file.matches('^frame[0-4][.]jpg$')
-          || file.matches('^public_[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}[.]jpg$'))
+          || file.matches('^(public|thumb)_[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}[.]jpg$'))
         && request.resource.size > 0 && request.resource.size <= 12 * 1024 * 1024
         && request.resource.contentType == 'image/jpeg';
       allow delete: if author();
@@ -454,3 +456,11 @@ Ekran logowania ma przycisk „Kontynuuj z Apple”. Pierwsze logowanie tworzy k
 1. Konsola Firebase → **Authentication → Metoda logowania → Apple → Włącz → Zapisz**. Dla samej aplikacji iOS nie trzeba nic więcej wpisywać.
 2. Klucz `.p8` z Apple Developer (Keys) może mieć jednocześnie **Apple Push Notifications service** i **Sign in with Apple** (główny identyfikator `pl.rauls`). Identyfikator klucza i Team ID przydadzą się później przy logowaniu przez Apple na Androidzie lub w sieci.
 3. Skrypt TestFlight sam włącza możliwość Sign in with Apple dla `pl.rauls` i tworzy profil, który ją zawiera.
+
+## Publikowanie w tle i Dynamic Island
+
+- Po opublikowaniu zdjęcia aparat zamyka się od razu, a wysyłka trwa w tle. Postęp widać w pigułce na górze feedu, na ekranie blokady i w Dynamic Island (aktywność na żywo „Publikowanie”). Przy błędzie pojawia się „Ponów”.
+- Rozszerzenie aplikacji ma osobny identyfikator `pl.rauls.live`. Skrypt TestFlight rejestruje go sam przy pierwszym buildzie i tworzy do niego tymczasowy profil. Nic nie trzeba robić w Apple Developer.
+- Włączenie: iPhone → Ustawienia → Rauls → Aktywności na żywo.
+- Do każdego nowego posta zapisywana jest też mała miniatura (`thumb_<rewizja>.jpg`). Siatki, profile i podgląd w feedzie pokazują ją od razu, a pełne zdjęcie doładowuje się w tle. Starsze posty miniatur nie mają i ładują się jak dotąd.
+- Pobrane zdjęcia są też zapisywane na urządzeniu (pamięć podręczna), więc kolejne wejście nie pobiera ich ponownie. Wylogowanie czyści ten zapis.

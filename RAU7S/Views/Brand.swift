@@ -3,6 +3,7 @@ import CoreImage
 import FirebaseCore
 import FirebaseAuth
 import FirebaseStorage
+import CryptoKit
 
 extension Color {
     static let canvas = Color("PageBackground")
@@ -57,6 +58,11 @@ enum MediaLoader {
               let viewer = Auth.auth().currentUser?.uid else { throw LibraryError.forbidden }
         let key = "\(viewer)|\(url.absoluteString)"
         if let hit = cache.object(forKey: key as NSString) { return hit as Data }
+        // A file fetched earlier (this launch or an earlier one) is read from disk instead of the network.
+        if let stored = Disk.read(key) {
+            cache.setObject(stored as NSData, forKey: key as NSString, cost: stored.count)
+            return stored
+        }
         let bytes = try await flights.load(key) {
             // The throwing URL initializer also rejects a mismatched bucket.
             let reference = try Storage.storage().reference(for: url)
@@ -65,14 +71,86 @@ enum MediaLoader {
         try Task.checkCancellation()
         guard Auth.auth().currentUser?.uid == viewer else { throw LibraryError.forbidden }
         cache.setObject(bytes as NSData, forKey: key as NSString, cost: bytes.count)
+        Disk.write(bytes, key)
         return bytes
     }
 
-    /// Warm the cache for pages the viewer is about to reach. Failures are ignored.
+    /// Warm the cache for pages the viewer is about to reach. Only a few downloads run at once, so the
+    /// photo on screen is never queued behind a pile of prefetches. Failures are ignored.
     static func prefetch(_ urls: [URL]) {
         for url in urls where !url.isFileURL {
-            Task(priority: .utility) { _ = try? await data(url) }
+            Task(priority: .utility) {
+                await gate.enter()
+                _ = try? await data(url)
+                await gate.leave()
+            }
         }
+    }
+
+    /// Forget everything stored on this device (after signing out or deleting the account).
+    static func clearDisk() {
+        cache.removeAllObjects()
+        Disk.clear()
+    }
+
+    private static let gate = Gate(limit: 3)
+
+    /// Downloaded photos kept in the caches folder, named by a hash of viewer and file. A second account
+    /// uses other names, and signing out removes the folder.
+    private enum Disk {
+        static let folder: URL = {
+            let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            let url = base.appendingPathComponent("media", isDirectory: true)
+            try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            prune(url)
+            return url
+        }()
+
+        static func path(_ key: String) -> URL {
+            let digest = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+            return folder.appendingPathComponent(digest)
+        }
+
+        static func read(_ key: String) -> Data? { try? Data(contentsOf: path(key)) }
+
+        static func write(_ data: Data, _ key: String) {
+            try? data.write(to: path(key), options: .atomic)
+        }
+
+        static func clear() {
+            try? FileManager.default.removeItem(at: folder)
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+
+        /// Files untouched for two weeks go.
+        private static func prune(_ url: URL) {
+            let cutoff = Date(timeIntervalSinceNow: -14 * 24 * 3600)
+            let files = (try? FileManager.default.contentsOfDirectory(
+                at: url, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+            for file in files {
+                let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+                if let date, date < cutoff { try? FileManager.default.removeItem(at: file) }
+            }
+        }
+    }
+}
+
+/// Lets only a few prefetches run together.
+private actor Gate {
+    private let limit: Int
+    private var running = 0
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    init(limit: Int) { self.limit = limit }
+
+    func enter() async {
+        if running < limit { running += 1; return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    func leave() {
+        if waiting.isEmpty { running -= 1 }
+        else { waiting.removeFirst().resume() }
     }
 }
 
@@ -155,6 +233,8 @@ struct Photo: View {
     let url: URL?
     var fill = true
     var maxSide: CGFloat = 2048
+    /// A small file shown straight away while the full photo downloads.
+    var preview: URL? = nil
     var onReady: ((URL, CGImage) -> Void)? = nil
     @State private var bitmap: CGImage?
     @State private var failed = false
@@ -201,7 +281,15 @@ extension Photo {
                 return
             }
             do {
-                let bytes = try await MediaLoader.data(url)
+                // The full photo starts downloading right away; the preview, if any, is drawn as soon as it lands.
+                async let fullBytes = MediaLoader.data(url)
+                if let preview, preview != url, let small = try? await MediaLoader.data(preview),
+                   let first = await Task.detached(priority: .userInitiated, operation: {
+                       ImageDecoder.read(small, maxSide: 720)
+                   }).value, bitmap == nil {
+                    bitmap = first
+                }
+                let bytes = try await fullBytes
                 let limit = maxSide
                 let decoded = await Task.detached(priority: .userInitiated) {
                     ImageDecoder.read(bytes, maxSide: limit)

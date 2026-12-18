@@ -32,6 +32,7 @@ const profile = (who) => doc(who.db, 'users', who.uid);
 const edge = (actor, from, to) => doc(actor.db, 'users', from.uid, 'edges', to.uid);
 const path = (who, name) => ref(who.storage, `media/alice/${id}/${name}.jpg`);
 const main = 'public_' + revision;
+const thumb = 'thumb_' + revision;
 const read = (who, name) => getBytes(path(who, name));
 const upload = (who, name, contentType = 'image/jpeg') =>
   uploadBytes(path(who, name), new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), { contentType });
@@ -71,15 +72,16 @@ try {
   await assertFails(upload(bob, main));
   await assertFails(upload(alice, 'frame2', 'text/plain'));
   await assertFails(upload(alice, 'frame5'));
-  for (const name of [main, 'frame0', 'frame1', 'frame2', 'frame3', 'frame4']) {
+  for (const name of [main, thumb, 'frame0', 'frame1', 'frame2', 'frame3', 'frame4']) {
     await assertSucceeds(upload(alice, name));
   }
   await assertFails(read(bob, main)); // The shutter has fired, but there is no publication yet.
   const data = {
     author: 'alice', caption: 'Hello', published: serverTimestamp(), revision,
-    likedBy: [],
+    likedBy: [], thumb: true,
   };
   await assertFails(setDoc(post(bob), data));
+  await assertFails(setDoc(post(alice), { ...data, thumb: 'yes' }));
   await assertSucceeds(setDoc(post(alice), data));
   await assertFails(getDocFromServer(post(guest)));
   await assertSucceeds(getDocFromServer(post(bob)));
@@ -87,6 +89,8 @@ try {
   await assertFails(updateDoc(profile(bob), { avatarPostID: id }));
   await assertFails(read(guest, main));
   await assertSucceeds(read(bob, main));
+  await assertFails(read(guest, thumb));
+  await assertSucceeds(read(bob, thumb));
   await assertSucceeds(read(alice, 'frame2'));
   await assertFails(read(bob, 'frame0'));
 

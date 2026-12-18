@@ -68,10 +68,12 @@ final class FirebaseLibrary {
                       let revision = UUID(uuidString: data["revision"] as? String ?? ""),
                       UUID(uuidString: row.documentID) != nil else { return nil }
                 let liked = (data["likedBy"] as? [String] ?? []).map { Person(rawValue: $0) }
-                return Post(id: row.documentID, author: Person(rawValue: author),
-                            caption: data["caption"] as? String ?? "",
-                            published: (data["published"] as? Timestamp)?.dateValue(),
-                            revision: revision, likedBy: Set(liked))
+                var post = Post(id: row.documentID, author: Person(rawValue: author),
+                                caption: data["caption"] as? String ?? "",
+                                published: (data["published"] as? Timestamp)?.dateValue(),
+                                revision: revision, likedBy: Set(liked))
+                post.hasThumb = data["thumb"] as? Bool ?? false
+                return post
             }
         }
     }
