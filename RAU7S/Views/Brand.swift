@@ -229,7 +229,7 @@ struct PhotoShareButton: View {
         if let rendered, rendered.url == url,
            (url.isFileURL || url.lastPathComponent.hasPrefix("public_")) &&
            !url.lastPathComponent.hasPrefix("frame") {
-            ShareLink(item: rendered.image, preview: SharePreview("Zdjęcie RAU7S", image: rendered.image)) {
+            ShareLink(item: rendered.image, preview: SharePreview("Zdjęcie Rauls", image: rendered.image)) {
                 shareIcon
             }
         } else {

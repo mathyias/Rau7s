@@ -35,26 +35,27 @@ struct PostDetail: View {
         .navigationTitle(jumpToComments ? "Komentarze" : "Post")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .toolbar(.hidden, for: .tabBar)
     }
 
     private func conversation(_ post: Post, wide: Bool) -> some View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if !wide {
-                        PostContent(post: post, detail: true)
-                        Divider().padding(.top, 14)
-                    }
-                    VStack(alignment: .leading, spacing: 18) {
-                        Text("Komentarze (\(post.comments.count))")
-                            .font(.headline)
-                            .accessibilityAddTraits(.isHeader)
-                            .id("thread")
+                    if !wide { summary(post) }
+                    VStack(alignment: .leading, spacing: 20) {
+                        HStack {
+                            Text("Komentarze").font(.headline)
+                            Text(post.comments.count, format: .number)
+                                .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(.isHeader)
+                        .id("thread")
                         if post.comments.isEmpty {
-                            Text("Napisz pierwszy komentarz.")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                            ContentUnavailableView("Jeszcze cicho", systemImage: "bubble.left",
+                                description: Text("Napisz pierwszy komentarz."))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 24)
                         }
                         ForEach(post.topLevelComments) { item in
                             VStack(alignment: .leading, spacing: 14) {
@@ -81,6 +82,35 @@ struct PostDetail: View {
                 }
             }
         }
+    }
+
+    /// A small header: the conversation is the point, the picture is only a reminder of what it is about.
+    private func summary(_ post: Post) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Photo(url: store.photo(post), maxSide: 240)
+                .frame(width: 56, height: 70)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(store.handle(post.author)).font(.subheadline.weight(.semibold))
+                if !post.caption.isEmpty {
+                    Text(post.caption).font(.subheadline).lineLimit(3)
+                        .foregroundStyle(Color.textSecondary)
+                }
+                HStack(spacing: 14) {
+                    Label("\(post.likeCount)", systemImage: "heart")
+                    Label("\(post.comments.count)", systemImage: "bubble.left")
+                }
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(Color.textSecondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.surface.opacity(0.6))
+        .overlay(alignment: .bottom) { Divider() }
+        .accessibilityElement(children: .combine)
     }
 
     private func comment(_ item: Comment, on post: Post, root: Comment? = nil) -> some View {

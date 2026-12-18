@@ -18,9 +18,18 @@ private struct IdentityRow: View {
     }
 }
 
+private enum DiscoverScope: String, CaseIterable, Identifiable {
+    case all = "Wszystko"
+    case people = "Osoby"
+    case posts = "Posty"
+    var id: String { rawValue }
+}
+
 struct FriendsView: View {
     @EnvironmentObject private var store: SocialStore
     @State private var search = ""
+    @State private var scope = DiscoverScope.all
+    @FocusState private var searching: Bool
 
     private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -33,52 +42,107 @@ struct FriendsView: View {
         }
     }
 
-    /// Recent photos from people who are not friends yet: something to discover beyond the feed.
-    private var suggested: [Post] {
-        Array(store.posts.filter { $0.author != store.viewer && store.relation(to: $0.author) != .friend }.prefix(12))
+    /// Photos from other people, matching the search when there is one. Newest first.
+    private var discoverable: [Post] {
+        let term = query
+        return store.posts.filter { post in
+            post.author != store.viewer && (term.isEmpty ||
+                post.caption.localizedCaseInsensitiveContains(term) ||
+                store.name(post.author).localizedCaseInsensitiveContains(term) ||
+                store.handle(post.author).localizedCaseInsensitiveContains(term))
+        }
     }
 
     var body: some View {
         let matches = results
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 26) {
-                if query.isEmpty && !suggested.isEmpty {
-                    SectionTitle(title: "Proponowane", count: suggested.count)
-                    PhotoGrid(posts: suggested) { post, thumbnail in
-                        NavigationLink(value: Route.post(post.id)) { thumbnail }
-                            .accessibilityLabel(post.caption.isEmpty ? "Otwórz zdjęcie" : post.caption)
+        let posts = discoverable
+        VStack(spacing: 0) {
+            searchBar
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 26) {
+                    if scope != .people {
+                        if !posts.isEmpty {
+                            if scope == .all && query.isEmpty { SectionTitle(title: "Dla Ciebie", count: posts.count) }
+                            else if !query.isEmpty { SectionTitle(title: "Posty", count: posts.count) }
+                            Mosaic(posts: posts)
+                        } else if scope == .posts {
+                            empty("Brak postów", query.isEmpty ? "Gdy inni dodadzą zdjęcia, znajdziesz je tutaj." : "Nic nie pasuje do „\(query)”.")
+                        }
+                    }
+                    if scope != .posts {
+                        if matches.isEmpty {
+                            if scope == .people || posts.isEmpty {
+                                empty("Brak osób", query.isEmpty ? "Gdy inne osoby dołączą do Rauls, znajdziesz je tutaj." : "Nikt nie pasuje do „\(query)”.")
+                            }
+                        } else {
+                            people(matches, relation: .incoming, title: "Zaproszenia")
+                            people(matches, relation: .stranger, title: "Osoby w Rauls")
+                            people(matches, relation: .friend, title: "Twoi znajomi")
+                            people(matches, relation: .sent, title: "Wysłane zaproszenia")
+                            Label {
+                                Text("Po wzajemnej akceptacji zaproszenia znajomi widzą klatki przed i po. Usunięcie znajomego odbiera ten dostęp.")
+                            } icon: {
+                                Image(systemName: "lock")
+                            }
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        }
                     }
                 }
-                if matches.isEmpty {
-                    if query.isEmpty {
-                        ContentUnavailableView("Brak innych profili", systemImage: "person.2",
-                            description: Text("Gdy inne osoby dołączą do RAU7S, znajdziesz je tutaj."))
-                    } else {
-                        ContentUnavailableView.search(text: query)
-                    }
-                } else {
-                    people(matches, relation: .incoming, title: "Zaproszenia")
-                    people(matches, relation: .stranger, title: "Osoby na RAU7S")
-                    people(matches, relation: .friend, title: "Twoi znajomi")
-                    people(matches, relation: .sent, title: "Wysłane zaproszenia")
-                    Label {
-                        Text("Po wzajemnej akceptacji zaproszenia znajomi widzą klatki przed i po. Usunięcie znajomego odbiera ten dostęp.")
-                    } icon: {
-                        Image(systemName: "lock")
-                    }
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                }
+                .frame(maxWidth: 940, alignment: .leading)
+                .padding(.horizontal, 12)
+                .padding(.top, 8).padding(.bottom, 20)
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: 940, alignment: .leading)
-            .padding(20)
+            .scrollDismissesKeyboard(.interactively)
         }
         .background(NightBackdrop())
-        .navigationTitle("Odkrywaj")
-        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
-                    prompt: "Wyszukaj po nazwie lub @loginie")
-        .scrollDismissesKeyboard(.interactively)
+        .toolbar(.hidden, for: .navigationBar)
         .tint(Color.brand)
+    }
+
+    /// A fixed search field and scope pills: nothing slides, collapses or overlaps the content.
+    private var searchBar: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Szukaj osób i postów", text: $search)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .focused($searching)
+                if !search.isEmpty {
+                    Button { search = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                            .frame(width: 36, height: 36)
+                    }
+                    .accessibilityLabel("Wyczyść wyszukiwanie")
+                }
+            }
+            .padding(.horizontal, 12).frame(minHeight: 44)
+            .background(Color.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.hairline) }
+            HStack(spacing: 6) {
+                ForEach(DiscoverScope.allCases) { item in
+                    let on = scope == item
+                    Button { scope = item } label: {
+                        Text(item.rawValue).font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 14).frame(minHeight: 34)
+                            .foregroundStyle(on ? Color.canvas : Color.textPrimary)
+                            .background(on ? Color.textPrimary : Color.surface, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 6)
+    }
+
+    private func empty(_ title: String, _ detail: String) -> some View {
+        ContentUnavailableView(title, systemImage: "magnifyingglass", description: Text(detail))
+            .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder
@@ -430,6 +494,87 @@ struct ProfileView: View {
                           bio: store.bio(person), avatarPostID: store.avatarPostID(person))
         }
 
+    }
+}
+
+private struct MosaicWidthKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// Photos in a rhythm instead of a uniform grid: one large tile with two small ones, then a row of three.
+private struct Mosaic: View {
+    @EnvironmentObject private var store: SocialStore
+    let posts: [Post]
+    private let gap: CGFloat = 3
+
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        let unit = max(0, (width - gap * 2) / 3)
+        VStack(spacing: gap) {
+            ForEach(Array(stride(from: 0, to: posts.count, by: 6)), id: \.self) { start in
+                let group = Array(posts[start..<min(start + 6, posts.count)])
+                feature(group, unit: unit, flip: (start / 6) % 2 == 1)
+                if group.count > 3 { row(Array(group[3...]), unit: unit) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            GeometryReader { proxy in
+                Color.clear.preference(key: MosaicWidthKey.self, value: proxy.size.width)
+            }
+        }
+        .onPreferenceChange(MosaicWidthKey.self) { width = $0 }
+    }
+
+    @ViewBuilder private func feature(_ group: [Post], unit: CGFloat, flip: Bool) -> some View {
+        let big = unit * 2 + gap
+        if group.count >= 3 {
+            HStack(spacing: gap) {
+                if flip { smalls(group[1], group[2], unit: unit) }
+                tile(group[0], width: big, height: big)
+                if !flip { smalls(group[1], group[2], unit: unit) }
+            }
+        } else {
+            row(group, unit: unit)
+        }
+    }
+
+    private func smalls(_ first: Post, _ second: Post, unit: CGFloat) -> some View {
+        VStack(spacing: gap) {
+            tile(first, width: unit, height: unit)
+            tile(second, width: unit, height: unit)
+        }
+    }
+
+    private func row(_ group: [Post], unit: CGFloat) -> some View {
+        HStack(spacing: gap) {
+            ForEach(group) { post in tile(post, width: unit, height: unit) }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func tile(_ post: Post, width: CGFloat, height: CGFloat) -> some View {
+        NavigationLink(value: Route.post(post.id)) {
+            Photo(url: store.photo(post), maxSide: 700)
+                .frame(width: width, height: height)
+                .clipped()
+                .background(Color.surface)
+                .overlay(alignment: .bottomLeading) {
+                    if post.likeCount > 0 {
+                        Label("\(post.likeCount)", systemImage: "heart.fill")
+                            .font(.caption2.weight(.semibold).monospacedDigit())
+                            .padding(.horizontal, 7).padding(.vertical, 4)
+                            .background(.black.opacity(0.45), in: Capsule())
+                            .padding(6)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(post.caption.isEmpty ? "Zdjęcie \(store.handle(post.author))" : post.caption)
     }
 }
 
