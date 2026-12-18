@@ -1,4 +1,6 @@
 import SwiftUI
+import AuthenticationServices
+import CryptoKit
 
 struct AuthView: View {
     private enum Mode {
@@ -28,6 +30,7 @@ struct AuthView: View {
     @State private var isWorking = false
     @State private var problem: String?
     @State private var resetSent = false
+    @State private var nonce = ""
 
     var body: some View {
         GeometryReader { proxy in
@@ -57,6 +60,7 @@ struct AuthView: View {
                                     .overlay { Capsule().strokeBorder(Color.hairline) }
                             }
                             .buttonStyle(.plain)
+                            appleButton
                         } else if session.configured {
                             credentials
                         } else {
@@ -84,6 +88,48 @@ struct AuthView: View {
         } message: {
             Text("Jeśli istnieje konto z tym adresem, otrzymasz wiadomość z linkiem do ustawienia nowego hasła.")
         }
+    }
+
+    private var appleButton: some View {
+        SignInWithAppleButton(.continue) { request in
+            nonce = Self.makeNonce()
+            request.requestedScopes = [.fullName, .email]
+            request.nonce = Self.sha256(nonce)
+        } onCompletion: { result in
+            switch result {
+            case .success(let authorization):
+                guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+                      let data = credential.identityToken, let token = String(data: data, encoding: .utf8) else {
+                    problem = "Apple nie zwróciło danych logowania."
+                    return
+                }
+                let raw = nonce
+                isWorking = true
+                Task {
+                    defer { isWorking = false }
+                    do { try await session.signInWithApple(idToken: token, rawNonce: raw, fullName: credential.fullName) }
+                    catch { problem = error.localizedDescription }
+                }
+            case .failure(let error):
+                if (error as? ASAuthorizationError)?.code != .canceled { problem = error.localizedDescription }
+            }
+        }
+        .signInWithAppleButtonStyle(.white)
+        .frame(height: 50)
+        .clipShape(Capsule())
+        .disabled(isWorking)
+    }
+
+    private static func makeNonce() -> String {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        if SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) != errSecSuccess {
+            bytes = (0..<32).map { _ in UInt8.random(in: 0...255) }
+        }
+        return bytes.map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func sha256(_ input: String) -> String {
+        SHA256.hash(data: Data(input.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     @ViewBuilder private var credentials: some View {
@@ -116,6 +162,7 @@ struct AuthView: View {
                 .disabled(isWorking)
         }
         primaryButton(mode == .reset ? "Wyślij link" : mode.title, action: submit)
+        if mode != .reset { appleButton }
         Button(mode == .signIn ? "Utwórz konto" : "Wróć do logowania") {
             changeMode(mode == .signIn ? .register : .signIn)
         }

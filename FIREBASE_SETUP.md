@@ -446,3 +446,11 @@ Jednorazowo trzeba połączyć Firebase z Apple. Nie wklejaj klucza do czatu ani
 2. Konsola Firebase → **Ustawienia projektu → Cloud Messaging → Konfiguracja aplikacji Apple** → aplikacja `pl.rauls` → **Klucz uwierzytelniania APNs → Prześlij**. Wskaż plik `.p8` i wpisz Key ID i Team ID.
 3. Skrypt TestFlight sam włącza możliwość Push Notifications dla identyfikatora `pl.rauls` i tworzy profil, który ją zawiera. Jeśli używasz stałego profilu w sekrecie `DISTRIBUTION_PROFILE`, wygeneruj go ponownie po włączeniu Push i podmień sekret.
 4. Po instalacji nowej wersji z TestFlight zaakceptuj prośbę o powiadomienia (albo włącz je w Ustawieniach aplikacji).
+
+## Logowanie przez Apple
+
+Ekran logowania ma przycisk „Kontynuuj z Apple”. Pierwsze logowanie tworzy konto Firebase bez hasła, a aplikacja prosi jeszcze o nazwę profilu i unikalny `@uchwyt`.
+
+1. Konsola Firebase → **Authentication → Metoda logowania → Apple → Włącz → Zapisz**. Dla samej aplikacji iOS nie trzeba nic więcej wpisywać.
+2. Klucz `.p8` z Apple Developer (Keys) może mieć jednocześnie **Apple Push Notifications service** i **Sign in with Apple** (główny identyfikator `pl.rauls`). Identyfikator klucza i Team ID przydadzą się później przy logowaniu przez Apple na Androidzie lub w sieci.
+3. Skrypt TestFlight sam włącza możliwość Sign in with Apple dla `pl.rauls` i tworzy profil, który ją zawiera.
