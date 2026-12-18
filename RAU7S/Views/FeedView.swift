@@ -166,7 +166,7 @@ private struct Timeline: View {
         }
     }
 
-    /// Stands in the system strip above the tab menu, turned to run along the column.
+    /// Stands upright in the system column: below the clock and network indicator, above the tab menu.
     private var sideLogo: some View {
         GeometryReader { g in
             let inset = g.safeAreaInsets.trailing
@@ -176,7 +176,7 @@ private struct Timeline: View {
                     .rotationEffect(.degrees(-90))
                     .frame(width: 18, height: 72)
                     .foregroundStyle(Color.textPrimary)
-                    .position(x: g.size.width + inset / 2, y: g.size.height * 0.60 - 44)
+                    .position(x: g.size.width + inset / 2, y: min(290, g.size.height * 0.56 - 80))
             }
         }
         .allowsHitTesting(false)
