@@ -224,3 +224,11 @@ main.page p, main.page li { color:var(--muted); }
   .caps { height:170px; }
 }
 @media (prefers-reduced-motion: reduce) { .cap3, .dots i { transition:none; } }
+
+/* real screenshots of the app on the iPhone Duo (img/shots) */
+.face.shots { padding:0; }
+.shots i { position:absolute; opacity:0; transition:opacity .6s; background-repeat:no-repeat; background-color:#0b0b0d; }
+.shots i.on { opacity:1; }
+.shots.l i { inset:7px 0 7px 7px; background-size:200% 100%; background-position:0 0; border-radius:24px 0 0 24px; }
+.shots.r i { inset:7px 7px 7px 0; background-size:200% 100%; background-position:100% 0; border-radius:0 24px 24px 0; }
+.shots.o i { inset:7px; background-size:cover; background-position:center; border-radius:24px; }

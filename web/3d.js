@@ -35,8 +35,6 @@
       return o;
     };
 
-    // the drawn screens animate once they are `live`; here they are always on screen
-    root.querySelectorAll('.phone').forEach((p) => p.classList.add('live'));
     let target = 0, shown = -1, px = 0, py = 0, dragX = 0, dragY = 0, dx = 0, dy = 0, dragging = false, last = null, active = -1;
     const progress = () => {
       if (root.classList.contains('static')) return 0.5;
@@ -67,6 +65,9 @@
       if (idx !== active && !reduce) {
         active = idx;
         caps.forEach((c, i) => c.classList.toggle('on', i === idx));
+        // the inner display shows the feed while it opens, Odkrywaj when turned, comments when it stands
+        const shot = Math.max(0, idx - 1);
+        root.querySelectorAll('.shots.l i, .shots.r i').forEach((el, k) => el.classList.toggle('on', k % 3 === shot));
         dots.forEach((d, i) => d.classList.toggle('on', i === idx));
       }
     }

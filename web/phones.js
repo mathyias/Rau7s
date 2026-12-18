@@ -25,6 +25,7 @@
   const side = `<div class="side"><div class="round">${ico.heart}</div><div class="count">128</div><div class="round">${ico.chat}</div><div class="count">12</div><div class="round">${ico.save}</div><div class="round">${ico.share}</div></div>`;
 
   const screens = {
+    explore: () => '',
     feed: (set = 'coast') => `${status}<div class="pills"><span class="pill on">${t('mock.foryou')}</span><span class="pill">${t('mock.friends')}</span></div>
       <div class="card"><div class="layer">${[0, 1, 2, 3, 4].map((i) => `<img src="${img(set, i)}" alt="" style="opacity:${i === 2 ? 1 : 0}">`).join('')}</div>
       <div class="who"><span class="av"></span>@ola</div><div class="cap">${t('mock.caption')}</div>${side}</div>${film(set)}${tabs(0)}`,
@@ -53,19 +54,18 @@
   };
 
   // Real pictures of the app (taken by the UI tests on the iPhone Duo simulator, see tools/README of the site):
-  // img/shots/<screen>-<pl|en>.png. A screen without a picture keeps its drawn illustration.
-  const SHOT_OF = { camera: 'camera', feed: 'feed', swipe: 'feed', comments: 'comments' };
+  // img/shots/<screen>.jpg. A screen without a picture keeps its drawn illustration.
+  const SHOT_OF = { feed: 'feed-fold', swipe: 'feed-fold', comments: 'comments-fold', explore: 'explore-fold' };
   function useRealShot(node, kind) {
     const name = SHOT_OF[kind];
     if (!name) return;
-    const lang = document.documentElement.lang === 'pl' ? 'pl' : 'en';
     const probe = new Image();
     probe.onload = () => {
       node.style.aspectRatio = `${probe.naturalWidth} / ${probe.naturalHeight}`;
       node.classList.add('real');
       node.innerHTML = `<div class="screen"><img class="shot" src="${probe.src}" alt=""></div>`;
     };
-    probe.src = `img/shots/${name}-${lang}.png`;
+    probe.src = `img/shots/${name}.jpg`;
   }
 
   function mount(node) {
