@@ -157,8 +157,11 @@ final class AppSession: ObservableObject {
         needsProfile = false
     }
 
-    func signOut() throws {
-        if configured { try Auth.auth().signOut() }
+    func signOut() async throws {
+        if configured {
+            await PushCenter.shared.forget()
+            try Auth.auth().signOut()
+        }
         closeCloud()
     }
 }
@@ -186,7 +189,9 @@ struct CompleteProfileView: View {
                     }
                 }
                 Button("Wyloguj się", role: .destructive) {
-                    do { try session.signOut() } catch { session.problem = CloudFailure.describe(error) }
+                    Task {
+                        do { try await session.signOut() } catch { session.problem = CloudFailure.describe(error) }
+                    }
                 }
             }
             .navigationTitle("Twój profil")

@@ -207,6 +207,22 @@ def find_certificate_id(api, certificate):
                        "certificate of this team")
 
 
+def enable_push(api, bundle_id):
+    """A profile carries push only if the App ID has the capability. Enabling it a second time is harmless."""
+    try:
+        api.request("POST", "bundleIdCapabilities", data={
+            "type": "bundleIdCapabilities",
+            "attributes": {"capabilityType": "PUSH_NOTIFICATIONS"},
+            "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bundle_id}}}
+        })
+        print("Enabled Push Notifications on the App ID")
+    except RuntimeError as err:
+        if ": 409 " in str(err):
+            print("Push Notifications already enabled on the App ID")
+        else:
+            print(f"::warning::Could not enable Push Notifications on the App ID: {err}")
+
+
 def profile_bytes(api, bundle_id, certificate, owned):
     """Use the fixed profile from Secrets, or create a temporary one for the fixed certificate."""
     fixed = os.environ.pop("DISTRIBUTION_PROFILE", "").strip()
@@ -243,16 +259,21 @@ def install_profile(work, raw, certificate, bundle_id, stack):
     with path.open("xb") as file:
         stack.callback(path.unlink, missing_ok=True)
         file.write(raw)
-    return info["TeamIdentifier"][0], info["Name"]
+    push = "aps-environment" in info["Entitlements"]
+    if not push:
+        print("::warning::The provisioning profile has no push entitlement. The build goes out without push. "
+              "A temporary profile is made after the capability is enabled; a fixed DISTRIBUTION_PROFILE "
+              "secret has to be regenerated in Apple Developer.")
+    return info["TeamIdentifier"][0], info["Name"], push
 
 
-def export_ipa(work, bundle_id, build, team, profile_name, fingerprint):
+def export_ipa(work, bundle_id, build, team, profile_name, fingerprint, push):
     archive = work / "RAU7S.xcarchive"
     # Only the app target maps these to Xcode signing settings. Swift package resource
     # bundles must not inherit the app's provisioning profile or distribution identity.
     run(*PROJECT, "-archivePath", archive, "archive", f"CURRENT_PROJECT_VERSION={build}",
         f"RAU7S_TEAM={team}", "RAU7S_SIGN_STYLE=Manual", "RAU7S_SIGN_IDENTITY=Apple Distribution",
-        f"RAU7S_PROFILE={profile_name}", capture=False)
+        f"RAU7S_PROFILE={profile_name}", *([] if push else ["RAU7S_ENTITLEMENTS="]), capture=False)
     options = work / "ExportOptions.plist"
     options.write_bytes(plistlib.dumps({
         "method": "app-store-connect", "teamID": team, "destination": "export",
@@ -287,6 +308,7 @@ def publish(work):
     bundle = settings["PRODUCT_BUNDLE_IDENTIFIER"]
     app_id = api.lookup("apps", "bundleId", bundle)
     bundle_id = api.lookup("bundleIds", "identifier", bundle)
+    enable_push(api, bundle_id)
     number = next_build(api.builds(app_id, limit=200))
     print(f"Preparing {bundle} build {number}")
     p12, p12_password, certificate = load_identity(work)
@@ -297,8 +319,8 @@ def publish(work):
         raw_profile = profile_bytes(api, bundle_id, certificate, owned)
         with ExitStack() as stack:
             fingerprint = install_identity(work, p12, p12_password, certificate, stack)
-            team, name = install_profile(work, raw_profile, certificate, bundle, stack)
-            ipa, marketing = export_ipa(work, bundle, number, team, name, fingerprint)
+            team, name, push = install_profile(work, raw_profile, certificate, bundle, stack)
+            ipa, marketing = export_ipa(work, bundle, number, team, name, fingerprint, push)
         in_flight = True
         run("xcrun", "altool", "--upload-app", "--type", "ios", "-f", ipa,
             "--apiKey", api.key_id, "--apiIssuer", api.issuer, capture=False,

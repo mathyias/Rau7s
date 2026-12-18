@@ -435,3 +435,14 @@ Funkcje wymagają planu **Blaze** w projekcie Firebase. Wdrożenie jest ręczne 
 2. Funkcje wdrażają się same po scaleniu zmian w `functions/` do `main`. Gdy wdrożenie się nie uda (brak planu Blaze lub ról), podsumowanie przebiegu to pokaże. Po poprawce uruchom ręcznie **Actions → Firebase functions → Run workflow**.
    Funkcja `deleteAccount` obsługuje przycisk „Usuń konto” w Ustawieniach, więc bez wdrożenia usuwanie konta nie zadziała.
 3. Pierwsze wdrożenie może poprosić o włączenie interfejsów Cloud Build, Eventarc i Cloud Run. Włącz je w konsoli Google Cloud i uruchom workflow ponownie.
+
+## Powiadomienia push (iOS)
+
+Aplikacja rejestruje urządzenie po zalogowaniu i zapisuje token w `users/{uid}/devices/{token}`. Funkcje Cloud Functions wysyłają do niego wiadomość przy nowej wiadomości, zaproszeniu, komentarzu i polubieniu. Dotknięcie powiadomienia otwiera odpowiednie miejsce w aplikacji.
+
+Jednorazowo trzeba połączyć Firebase z Apple. Nie wklejaj klucza do czatu ani do repozytorium.
+
+1. Apple Developer → **Certificates, Identifiers & Profiles → Keys → +**. Nazwa dowolna, zaznacz **Apple Push Notifications service (APNs)**, utwórz i pobierz plik `.p8`. Zapisz też **Key ID** oraz **Team ID** (Membership).
+2. Konsola Firebase → **Ustawienia projektu → Cloud Messaging → Konfiguracja aplikacji Apple** → aplikacja `pl.rauls` → **Klucz uwierzytelniania APNs → Prześlij**. Wskaż plik `.p8` i wpisz Key ID i Team ID.
+3. Skrypt TestFlight sam włącza możliwość Push Notifications dla identyfikatora `pl.rauls` i tworzy profil, który ją zawiera. Jeśli używasz stałego profilu w sekrecie `DISTRIBUTION_PROFILE`, wygeneruj go ponownie po włączeniu Push i podmień sekret.
+4. Po instalacji nowej wersji z TestFlight zaakceptuj prośbę o powiadomienia (albo włącz je w Ustawieniach aplikacji).
