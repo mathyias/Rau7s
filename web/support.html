@@ -3,26 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wsparcie — RAULS</title>
+<title>RAULS — Support</title>
 <meta name="theme-color" content="#0b0b0d">
 <link rel="icon" href="/icon.png">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div class="wrap"><header class="top"><a href="/"><img src="/wordmark.png" alt="RAU7S" style="height:26px"></a><nav><a href="/privacy.html">Prywatność</a></nav></header></div>
+<div class="wrap"><header class="top"><a href="/"><img src="/wordmark.png" alt="RAU7S"></a><nav><a href="/privacy.html" data-i18n="nav.privacy">Prywatność</a><select id="lang" class="lang" aria-label="Language"></select></nav></header></div>
 <main class="page">
-  <h1>Wsparcie</h1>
-  <p>Potrzebujesz pomocy z kontem, zdjęciami albo powiadomieniami? Najszybciej napiszesz do nas z aplikacji.</p>
-  <h2>Z aplikacji</h2>
-  <p>Profil → zębatka → <b>Centrum pomocy</b> → <b>Napisz do wsparcia</b>. Odpowiemy e-mailem na adres przypisany do Twojego konta.</p>
-  <h2>Zgłaszanie treści</h2>
-  <p>Stuknij „…” przy poście i wybierz „Zgłoś post”. Zgłoszenia sprawdza zespół, a posty łamiące zasady usuwamy.</p>
-  <h2>Usuwanie konta</h2>
-  <p>Profil → zębatka → Konto → <b>Usuń konto</b>. Zdjęcia, klatki, komentarze, znajomi i wiadomości zostaną skasowane.</p>
-  <h2 id="mail-title" hidden>E-mail</h2>
+  <h1 data-i18n="support.title">Wsparcie</h1>
+  <p data-i18n="support.intro"></p>
+  <h2 data-i18n="support.h1"></h2><p data-i18n="support.p1"></p>
+  <h2 data-i18n="support.h2"></h2><p data-i18n="support.p2"></p>
+  <h2 data-i18n="support.h3"></h2><p data-i18n="support.p3"></p>
+  <h2 id="mail-title" data-i18n="support.mail" hidden></h2>
   <p id="mail" hidden></p>
 </main>
 <script src="/config.js"></script>
+<script src="/i18n.js"></script>
 <script>
   const mail = (window.RAULS || {}).supportEmail;
   if (mail) {
