@@ -1,0 +1,70 @@
+name: iOS UI tests
+
+# Runs the Duo and iPad UI tests against the real Firebase project with the dedicated test account.
+# Started by hand only: Actions -> iOS UI tests -> Run workflow. Kept apart from the simulator build
+# because compiling the test target has hung the single macOS runner on CI.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ui-tests
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ui:
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: ./tools/select-xcode.sh
+      - name: Verify Xcode 27 and iOS 27 SDK
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -showsdks
+          xcode="$(xcodebuild -version | sed -n '1p')"
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          simulator="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+          echo "$xcode · iOS SDK $sdk · Simulator SDK $simulator" | tee -a "$GITHUB_STEP_SUMMARY"
+          [[ "$xcode" == "Xcode 27" || "$xcode" == "Xcode 27."* ]]
+          [[ "$sdk" == 27.* && "$simulator" == "$sdk" ]]
+      - name: Write GoogleService-Info.plist from the Firebase XML secret
+        # Secrets are unavailable to fork pull requests. Without it the tests are skipped.
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${GOOGLE_SERVICE_INFO_PLIST}" ]]; then
+            python3 tools/configure_firebase.py
+            plutil -lint RAU7S/GoogleService-Info.plist
+          else
+            echo "GOOGLE_SERVICE_INFO_PLIST not available; building without Firebase client file." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - run: command -v xcodegen >/dev/null || brew install xcodegen
+      - name: Verify horizontal paging and safe areas on iOS 27
+        timeout-minutes: 30
+        # Signs in to the real Firebase project with a dedicated test account. Without the
+        # secrets (fork pull requests) the script skips the UI tests.
+        env:
+          TEST_RUNNER_UITEST_EMAIL: ${{ secrets.UITEST_EMAIL }}
+          TEST_RUNNER_UITEST_PASSWORD: ${{ secrets.UITEST_PASSWORD }}
+        run: ./tools/ui-test.sh
+      - name: Export simulator screenshots
+        if: always()
+        continue-on-error: true
+        run: xcrun xcresulttool export attachments --path build/Feed-*.xcresult --output-path screenshots
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: feed-ios27
+          path: screenshots/
+          retention-days: 7
+          if-no-files-found: warn

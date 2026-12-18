@@ -2,6 +2,7 @@ name: iOS Simulator
 
 # main is built and tested by the TestFlight workflow, so it is not repeated here. A newer push to the
 # same branch or pull request cancels the older run, so the single macOS runner never queues stale work.
+# The UI tests live in ui-tests.yml and run only when started by hand.
 on:
   pull_request:
   push:
@@ -38,7 +39,7 @@ jobs:
           [[ "$xcode" == "Xcode 27" || "$xcode" == "Xcode 27."* ]]
           [[ "$sdk" == 27.* && "$simulator" == "$sdk" ]]
       - name: Write GoogleService-Info.plist from the Firebase XML secret
-        # Secrets are unavailable to fork pull requests. Without one the app still builds and the UI tests are skipped.
+        # Secrets are unavailable to fork pull requests. Without one the app still builds.
         env:
           GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
         run: |
@@ -52,23 +53,3 @@ jobs:
       - run: command -v xcodegen >/dev/null || brew install xcodegen
       - run: ./tools/test.sh
       - run: ./tools/build.sh
-      - name: Verify horizontal paging and safe areas on iOS 27
-        timeout-minutes: 30
-        # Signs in to the real Firebase project with a dedicated test account. Without the
-        # secrets (fork pull requests) the script skips the UI tests.
-        env:
-          TEST_RUNNER_UITEST_EMAIL: ${{ secrets.UITEST_EMAIL }}
-          TEST_RUNNER_UITEST_PASSWORD: ${{ secrets.UITEST_PASSWORD }}
-        run: ./tools/ui-test.sh
-      - name: Export simulator screenshots
-        if: always()
-        continue-on-error: true
-        run: xcrun xcresulttool export attachments --path build/Feed-*.xcresult --output-path screenshots
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        continue-on-error: true
-        with:
-          name: feed-ios27
-          path: screenshots/
-          retention-days: 7
-          if-no-files-found: warn
