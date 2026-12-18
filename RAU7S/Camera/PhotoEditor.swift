@@ -246,13 +246,17 @@ struct PhotoEditor: View {
                             LookButton(look: look,
                                        original: look == .published ? published ?? frames[2] : frames[2],
                                        selected: adjustments.look == look) {
-                                if look == .published { adjustments.contrast = 1 }
+                                if look == .published {
+                                    adjustments.contrast = 1
+                                    adjustments.brightness = 0
+                                    adjustments.saturation = 1
+                                }
                                 adjustments.look = look
                             }
                         }
                     }
                 }
-                contrast
+                adjustmentSliders
                 if isEditing {
                     Text("Filtry i kontrast są nakładane na oryginał.")
                         .font(.footnote)
@@ -271,24 +275,36 @@ struct PhotoEditor: View {
         .padding(.vertical, 8)
     }
 
-    private var contrast: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "circle.lefthalf.filled").accessibilityHidden(true)
-            Text("Kontrast").font(.subheadline)
-            Slider(value: Binding(
-                get: { adjustments.contrast },
-                set: { value in
-                    if adjustments.look == .published { adjustments.look = .original }
-                    adjustments.contrast = value
-                }
-            ), in: 0.6...1.4, step: 0.01)
-            .accessibilityLabel("Kontrast")
-            Button { adjustments.contrast = 1 } label: {
-                Text("\(Int((adjustments.contrast * 100).rounded()))%")
-                    .font(.footnote.monospacedDigit())
-                    .frame(minWidth: 44, minHeight: 44)
+    private var adjustmentSliders: some View {
+        VStack(spacing: 2) {
+            adjustment("sun.max", "Jasność", \.brightness, -0.3...0.3, neutral: 0)
+            adjustment("circle.lefthalf.filled", "Kontrast", \.contrast, 0.6...1.4, neutral: 1)
+            adjustment("drop", "Nasycenie", \.saturation, 0...2, neutral: 1)
+        }
+    }
+
+    private func adjustment(_ icon: String, _ title: String, _ path: WritableKeyPath<PhotoAdjustments, Double>,
+                            _ range: ClosedRange<Double>, neutral: Double) -> some View {
+        let value = Binding<Double>(
+            get: { adjustments[keyPath: path] },
+            set: { newValue in
+                if adjustments.look == .published { adjustments.look = .original }
+                adjustments[keyPath: path] = newValue
             }
-            .accessibilityHint("Przywróć domyślny kontrast")
+        )
+        let shown = Int(((value.wrappedValue - (neutral == 0 ? 0 : neutral)) * 100).rounded())
+        return HStack(spacing: 10) {
+            Image(systemName: icon).frame(width: 22).accessibilityHidden(true)
+            Text(title).font(.subheadline).frame(width: 84, alignment: .leading)
+            Slider(value: value, in: range, step: 0.01)
+                .accessibilityLabel(title)
+            Button { value.wrappedValue = neutral } label: {
+                Text(shown > 0 ? "+\(shown)" : "\(shown)")
+                    .font(.footnote.monospacedDigit())
+                    .frame(minWidth: 40, minHeight: 44)
+            }
+            .accessibilityLabel("\(title) \(shown)")
+            .accessibilityHint("Przywróć domyślną wartość")
         }
     }
 
