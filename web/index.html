@@ -30,6 +30,32 @@
     </div>
   </section>
 
+  <section class="duo3d" id="duo3d" aria-label="iPhone Duo">
+    <div class="pin">
+      <h2 class="d3title" data-i18n="d.title">Zbudowany dla Duo</h2>
+      <div class="scene" id="scene">
+        <div class="floor"></div>
+        <div class="dev" id="dev">
+          <div class="leaf l" id="leafL">
+            <div class="face front"><div class="phone inL" data-screen="feed" data-set="coast"></div></div>
+            <div class="face back metal"><img src="/wordmark.png" alt=""></div>
+          </div>
+          <div class="leaf r" id="leafR">
+            <div class="face front"><div class="phone inR" data-screen="comments"></div></div>
+            <div class="face back outer"><div class="phone" data-screen="feed" data-set="ridge"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="caps">
+        <div class="cap3 on"><h3 data-i18n="d0.t"></h3><p data-i18n="d0.p"></p></div>
+        <div class="cap3"><h3 data-i18n="d1.t"></h3><p data-i18n="d1.p"></p></div>
+        <div class="cap3"><h3 data-i18n="d2.t"></h3><p data-i18n="d2.p"></p></div>
+        <div class="cap3"><h3 data-i18n="d3.t"></h3><p data-i18n="d3.p"></p></div>
+        <div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
+      </div>
+    </div>
+  </section>
+
   <section class="steps">
     <h2 class="section" data-i18n="how.title">Jak to działa</h2>
 
@@ -47,6 +73,11 @@
 
     <div class="step reveal"><div class="copy"><span class="n">5</span><h3 data-i18n="s5.title"></h3><p data-i18n="s5.text"></p></div>
       <div class="stage"><div class="phone float" data-screen="privacy"></div></div></div>
+  </section>
+
+  <section class="layers3d" id="layers3d">
+    <div class="copy"><h2 data-i18n="l.title"></h2><p data-i18n="l.text"></p></div>
+    <div class="lscene" id="lscene"><div class="lstack" id="lstack"></div></div>
   </section>
 
   <section class="cards reveal">
@@ -69,6 +100,7 @@
 <script src="/config.js"></script>
 <script src="/i18n.js"></script>
 <script src="/phones.js"></script>
+<script src="/3d.js"></script>
 <script>
   document.getElementById('year').textContent = new Date().getFullYear();
   const c = window.RAULS || {};
