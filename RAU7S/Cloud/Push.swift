@@ -43,12 +43,12 @@ final class PushCenter: ObservableObject {
     /// Called once a person is signed in. Registers the device when notifications are already allowed.
     func start() async {
         guard FirebaseApp.app() != nil else { return }
-        Messaging.messaging().delegate = messagingDelegate
+        FirebaseMessaging.Messaging.messaging().delegate = messagingDelegate
         await refresh()
         guard allowed else { return }
         UIApplication.shared.registerForRemoteNotifications()
         if let known = token { await save(token: known) }
-        else if let fetched = try? await Messaging.messaging().token() { await save(token: fetched) }
+        else if let fetched = try? await FirebaseMessaging.Messaging.messaging().token() { await save(token: fetched) }
     }
 
     /// Shows the system permission prompt, then registers.
@@ -73,11 +73,11 @@ final class PushCenter: ObservableObject {
     func forget() async {
         guard FirebaseApp.app() != nil else { return }
         var current = token
-        if current == nil { current = try? await Messaging.messaging().token() }
+        if current == nil { current = try? await FirebaseMessaging.Messaging.messaging().token() }
         if let uid = Auth.auth().currentUser?.uid, let current {
             try? await Firestore.firestore().document("users/\(uid)/devices/\(current)").delete()
         }
-        try? await Messaging.messaging().deleteToken()
+        try? await FirebaseMessaging.Messaging.messaging().deleteToken()
         token = nil
     }
 
@@ -99,10 +99,10 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
                      didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         // Automatic swizzling is off in Info.plist, so the system token is handed to Firebase here.
         guard FirebaseApp.app() != nil else { return }
-        Messaging.messaging().apnsToken = deviceToken
+        FirebaseMessaging.Messaging.messaging().apnsToken = deviceToken
     }
 
-    func messaging(_ messaging: Messaging, didReceiveRegistrationToken fcmToken: String?) {
+    func messaging(_ messaging: FirebaseMessaging.Messaging, didReceiveRegistrationToken fcmToken: String?) {
         guard let fcmToken else { return }
         Task { @MainActor in await PushCenter.shared.save(token: fcmToken) }
     }
