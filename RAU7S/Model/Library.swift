@@ -111,16 +111,27 @@ struct Library {
     /// Friendships the other side has not confirmed yet give no film access.
     private var excluded: Set<Link> = []
 
+    /// People the viewer blocked. Their posts and comments are left out of every list.
+    private(set) var blocked: Set<Person> = []
+
     init(viewer: Person, profiles: [Person: ProfileData], posts: [Post],
-         edges: [Person: Relation], allowedBy: Set<Person>) {
+         edges: [Person: Relation], allowedBy: Set<Person>, blocked: Set<Person> = []) {
         self.viewer = viewer
         self.profiles = profiles
-        self.posts = posts
+        self.blocked = blocked
+        self.posts = posts.filter { !blocked.contains($0.author) }.map { item in
+            var post = item
+            post.comments = item.comments.filter { !blocked.contains($0.author) }
+            return post
+        }
         for (person, state) in edges where person != viewer {
             connect(state, to: person)
             if !allowedBy.contains(person) { excluded.insert(Link(from: person, to: viewer)) }
         }
     }
+
+    func isBlocked(_ person: Person) -> Bool { blocked.contains(person) }
+    var blockedPeople: [Person] { blocked.sorted { profile($0).handle < profile($1).handle } }
 
     func profile(_ person: Person) -> ProfileData { profiles[person] ?? person.placeholderProfile }
     func post(_ id: String) -> Post? { posts.first { $0.id == id } }

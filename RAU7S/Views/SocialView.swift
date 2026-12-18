@@ -217,11 +217,38 @@ struct ProfileView: View {
                     }
                     .accessibilityLabel("Ustawienia")
                 }
+            } else {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        if store.isBlocked(person) {
+                            Button("Odblokuj \(store.handle(person))") { setBlocked(false) }
+                        } else {
+                            Button("Zablokuj \(store.handle(person))", role: .destructive) { blocking = true }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                    }
+                    .accessibilityLabel("Więcej")
+                }
             }
+        }
+        .confirmationDialog("Zablokować \(store.handle(person))?", isPresented: $blocking, titleVisibility: .visible) {
+            Button("Zablokuj", role: .destructive) { setBlocked(true) }
+            Button("Anuluj", role: .cancel) {}
+        } message: {
+            Text("Ta osoba nie wyśle Ci zaproszenia ani wiadomości, a jej posty znikną z Twojego feedu. Znajomość zostanie zakończona.")
+        }
+    }
+
+    private func setBlocked(_ value: Bool) {
+        Task {
+            do { try await store.setBlocked(person, value) }
+            catch { store.problem = error.localizedDescription }
         }
     }
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var blocking = false
 
     @ViewBuilder private func gallery(_ posts: [Post]) -> some View {
         // Only the owner and accepted friends are offered the RAULS frames; everyone else sees no trace of them.

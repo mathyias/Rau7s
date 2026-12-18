@@ -17,6 +17,7 @@ final class FirebaseLibrary {
     private var relationships: [Person: Relation] = [:]
     private var allowedBy: Set<Person> = []
     private var saved: Set<String> = []
+    private var blocked: Set<Person> = []
     private var awaitingFirstSnapshot: Set<String> = []
     private var timeline: [Post] = []
     private var threads: [String: [Comment]] = [:]
@@ -57,6 +58,9 @@ final class FirebaseLibrary {
             cloud.saved = Set(rows.map(\.documentID))
         }
         observe(user.collection("edges")) { cloud, rows in cloud.replaceEdges(rows) }
+        observe(user.collection("blocks")) { cloud, rows in
+            cloud.blocked = Set(rows.map { Person(rawValue: $0.documentID) })
+        }
         observe(posts.order(by: "published", descending: true)) { cloud, rows in
             cloud.timeline = rows.compactMap { row -> Post? in
                 let data = row.data()
@@ -176,7 +180,7 @@ final class FirebaseLibrary {
             return post
         }
         owner?.receive(Library(viewer: viewer, profiles: profiles, posts: items, edges: relationships,
-                               allowedBy: allowedBy))
+                               allowedBy: allowedBy, blocked: blocked))
     }
 
     func stop() {
@@ -236,6 +240,18 @@ final class FirebaseLibrary {
     func setInvites(_ policy: String) async throws {
         try requireSession()
         try await user.updateData(["invites": policy])
+    }
+
+    /// Blocking also ends any friendship or open invitation between the two people.
+    func block(_ person: Person, _ value: Bool) async throws {
+        try requireSession()
+        let ref = user.collection("blocks").document(person.id)
+        guard value else { try await ref.delete(); return }
+        let batch = db.batch()
+        batch.setData(["created": FieldValue.serverTimestamp()], forDocument: ref)
+        batch.deleteDocument(user.collection("edges").document(person.id))
+        batch.deleteDocument(users.document(person.id).collection("edges").document(viewer.id))
+        try await batch.commit()
     }
 
     func setMessages(_ policy: String) async throws {

@@ -73,6 +73,7 @@ Plik klienta trafia do paczki aplikacji. Zabezpieczenia zapewniają uwierzytelni
 | `users/{uid}` | Nazwa (zmiana raz na 30 dni, `nameChanged` ustawia serwer), unikatowy identyfikator, bio, opcjonalne ID własnego zdjęcia oraz ustawienia: `invites` (`everyone`/`nobody`) i `messages` (`everyone`/`friends`/`nobody`). Odczyt po zalogowaniu. |
 | `handles/{handle}` | Rezerwacja identyfikatora razem z profilem w jednym zapisie atomowym. |
 | `users/{uid}/edges/{other}` | Dwa kierunki zaproszenia. Akceptuje wyłącznie odbiorca. Pole `status` to `sent`, `incoming` lub `friend`. Dokument nie ma przełączników dostępu. |
+| `users/{uid}/blocks/{other}` | Lista zablokowanych osób, widoczna tylko dla właściciela. Blokada zatrzymuje zaproszenia i wiadomości w obu kierunkach. |
 | `users/{uid}/saved/{postID}` | Prywatne zakładki użytkownika. |
 | `posts/{postID}` | Autor, opis, czas serwera, wersja zdjęcia, i polubienia. Widoczność zdjęcia głównego obejmuje zalogowanych użytkowników. |
 | `posts/{postID}/comments/{id}` | Komentarze i odpowiedzi (pole `parent` wskazuje komentarz główny, bez zagnieżdżania). Usuwa autor komentarza, właściciel posta lub autor komentarza nadrzędnego. |
@@ -120,6 +121,10 @@ service cloud.firestore {
     function acceptsInvites(uid) {
       return get(profile(uid)).data.get('invites', 'everyone') != 'nobody';
     }
+    // Blocking is one-sided and stored under the blocker. Both directions stop invitations and messages.
+    function blocked(owner, who) {
+      return exists(/databases/$(database)/documents/users/$(owner)/blocks/$(who));
+    }
     function handleIndex(name) {
       return /databases/$(database)/documents/handles/$(name);
     }
@@ -161,6 +166,15 @@ service cloud.firestore {
         && (request.resource.data.handle == resource.data.handle ||
             !existsAfter(handleIndex(resource.data.handle)));
 
+      // Only the blocker reads and edits the list; rules elsewhere check it with exists().
+      match /blocks/{other} {
+        allow read: if self(uid);
+        allow create: if self(uid) && uid != other
+          && request.resource.data.keys().hasOnly(['created'])
+          && request.resource.data.created == request.time;
+        allow delete: if self(uid);
+      }
+
       // An invitation creates two directed edges in one batch. Only its recipient
       // can convert both into a friendship. A friendship always unlocks RAULS frames.
       match /edges/{other} {
@@ -174,8 +188,10 @@ service cloud.firestore {
         function invite() {
           let ours = request.resource.data;
           let theirs = getAfter(edge(other, uid)).data;
-          return ((self(uid) && ours.status == 'sent' && theirs.status == 'incoming' && acceptsInvites(other)) ||
-                (self(other) && ours.status == 'incoming' && theirs.status == 'sent' && acceptsInvites(uid)));
+          return ((self(uid) && ours.status == 'sent' && theirs.status == 'incoming' && acceptsInvites(other)
+                  && !blocked(other, uid) && !blocked(uid, other)) ||
+                (self(other) && ours.status == 'incoming' && theirs.status == 'sent' && acceptsInvites(uid)
+                  && !blocked(uid, other) && !blocked(other, uid)));
         }
         function accept() {
           let theirs = getAfter(edge(other, uid)).data;
@@ -269,6 +285,9 @@ service cloud.firestore {
       function messagePolicy(uid) {
         return get(profile(uid)).data.get('messages', 'everyone');
       }
+      function clear(other) {
+        return !blocked(other, request.auth.uid) && !blocked(request.auth.uid, other);
+      }
       function otherMember(members) {
         return members[0] == request.auth.uid ? members[1] : members[0];
       }
@@ -283,7 +302,7 @@ service cloud.firestore {
           && d.last is string && d.last.size() > 0 && d.last.size() <= 200
           && d.updated == request.time
           && d.seen.keys().hasOnly([request.auth.uid]) && d.seen[request.auth.uid] == request.time
-          && exists(profile(other)) && messagePolicy(other) != 'nobody'
+          && exists(profile(other)) && messagePolicy(other) != 'nobody' && clear(other)
           && ((friends(request.auth.uid, other) && friends(other, request.auth.uid))
                 ? d.status == 'open'
                 : (d.status == 'request' && messagePolicy(other) == 'everyone'));
@@ -295,7 +314,7 @@ service cloud.firestore {
         return (changed.hasOnly(['last', 'lastFrom', 'updated'])
             && d.lastFrom == request.auth.uid && d.updated == request.time
             && d.last is string && d.last.size() > 0 && d.last.size() <= 200
-            && messagePolicy(otherMember(o.members)) != 'nobody'
+            && messagePolicy(otherMember(o.members)) != 'nobody' && clear(otherMember(o.members))
             && (o.status == 'open' || (o.status == 'request' && o.starter == request.auth.uid)))
           || (changed.hasOnly(['status']) && o.status == 'request' && o.starter != request.auth.uid
             && d.status in ['open', 'declined'])
@@ -320,6 +339,7 @@ service cloud.firestore {
           && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
           && request.resource.data.created == request.time
           && messagePolicy(otherMember(getAfter(parent()).data.members)) != 'nobody'
+          && clear(otherMember(getAfter(parent()).data.members))
           && (getAfter(parent()).data.status == 'open'
             || (getAfter(parent()).data.status == 'request'
               && getAfter(parent()).data.starter == request.auth.uid));

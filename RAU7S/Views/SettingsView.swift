@@ -63,6 +63,11 @@ struct SettingsView: View {
                         detail: "Wiadomości od osób spoza znajomych trafiają do próśb.")
                 }
                 .disabled(savingInvites)
+                NavigationLink {
+                    BlockedView()
+                } label: {
+                    row("nosign", "Zablokowani", value: store.blockedPeople.isEmpty ? nil : "\(store.blockedPeople.count)")
+                }
                 row("photo", "Zdjęcie główne", detail: "Widzą je wszyscy.")
                 row("person.2", "Klatki RAULS", detail: "Tylko znajomi, po obustronnej akceptacji zaproszenia.")
                 row("person.fill.xmark", "Usunięcie znajomego", detail: "Od razu odbiera mu dostęp do klatek.")
@@ -156,5 +161,39 @@ struct SettingsView: View {
         } catch {
             message = error.localizedDescription
         }
+    }
+}
+
+/// People the viewer blocked, with a way back.
+struct BlockedView: View {
+    @EnvironmentObject private var store: SocialStore
+
+    var body: some View {
+        List(store.blockedPeople, id: \.self) { person in
+            HStack(spacing: 12) {
+                Avatar(person: person, size: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(store.name(person)).font(.subheadline.weight(.semibold))
+                    Text(store.handle(person)).font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Odblokuj") {
+                    Task { try? await store.setBlocked(person, false) }
+                }
+                .buttonStyle(SoftButton())
+            }
+            .listRowBackground(Color.clear)
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .overlay {
+            if store.blockedPeople.isEmpty {
+                ContentUnavailableView("Nikogo nie zablokowano", systemImage: "nosign",
+                                       description: Text("Zablokowane osoby nie mogą Cię zapraszać ani pisać, a ich posty nie pokazują się w feedzie."))
+            }
+        }
+        .background(NightBackdrop())
+        .navigationTitle("Zablokowani")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

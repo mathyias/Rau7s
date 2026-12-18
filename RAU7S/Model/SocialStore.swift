@@ -25,7 +25,9 @@ final class SocialStore: ObservableObject {
 
     var posts: [Post] { library.posts }
     var viewer: Person { library.viewer }
-    var people: [Person] { cloud.people }
+    var people: [Person] { cloud.people.filter { !library.isBlocked($0) } }
+    var blockedPeople: [Person] { library.blockedPeople }
+    func isBlocked(_ person: Person) -> Bool { library.isBlocked(person) }
     func receive(_ state: Library) { if state.viewer == cloud.viewer { library = state } }
 
     func reconnect() {
@@ -52,7 +54,7 @@ final class SocialStore: ObservableObject {
     func acceptsMessages(_ person: Person) -> Bool { library.profile(person).acceptsMessages }
     /// True when a new conversation with this person may be started.
     func canMessage(_ person: Person) -> Bool {
-        person != viewer && library.profile(person).allowsMessages(fromFriend: relation(to: person) == .friend)
+        person != viewer && !library.isBlocked(person) && library.profile(person).allowsMessages(fromFriend: relation(to: person) == .friend)
     }
     var messagesPolicy: String { library.profile(viewer).messages }
     /// The date the viewer's name can change again, or nil when it can change now.
@@ -83,6 +85,12 @@ final class SocialStore: ObservableObject {
             try await FirebaseLibrary.saveProfile(uid: viewer.id, name: name, handle: handle,
                 bio: bio, avatarPostID: avatarPostID, previous: library.profile(viewer).handle)
         } catch { throw CloudFailure(CloudFailure.describe(error)) }
+    }
+
+    func setBlocked(_ person: Person, _ value: Bool) async throws {
+        try cloud.requireSession()
+        do { try await cloud.block(person, value) }
+        catch { throw CloudFailure(CloudFailure.describe(error)) }
     }
 
     func setMessages(_ policy: String) async throws {

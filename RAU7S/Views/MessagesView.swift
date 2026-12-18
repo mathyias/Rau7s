@@ -11,7 +11,9 @@ struct MessagesView: View {
     @State private var showRequests = false
 
     private var messaging: Messaging { store.messaging }
-    private var rows: [MessageThread] { showRequests ? messaging.requests : messaging.conversations }
+    private var rows: [MessageThread] {
+        (showRequests ? messaging.requests : messaging.conversations).filter { !store.isBlocked($0.other) }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -201,6 +203,7 @@ struct ChatView: View {
     private enum Composer { case input, incoming, waiting, declined, closed }
 
     private var composer: Composer {
+        if store.isBlocked(person) { return .closed }
         if let thread {
             switch thread.status {
             case "request":
@@ -297,7 +300,7 @@ struct ChatView: View {
             case .declined:
                 note(thread?.starter == store.viewer ? "Ta osoba nie przyjęła rozmowy." : "Odrzuciłeś tę rozmowę.")
             case .closed:
-                note("Ta osoba nie przyjmuje teraz wiadomości.")
+                note(store.isBlocked(person) ? "Zablokowałeś tę osobę." : "Ta osoba nie przyjmuje teraz wiadomości.")
             }
         }
         .padding(.horizontal, 16)

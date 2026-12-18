@@ -217,6 +217,21 @@ try {
   await assertSucceeds(updateDoc(profile(bob), { messages: 'everyone' }));
   await assertSucceeds(pair(bob, null, null));
 
+  // Blocking: one-sided, stops invitations and messages in both directions.
+  const blockDoc = (actor, target) => doc(actor.db, 'users', actor.uid, 'blocks', target.uid);
+  await assertFails(setDoc(blockDoc(alice, alice), { created: serverTimestamp() }));
+  await assertFails(setDoc(blockDoc(bob, alice), { created: Timestamp.fromDate(new Date(0)) }));
+  await assertSucceeds(setDoc(blockDoc(alice, bob), { created: serverTimestamp() }));
+  await assertFails(getDocFromServer(doc(bob.db, 'users', 'alice', 'blocks', 'bob')));
+  await assertFails(answer(bob, alice, 'm8'));
+  await assertFails(answer(alice, bob, 'm9'));
+  await assertFails(pair(bob, 'incoming', 'sent'));
+  await assertFails(start(bob, alice, 'request'));
+  await assertSucceeds(deleteDoc(blockDoc(alice, bob)));
+  await assertSucceeds(answer(bob, alice, 'm8'));
+  await assertSucceeds(pair(bob, 'incoming', 'sent'));
+  await assertSucceeds(pair(bob, null, null));
+
   await assertFails(deleteObject(path(bob, main)));
   await assertFails(deleteDoc(post(bob)));
   await assertSucceeds(deleteDoc(post(alice)));
