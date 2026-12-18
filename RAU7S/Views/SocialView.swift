@@ -33,10 +33,22 @@ struct FriendsView: View {
         }
     }
 
+    /// Recent photos from people who are not friends yet: something to discover beyond the feed.
+    private var suggested: [Post] {
+        Array(store.posts.filter { $0.author != store.viewer && store.relation(to: $0.author) != .friend }.prefix(12))
+    }
+
     var body: some View {
         let matches = results
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 26) {
+                if query.isEmpty && !suggested.isEmpty {
+                    SectionTitle(title: "Proponowane", count: suggested.count)
+                    PhotoGrid(posts: suggested) { post, thumbnail in
+                        NavigationLink(value: Route.post(post.id)) { thumbnail }
+                            .accessibilityLabel(post.caption.isEmpty ? "Otwórz zdjęcie" : post.caption)
+                    }
+                }
                 if matches.isEmpty {
                     if query.isEmpty {
                         ContentUnavailableView("Brak innych profili", systemImage: "person.2",
