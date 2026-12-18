@@ -1,5 +1,6 @@
 import FirebaseAuth
 import SwiftUI
+import UIKit
 
 /// A coloured tile with an icon, like the rows of the system settings.
 private struct SettingsTile: View {
@@ -19,8 +20,8 @@ private struct SettingsTile: View {
 /// One line of a settings list: icon, title, optional explanation and optional value on the right.
 private struct SettingsRow: View {
     let icon: String
-    let title: String
-    var detail: String? = nil
+    let title: LocalizedStringKey
+    var detail: LocalizedStringKey? = nil
     var value: String? = nil
     var color: Color = .gray
 
@@ -98,6 +99,9 @@ struct SettingsView: View {
                 NavigationLink { NotificationSettings() } label: {
                     SettingsRow(icon: "bell.badge", title: "Powiadomienia", color: .red)
                 }
+                NavigationLink { AppearanceSettings() } label: {
+                    SettingsRow(icon: "circle.lefthalf.filled", title: "Wygląd", detail: "Jasny, ciemny lub automatyczny", color: .indigo)
+                }
             }
             .listRowBackground(Color.surface)
             Section {
@@ -142,7 +146,7 @@ private struct AccountSettings: View {
 
     private var email: String { Auth.auth().currentUser?.email ?? "" }
 
-    private var nameDetail: String {
+    private var nameDetail: LocalizedStringKey {
         if let unlock = store.nameUnlocks {
             return "Zmiana możliwa od \(unlock.formatted(date: .long, time: .omitted))."
         }
@@ -212,7 +216,7 @@ private struct AccountSettings: View {
         defer { sendingReset = false }
         do {
             try await session.reset(email: email)
-            message = "Wysłaliśmy link do zmiany hasła na \(email)."
+            message = String(localized: "Wysłaliśmy link do zmiany hasła na \(email).")
         } catch {
             message = error.localizedDescription
         }
@@ -220,6 +224,44 @@ private struct AccountSettings: View {
 }
 
 /// Who may invite and write, who is blocked, and what is visible to whom.
+/// Light, dark or automatic. The language needs no setting: the app always uses the iPhone's language.
+private struct AppearanceSettings: View {
+    @AppStorage(Appearance.storageKey) private var appearance = Appearance.system.rawValue
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(Appearance.allCases) { item in
+                    Button {
+                        appearance = item.rawValue
+                    } label: {
+                        HStack(spacing: 12) {
+                            SettingsTile(icon: item.symbol, color: item == .light ? .orange : item == .dark ? .indigo : .gray)
+                            Text(item.title).foregroundStyle(Color.textPrimary)
+                            Spacer()
+                            if appearance == item.rawValue {
+                                Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.brand)
+                            }
+                        }
+                    }
+                }
+            } footer: {
+                Text("Automatyczny zmienia wygląd razem z iPhone'em.")
+            }
+            .listRowBackground(Color.surface)
+            Section {
+                Button("Zmień język w ustawieniach iPhone'a") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+            } footer: {
+                Text("RAULS zawsze używa języka ustawionego w iPhonie.")
+            }
+            .listRowBackground(Color.surface)
+        }
+        .settingsPage("Wygląd")
+    }
+}
+
 private struct PrivacySettings: View {
     @EnvironmentObject private var store: SocialStore
     @State private var saving = false
@@ -306,7 +348,7 @@ private struct NotificationSettings: View {
         List {
             Section {
                 if push.allowed {
-                    SettingsRow(icon: "bell.badge", title: "Powiadomienia", value: "Włączone", color: .red)
+                    SettingsRow(icon: "bell.badge", title: "Powiadomienia", value: String(localized: "Włączone"), color: .red)
                 } else if push.status == .denied {
                     Button {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
@@ -334,11 +376,11 @@ private struct NotificationSettings: View {
 private struct HelpCenter: View {
     private struct Question: Identifiable {
         let id = UUID()
-        let title: String
-        let answer: String
+        let title: LocalizedStringKey
+        let answer: LocalizedStringKey
     }
 
-    private let sections: [(String, [Question])] = [
+    private let sections: [(LocalizedStringKey, [Question])] = [
         ("Zdjęcia i klatki RAULS", [
             Question(title: "Czym są klatki RAULS?",
                      answer: "Aparat zapisuje surowe klatki z chwili tuż przed i tuż po zdjęciu: −2, −1, zdjęcie główne, +1 i +2. Klatki nie są edytowane ani wybierane. Pokazują, co działo się wokół jednego momentu."),

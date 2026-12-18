@@ -107,7 +107,7 @@ struct PostDetail: View {
             })
             .frame(width: 52, height: 65)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.14)) }
+            .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.ink.opacity(0.14)) }
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(store.handle(post.author)).font(.subheadline.weight(.semibold))
@@ -198,7 +198,7 @@ struct PostDetail: View {
         return HStack(alignment: .center, spacing: 10) {
             Avatar(person: store.viewer, size: 34)
             HStack(alignment: .center, spacing: 6) {
-                TextField(replyTarget == nil ? "Dodaj komentarz…" : "Napisz odpowiedź…", text: $draft, axis: .vertical)
+                TextField(replyTarget == nil ? LocalizedStringKey("Dodaj komentarz…") : LocalizedStringKey("Napisz odpowiedź…"), text: $draft, axis: .vertical)
                     .lineLimit(1...4).focused($writing)
                     .padding(.vertical, 10)
                 Button {
@@ -215,7 +215,7 @@ struct PostDetail: View {
                     }
                 } label: {
                     ZStack {
-                        Circle().fill(empty ? Color.white.opacity(0.10) : Color.brand)
+                        Circle().fill(empty ? Color.ink.opacity(0.10) : Color.brand)
                         if sending { ProgressView().tint(.white) }
                         else { Image(systemName: "arrow.up").font(.subheadline.weight(.bold)).foregroundStyle(.white) }
                     }

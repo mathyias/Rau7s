@@ -36,7 +36,7 @@ final class FirebaseLibrary {
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(15))
             guard let self, let owner = self.owner, owner.loading, owner.syncError == nil else { return }
-            owner.syncError = "Oczekiwanie na połączenie trwa zbyt długo. Sprawdź dostęp do internetu."
+            owner.syncError = String(localized: "Oczekiwanie na połączenie trwa zbyt długo. Sprawdź dostęp do internetu.")
         }
         observe(users) { cloud, rows in
             var profiles: [Person: ProfileData] = [:]

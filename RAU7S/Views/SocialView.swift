@@ -121,12 +121,12 @@ struct FriendsView: View {
             }
             .padding(.leading, 16).padding(.trailing, 6).frame(minHeight: 46)
             .background(Color.surface, in: Capsule())
-            .tint(.white)
+            .tint(Color.ink)
             HStack(spacing: 6) {
                 ForEach(DiscoverScope.allCases) { item in
                     let on = scope == item
                     Button { scope = item } label: {
-                        Text(item.rawValue).font(.subheadline.weight(.semibold))
+                        Text(LocalizedStringKey(item.rawValue)).font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 14).frame(minHeight: 34)
                             .foregroundStyle(on ? Color.canvas : Color.textPrimary)
                             .background(on ? Color.textPrimary : Color.surface, in: Capsule())
@@ -140,7 +140,7 @@ struct FriendsView: View {
         .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 6)
     }
 
-    private func empty(_ title: String, _ detail: String) -> some View {
+    private func empty(_ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
         ContentUnavailableView(title, systemImage: "magnifyingglass", description: Text(detail))
             .frame(maxWidth: .infinity)
     }
@@ -283,7 +283,7 @@ struct ProfileView: View {
             }
         }
         .background(NightBackdrop(tint: tint))
-        .navigationTitle(isOwn ? "Twój profil" : "Profil")
+        .navigationTitle(isOwn ? LocalizedStringKey("Twój profil") : LocalizedStringKey("Profil"))
         .navigationBarTitleDisplayMode(.inline)
         .tint(Color.brand)
         .toolbar {
@@ -293,7 +293,7 @@ struct ProfileView: View {
                         Image(systemName: store.notifications.unreadCount > 0 ? "bell.badge" : "bell")
                     }
                     .accessibilityLabel(store.notifications.unreadCount > 0
-                                        ? "Powiadomienia, nowe: \(store.notifications.unreadCount)" : "Powiadomienia")
+                                        ? LocalizedStringKey("Powiadomienia, nowe: \(store.notifications.unreadCount)") : LocalizedStringKey("Powiadomienia"))
                     NavigationLink { SettingsView() } label: {
                         Image(systemName: "gearshape")
                     }
@@ -343,7 +343,7 @@ struct ProfileView: View {
                 framesList(posts)
             } else if shown.isEmpty {
                 VStack(spacing: 10) {
-                    Text(current == .saved ? "Brak zapisanych zdjęć" : "Brak zdjęć").font(.headline)
+                    Text(current == .saved ? LocalizedStringKey("Brak zapisanych zdjęć") : LocalizedStringKey("Brak zdjęć")).font(.headline)
                     if current == .saved {
                         Text("Stuknij zakładkę przy zdjęciu, by móc do niego wrócić.")
                             .font(.subheadline).foregroundStyle(Color.textSecondary)
@@ -414,7 +414,7 @@ struct ProfileView: View {
         let bio = store.bio(person)
         return VStack(spacing: 16) {
             Avatar(person: person, size: 104)
-                .overlay { Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 2) }
+                .overlay { Circle().strokeBorder(Color.ink.opacity(0.18), lineWidth: 2) }
                 .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
                 .background {
                     // The profile takes its colour from the profile picture.
@@ -681,7 +681,7 @@ struct ProfileEditor: View {
             .background(Color.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
-    private func field<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+    private func field<Content: View>(_ title: LocalizedStringKey, @ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(Color.textSecondary)
             content()
@@ -704,7 +704,7 @@ struct ProfileEditor: View {
                         .background(Color.surface, in: Circle())
                 }
             }
-            .overlay { Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 2) }
+            .overlay { Circle().strokeBorder(Color.ink.opacity(0.18), lineWidth: 2) }
             .shadow(color: .black.opacity(0.35), radius: 14, y: 5)
             if posts.isEmpty {
                 Text("Po publikacji możesz wybrać zdjęcie profilowe ze swoich postów.")
@@ -715,7 +715,7 @@ struct ProfileEditor: View {
                     NavigationLink {
                         AvatarPicker(posts: posts, selection: $avatarPostID)
                     } label: {
-                        Label(avatarPostID == nil ? "Wybierz zdjęcie" : "Zmień zdjęcie", systemImage: "photo.on.rectangle")
+                        Label(avatarPostID == nil ? LocalizedStringKey("Wybierz zdjęcie") : LocalizedStringKey("Zmień zdjęcie"), systemImage: "photo.on.rectangle")
                             .font(.footnote.weight(.semibold))
                             .padding(.horizontal, 14).frame(minHeight: 36)
                             .background(Color.surface, in: Capsule())

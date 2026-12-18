@@ -63,9 +63,13 @@ final class PushCenter: ObservableObject {
         guard let uid = Auth.auth().currentUser?.uid else { return }
         let ref = Firestore.firestore().document("users/\(uid)/devices/\(token)")
         do {
-            // The rules only allow creating the document, so an existing one is left alone.
-            if try await ref.getDocument().exists { return }
-            try await ref.setData(["created": FieldValue.serverTimestamp()])
+            // The language picks the language of push messages, so it is refreshed on every launch.
+            let language = String((Locale.preferredLanguages.first ?? "en").prefix(2))
+            if try await ref.getDocument().exists {
+                try await ref.updateData(["lang": language])
+                return
+            }
+            try await ref.setData(["created": FieldValue.serverTimestamp(), "lang": language])
         } catch {}
     }
 

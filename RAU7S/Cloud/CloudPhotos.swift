@@ -49,7 +49,7 @@ extension FirebaseLibrary {
     }
 
     private func checkCaption(_ caption: String) throws {
-        guard caption.count <= 5000 else { throw CloudFailure("Skróć opis do 5000 znaków.") }
+        guard caption.count <= 5000 else { throw CloudFailure(String(localized: "Skróć opis do 5000 znaków.")) }
     }
 
     /// All files go up at the same time, weighted by size into one progress value. The post document
@@ -143,7 +143,7 @@ extension FirebaseLibrary {
         for file in files {
             do { try await file.delete() } catch { failed = true }
         }
-        if failed { throw CloudFailure("Post został usunięty. Część plików pozostała w prywatnym katalogu Storage.") }
+        if failed { throw CloudFailure(String(localized: "Post został usunięty. Część plików pozostała w prywatnym katalogu Storage.")) }
     }
 }
 

@@ -4,49 +4,85 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RAULS — zdjęcia z klatkami sprzed i po</title>
-<meta name="description" content="RAULS to sieć społecznościowa ze zdjęciami, które pokazują też chwilę przed i po migawce. Pobierz aplikację na iPhone'a.">
+<meta name="description" content="RAULS: zdjęcia, które pokazują też chwilę przed i po migawce. Photos with the moment before and after. iPhone.">
 <meta name="theme-color" content="#0b0b0d">
 <link rel="icon" href="/icon.png">
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div class="wrap">
+<div class="wrap rel">
+  <div class="glow"></div>
   <header class="top">
     <img src="/wordmark.png" alt="RAU7S">
-    <nav><a href="/support.html">Wsparcie</a><a href="/privacy.html">Prywatność</a></nav>
+    <nav><a href="/support.html" data-i18n="nav.support">Wsparcie</a><a href="/privacy.html" data-i18n="nav.privacy">Prywatność</a><select id="lang" class="lang" aria-label="Language"></select></nav>
   </header>
 
   <section class="hero">
     <div>
-      <h1>Zdjęcie to nie jeden moment.</h1>
-      <p>Aparat RAULS zachowuje surowe klatki tuż przed i tuż po migawce. Znajomi widzą całą chwilę, reszta świata widzi tylko zdjęcie główne.</p>
+      <h1 data-i18n="hero.title">Zdjęcie to nie jeden moment.</h1>
+      <p data-i18n="hero.text">Aparat RAULS zachowuje surowe klatki tuż przed i tuż po migawce.</p>
       <div class="buttons" id="buttons"></div>
     </div>
-    <div class="strip" aria-hidden="true">
-      <div class="frame">−2</div><div class="frame">−1</div><div class="frame main">0</div><div class="frame">+1</div><div class="frame">+2</div>
+    <div class="hero-phones">
+      <div class="phone back float" data-screen="camera" style="animation-delay:-2s"></div>
+      <div class="phone front float" data-screen="feed" data-set="coast"></div>
     </div>
   </section>
 
-  <section class="cards">
-    <div class="card"><h3>Klatki RAULS</h3><p>Dwie klatki przed i dwie po zdjęciu, bez filtrów i bez wybierania najlepszych. Tak jak naprawdę było.</p></div>
-    <div class="card"><h3>Feed w poziomie</h3><p>Przesuwasz zdjęcia na boki, jak karty. Serce, komentarze, odpowiedzi i oznaczanie znajomych.</p></div>
-    <div class="card"><h3>Prywatność znajomych</h3><p>Klatki odblokowuje dopiero wzajemna akceptacja zaproszenia. Usuń znajomego, a dostęp znika.</p></div>
+  <section class="steps">
+    <h2 class="section" data-i18n="how.title">Jak to działa</h2>
+
+    <div class="step reveal"><div class="copy"><span class="n">1</span><h3 data-i18n="s1.title"></h3><p data-i18n="s1.text"></p></div>
+      <div class="stage"><div class="phone float" data-screen="camera"></div></div></div>
+
+    <div class="step flip reveal"><div class="copy"><span class="n">2</span><h3 data-i18n="s2.title"></h3><p data-i18n="s2.text"></p></div>
+      <div class="stage"><div class="phone float" data-screen="swipe"></div></div></div>
+
+    <div class="step reveal"><div class="copy"><span class="n">3</span><h3 data-i18n="s3.title"></h3><p data-i18n="s3.text"></p></div>
+      <div class="stage"><div class="phone float" data-screen="rauls"></div></div></div>
+
+    <div class="step flip reveal"><div class="copy"><span class="n">4</span><h3 data-i18n="s4.title"></h3><p data-i18n="s4.text"></p></div>
+      <div class="stage"><div class="phone float" data-screen="comments"></div></div></div>
+
+    <div class="step reveal"><div class="copy"><span class="n">5</span><h3 data-i18n="s5.title"></h3><p data-i18n="s5.text"></p></div>
+      <div class="stage"><div class="phone float" data-screen="privacy"></div></div></div>
+  </section>
+
+  <section class="cards reveal">
+    <div class="card2"><h3 data-i18n="f1.title"></h3><p data-i18n="f1.text"></p></div>
+    <div class="card2"><h3 data-i18n="f2.title"></h3><p data-i18n="f2.text"></p></div>
+    <div class="card2"><h3 data-i18n="f3.title"></h3><p data-i18n="f3.text"></p></div>
+    <div class="card2"><h3 data-i18n="f4.title"></h3><p data-i18n="f4.text"></p></div>
+  </section>
+
+  <section class="cta reveal">
+    <h2 data-i18n="cta.title"></h2><p data-i18n="cta.text"></p>
+    <div class="buttons" id="buttons2"></div>
   </section>
 
   <footer>
     <div>© <span id="year"></span> RAULS</div>
-    <div><a href="/support.html">Wsparcie</a><a href="/privacy.html">Polityka prywatności</a></div>
+    <div><a href="/support.html" data-i18n="foot.support"></a><a href="/privacy.html" data-i18n="foot.privacy"></a></div>
   </footer>
 </div>
 <script src="/config.js"></script>
+<script src="/i18n.js"></script>
+<script src="/phones.js"></script>
 <script>
   document.getElementById('year').textContent = new Date().getFullYear();
   const c = window.RAULS || {};
-  const box = document.getElementById('buttons');
-  const add = (href, text, ghost) => { const a = document.createElement('a'); a.className = 'btn' + (ghost ? ' ghost' : ''); a.href = href; a.textContent = text; box.appendChild(a); };
-  if (c.appStoreUrl) add(c.appStoreUrl, 'Pobierz w App Store');
-  if (c.testflightUrl) add(c.testflightUrl, 'Dołącz do testów', !!c.appStoreUrl);
+  function buttons() {
+    const lang = document.documentElement.lang, T = window.RAULS_I18N.T;
+    const label = (k) => (T[lang] && T[lang][k]) || T.en[k];
+    for (const id of ['buttons', 'buttons2']) {
+      const box = document.getElementById(id); box.replaceChildren();
+      const add = (href, key, ghost) => { const a = document.createElement('a'); a.className = 'btn' + (ghost ? ' ghost' : ''); a.href = href; a.textContent = label(key); box.appendChild(a); };
+      if (c.appStoreUrl) add(c.appStoreUrl, 'cta.appstore');
+      if (c.testflightUrl) add(c.testflightUrl, 'cta.testflight', !!c.appStoreUrl);
+    }
+  }
+  document.addEventListener('rauls-lang', buttons);
 </script>
 </body>
 </html>

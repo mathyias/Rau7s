@@ -117,16 +117,16 @@ struct NotificationsView: View {
     }
 
     private func title(_ item: AppNotification) -> String {
-        let who = item.from.map { store.handle($0) } ?? "Ktoś"
+        let who = item.from.map { store.handle($0) } ?? String(localized: "Ktoś")
         switch item.type {
-        case "message": return "Wiadomość od \(who)"
-        case "request": return "Prośba o rozmowę od \(who)"
-        case "invite": return "Zaproszenie od \(who)"
-        case "accepted": return "Zaproszenie przyjęte: \(who)"
-        case "comment": return "Komentarz od \(who)"
-        case "reply": return "Odpowiedź od \(who)"
-        case "like": return "Polubienie od \(who)"
-        case "mention": return "\(who) oznaczył(a) Cię"
+        case "message": return String(localized: "Wiadomość od \(who)")
+        case "request": return String(localized: "Prośba o rozmowę od \(who)")
+        case "invite": return String(localized: "Zaproszenie od \(who)")
+        case "accepted": return String(localized: "Zaproszenie przyjęte: \(who)")
+        case "comment": return String(localized: "Komentarz od \(who)")
+        case "reply": return String(localized: "Odpowiedź od \(who)")
+        case "like": return String(localized: "Polubienie od \(who)")
+        case "mention": return String(localized: "\(who) oznaczył(a) Cię")
         default: return who
         }
     }

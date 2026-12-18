@@ -11,7 +11,7 @@ struct Person: RawRepresentable, Hashable, Codable, Identifiable {
 
     /// Shown until the real profile document has arrived.
     var placeholderProfile: ProfileData {
-        ProfileData(name: "Użytkownik", handle: "…", bio: "", avatarPostID: nil)
+        ProfileData(name: String(localized: "Użytkownik"), handle: "…", bio: "", avatarPostID: nil)
     }
 }
 
@@ -84,15 +84,15 @@ enum LibraryError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .forbidden: "Brak dostępu do tego zdjęcia."
-        case .incomplete: "Brakuje klatek ujęcia. Zrób zdjęcie ponownie."
-        case .name: "Nazwa musi zawierać od 1 do 50 znaków."
-        case .handle: "Użyj od 1 do 30 liter, cyfr, kropek lub znaków podkreślenia."
-        case .duplicate: "Ta nazwa użytkownika jest już zajęta."
-        case .bio: "Skróć biogram do 160 znaków."
-        case .message: "Wiadomość może mieć do 2000 znaków."
+        case .forbidden: String(localized: "Brak dostępu do tego zdjęcia.")
+        case .incomplete: String(localized: "Brakuje klatek ujęcia. Zrób zdjęcie ponownie.")
+        case .name: String(localized: "Nazwa musi zawierać od 1 do 50 znaków.")
+        case .handle: String(localized: "Użyj od 1 do 30 liter, cyfr, kropek lub znaków podkreślenia.")
+        case .duplicate: String(localized: "Ta nazwa użytkownika jest już zajęta.")
+        case .bio: String(localized: "Skróć biogram do 160 znaków.")
+        case .message: String(localized: "Wiadomość może mieć do 2000 znaków.")
         case .nameLocked(let date):
-            "Nazwę możesz zmienić raz na 30 dni. Następna zmiana będzie możliwa \(date.formatted(date: .long, time: .omitted))."
+            String(localized: "Nazwę możesz zmienić raz na 30 dni. Następna zmiana będzie możliwa \(date.formatted(date: .long, time: .omitted)).")
         }
     }
 }

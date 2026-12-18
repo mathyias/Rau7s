@@ -84,8 +84,13 @@ service cloud.firestore {
       // Push tokens of the owner's devices; the document id is the token.
       match /devices/{token} {
         allow read, delete: if self(uid);
-        allow create: if self(uid) && request.resource.data.keys().hasOnly(['created'])
-          && request.resource.data.created == request.time;
+        allow create: if self(uid) && request.resource.data.keys().hasOnly(['created', 'lang'])
+          && request.resource.data.created == request.time
+          && (!('lang' in request.resource.data) || request.resource.data.lang is string && request.resource.data.lang.size() <= 8);
+        // Only the language of the device may change later: it picks the language of push messages.
+        allow update: if self(uid) && request.resource.data.keys().hasOnly(['created', 'lang'])
+          && request.resource.data.created == resource.data.created
+          && request.resource.data.lang is string && request.resource.data.lang.size() <= 8;
       }
 
       // An invitation creates two directed edges in one batch. Only its recipient

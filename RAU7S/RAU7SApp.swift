@@ -8,6 +8,7 @@ struct RAU7SApp: App {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var launching = true
+    @AppStorage(Appearance.storageKey) private var appearance = Appearance.system.rawValue
 
     var body: some Scene {
         WindowGroup {
@@ -55,7 +56,7 @@ struct RAU7SApp: App {
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.34)) { launching = false }
                 } catch { return }
             }
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(Appearance(rawValue: appearance)?.scheme)
             .environmentObject(session)
             .tint(Color.brand)
             .alert("Nie udało się otworzyć konta", isPresented: Binding(

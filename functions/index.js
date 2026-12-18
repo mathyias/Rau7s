@@ -10,30 +10,61 @@ initializeApp();
 const db = getFirestore();
 const region = 'europe-west1';
 
+// Push texts by device language (the app stores it on users/{uid}/devices/{token}). Polish is the fallback,
+// because the devices registered before the language was stored belong to Polish-speaking accounts.
+const TEXT = {
+  pl: { someone: 'Ktoś', request: 'Prośba o rozmowę od {who}', invite: 'Nowe zaproszenie', inviteBody: '{who} zaprasza Cię do znajomych',
+    accepted: 'Zaproszenie przyjęte', acceptedBody: '{who} jest już Twoim znajomym', reply: '{who} odpowiedział(a)',
+    comment: '{who} skomentował(a)', mention: '{who} oznaczył(a) Cię', like: 'Nowe polubienie', likeBody: '{who} polubił(a) Twoje zdjęcie' },
+  en: { someone: 'Someone', request: 'Chat request from {who}', invite: 'New invitation', inviteBody: '{who} invited you to be friends',
+    accepted: 'Invitation accepted', acceptedBody: '{who} is now your friend', reply: '{who} replied',
+    comment: '{who} commented', mention: '{who} tagged you', like: 'New like', likeBody: '{who} liked your photo' },
+  de: { someone: 'Jemand', request: 'Chat-Anfrage von {who}', invite: 'Neue Einladung', inviteBody: '{who} lädt dich zur Freundschaft ein',
+    accepted: 'Einladung angenommen', acceptedBody: '{who} ist jetzt dein Freund', reply: '{who} hat geantwortet',
+    comment: '{who} hat kommentiert', mention: '{who} hat dich markiert', like: 'Neues Like', likeBody: '{who} gefällt dein Foto' },
+  fr: { someone: "Quelqu'un", request: 'Demande de conversation de {who}', invite: 'Nouvelle invitation', inviteBody: "{who} t'invite à devenir ami",
+    accepted: 'Invitation acceptée', acceptedBody: '{who} est maintenant ton ami', reply: '{who} a répondu',
+    comment: '{who} a commenté', mention: "{who} t'a identifié(e)", like: "Nouveau J'aime", likeBody: '{who} a aimé ta photo' },
+  es: { someone: 'Alguien', request: 'Solicitud de conversación de {who}', invite: 'Nueva invitación', inviteBody: '{who} te invita a ser amigos',
+    accepted: 'Invitación aceptada', acceptedBody: '{who} ya es tu amigo', reply: '{who} respondió',
+    comment: '{who} comentó', mention: '{who} te etiquetó', like: 'Nuevo me gusta', likeBody: 'A {who} le gustó tu foto' },
+  it: { someone: 'Qualcuno', request: 'Richiesta di conversazione da {who}', invite: 'Nuovo invito', inviteBody: '{who} ti invita a diventare amici',
+    accepted: 'Invito accettato', acceptedBody: '{who} ora è tuo amico', reply: '{who} ha risposto',
+    comment: '{who} ha commentato', mention: '{who} ti ha taggato', like: 'Nuovo mi piace', likeBody: '{who} ha messo mi piace alla tua foto' },
+};
+const translator = (lang) => {
+  const table = TEXT[lang] ?? TEXT.pl;
+  return (key, who = '') => table[key].replace('{who}', who || table.someone);
+};
+
+// push is a function of the translator, so every device gets its own language.
 async function notify(uid, id, fields, push) {
   const ref = db.doc(`users/${uid}/notifications/${id}`);
   await ref.set({ ...fields, read: false, created: FieldValue.serverTimestamp() });
   if (!push) return;
   const devices = await db.collection(`users/${uid}/devices`).get();
-  const tokens = devices.docs.map((d) => d.id);
-  if (!tokens.length) return;
-  const result = await getMessaging().sendEachForMulticast({
-    tokens,
-    notification: { title: push.title, body: push.body },
-    // The app opens the matching place from these ids when the notification is tapped.
-    data: Object.fromEntries(['type', 'from', 'thread', 'post']
-      .filter((key) => fields[key]).map((key) => [key, String(fields[key])])),
-    apns: { payload: { aps: { sound: 'default', 'thread-id': String(fields.thread || fields.post || fields.type) } } },
-  });
-  // Forget tokens that are no longer valid.
-  await Promise.all(result.responses.map((r, i) =>
-    !r.success && /registration-token-not-registered|invalid-registration-token/.test(r.error?.code ?? '')
-      ? db.doc(`users/${uid}/devices/${tokens[i]}`).delete() : null));
+  if (!devices.size) return;
+  const data = Object.fromEntries(['type', 'from', 'thread', 'post']
+    .filter((key) => fields[key]).map((key) => [key, String(fields[key])]));
+  const apns = { payload: { aps: { sound: 'default', 'thread-id': String(fields.thread || fields.post || fields.type) } } };
+  const byLanguage = new Map();
+  for (const d of devices.docs) {
+    const lang = TEXT[d.get('lang')] ? d.get('lang') : 'pl';
+    byLanguage.set(lang, [...(byLanguage.get(lang) ?? []), d.id]);
+  }
+  for (const [lang, tokens] of byLanguage) {
+    const { title, body } = push(translator(lang));
+    const result = await getMessaging().sendEachForMulticast({ tokens, notification: { title, body }, data, apns });
+    // Forget tokens that are no longer valid.
+    await Promise.all(result.responses.map((r, i) =>
+      !r.success && /registration-token-not-registered|invalid-registration-token/.test(r.error?.code ?? '')
+        ? db.doc(`users/${uid}/devices/${tokens[i]}`).delete() : null));
+  }
 }
 
 async function handleOf(uid) {
   const snap = await db.doc(`users/${uid}`).get();
-  return snap.exists ? `@${snap.get('handle')}` : 'Ktoś';
+  return snap.exists ? `@${snap.get('handle')}` : '';
 }
 
 const clip = (text, n = 120) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
@@ -57,7 +88,7 @@ exports.onMessage = onDocumentCreated({ document: 'threads/{thread}/messages/{id
   await notify(to, `message_${event.params.thread}`, {
     type: request ? 'request' : 'message', from: message.from, thread: event.params.thread,
     text: clip(message.text),
-  }, { title: request ? `Prośba o rozmowę od ${who}` : who, body: clip(message.text) });
+  }, (t) => ({ title: request ? t('request', who) : who || t('someone'), body: clip(message.text) }));
 });
 
 // An invitation arrives as an "incoming" edge on the recipient.
@@ -66,7 +97,7 @@ exports.onInvite = onDocumentCreated({ document: 'users/{uid}/edges/{other}', re
   const { uid, other } = event.params;
   const who = await handleOf(other);
   await notify(uid, `invite_${other}`, { type: 'invite', from: other, text: '' },
-    { title: 'Nowe zaproszenie', body: `${who} zaprasza Cię do znajomych` });
+    (t) => ({ title: t('invite'), body: t('inviteBody', who) }));
 });
 
 // The inviter's edge goes from "sent" to "friend" when the recipient accepts.
@@ -77,7 +108,7 @@ exports.onAccept = onDocumentUpdated({ document: 'users/{uid}/edges/{other}', re
   const { uid, other } = event.params;
   const who = await handleOf(other);
   await notify(uid, `accepted_${other}`, { type: 'accepted', from: other, text: '' },
-    { title: 'Zaproszenie przyjęte', body: `${who} jest już Twoim znajomym` });
+    (t) => ({ title: t('accepted'), body: t('acceptedBody', who) }));
 });
 
 // Comments tell the post's author; replies also tell the author of the comment above.
@@ -95,14 +126,14 @@ exports.onComment = onDocumentCreated({ document: 'posts/{post}/comments/{id}', 
   for (const [uid, type] of targets) {
     await notify(uid, `${type}_${event.params.id}`, {
       type, from: comment.author, post: event.params.post, text: clip(comment.text),
-    }, { title: type === 'reply' ? `${who} odpowiedział(a)` : `${who} skomentował(a)`, body: clip(comment.text) });
+    }, (t) => ({ title: t(type === 'reply' ? 'reply' : 'comment', who), body: clip(comment.text) }));
   }
   // Tagged people who were not already told above.
   for (const uid of await mentioned(comment.text ?? '')) {
     if (uid === comment.author || targets.has(uid)) continue;
     await notify(uid, `mention_${event.params.id}`, {
       type: 'mention', from: comment.author, post: event.params.post, text: clip(comment.text),
-    }, { title: `${who} oznaczył(a) Cię`, body: clip(comment.text) });
+    }, (t) => ({ title: t('mention', who), body: clip(comment.text) }));
   }
 });
 
@@ -114,7 +145,7 @@ exports.onPostMention = onDocumentCreated({ document: 'posts/{post}', region }, 
     if (uid === post.author) continue;
     await notify(uid, `mention_${event.params.post}`, {
       type: 'mention', from: post.author, post: event.params.post, text: clip(post.caption),
-    }, { title: `${who} oznaczył(a) Cię`, body: clip(post.caption) });
+    }, (t) => ({ title: t('mention', who), body: clip(post.caption) }));
   }
 });
 
@@ -127,7 +158,7 @@ exports.onLike = onDocumentUpdated({ document: 'posts/{post}', region }, async (
     const who = await handleOf(uid);
     await notify(author, `like_${event.params.post}_${uid}`, {
       type: 'like', from: uid, post: event.params.post, text: '',
-    }, { title: 'Nowe polubienie', body: `${who} polubił(a) Twoje zdjęcie` });
+    }, (t) => ({ title: t('like'), body: t('likeBody', who) }));
   }
 });
 

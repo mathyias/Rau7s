@@ -9,8 +9,8 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div class="wrap"><header class="top"><a href="/"><img src="/wordmark.png" alt="RAU7S" style="height:26px"></a><nav><a href="/support.html">Wsparcie</a></nav></header></div>
-<main class="page">
+<div class="wrap"><header class="top"><a href="/"><img src="/wordmark.png" alt="RAU7S" style="height:26px"></a><nav><a href="/support.html" data-i18n="nav.support">Wsparcie</a><select id="lang" class="lang" aria-label="Language"></select></nav></header></div>
+<main class="page"><div id="pl">
   <h1>Polityka prywatności</h1>
   <p>RAULS to aplikacja społecznościowa na iPhone'a. Poniżej opisujemy, jakie dane zbieramy i jak z nich korzystamy.</p>
   <h2>Jakie dane zbieramy</h2>
@@ -31,6 +31,35 @@
   <p>W aplikacji: Profil → zębatka → Konto → <b>Usuń konto</b>. Usuwamy wtedy profil, zdjęcia i klatki, komentarze, relacje, wiadomości i logowanie. Możesz też usunąć pojedynczy post w jego menu.</p>
   <h2>Kontakt</h2>
   <p>Pytania o dane zadasz przez <a href="/support.html">stronę wsparcia</a> lub w aplikacji w Centrum pomocy.</p>
-</main>
+</div><div id="en" hidden>
+  <h1>Privacy policy</h1>
+  <p>RAULS is a social app for iPhone. This page explains what data we collect and how we use it.</p>
+  <h2>What we collect</h2>
+  <ul>
+    <li><b>Account:</b> e-mail address, profile name, handle and profile bio. With Sign in with Apple we receive an account identifier and, if you share them, your e-mail and name.</li>
+    <li><b>Content:</b> photos and RAULS frames, captions, comments, likes, saved posts and private messages.</li>
+    <li><b>Relationships:</b> invitations, friends and blocked people.</li>
+    <li><b>Notifications:</b> a device token if you turn notifications on.</li>
+    <li><b>Reports and support:</b> the text of a report or support message and your account identifier.</li>
+  </ul>
+  <h2>Why</h2>
+  <p>The data is used only to run the app: signing in, showing content to your friends and other users according to your privacy settings, sending notifications and handling reports. We do not sell data and we show no ads.</p>
+  <h2>Who sees RAULS frames</h2>
+  <p>Everyone can see the main photo. Only friends who accepted the invitation can see the RAULS frames.</p>
+  <h2>Where the data is</h2>
+  <p>Data is stored in Google Firebase services (Authentication, Firestore, Storage, Cloud Functions, Cloud Messaging), which act as our processor.</p>
+  <h2>Deleting data</h2>
+  <p>In the app: Profile → gear → Account → <b>Delete account</b>. This removes your profile, photos and frames, comments, relationships, messages and sign-in. You can also delete a single post from its menu.</p>
+  <h2>Contact</h2>
+  <p>Questions about data: use the <a href="/support.html">support page</a> or the Help Center in the app.</p>
+</div></main>
+<script src="/i18n.js"></script>
+<script>
+  // The policy is written in Polish and English; every other language shows the English text.
+  document.addEventListener('rauls-lang', (e) => {
+    document.getElementById('pl').hidden = e.detail !== 'pl';
+    document.getElementById('en').hidden = e.detail === 'pl';
+  });
+</script>
 </body>
 </html>

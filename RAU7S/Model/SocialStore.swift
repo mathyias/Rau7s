@@ -65,7 +65,7 @@ final class SocialStore: ObservableObject {
             try await cloud.report(post: post.id, author: post.author, reason: reason.rawValue)
             hiddenPosts.insert(post.id)
             UserDefaults.standard.set(Array(hiddenPosts), forKey: hiddenKey)
-            notice = "Dziękujemy. Zgłoszenie zostało wysłane, a ten post jest dla Ciebie ukryty."
+            notice = String(localized: "Dziękujemy. Zgłoszenie zostało wysłane, a ten post jest dla Ciebie ukryty.")
         } catch {
             problem = CloudFailure.describe(error)
         }
@@ -179,7 +179,7 @@ final class SocialStore: ObservableObject {
         let cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return false }
         do {
-            guard cleaned.count <= 3000 else { throw CloudFailure("Skróć komentarz do 3000 znaków.") }
+            guard cleaned.count <= 3000 else { throw CloudFailure(String(localized: "Skróć komentarz do 3000 znaków.")) }
             try cloud.requireSession()
             try await cloud.comment(cleaned, on: id, parent: parent)
             return true
@@ -191,7 +191,7 @@ final class SocialStore: ObservableObject {
 
     func openCamera() {
         if let upload, upload.failure == nil, !upload.finished {
-            problem = "Poczekaj, aż zakończy się publikowanie poprzedniego zdjęcia."
+            problem = String(localized: "Poczekaj, aż zakończy się publikowanie poprzedniego zdjęcia.")
             return
         }
         cameraPresented = true
@@ -287,7 +287,7 @@ private final class BackgroundGrant {
 enum ReportReason: String, CaseIterable, Identifiable {
     case spam, inappropriate, harassment, other
     var id: String { rawValue }
-    var title: String {
+    var title: LocalizedStringKey {
         switch self {
         case .spam: "Spam"
         case .inappropriate: "Nieodpowiednie treści"

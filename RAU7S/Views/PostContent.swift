@@ -167,7 +167,7 @@ struct PostContent: View {
                 railIcon(liked ? "heart.fill" : "heart", count: post.likeCount,
                          tint: liked ? Color(red: 0.85, green: 0.25, blue: 0.29) : .white)
             }
-            .accessibilityLabel(liked ? "Cofnij polubienie" : "Polub")
+            .accessibilityLabel(liked ? LocalizedStringKey("Cofnij polubienie") : LocalizedStringKey("Polub"))
             .accessibilityValue("\(post.likeCount)")
             .accessibilityIdentifier("like-\(post.id)")
             NavigationLink(value: Route.comments(post.id)) {
@@ -177,7 +177,7 @@ struct PostContent: View {
             Button { store.toggleSave(post.id) } label: {
                 railIcon(saved ? "bookmark.fill" : "bookmark", count: nil)
             }
-            .accessibilityLabel(saved ? "Usuń z zapisanych" : "Zapisz post")
+            .accessibilityLabel(saved ? LocalizedStringKey("Usuń z zapisanych") : LocalizedStringKey("Zapisz post"))
             if let url = store.photo(post) {
                 PhotoShareButton(url: url, rendered: shareImage)
                     .background { if shareImage != nil { Circle().fill(.ultraThinMaterial) } }
@@ -218,9 +218,9 @@ struct PostContent: View {
     }
 
     private func likedText(_ likers: [Person]) -> String {
-        guard let first = likers.first else { return "\(post.likeCount) polubień" }
+        guard let first = likers.first else { return String(localized: "\(post.likeCount) polubień") }
         let others = post.likeCount - 1
-        return others > 0 ? "Polubił \(store.handle(first)) i \(others) innych" : "Polubił \(store.handle(first))"
+        return others > 0 ? String(localized: "Polubił \(store.handle(first)) i \(others) innych") : String(localized: "Polubił \(store.handle(first))")
     }
 
     private func hero(fill: Bool) -> some View {
@@ -251,7 +251,7 @@ struct PostContent: View {
             }
             NavigationLink(value: Route.comments(post.id)) {
                 HStack {
-                    Text(post.comments.isEmpty ? "Dodaj komentarz" : "Komentarze (\(post.comments.count))")
+                    Text(post.comments.isEmpty ? LocalizedStringKey("Dodaj komentarz") : LocalizedStringKey("Komentarze (\(post.comments.count))"))
                     Spacer()
                     Image(systemName: "arrow.up.right")
                 }
@@ -378,7 +378,7 @@ struct PostContent: View {
                 .frame(minWidth: 44, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .accessibilityLabel(liked ? "Cofnij polubienie" : "Polub")
+            .accessibilityLabel(liked ? LocalizedStringKey("Cofnij polubienie") : LocalizedStringKey("Polub"))
             .accessibilityValue("\(post.likeCount)")
             .accessibilityIdentifier("like-\(post.id)")
             if !detail {
@@ -399,7 +399,7 @@ struct PostContent: View {
                 Image(systemName: saved ? "bookmark.fill" : "bookmark")
                     .frame(width: 44, height: 44)
             }
-            .accessibilityLabel(saved ? "Usuń z zapisanych" : "Zapisz post")
+            .accessibilityLabel(saved ? LocalizedStringKey("Usuń z zapisanych") : LocalizedStringKey("Zapisz post"))
         }
         .font(.system(size: 21, weight: .regular))
         .padding(.leading, 16).padding(.trailing, 4)

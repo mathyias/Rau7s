@@ -75,7 +75,7 @@ Plik klienta trafia do paczki aplikacji. Zabezpieczenia zapewniają uwierzytelni
 | `users/{uid}/edges/{other}` | Dwa kierunki zaproszenia. Akceptuje wyłącznie odbiorca. Pole `status` to `sent`, `incoming` lub `friend`. Dokument nie ma przełączników dostępu. |
 | `users/{uid}/blocks/{other}` | Lista zablokowanych osób, widoczna tylko dla właściciela. Blokada zatrzymuje zaproszenia i wiadomości w obu kierunkach. |
 | `users/{uid}/notifications/{id}` | Powiadomienia (wiadomość, zaproszenie, przyjęcie, komentarz, odpowiedź, polubienie). Tworzą je wyłącznie funkcje Cloud Functions. Właściciel czyta, oznacza jako przeczytane i usuwa. |
-| `users/{uid}/devices/{token}` | Tokeny push urządzeń właściciela. |
+| `users/{uid}/devices/{token}` | Tokeny push urządzeń właściciela i język urządzenia (`lang`), w którym wysyłane są powiadomienia. |
 | `users/{uid}/saved/{postID}` | Prywatne zakładki użytkownika. |
 | `posts/{postID}` | Autor, opis, czas serwera, wersja zdjęcia, i polubienia. Widoczność zdjęcia głównego obejmuje zalogowanych użytkowników. |
 | `posts/{postID}/comments/{id}` | Komentarze i odpowiedzi (pole `parent` wskazuje komentarz główny, bez zagnieżdżania). Usuwa autor komentarza, właściciel posta lub autor komentarza nadrzędnego. |
@@ -190,8 +190,13 @@ service cloud.firestore {
       // Push tokens of the owner's devices; the document id is the token.
       match /devices/{token} {
         allow read, delete: if self(uid);
-        allow create: if self(uid) && request.resource.data.keys().hasOnly(['created'])
-          && request.resource.data.created == request.time;
+        allow create: if self(uid) && request.resource.data.keys().hasOnly(['created', 'lang'])
+          && request.resource.data.created == request.time
+          && (!('lang' in request.resource.data) || request.resource.data.lang is string && request.resource.data.lang.size() <= 8);
+        // Only the language of the device may change later: it picks the language of push messages.
+        allow update: if self(uid) && request.resource.data.keys().hasOnly(['created', 'lang'])
+          && request.resource.data.created == resource.data.created
+          && request.resource.data.lang is string && request.resource.data.lang.size() <= 8;
       }
 
       // An invitation creates two directed edges in one batch. Only its recipient

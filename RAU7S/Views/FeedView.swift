@@ -70,10 +70,9 @@ struct FeedView: View {
             .tabItem { Label("Profil", systemImage: "person") }
             .tag(SectionTab.profile)
         }
-        .tint(.white)
+        .tint(Color.ink)
         .toolbarBackground(Color.surface, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
-        .toolbarColorScheme(.dark, for: .tabBar)
         .background(Color.canvas.ignoresSafeArea())
         .fullScreenCover(isPresented: $store.cameraPresented) {
             CameraView { main, film, caption in
@@ -367,12 +366,12 @@ private struct FirstCapture: View {
                                             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                             .overlay {
                                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                                    .strokeBorder(i == offset ? Color.white : .clear, lineWidth: 2)
+                                                    .strokeBorder(i == offset ? Color.ink : .clear, lineWidth: 2)
                                             }
                                             .opacity(i == offset ? 1 : 0.6)
                                         Text(i > 0 ? "+\(i)" : i == 0 ? "0" : "\(i)")
                                             .font(.caption.monospacedDigit().weight(.semibold))
-                                            .foregroundStyle(i == offset ? Color.white : Color.textSecondary)
+                                            .foregroundStyle(i == offset ? Color.ink : Color.textSecondary)
                                     }
                                     .frame(minHeight: 44)
                                     .contentShape(Rectangle())
@@ -418,10 +417,10 @@ private struct UploadPill: View {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                     Text("Gotowe").font(.footnote.weight(.semibold))
                 } else {
-                    Circle().stroke(Color.white.opacity(0.18), lineWidth: 2.5)
+                    Circle().stroke(Color.ink.opacity(0.18), lineWidth: 2.5)
                         .overlay {
                             Circle().trim(from: 0, to: max(0.03, upload.progress))
-                                .stroke(Color.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                                .stroke(Color.ink, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                                 .rotationEffect(.degrees(-90))
                         }
                         .frame(width: 16, height: 16)
@@ -435,8 +434,8 @@ private struct UploadPill: View {
             .transition(.opacity.combined(with: .scale(scale: 0.9)))
             .animation(.easeOut(duration: 0.2), value: upload)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(upload.failure != nil ? "Nie udało się opublikować"
-                                : upload.finished ? "Opublikowano" : "Publikowanie \(Int(upload.progress * 100)) procent")
+            .accessibilityLabel(upload.failure != nil ? LocalizedStringKey("Nie udało się opublikować")
+                                : upload.finished ? LocalizedStringKey("Opublikowano") : LocalizedStringKey("Publikowanie \(Int(upload.progress * 100)) procent"))
         }
     }
 }

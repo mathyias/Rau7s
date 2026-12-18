@@ -72,7 +72,7 @@ struct Viewer: View {
                         // Changing access must immediately discard the old image and zoom.
                         ZoomPhoto(url: source)
                             .id(source)
-                            .accessibilityLabel(isFrame ? "Oryginalna klatka" : "Opublikowane zdjęcie")
+                            .accessibilityLabel(isFrame ? LocalizedStringKey("Oryginalna klatka") : LocalizedStringKey("Opublikowane zdjęcie"))
                         if showFrames && frames.count == 4 {
                             FrameStrip(frames: frames, selected: isFrame ? selected : -1,
                                        published: store.photo(post)) { selected = $0 }

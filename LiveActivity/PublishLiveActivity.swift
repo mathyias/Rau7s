@@ -9,9 +9,9 @@ struct RaulsLiveActivityBundle: WidgetBundle {
 
 private func title(_ state: PublishAttributes.ContentState) -> String {
     switch state.phase {
-    case .uploading: "Publikowanie zdjęcia"
-    case .done: "Opublikowano"
-    case .failed: "Nie udało się opublikować"
+    case .uploading: String(localized: "Publikowanie zdjęcia")
+    case .done: String(localized: "Opublikowano")
+    case .failed: String(localized: "Nie udało się opublikować")
     }
 }
 

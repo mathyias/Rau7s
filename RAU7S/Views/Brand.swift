@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import CoreImage
 import FirebaseCore
 import FirebaseAuth
@@ -179,7 +180,7 @@ struct Skeleton: View {
             Color.surface
                 .overlay {
                     if !reduceMotion {
-                        LinearGradient(colors: [.clear, .white.opacity(0.08), .clear],
+                        LinearGradient(colors: [.clear, Color.ink.opacity(0.08), .clear],
                                        startPoint: .leading, endPoint: .trailing)
                             .frame(width: proxy.size.width * 0.6)
                             .offset(x: sweep ? proxy.size.width : -proxy.size.width * 0.6)
@@ -202,16 +203,16 @@ struct FeedSkeleton: View {
             Skeleton(corner: 26)
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
-                    Circle().fill(Color.white.opacity(0.08)).frame(width: 44, height: 44)
+                    Circle().fill(Color.ink.opacity(0.08)).frame(width: 44, height: 44)
                     VStack(alignment: .leading, spacing: 6) {
-                        Capsule().fill(Color.white.opacity(0.1)).frame(width: 120, height: 12)
-                        Capsule().fill(Color.white.opacity(0.07)).frame(width: 80, height: 10)
+                        Capsule().fill(Color.ink.opacity(0.1)).frame(width: 120, height: 12)
+                        Capsule().fill(Color.ink.opacity(0.07)).frame(width: 80, height: 10)
                     }
                     Spacer()
                 }
                 Spacer()
-                Capsule().fill(Color.white.opacity(0.1)).frame(maxWidth: 240).frame(height: 14)
-                Capsule().fill(Color.white.opacity(0.07)).frame(maxWidth: 170).frame(height: 14)
+                Capsule().fill(Color.ink.opacity(0.1)).frame(maxWidth: 240).frame(height: 14)
+                Capsule().fill(Color.ink.opacity(0.07)).frame(maxWidth: 170).frame(height: 14)
             }
             .padding(18)
         }
@@ -344,26 +345,33 @@ struct SocialError: ViewModifier {
 extension Color {
     /// The one accent: a plain blue for primary actions and links. Everything else stays neutral.
     static let brand = Color(red: 0.0, green: 0.58, blue: 0.96)
-    /// Neutral text tiers on the graphite canvas.
-    static let textPrimary = Color.white.opacity(0.94)
-    static let textSecondary = Color.white.opacity(0.62)
-    static let hairline = Color.white.opacity(0.13)
+    /// Text and line tiers that follow the appearance: white on graphite, black on the light canvas.
+    static let textPrimary = adaptive(dark: UIColor(white: 1, alpha: 0.94), light: UIColor(white: 0, alpha: 0.90))
+    static let textSecondary = adaptive(dark: UIColor(white: 1, alpha: 0.62), light: UIColor(white: 0, alpha: 0.58))
+    static let hairline = adaptive(dark: UIColor(white: 1, alpha: 0.13), light: UIColor(white: 0, alpha: 0.12))
+    /// Pure ink for selected states and thin overlays: white in dark, black in light.
+    static let ink = adaptive(dark: .white, light: .black)
+
+    private static func adaptive(dark: UIColor, light: UIColor) -> Color {
+        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+    }
 }
 
 struct NightBackdrop: View {
-    /// A wash in the colours of the picture on screen. The feed passes one; every other screen stays graphite.
+    /// A wash in the colours of the picture on screen. The feed passes one; every other screen stays plain.
     var tint: Color? = nil
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Color.canvas
             .overlay {
-                RadialGradient(colors: [Color(red: 0.20, green: 0.22, blue: 0.19).opacity(0.5), .clear],
+                RadialGradient(colors: [scheme == .dark ? Color(red: 0.20, green: 0.22, blue: 0.19).opacity(0.5) : Color.brand.opacity(0.07), .clear],
                                center: .topLeading, startRadius: 0, endRadius: 560)
             }
             .overlay {
                 // The colour itself changes with the post, the fade shape never does.
                 Rectangle()
-                    .fill(tint ?? .clear)
+                    .fill((tint ?? .clear).opacity(scheme == .dark ? 1 : 0.32))
                     .mask(LinearGradient(colors: [.black.opacity(0.95), .black.opacity(0.55), .clear],
                                          startPoint: .top, endPoint: .bottom))
                     .animation(.easeInOut(duration: 0.6), value: tint)
@@ -426,7 +434,7 @@ extension View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return background(.ultraThinMaterial, in: shape)
             .overlay {
-                shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.20), .white.opacity(0.05), .hairline],
+                shape.strokeBorder(LinearGradient(colors: [Color.ink.opacity(0.20), Color.ink.opacity(0.05), .hairline],
                                                   startPoint: .topLeading, endPoint: .bottomTrailing))
                     .allowsHitTesting(false)
             }
@@ -498,7 +506,7 @@ struct LaunchMark: View {
     var body: some View {
         ZStack {
             Color.canvas.ignoresSafeArea()
-            RadialGradient(colors: [Color.white.opacity(0.09), .clear], center: .init(x: 0.5, y: 0.42),
+            RadialGradient(colors: [Color.ink.opacity(0.09), .clear], center: .init(x: 0.5, y: 0.42),
                            startRadius: 0, endRadius: 340)
                 .opacity(lettersIn ? 1 : 0)
                 .ignoresSafeArea()
@@ -515,7 +523,7 @@ struct LaunchMark: View {
                 .foregroundStyle(Color.textPrimary)
                 .overlay {
                     GeometryReader { proxy in
-                        LinearGradient(colors: [.clear, Color.white.opacity(0.85), .clear],
+                        LinearGradient(colors: [.clear, Color.ink.opacity(0.85), .clear],
                                        startPoint: .leading, endPoint: .trailing)
                             .frame(width: proxy.size.width * 0.5)
                             .offset(x: proxy.size.width * sweep)
@@ -528,7 +536,7 @@ struct LaunchMark: View {
                 .accessibilityLabel("RAULS")
                 .accessibilityIdentifier("launch-mark")
             Capsule()
-                .fill(Color.white.opacity(0.10))
+                .fill(Color.ink.opacity(0.10))
                 .frame(width: 96, height: 2)
                 .overlay(alignment: .leading) {
                     Capsule().fill(Color.brand).frame(width: 96 * progress, height: 2)
