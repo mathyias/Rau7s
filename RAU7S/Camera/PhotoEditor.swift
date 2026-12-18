@@ -96,9 +96,16 @@ struct PhotoEditor: View {
     var body: some View {
         GeometryReader { outer in
             let side = prefersTrailingControls(outer.safeAreaInsets, size: outer.size)
-            ZStack(alignment: .bottomTrailing) {
+            let inset = outer.safeAreaInsets.trailing
+            let center = inset >= 40 ? outer.size.width + inset / 2 : outer.size.width - 40
+            ZStack {
                 content(side: side)
-                if side { actionColumn.padding(.bottom, 12).padding(.trailing, 4) }
+                    .padding(.top, outer.safeAreaInsets.top < 8 ? 18 : 0)
+                if side {
+                    actionColumn
+                        .frame(width: 72)
+                        .position(x: center, y: outer.size.height - 110)
+                }
             }
         }
         .disabled(isSaving)
@@ -149,7 +156,7 @@ struct PhotoEditor: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .padding(.leading, 16)
-        .padding(.trailing, side ? 72 : 16)
+        .padding(.trailing, 16)
         .frame(maxWidth: 1090)
     }
 
@@ -162,8 +169,9 @@ struct PhotoEditor: View {
                 }
             } label: {
                 Image(systemName: "ellipsis").font(.body.weight(.semibold))
-                    .frame(width: 48, height: 48)
-                    .background(.white.opacity(0.14), in: Circle())
+                    .frame(width: 52, height: 52)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().strokeBorder(Color.hairline))
             }
             .accessibilityLabel("Więcej")
             Button(action: save) {
@@ -176,7 +184,7 @@ struct PhotoEditor: View {
                             .accessibilityLabel(isEditing ? "Zapisz" : "Opublikuj")
                     }
                 }
-                .frame(width: 56, height: 56)
+                .frame(width: 64, height: 64)
                 .foregroundStyle(.black)
                 .background(.white, in: Circle())
             }
