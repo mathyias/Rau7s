@@ -432,7 +432,7 @@ extension EnvironmentValues {
 extension View {
     /// The system's Liquid Glass (iOS 26 and later). Older systems get a blurred material with a thin edge instead.
     /// `tint` colours the glass (a primary action); `interactive` makes it answer the finger the way system buttons do.
-    @ViewBuilder func liquidGlass<S: Shape>(_ shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
+    @ViewBuilder func liquidGlass<S: InsettableShape>(_ shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
         if #available(iOS 26.0, *) {
             let base = Glass.regular.tint(tint)
             self.glassEffect(interactive ? base.interactive() : base, in: shape)
