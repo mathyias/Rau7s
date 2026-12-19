@@ -292,7 +292,10 @@ private struct Timeline: View {
                         }
                         .animation(.smooth(duration: 0.3), value: discussion)
                         .overlay(alignment: .trailing) {
+                            // The dot lies in the gap that opens after the newest post, before the comments when they
+                            // are open (they cover everything to their right), else before the system menu.
                             PullHint(pull: pull, threshold: pullThreshold, refreshing: refreshing)
+                                .padding(.trailing, discussion ? probe.inset + probe.panel : 8)
                         }
                         .overlay(alignment: .top) {
                             if let notice {
@@ -577,10 +580,8 @@ private struct PullHint: View {
         let progress = min(1, pull / threshold)
         LetterDot(index: refreshing ? step : min(4, Int(progress * 5)))
             .scaleEffect(refreshing ? 1 : 0.6 + 0.4 * progress)
-            .offset(x: 80 - min(80, refreshing ? 80 : pull * 2.6))
-            .frame(width: 80, alignment: .trailing)
-            .clipped()
-            .opacity(refreshing ? 1 : min(1, pull / 10))
+            // It shows once the gap is wide enough for it, and is whole by the time the pull reaches the threshold.
+            .opacity(refreshing ? 1 : min(1, max(0, (pull - 8) / 16)))
             .task(id: refreshing) {
                 guard refreshing else { step = 0; return }
                 while !Task.isCancelled {
