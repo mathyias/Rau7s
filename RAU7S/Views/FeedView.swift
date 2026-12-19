@@ -202,8 +202,6 @@ private struct Timeline: View {
         let ids = posts.map(\.id)
         GeometryReader { viewport in
             let side = prefersTrailingControls(viewport.safeAreaInsets, size: viewport.size)
-            // The strip of the system menu: pictures are not cut off at its edge but slide under it.
-            let under: CGFloat = side && viewport.safeAreaInsets.trailing >= 40 ? viewport.safeAreaInsets.trailing : 0
             VStack(spacing: 0) {
                 // On the split page the card sits `inset` in from the edge; the pills line up with it.
                 let probe = FeedLayout(size: CGSize(width: viewport.size.width, height: max(0, viewport.size.height - 64)),
