@@ -458,18 +458,6 @@ extension View {
     }
 }
 
-extension View {
-    /// The system's soft scroll edge effect on the trailing edge (iOS 26 and later); it does nothing where the
-    /// system has no bar there.
-    @ViewBuilder func softTrailingEdge(_ on: Bool) -> some View {
-        if #available(iOS 26.0, *), on {
-            scrollEdgeEffectStyle(.soft, for: .trailing)
-        } else {
-            self
-        }
-    }
-}
-
 /// The right edge of a panel of pictures melts away instead of being cut off, where the comments begin.
 struct FadeOut: ViewModifier {
     let width: CGFloat
