@@ -444,6 +444,17 @@ extension View {
         }
     }
 
+    /// A panel's own surface: the system's Liquid Glass on iOS 26 and later, so what slides under it shows through
+    /// as it does under the menu; before that a solid surface with a hairline.
+    @ViewBuilder func panelSurface(_ shape: RoundedRectangle) -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular, in: shape)
+        } else {
+            self.background(Color.surface, in: shape)
+                .overlay { shape.strokeBorder(Color.hairline) }
+        }
+    }
+
     func glassPanel(radius: CGFloat = 22) -> some View {
         liquidGlass(RoundedRectangle(cornerRadius: radius, style: .continuous))
     }

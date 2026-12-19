@@ -96,35 +96,3 @@ struct UnderPanelClip: ViewModifier {
         }
     }
 }
-
-/// The same glass as under the system menu, for the comments panel: the same slope and the same clear glass, as tall
-/// and as rounded as the panel. Its strongest end lies under the panel, so what shows beside the panel is the soft
-/// part, exactly as beside the menu.
-struct GlassUnderPanel: View {
-    var active: Bool
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-        Group {
-            if #available(iOS 26.0, *) {
-                Color.clear.glassEffect(.clear, in: shape)
-            } else {
-                shape.fill(.ultraThinMaterial)
-            }
-        }
-        .mask(
-            LinearGradient(
-                stops: [
-                    .init(color: .clear, location: 0),
-                    .init(color: .black.opacity(0.25), location: 0.3),
-                    .init(color: .black.opacity(0.65), location: 0.55),
-                    .init(color: .black, location: 0.82),
-                ],
-                startPoint: .leading, endPoint: .trailing
-            )
-        )
-        .padding(.vertical, 10)
-        .opacity(active ? 1 : 0)
-        .animation(.smooth(duration: 0.25), value: active)
-    }
-}
