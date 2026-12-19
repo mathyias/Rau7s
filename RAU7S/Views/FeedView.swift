@@ -185,7 +185,7 @@ private struct Timeline: View {
     @State private var tints: [String: Color] = [:]
     /// How far the newest post has been pulled past the right edge, and what the last refresh said.
     @State private var pull: CGFloat = 0
-    /// True while the feed is being scrolled (dragged or coasting); the strip under the system menu blurs then.
+    /// True while the feed is being scrolled (dragged or coasting).
     @State private var moving = false
     /// The unfolded screen can put the discussion away; the same switch the speech bubble on the photo flips.
     @AppStorage("feed.discussion") private var showDiscussion = true
@@ -204,8 +204,6 @@ private struct Timeline: View {
             let side = prefersTrailingControls(viewport.safeAreaInsets, size: viewport.size)
             // The strip of the system menu: pictures are not cut off at its edge but slide under it.
             let under: CGFloat = side && viewport.safeAreaInsets.trailing >= 40 ? viewport.safeAreaInsets.trailing : 0
-            // Something is under the strip while the feed moves, and whenever a newer post waits beyond the page.
-            let blurOn = under > 0 && (moving || (pageID != nil && pageID != posts.first?.id))
             VStack(spacing: 0) {
                 // On the split page the card sits `inset` in from the edge; the pills line up with it.
                 let probe = FeedLayout(size: CGSize(width: viewport.size.width, height: max(0, viewport.size.height - 64)),
@@ -234,7 +232,7 @@ private struct Timeline: View {
                         // On Duo the page runs on to the bottom edge of the system menu (17 pt below the content box).
                         let height = max(0, proxy.size.height + (side ? 17 : -12))
                         // The unfolded screen keeps the discussion still, in a panel of its own on the right: only the
-                        // pictures scroll, freely like a feed, and they pass under that panel and the system menu.
+                        // pictures scroll, freely like a feed, in a panel of their own beside it.
                         let split = probe.split
                         let discussion = split && showDiscussion
                         let room = max(0, width - 2 * probe.inset)
@@ -242,14 +240,15 @@ private struct Timeline: View {
                         let alone = min(room, max(280, (height - 20) * 0.8))
                         let cardWidth = split ? (discussion ? region : alone) : width
                         let pageWidth = split ? cardWidth + probe.gap : width
+                        // With the discussion open the pictures have a panel of their own that ends before the comments;
+                        // without it they run on, under the system menu, whose own glass shows what slides beneath.
+                        let viewportWidth = discussion ? probe.inset + region + probe.gap / 2 : width
                         let lead = split ? (discussion ? max(0, probe.inset - probe.gap / 2) : max(0, (width - pageWidth) / 2)) : 0
-                        // Room after the newest post, so that it rests where the first one does (the column, not the strip).
-                        let tail = max(0, width + under - pageWidth - lead)
-                        let anchorX = min(1, max(0, (lead + pageWidth / 2) / max(1, width + under)))
+                        let tail = max(0, viewportWidth - pageWidth - lead)
+                        let anchorX = min(1, max(0, (lead + pageWidth / 2) / max(1, viewportWidth)))
                         let current = pageID.flatMap { id in posts.first { $0.id == id } } ?? posts.first
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 0) {
-                                Color.clear.frame(width: lead, height: 1)
                                 ForEach(posts.reversed()) { post in
                                     PostContent(post: post, detail: false, role: split ? .photo : .full, cardWidth: cardWidth)
                                         .environment(\.flushBottom, side)
@@ -257,7 +256,6 @@ private struct Timeline: View {
                                         .frame(width: pageWidth, height: height)
                                         .id(post.id)
                                 }
-                                Color.clear.frame(width: tail, height: 1)
                             }
                             .scrollTargetLayout()
                         }
@@ -269,11 +267,14 @@ private struct Timeline: View {
                         // Newest is at the right edge. Keep visual coordinates
                         // and accessibility hit testing in the same direction.
                         .defaultScrollAnchor(.trailing)
-                        .ignoresSafeArea(.container, edges: .trailing)
-                        .frame(width: width + under, height: height)
-                        .contentMargins(.all, 0, for: .scrollContent)
+                        .contentMargins(.leading, lead, for: .scrollContent)
+                        .contentMargins(.trailing, tail, for: .scrollContent)
+                        // Pictures are drawn past the edge of the scroll view, under the system strip.
+                        .scrollClipDisabled()
+                        .softTrailingEdge(under > 0 && !discussion)
+                        .frame(width: viewportWidth, height: height)
                         .modifier(TrailingPull(pull: $pull, moving: $moving, threshold: pullThreshold) { refresh() })
-                        // The scroll view reaches the screen edge; the column the layout sees stays as wide as before.
+                        .modifier(FadeOut(width: discussion ? 40 : 0))
                         .frame(width: width, height: height, alignment: .leading)
                         .overlay(alignment: .trailing) {
                             if discussion, let current {
@@ -305,19 +306,9 @@ private struct Timeline: View {
                     }
                 }
             }
-            // Under the system menu the moving pictures blur, strongest at the screen edge, top to bottom.
-            .overlay(alignment: .trailing) {
-                if under > 0 {
-                    EdgeBlur(active: blurOn)
-                        .frame(width: under + 44)
-                        .offset(x: under)
-                        .ignoresSafeArea(.container, edges: .vertical)
-                        .allowsHitTesting(false)
-                }
-            }
         }
         .overlay(alignment: .bottomTrailing) { sideLogo }
-        .background(NightBackdrop(tint: pageID.flatMap { tints[$0] }))
+        .background(NightBackdrop())
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: friendsOnly) { _, _ in pageID = visible.first?.id }
         .onChange(of: scene) { _, new in if new == .active { rebuild += 1 } }
