@@ -185,8 +185,10 @@ private struct Timeline: View {
     @State private var tints: [String: Color] = [:]
     /// How far the newest post has been pulled past the right edge, and what the last refresh said.
     @State private var pull: CGFloat = 0
-    /// True while the pages are between two pages; the right edge softens only then.
+    /// True while the feed is being scrolled (dragged or coasting); the strip under the system menu blurs then.
     @State private var moving = false
+    /// The unfolded screen can put the discussion away; the same switch the speech bubble on the photo flips.
+    @AppStorage("feed.discussion") private var showDiscussion = true
     @State private var refreshing = false
     @State private var notice: String?
     private let pullThreshold: CGFloat = 72
@@ -200,6 +202,10 @@ private struct Timeline: View {
         let ids = posts.map(\.id)
         GeometryReader { viewport in
             let side = prefersTrailingControls(viewport.safeAreaInsets, size: viewport.size)
+            // The strip of the system menu: pictures are not cut off at its edge but slide under it.
+            let under: CGFloat = side && viewport.safeAreaInsets.trailing >= 40 ? viewport.safeAreaInsets.trailing : 0
+            // Something is under the strip while the feed moves, and whenever a newer post waits beyond the page.
+            let blurOn = under > 0 && (moving || (pageID != nil && pageID != posts.first?.id))
             VStack(spacing: 0) {
                 // On the split page the card sits `inset` in from the edge; the pills line up with it.
                 let probe = FeedLayout(size: CGSize(width: viewport.size.width, height: max(0, viewport.size.height - 64)),
@@ -227,47 +233,59 @@ private struct Timeline: View {
                         let width = proxy.size.width
                         // On Duo the page runs on to the bottom edge of the system menu (17 pt below the content box).
                         let height = max(0, proxy.size.height + (side ? 17 : -12))
-                        // The strip of the system menu: pictures are not cut off at its edge but slide under it.
-                        // Every page is that much wider than the column, so at rest nothing shows in the strip.
-                        let under: CGFloat = side && viewport.safeAreaInsets.trailing >= 40 ? viewport.safeAreaInsets.trailing : 0
+                        // The unfolded screen keeps the discussion still, in a panel of its own on the right: only the
+                        // pictures scroll, freely like a feed, and they pass under that panel and the system menu.
+                        let split = probe.split
+                        let discussion = split && showDiscussion
+                        let room = max(0, width - 2 * probe.inset)
+                        let region = discussion ? max(0, room - probe.panel - probe.gap) : room
+                        let alone = min(room, max(280, (height - 20) * 0.8))
+                        let cardWidth = split ? (discussion ? region : alone) : width
+                        let pageWidth = split ? cardWidth + probe.gap : width
+                        let lead = split ? (discussion ? max(0, probe.inset - probe.gap / 2) : max(0, (width - pageWidth) / 2)) : 0
+                        // Room after the newest post, so that it rests where the first one does (the column, not the strip).
+                        let tail = max(0, width + under - pageWidth - lead)
+                        let anchorX = min(1, max(0, (lead + pageWidth / 2) / max(1, width + under)))
+                        let current = pageID.flatMap { id in posts.first { $0.id == id } } ?? posts.first
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 0) {
+                                Color.clear.frame(width: lead, height: 1)
                                 ForEach(posts.reversed()) { post in
-                                    PostContent(post: post, detail: false)
+                                    PostContent(post: post, detail: false, role: split ? .photo : .full, cardWidth: cardWidth)
                                         .environment(\.flushBottom, side)
                                         .environment(\.reportTint, { id, color in tints[id] = color })
-                                        .frame(width: width, height: height)
-                                        .frame(width: width + under, height: height, alignment: .leading)
+                                        .frame(width: pageWidth, height: height)
                                         .id(post.id)
                                 }
+                                Color.clear.frame(width: tail, height: 1)
                             }
                             .scrollTargetLayout()
                         }
-                        .scrollTargetBehavior(.paging)
                         .scrollIndicators(.hidden)
                         // Coming back from the background can change the safe column while the scroll offset
                         // stays put; rebuilding at the real width puts the page exactly where pageID says.
-                        .id("\(Int(width))/\(rebuild)")
-                        .scrollPosition(id: $pageID, anchor: .center)
+                        .id("\(Int(width))/\(rebuild)/\(discussion)")
+                        .scrollPosition(id: $pageID, anchor: UnitPoint(x: anchorX, y: 0.5))
                         // Newest is at the right edge. Keep visual coordinates
                         // and accessibility hit testing in the same direction.
                         .defaultScrollAnchor(.trailing)
+                        .ignoresSafeArea(.container, edges: .trailing)
                         .frame(width: width + under, height: height)
                         .contentMargins(.all, 0, for: .scrollContent)
                         .modifier(TrailingPull(pull: $pull, moving: $moving, threshold: pullThreshold) { refresh() })
                         // The scroll view reaches the screen edge; the column the layout sees stays as wide as before.
                         .frame(width: width, height: height, alignment: .leading)
-                        // Under the system menu the moving pictures blur, strongest at the edge.
                         .overlay(alignment: .trailing) {
-                            if under > 0 {
-                                EdgeBlur()
-                                    .frame(width: under + 34, height: height)
-                                    .offset(x: under)
-                                    .opacity(moving ? 1 : 0)
-                                    .animation(.easeOut(duration: 0.2), value: moving)
-                                    .allowsHitTesting(false)
+                            if discussion, let current {
+                                PostContent(post: current, detail: false, role: .discussion)
+                                    .id(current.id)
+                                    .frame(width: probe.panel, height: height)
+                                    .padding(.trailing, probe.inset)
+                                    .transition(.opacity)
+                                    .animation(.easeOut(duration: 0.18), value: current.id)
                             }
                         }
+                        .animation(.smooth(duration: 0.3), value: discussion)
                         .overlay(alignment: .trailing) {
                             PullHint(pull: pull, threshold: pullThreshold, refreshing: refreshing)
                         }
@@ -285,6 +303,16 @@ private struct Timeline: View {
                         .sensoryFeedback(.impact(weight: .medium), trigger: pull >= pullThreshold) { _, armed in armed }
                         .sensoryFeedback(.success, trigger: notice) { _, new in new != nil }
                     }
+                }
+            }
+            // Under the system menu the moving pictures blur, strongest at the screen edge, top to bottom.
+            .overlay(alignment: .trailing) {
+                if under > 0 {
+                    EdgeBlur(active: blurOn)
+                        .frame(width: under + 44)
+                        .offset(x: under)
+                        .ignoresSafeArea(.container, edges: .vertical)
+                        .allowsHitTesting(false)
                 }
             }
         }
@@ -520,20 +548,16 @@ private struct TrailingPull: ViewModifier {
         if #available(iOS 18.0, *) {
             content
                 .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                    max(0, geometry.contentOffset.x + geometry.containerSize.width - geometry.contentSize.width)
+                    // Past the end of the content and of the room left after it (content insets included).
+                    max(0, geometry.contentOffset.x + geometry.containerSize.width - geometry.contentSize.width - geometry.contentInsets.trailing)
                 } action: { _, new in
                     // In steps of 2 pt: the page is not rebuilt on every frame of the pull.
                     let step = (new / 2).rounded() * 2
                     if step != pull { pull = step }
                 }
-                .onScrollGeometryChange(for: Bool.self) { geometry in
-                    let page = max(1, geometry.containerSize.width)
-                    let offset = geometry.contentOffset.x
-                    return abs(offset - (offset / page).rounded() * page) > 1
-                } action: { _, new in
-                    if new != moving { moving = new }
-                }
                 .onScrollPhaseChange { old, new in
+                    let scrolling = new != .idle
+                    if scrolling != moving { moving = scrolling }
                     if old == .interacting, new != .interacting, pull >= threshold { onRelease() }
                 }
         } else {
@@ -549,26 +573,34 @@ private struct PullHint: View {
     let pull: CGFloat
     let threshold: CGFloat
     let refreshing: Bool
+    /// While it loads the capsule keeps its size and the letters come in one after another, again and again.
+    @State private var loop: CGFloat = 0
     @State private var flip = false
 
     var body: some View {
         let progress = min(1, pull / threshold)
         let armed = progress >= 1
-        LogoLoader(reveal: refreshing ? 1 : progress, turned: refreshing ? flip : armed, width: 76)
+        LogoLoader(reveal: refreshing ? loop : progress, turned: refreshing ? flip : armed, width: 76)
             .foregroundStyle(Color.textPrimary)
             .padding(.horizontal, 18).padding(.vertical, 12)
             .liquidGlass(Capsule())
-            .scaleEffect(armed || refreshing ? 1.04 : 0.9 + 0.1 * progress)
-            .animation(.snappy, value: armed)
             .offset(x: 130 - min(130, refreshing ? 130 : pull * 1.6))
             .frame(width: 130, alignment: .trailing)
             .clipped()
             .opacity(refreshing ? 1 : min(1, pull / 24))
             .task(id: refreshing) {
-                guard refreshing else { flip = false; return }
+                var quiet = Transaction()
+                quiet.disablesAnimations = true
+                guard refreshing else {
+                    withTransaction(quiet) { loop = 0; flip = false }
+                    return
+                }
                 while !Task.isCancelled {
-                    flip.toggle()
-                    try? await Task.sleep(for: .milliseconds(700))
+                    withTransaction(quiet) { loop = 0; flip = false }
+                    withAnimation(.linear(duration: 1.0)) { loop = 1 }
+                    try? await Task.sleep(for: .milliseconds(1100))
+                    flip = true
+                    try? await Task.sleep(for: .milliseconds(650))
                 }
             }
             .allowsHitTesting(false)

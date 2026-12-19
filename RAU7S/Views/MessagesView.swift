@@ -19,6 +19,7 @@ struct MessagesView: View {
     @EnvironmentObject private var store: SocialStore
     @State private var showRequests = false
     @State private var pane = Pane.none
+    @State private var wide = false
 
     private var messaging: Messaging { store.messaging }
     private var rows: [MessageThread] {
@@ -27,19 +28,15 @@ struct MessagesView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            if proxy.size.width >= 630 {
-                TwoSegments(leftWidth: min(380, proxy.size.width * 0.38)) {
+            Group {
+                if proxy.size.width >= 630 {
+                    TwoSegments(leftWidth: min(380, proxy.size.width * 0.38)) {
                     VStack(spacing: 0) {
                         HStack {
                             Text("Wiadomości").font(.title3.weight(.bold))
                             Spacer()
-                            Button { pane = .new } label: {
-                                Image(systemName: "square.and.pencil").font(.title3)
-                                    .frame(width: 44, height: 44).contentShape(Rectangle())
-                            }
-                            .accessibilityLabel("Nowa wiadomość")
                         }
-                        .padding(.leading, 20).padding(.trailing, 6).padding(.top, 8)
+                        .padding(.leading, 20).padding(.trailing, 6).padding(.top, 14)
                         tabs
                         if rows.isEmpty {
                             empty(compact: true)
@@ -60,15 +57,23 @@ struct MessagesView: View {
             } else {
                 narrow
             }
+            }
+            .onChange(of: proxy.size.width >= 630, initial: true) { _, new in wide = new }
         }
         .background(NightBackdrop())
-        .centeredTitle("Wiadomości")
+        // Unfolded, the list on the left already says "Wiadomości"; the bar keeps only the one blue button for a new message.
+        .centeredTitle(verbatim: wide ? "" : String(localized: "Wiadomości"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                NavigationLink(value: Route.newMessage) {
-                    Image(systemName: "square.and.pencil")
+                if wide {
+                    Button { pane = .new } label: { Image(systemName: "square.and.pencil") }
+                        .buttonStyle(.borderedProminent).tint(Color.brand)
+                        .accessibilityLabel("Nowa wiadomość")
+                } else {
+                    NavigationLink(value: Route.newMessage) { Image(systemName: "square.and.pencil") }
+                        .buttonStyle(.borderedProminent).tint(Color.brand)
+                        .accessibilityLabel("Nowa wiadomość")
                 }
-                .accessibilityLabel("Nowa wiadomość")
             }
         }
     }
@@ -82,8 +87,6 @@ struct MessagesView: View {
                 Text("Twoje wiadomości").font(.title3.weight(.semibold))
                 Text("Wybierz rozmowę albo zacznij nową.")
                     .font(.subheadline).foregroundStyle(Color.textSecondary)
-                Button("Nowa wiadomość") { pane = .new }
-                    .buttonStyle(PrimaryButton()).padding(.top, 6)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .new:
@@ -155,12 +158,6 @@ struct MessagesView: View {
                 Label("Brak rozmów", systemImage: "bubble.left")
             } description: {
                 Text("Napisz do znajomego albo do kogoś z Odkrywaj.")
-            } actions: {
-                if compact {
-                    Button("Nowa wiadomość") { pane = .new }.buttonStyle(PrimaryButton())
-                } else {
-                    NavigationLink("Nowa wiadomość", value: Route.newMessage).buttonStyle(PrimaryButton())
-                }
             }
         }
     }
