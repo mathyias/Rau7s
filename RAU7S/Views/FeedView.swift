@@ -282,13 +282,16 @@ private struct Timeline: View {
                         .scrollClipDisabled()
                         .frame(width: viewportWidth, height: height)
                         .modifier(TrailingPull(pull: $pull, moving: $moving, threshold: pullThreshold) { refresh() })
-                        // On the left edge of the comments a light glass: pictures slide under the panel, and this is
-                        // where they go under it, strongest at the panel and melting away towards the pictures.
+                        // Pictures slide under the comments panel and vanish there: they end at its right edge, with its
+                        // rounded corners, so nothing shows past it. Under the panel, and reaching a little out to its
+                        // left, lies a sheet of glass the same height and shape as the panel, strongest at the panel
+                        // and melting away towards the pictures.
+                        .modifier(UnderPanelClip(on: discussion, edge: width - probe.inset))
                         .overlay(alignment: .trailing) {
                             if discussion {
-                                GlassStrip(active: discussionGlass)
-                                    .frame(width: 70)
-                                    .padding(.trailing, probe.inset + probe.panel)
+                                GlassUnderPanel(active: discussionGlass, reach: 56)
+                                    .frame(width: 56 + probe.panel)
+                                    .padding(.trailing, probe.inset)
                                     .allowsHitTesting(false)
                             }
                         }

@@ -76,3 +76,58 @@ struct GlassStrip: View {
         }
     }
 }
+
+/// The pictures end at the right edge of the comments panel, with the panel's rounded corners, so nothing shows past it.
+struct UnderPanelClip: ViewModifier {
+    let on: Bool
+    let edge: CGFloat
+
+    func body(content: Content) -> some View {
+        if on {
+            content.mask(alignment: .leading) {
+                UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0,
+                                       bottomTrailingRadius: 22, topTrailingRadius: 22, style: .continuous)
+                    .frame(width: max(0, edge))
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// A sheet of glass under the comments panel: the same height and rounded shape as the panel, reaching `reach` points
+/// out to its left. The panel covers it; what shows is the part beside the panel, which melts away from the panel.
+struct GlassUnderPanel: View {
+    var active: Bool
+    var reach: CGFloat
+
+    var body: some View {
+        GeometryReader { g in
+            let w = max(1, g.size.width)
+            let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+            let taper = LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black.opacity(0.25), location: reach * 0.4 / w),
+                    .init(color: .black.opacity(0.65), location: reach * 0.75 / w),
+                    .init(color: .black, location: reach / w),
+                    .init(color: .black, location: 1),
+                ],
+                startPoint: .leading, endPoint: .trailing
+            )
+            Group {
+                if #available(iOS 26.0, *) {
+                    Color.clear.glassEffect(.clear, in: shape)
+                } else {
+                    shape.fill(.ultraThinMaterial)
+                }
+            }
+            .mask(taper)
+            .padding(.vertical, 10)
+            .opacity(active ? 1 : 0)
+            .animation(.smooth(duration: 0.25), value: active)
+        }
+    }
+}
