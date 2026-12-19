@@ -458,19 +458,6 @@ extension View {
     }
 }
 
-/// Where the comments begin the pictures stop: they are cut at the panel's edge, and a strip of glass stands over it.
-struct CutEdge: ViewModifier {
-    let cut: Bool
-
-    func body(content: Content) -> some View {
-        if cut {
-            content.mask(Rectangle())
-        } else {
-            content
-        }
-    }
-}
-
 /// Glass shapes that sit close together share one sampling area, as the system asks for. Before iOS 26 it is a no-op.
 struct GlassGroup<Content: View>: View {
     private let spacing: CGFloat
