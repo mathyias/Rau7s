@@ -240,8 +240,8 @@ private struct Timeline: View {
                         let discussion = split && showDiscussion
                         let room = max(0, width - 2 * probe.inset)
                         let region = discussion ? max(0, room - probe.panel - probe.gap) : room
-                        // Without the discussion a post takes the whole width, as it does beside the comments.
-                        let cardWidth = split ? (discussion ? region : room) : width
+                        let alone = min(room, max(280, (height - 20) * 0.8))
+                        let cardWidth = split ? (discussion ? region : alone) : width
                         let pageWidth = split ? cardWidth + probe.gap : width
                         // With the discussion open the pictures have a panel of their own that ends before the comments;
                         // without it they run on, under the system menu, whose own glass shows what slides beneath.
@@ -311,7 +311,7 @@ private struct Timeline: View {
             // Under the system menu: a strip of glass the whole height of the screen, melting away towards the pictures.
             .overlay(alignment: .trailing) {
                 if under > 0 {
-                    EdgeBlur(active: blurOn)
+                    GlassStrip(active: blurOn)
                         .frame(width: under + 70)
                         .offset(x: under)
                         .ignoresSafeArea(.container, edges: .vertical)

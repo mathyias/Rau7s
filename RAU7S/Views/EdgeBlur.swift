@@ -48,3 +48,31 @@ struct EdgeBlur: UIViewRepresentable {
         }
     }
 }
+
+/// The strip itself: the system's Liquid Glass on iOS 26 and later, the plain blur before that. The glass is clear (it
+/// takes no tint of its own) and melts away towards the pictures with the same slope as the blur did.
+struct GlassStrip: View {
+    var active: Bool
+
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            Color.clear
+                .glassEffect(.clear, in: Rectangle())
+                .mask(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: .black.opacity(0.25), location: 0.3),
+                            .init(color: .black.opacity(0.65), location: 0.55),
+                            .init(color: .black, location: 0.82),
+                        ],
+                        startPoint: .leading, endPoint: .trailing
+                    )
+                )
+                .opacity(active ? 1 : 0)
+                .animation(.smooth(duration: 0.25), value: active)
+        } else {
+            EdgeBlur(active: active)
+        }
+    }
+}
