@@ -308,9 +308,7 @@ private struct Timeline: View {
             // Under the system menu the moving pictures blur, strongest at the screen edge, top to bottom.
             .overlay(alignment: .trailing) {
                 if under > 0 {
-                    EdgeBlur(active: blurOn)
-                        .frame(width: under + 44)
-                        .offset(x: under)
+                    SideGlass(active: blurOn, strip: under)
                         .ignoresSafeArea(.container, edges: .vertical)
                         .allowsHitTesting(false)
                 }

@@ -41,3 +41,28 @@ struct EdgeBlur: UIViewRepresentable {
         }
     }
 }
+
+/// What lies under the system menu on the unfolded Duo. From iOS 26 it is a pane of clear Liquid Glass along the
+/// edge of the screen, so pictures sliding under the menu are bent and softened by the glass itself, the way
+/// other apps' chrome does it; before that, the blur above. It only shows while something is under it.
+struct SideGlass: View {
+    let active: Bool
+    /// Width of the system strip.
+    let strip: CGFloat
+
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            Color.clear
+                .frame(width: strip + 16)
+                .frame(maxHeight: .infinity)
+                .glassEffect(.clear, in: UnevenRoundedRectangle(topLeadingRadius: 30, bottomLeadingRadius: 30))
+                .offset(x: strip)
+                .opacity(active ? 1 : 0)
+                .animation(.easeOut(duration: 0.22), value: active)
+        } else {
+            EdgeBlur(active: active)
+                .frame(width: strip + 44)
+                .offset(x: strip)
+        }
+    }
+}
