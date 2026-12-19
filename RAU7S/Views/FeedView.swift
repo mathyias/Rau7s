@@ -191,7 +191,8 @@ private struct Timeline: View {
     @AppStorage("feed.discussion") private var showDiscussion = true
     @State private var refreshing = false
     @State private var notice: String?
-    private let pullThreshold: CGFloat = 72
+    /// How far the scroll view is pulled past its end, not how far the finger moves: the rubber band gives about a third.
+    private let pullThreshold: CGFloat = 32
 
     private var visible: [Post] {
         friendsOnly ? store.posts.filter { store.relation(to: $0.author) == .friend } : store.posts
@@ -576,10 +577,10 @@ private struct PullHint: View {
         let progress = min(1, pull / threshold)
         LetterDot(index: refreshing ? step : min(4, Int(progress * 5)))
             .scaleEffect(refreshing ? 1 : 0.6 + 0.4 * progress)
-            .offset(x: 80 - min(80, refreshing ? 80 : pull * 1.2))
+            .offset(x: 80 - min(80, refreshing ? 80 : pull * 2.6))
             .frame(width: 80, alignment: .trailing)
             .clipped()
-            .opacity(refreshing ? 1 : min(1, pull / 24))
+            .opacity(refreshing ? 1 : min(1, pull / 10))
             .task(id: refreshing) {
                 guard refreshing else { step = 0; return }
                 while !Task.isCancelled {
