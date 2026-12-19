@@ -25,7 +25,8 @@ struct PostContent: View {
     @State private var reporting = false
     @State private var pinch: CGFloat = 1
     @State private var pan: CGSize = .zero
-    @State private var composeTick = 0
+    /// The discussion beside the photo on the unfolded Duo can be put away: then the feed is the pictures alone.
+    @AppStorage("feed.discussion") private var showDiscussion = true
 
     private var mine: Bool { post.author == store.viewer }
     private var liked: Bool { post.liked(by: store.viewer) }
@@ -92,23 +93,28 @@ struct PostContent: View {
         if layout.split {
             // Unfolded: the photo carries its own icons, the caption and the whole discussion sit to the right, and
             // nothing here opens another page.
+            let alone = max(280, min(layout.width - 2 * layout.inset, (size.height - 20) * 0.8))
             HStack(spacing: layout.gap) {
                 splitHero
-                VStack(alignment: .leading, spacing: 0) {
-                    byline
-                    if !post.caption.isEmpty {
-                        plainCaption
-                            .padding(14)
-                            .background(Color.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .padding(.horizontal, 12).padding(.top, 4)
+                    .frame(maxWidth: showDiscussion ? .infinity : alone)
+                if showDiscussion {
+                    VStack(alignment: .leading, spacing: 0) {
+                        byline
+                        if !post.caption.isEmpty {
+                            plainCaption
+                                .padding(.horizontal, 16).padding(.bottom, 14)
+                        }
+                        Rectangle().fill(Color.hairline).frame(height: 1)
+                        DiscussionPanel(post: post) { EmptyView() }
                     }
-                    Rectangle().fill(Color.hairline).frame(height: 1)
-                        .padding(.horizontal, 16).padding(.top, 16)
-                    DiscussionPanel(post: post, focusTick: composeTick) { EmptyView() }
+                    .frame(width: layout.panel)
+                    .background(Color.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.hairline) }
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
-                .frame(width: layout.panel)
-                .glassPanel()
             }
+            .animation(.snappy(duration: 0.3), value: showDiscussion)
             .padding(.horizontal, layout.inset)
             .padding(.vertical, 10)
             .frame(width: layout.width)
@@ -176,9 +182,11 @@ struct PostContent: View {
             .accessibilityValue("\(post.likeCount)")
             .accessibilityIdentifier("like-\(post.id)")
             if inline {
-                // The discussion is already beside the photo: the bubble only puts the cursor in the comment field.
-                Button { composeTick += 1 } label: { railIcon("bubble.left", count: post.comments.count) }
-                    .accessibilityLabel("Dodaj komentarz")
+                // The discussion is beside the photo: the bubble puts it away, so only the pictures are left, and brings it back.
+                Button { showDiscussion.toggle() } label: {
+                    railIcon(showDiscussion ? "bubble.left.fill" : "bubble.left", count: post.comments.count)
+                }
+                .accessibilityLabel(showDiscussion ? LocalizedStringKey("Ukryj komentarze") : LocalizedStringKey("Pokaż komentarze"))
             } else {
                 NavigationLink(value: Route.comments(post.id)) {
                     railIcon("bubble.left", count: post.comments.count)

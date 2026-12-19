@@ -624,3 +624,102 @@ struct AgeText: View {
         return formatter.localizedString(for: date, relativeTo: now)
     }
 }
+
+
+/// The search field of the system: a flat rounded rectangle in the fill colour, magnifier, clear button.
+struct SearchField: View {
+    @Binding var text: String
+    var prompt: LocalizedStringKey = "Szukaj"
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Color.textSecondary)
+            TextField(prompt, text: $text)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .focused($focused)
+            if !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Color.textSecondary)
+                        .frame(width: 32, height: 32).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Wyczyść wyszukiwanie")
+            }
+        }
+        .padding(.leading, 10).padding(.trailing, text.isEmpty ? 10 : 2)
+        .frame(minHeight: 38)
+        .background(Color.ink.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .tint(Color.ink)
+    }
+}
+
+/// Wide screens: two flat segments side by side, a hairline between them. The person or the list on the left,
+/// what belongs to it on the right. No rounded cards.
+struct TwoSegments<Left: View, Right: View>: View {
+    let leftWidth: CGFloat
+    private let left: Left
+    private let right: Right
+
+    init(leftWidth: CGFloat, @ViewBuilder left: () -> Left, @ViewBuilder right: () -> Right) {
+        self.leftWidth = leftWidth
+        self.left = left()
+        self.right = right()
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            left
+                .frame(width: leftWidth)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .background(Color.ink.opacity(0.045))
+            Rectangle().fill(Color.hairline).frame(width: 1)
+            right
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+        .ignoresSafeArea(.container, edges: .bottom)
+    }
+}
+
+/// The name of the app as a small loader: the letters come in as it is pulled, and the L turns into the 7.
+/// While something loads the 7 keeps turning over and back.
+struct LogoLoader: View {
+    /// 0...1: how much of the name is there.
+    var reveal: CGFloat
+    var turned: Bool
+    var width: CGFloat = 84
+
+    private let r: ClosedRange<CGFloat> = 0.0...0.2037
+    private let au: ClosedRange<CGFloat> = 0.2037...0.6250
+    private let seven: ClosedRange<CGFloat> = 0.6250...0.7937
+    private let s: ClosedRange<CGFloat> = 0.7937...1.0
+    private var sevenCenter: CGFloat { 1134 / 1600 }
+
+    private func letters(_ range: ClosedRange<CGFloat>) -> some View {
+        Image("Wordmark").renderingMode(.template).resizable().scaledToFit()
+            .frame(width: width)
+            .mask(alignment: .leading) {
+                Rectangle()
+                    .frame(width: width * (range.upperBound - range.lowerBound))
+                    .offset(x: width * range.lowerBound)
+            }
+    }
+
+    private func appear(_ from: CGFloat) -> Double { Double(min(1, max(0, (reveal - from) / 0.3))) }
+
+    var body: some View {
+        ZStack {
+            letters(r).opacity(appear(0.0)).offset(y: 8 * (1 - appear(0.0)))
+            letters(au).opacity(appear(0.2)).offset(y: 8 * (1 - appear(0.2)))
+            letters(s).opacity(appear(0.4)).offset(y: 8 * (1 - appear(0.4)))
+            letters(seven)
+                .rotationEffect(.degrees(turned ? 0 : 180), anchor: UnitPoint(x: sevenCenter, y: 0.5))
+                .animation(.spring(response: 0.5, dampingFraction: 0.55), value: turned)
+                .opacity(appear(0.6))
+                .offset(y: 8 * (1 - appear(0.6)))
+        }
+        .frame(width: width, height: width / 4)
+        .accessibilityHidden(true)
+    }
+}

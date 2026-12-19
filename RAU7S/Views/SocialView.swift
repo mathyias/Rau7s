@@ -29,7 +29,6 @@ struct FriendsView: View {
     @EnvironmentObject private var store: SocialStore
     @State private var search = ""
     @State private var scope = DiscoverScope.all
-    @FocusState private var searching: Bool
 
     private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -107,24 +106,7 @@ struct FriendsView: View {
     /// A fixed search field and scope pills: nothing slides, collapses or overlaps the content.
     private func searchBar(margin: CGFloat) -> some View {
         VStack(spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Szukaj osób i postów", text: $search)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-                    .focused($searching)
-                if !search.isEmpty {
-                    Button { search = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                            .frame(width: 36, height: 36)
-                    }
-                    .accessibilityLabel("Wyczyść wyszukiwanie")
-                }
-            }
-            .padding(.leading, 14).padding(.trailing, 6).frame(minHeight: 46)
-            .glassPanel(radius: 16)
-            .tint(Color.ink)
+            SearchField(text: $search, prompt: "Szukaj osób i postów")
             HStack(spacing: 6) {
                 ForEach(DiscoverScope.allCases) { item in
                     let on = scope == item
@@ -266,32 +248,25 @@ struct ProfileView: View {
         let posts = store.posts.filter { $0.author == person }
         GeometryReader { proxy in
             let wide = proxy.size.width >= 720 && !typeSize.isAccessibilitySize
-            let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 20))
-                              : AnyLayout(VStackLayout(spacing: 24))
-            let margin = FeedLayout.margin(forWidth: proxy.size.width)
-            ScrollView {
-                layout {
-                    if wide {
-                        // Unfolded: two separate glass panels, the person on the left and the pictures on the right,
-                        // like the photo and the discussion in the feed. Both reach the bottom of the screen.
-                        let height = max(0, proxy.size.height - 24)
-                        header
-                            .padding(18)
-                            .frame(maxWidth: min(360, proxy.size.width * 0.34), minHeight: height, alignment: .top)
-                            .glassPanel(radius: 26)
-                        gallery(posts)
-                            .padding(18)
-                            .frame(maxWidth: .infinity, minHeight: height, alignment: .top)
-                            .glassPanel(radius: 26)
-                    } else {
+            if wide {
+                // Unfolded: two flat segments with a hairline between them. The person on the left; the pictures,
+                // saved posts and RAULS frames on the right.
+                TwoSegments(leftWidth: min(360, proxy.size.width * 0.34)) {
+                    ScrollView { header.padding(.horizontal, 22).padding(.top, 30).padding(.bottom, 24) }
+                        .scrollBounceBehavior(.basedOnSize)
+                } right: {
+                    ScrollView { gallery(posts).padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 20) }
+                }
+            } else {
+                ScrollView {
+                    VStack(spacing: 24) {
                         header.frame(maxWidth: .infinity)
                         gallery(posts).frame(maxWidth: .infinity)
                     }
+                    .frame(maxWidth: 680)
+                    .padding(16)
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: wide ? 1120 : 680)
-                .padding(.horizontal, wide ? margin : 16)
-                .padding(.vertical, wide ? 12 : 16)
-                .frame(maxWidth: .infinity)
             }
         }
         .background(NightBackdrop(tint: tint))
@@ -455,11 +430,16 @@ struct ProfileView: View {
             }
             HStack(spacing: 0) {
                 metric("Posty", authored.count)
-                if isOwn { metric("Znajomi", friends) }
+                if isOwn {
+                    Rectangle().fill(Color.hairline).frame(width: 1, height: 28)
+                    metric("Znajomi", friends)
+                }
+                Rectangle().fill(Color.hairline).frame(width: 1, height: 28)
                 metric("Polubienia", received)
             }
-            .padding(.vertical, 12)
-            .background(Color.surface.opacity(0.8), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .padding(.vertical, 14)
+            .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
+            .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 1) }
             if isOwn {
                 NavigationLink { editor } label: {
                     Label("Edytuj profil", systemImage: "pencil").frame(maxWidth: .infinity)
