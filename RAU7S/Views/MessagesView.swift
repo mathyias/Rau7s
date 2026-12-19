@@ -136,7 +136,7 @@ struct MessagesView: View {
             }
             .padding(.horizontal, 14).frame(minHeight: 34)
             .foregroundStyle(selected ? Color.canvas : Color.textPrimary)
-            .background(selected ? Color.textPrimary : Color.surface, in: Capsule())
+            .glassChip(selected: selected)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

@@ -104,22 +104,31 @@ struct FriendsView: View {
     }
 
     /// A fixed search field and scope pills: nothing slides, collapses or overlaps the content.
+    /// Wide: the scope pills on the left and a small glass search field on the right, on one line. On a narrow
+    /// screen the field takes its own line above the pills.
     private func searchBar(margin: CGFloat) -> some View {
-        VStack(spacing: 10) {
-            SearchField(text: $search, prompt: "Szukaj osób i postów")
-            HStack(spacing: 6) {
-                ForEach(DiscoverScope.allCases) { item in
-                    let on = scope == item
-                    Button { scope = item } label: {
-                        Text(LocalizedStringKey(item.rawValue)).font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 14).frame(minHeight: 34)
-                            .foregroundStyle(on ? Color.canvas : Color.textPrimary)
-                            .background(on ? Color.textPrimary : Color.surface, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(on ? .isSelected : [])
+        let pills = HStack(spacing: 6) {
+            ForEach(DiscoverScope.allCases) { item in
+                let on = scope == item
+                Button { scope = item } label: {
+                    Text(LocalizedStringKey(item.rawValue)).font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14).frame(minHeight: 34)
+                        .foregroundStyle(on ? Color.canvas : Color.textPrimary)
+                        .glassChip(selected: on)
                 }
-                Spacer(minLength: 0)
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                pills
+                Spacer(minLength: 12)
+                SearchField(text: $search, prompt: "Szukaj").frame(width: 230)
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                SearchField(text: $search, prompt: "Szukaj osób i postów")
+                pills
             }
         }
         .padding(.horizontal, margin).padding(.top, 8).padding(.bottom, 6)

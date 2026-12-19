@@ -93,10 +93,13 @@ struct PostContent: View {
         if layout.split {
             // Unfolded: the photo carries its own icons, the caption and the whole discussion sit to the right, and
             // nothing here opens another page.
-            let alone = max(280, min(layout.width - 2 * layout.inset, (size.height - 20) * 0.8))
-            HStack(spacing: layout.gap) {
+            let room = max(0, layout.width - 2 * layout.inset)
+            let alone = min(room, max(280, (size.height - 20) * 0.8))
+            // Both widths are real numbers, so the photo glides between them instead of jumping.
+            let heroWidth = showDiscussion ? max(0, room - layout.gap - layout.panel) : alone
+            HStack(spacing: showDiscussion ? layout.gap : 0) {
                 splitHero
-                    .frame(maxWidth: showDiscussion ? .infinity : alone)
+                    .frame(width: heroWidth)
                 if showDiscussion {
                     VStack(alignment: .leading, spacing: 0) {
                         byline
@@ -114,7 +117,7 @@ struct PostContent: View {
                     .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
-            .animation(.snappy(duration: 0.3), value: showDiscussion)
+            .animation(.smooth(duration: 0.4), value: showDiscussion)
             .padding(.horizontal, layout.inset)
             .padding(.vertical, 10)
             .frame(width: layout.width)
@@ -148,6 +151,7 @@ struct PostContent: View {
                     .padding(.bottom, 30)
                     .background(LinearGradient(colors: [.black.opacity(0.72), .clear],
                                                startPoint: .top, endPoint: .bottom))
+                    .environment(\.colorScheme, .dark)
             }
             .overlay(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -158,6 +162,7 @@ struct PostContent: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(LinearGradient(colors: [.clear, .black.opacity(0.85)],
                                            startPoint: .top, endPoint: .bottom))
+                .environment(\.colorScheme, .dark)
             }
             .overlay(alignment: .bottomTrailing) {
                 rail.padding(.trailing, 8).padding(.bottom, 14)
@@ -173,6 +178,10 @@ struct PostContent: View {
     private var rail: some View { rail(inline: false) }
 
     private func rail(inline: Bool) -> some View {
+        GlassGroup(spacing: 18) { railColumn(inline: inline) }
+    }
+
+    private func railColumn(inline: Bool) -> some View {
         VStack(spacing: 14) {
             Button { store.toggleLike(post.id) } label: {
                 railIcon(liked ? "heart.fill" : "heart", count: post.likeCount,
@@ -199,7 +208,8 @@ struct PostContent: View {
             .accessibilityLabel(saved ? LocalizedStringKey("Usuń z zapisanych") : LocalizedStringKey("Zapisz post"))
             if let url = store.photo(post) {
                 PhotoShareButton(url: url, rendered: shareImage)
-                    .background { if shareImage != nil { Circle().fill(.ultraThinMaterial) } }
+                    .frame(width: 48, height: 48)
+                    .background { if shareImage != nil { Color.clear.liquidGlass(Circle(), interactive: true) } }
                     .accessibilityLabel("Udostępnij zdjęcie główne")
             }
         }
@@ -210,11 +220,13 @@ struct PostContent: View {
         VStack(spacing: 3) {
             Image(systemName: symbol).font(.system(size: 20, weight: .medium))
                 .foregroundStyle(tint)
+                .contentTransition(.symbolEffect(.replace))
                 .frame(width: 48, height: 48)
-                .background(.ultraThinMaterial, in: Circle())
+                .liquidGlass(Circle(), interactive: true)
             if let count {
                 Text(count, format: .number.notation(.compactName))
                     .font(.caption.weight(.semibold).monospacedDigit()).lineLimit(1)
+                    .shadow(color: .black.opacity(0.55), radius: 3)
             }
         }
         .contentShape(Rectangle())
@@ -243,11 +255,39 @@ struct PostContent: View {
     }
 
     private var splitHero: some View {
-        hero(fill: true, navigates: false)
-            .overlay(alignment: .bottomTrailing) { rail(inline: true).padding(.trailing, 10).padding(.bottom, 12) }
-            .overlay(alignment: .bottomLeading) {
-                likedByRow.shadow(color: .black.opacity(0.7), radius: 4).padding(.bottom, 16).padding(.trailing, 76)
+        let corner = RoundedRectangle(cornerRadius: 19, style: .continuous)
+        return hero(fill: true, navigates: false)
+            // With the discussion put away, whatever it held comes back onto the picture: who posted it, the three
+            // dots, the time and the caption, as on the narrow screen.
+            .overlay(alignment: .top) {
+                if !showDiscussion {
+                    byline
+                        .padding(.bottom, 30)
+                        .background(LinearGradient(colors: [.black.opacity(0.72), .clear],
+                                                   startPoint: .top, endPoint: .bottom))
+                        .environment(\.colorScheme, .dark)
+                        .transition(.opacity)
+                }
             }
+            .overlay(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if !showDiscussion, !post.caption.isEmpty {
+                        plainCaption.lineLimit(4).padding(.horizontal, 16)
+                    }
+                    likedByRow.shadow(color: .black.opacity(0.7), radius: 4)
+                }
+                .padding(.top, showDiscussion ? 0 : 56).padding(.bottom, 16).padding(.trailing, 76)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    if !showDiscussion {
+                        LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .top, endPoint: .bottom)
+                            .transition(.opacity)
+                    }
+                }
+                .environment(\.colorScheme, .dark)
+            }
+            .overlay(alignment: .bottomTrailing) { rail(inline: true).padding(.trailing, 10).padding(.bottom, 12) }
+            .clipShape(corner)
     }
 
     private func hero(fill: Bool, navigates: Bool = true) -> some View {
