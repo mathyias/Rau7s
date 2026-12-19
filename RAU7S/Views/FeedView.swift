@@ -563,41 +563,28 @@ private struct TrailingPull: ViewModifier {
     }
 }
 
-/// A glass capsule in the gap that opens on the right as the newest post is pulled to the left. The name of the app
-/// writes itself as the pull grows, the L turns into the 7 at the threshold, and while the feed refreshes the 7
-/// keeps turning over and back.
+/// A dot of glass in the gap that opens on the right as the newest post is pulled to the left. The letters of the name
+/// come in it one at a time as the pull grows, and while the feed refreshes they keep following one another.
 private struct PullHint: View {
     let pull: CGFloat
     let threshold: CGFloat
     let refreshing: Bool
-    /// While it loads the capsule keeps its size and the letters come in one after another, again and again.
-    @State private var loop: CGFloat = 0
-    @State private var flip = false
+    /// While it loads the letters of the name come one after another in the dot, again and again.
+    @State private var step = 0
 
     var body: some View {
         let progress = min(1, pull / threshold)
-        let armed = progress >= 1
-        LogoLoader(reveal: refreshing ? loop : progress, turned: refreshing ? flip : armed, width: 76)
-            .foregroundStyle(Color.textPrimary)
-            .padding(.horizontal, 18).padding(.vertical, 12)
-            .liquidGlass(Capsule())
-            .offset(x: 130 - min(130, refreshing ? 130 : pull * 1.6))
-            .frame(width: 130, alignment: .trailing)
+        LetterDot(index: refreshing ? step : min(4, Int(progress * 5)))
+            .scaleEffect(refreshing ? 1 : 0.6 + 0.4 * progress)
+            .offset(x: 80 - min(80, refreshing ? 80 : pull * 1.2))
+            .frame(width: 80, alignment: .trailing)
             .clipped()
             .opacity(refreshing ? 1 : min(1, pull / 24))
             .task(id: refreshing) {
-                var quiet = Transaction()
-                quiet.disablesAnimations = true
-                guard refreshing else {
-                    withTransaction(quiet) { loop = 0; flip = false }
-                    return
-                }
+                guard refreshing else { step = 0; return }
                 while !Task.isCancelled {
-                    withTransaction(quiet) { loop = 0; flip = false }
-                    withAnimation(.linear(duration: 1.0)) { loop = 1 }
-                    try? await Task.sleep(for: .milliseconds(1100))
-                    flip = true
-                    try? await Task.sleep(for: .milliseconds(650))
+                    try? await Task.sleep(for: .milliseconds(420))
+                    step = (step + 1) % 5
                 }
             }
             .allowsHitTesting(false)

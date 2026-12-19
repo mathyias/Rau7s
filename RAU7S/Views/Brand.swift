@@ -728,51 +728,55 @@ struct TwoSegments<Left: View, Right: View>: View {
     }
 }
 
-/// The name of the app as a small loader: the letters come in as it is pulled, and the L turns into the 7.
-/// While something loads the 7 keeps turning over and back.
-struct LogoLoader: View, Animatable {
-    /// 0...1: how much of the name is there.
-    var reveal: CGFloat
-    var turned: Bool
-    var width: CGFloat = 84
+/// The loader of the feed: a dot of system glass, and in it the letters of the name one at a time. Each comes in, goes,
+/// and the next takes its place; the 7 begins as the L it is made of and turns over into the 7.
+struct LetterDot: View {
+    /// 0...4: R, A, U, 7, S.
+    var index: Int
+    var size: CGFloat = 46
 
-    /// The letters come in one after another because `reveal` itself is animated, frame by frame.
-    var animatableData: CGFloat {
-        get { reveal }
-        set { reveal = newValue }
-    }
-
-    private let r: ClosedRange<CGFloat> = 0.0...0.2037
-    private let au: ClosedRange<CGFloat> = 0.2037...0.6250
-    private let seven: ClosedRange<CGFloat> = 0.6250...0.7937
-    private let s: ClosedRange<CGFloat> = 0.7937...1.0
-    private var sevenCenter: CGFloat { 1134 / 1600 }
-
-    private func letters(_ range: ClosedRange<CGFloat>) -> some View {
-        Image("Wordmark").renderingMode(.template).resizable().scaledToFit()
-            .frame(width: width)
-            .mask(alignment: .leading) {
-                Rectangle()
-                    .frame(width: width * (range.upperBound - range.lowerBound))
-                    .offset(x: width * range.lowerBound)
-            }
-    }
-
-    private func appear(_ from: CGFloat) -> Double { Double(min(1, max(0, (reveal - from) / 0.3))) }
+    /// Where each letter lies in the picture of the name (0...1 of its width), cut where the gaps between them are.
+    private static let spans: [ClosedRange<CGFloat>] = [
+        0.0...0.2037, 0.2037...0.424, 0.424...0.625, 0.625...0.7937, 0.7937...1.0,
+    ]
 
     var body: some View {
+        let i = min(4, max(0, index))
         ZStack {
-            letters(r).opacity(appear(0.0)).offset(y: 8 * (1 - appear(0.0)))
-            letters(au).opacity(appear(0.2)).offset(y: 8 * (1 - appear(0.2)))
-            letters(s).opacity(appear(0.4)).offset(y: 8 * (1 - appear(0.4)))
-            letters(seven)
-                .rotationEffect(.degrees(turned ? 0 : 180), anchor: UnitPoint(x: sevenCenter, y: 0.5))
-                .animation(.spring(response: 0.5, dampingFraction: 0.55), value: turned)
-                .opacity(appear(0.6))
-                .offset(y: 8 * (1 - appear(0.6)))
+            Letter(span: Self.spans[i], seven: i == 3)
+                .id(i)
+                .transition(.scale(scale: 0.55).combined(with: .opacity))
         }
-        .frame(width: width, height: width / 4)
+        .frame(width: size, height: size)
+        .liquidGlass(Circle())
+        .animation(.smooth(duration: 0.2), value: i)
         .accessibilityHidden(true)
+    }
+
+    private struct Letter: View {
+        let span: ClosedRange<CGFloat>
+        let seven: Bool
+        @State private var turned = false
+        private let width: CGFloat = 76
+
+        var body: some View {
+            let mid = (span.lowerBound + span.upperBound) / 2
+            Image("Wordmark").renderingMode(.template).resizable().scaledToFit()
+                .frame(width: width)
+                .mask(alignment: .leading) {
+                    Rectangle()
+                        .frame(width: width * (span.upperBound - span.lowerBound))
+                        .offset(x: width * span.lowerBound)
+                }
+                .offset(x: width * (0.5 - mid))
+                .frame(width: 30, height: 30)
+                .rotationEffect(.degrees(seven && !turned ? 180 : 0))
+                .foregroundStyle(Color.textPrimary)
+                .onAppear {
+                    guard seven else { return }
+                    withAnimation(.spring(response: 0.45, dampingFraction: 0.6).delay(0.05)) { turned = true }
+                }
+        }
     }
 }
 
