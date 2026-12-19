@@ -119,7 +119,7 @@ struct CameraView: View {
                     ProgressView()
                         .tint(.white)
                         .frame(width: 56, height: 56)
-                        .background(.ultraThinMaterial, in: Circle())
+                        .liquidGlass(Circle())
                         .accessibilityLabel("Zapisywanie ujęcia")
                 }
             }
@@ -128,7 +128,7 @@ struct CameraView: View {
                 Text("Symulator")
                     .font(.caption.weight(.medium))
                     .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(.ultraThinMaterial, in: Capsule())
+                    .liquidGlass(Capsule())
                     .padding(14)
                 #endif
             }

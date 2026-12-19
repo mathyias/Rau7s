@@ -430,14 +430,50 @@ extension EnvironmentValues {
 }
 
 extension View {
+    /// The system's Liquid Glass (iOS 26 and later). Older systems get a blurred material with a thin edge instead.
+    /// `tint` colours the glass (a primary action); `interactive` makes it answer the finger the way system buttons do.
+    @ViewBuilder func liquidGlass<S: Shape>(_ shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
+        if #available(iOS 26.0, *) {
+            let base = Glass.regular.tint(tint)
+            self.glassEffect(interactive ? base.interactive() : base, in: shape)
+        } else if let tint {
+            self.background(tint, in: shape)
+        } else {
+            self.background(.ultraThinMaterial, in: shape)
+                .overlay { shape.strokeBorder(Color.ink.opacity(0.14)).allowsHitTesting(false) }
+        }
+    }
+
     func glassPanel(radius: CGFloat = 22) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return background(.ultraThinMaterial, in: shape)
-            .overlay {
-                shape.strokeBorder(LinearGradient(colors: [Color.ink.opacity(0.20), Color.ink.opacity(0.05), .hairline],
-                                                  startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .allowsHitTesting(false)
-            }
+        liquidGlass(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+
+    /// A filter pill: the chosen one is solid ink, the others are glass.
+    @ViewBuilder func glassChip(selected: Bool) -> some View {
+        if selected {
+            background(Color.textPrimary, in: Capsule())
+        } else {
+            liquidGlass(Capsule(), interactive: true)
+        }
+    }
+}
+
+/// Glass shapes that sit close together share one sampling area, as the system asks for. Before iOS 26 it is a no-op.
+struct GlassGroup<Content: View>: View {
+    private let spacing: CGFloat
+    private let content: Content
+
+    init(spacing: CGFloat = 14, @ViewBuilder content: () -> Content) {
+        self.spacing = spacing
+        self.content = content()
+    }
+
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: spacing) { content }
+        } else {
+            content
+        }
     }
 }
 
@@ -449,8 +485,8 @@ struct PrimaryButton: ButtonStyle {
             .padding(.horizontal, 18)
             .frame(minHeight: 44)
             .foregroundStyle(.white)
-            .background(Color.brand, in: Capsule())
-            .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.42)
+            .liquidGlass(Capsule(), tint: Color.brand, interactive: true)
+            .opacity(enabled ? 1 : 0.42)
     }
 }
 
@@ -463,9 +499,8 @@ struct SoftButton: ButtonStyle {
             .padding(.horizontal, 18)
             .frame(minHeight: 44)
             .foregroundStyle(Color.primary)
-            .background(Color.surface, in: Capsule())
-            .overlay { Capsule().strokeBorder(Color.hairline) }
-            .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.42)
+            .liquidGlass(Capsule(), interactive: true)
+            .opacity(enabled ? 1 : 0.42)
     }
 }
 
@@ -648,9 +683,9 @@ struct SearchField: View {
                 .accessibilityLabel("Wyczyść wyszukiwanie")
             }
         }
-        .padding(.leading, 10).padding(.trailing, text.isEmpty ? 10 : 2)
-        .frame(minHeight: 38)
-        .background(Color.ink.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.leading, 13).padding(.trailing, text.isEmpty ? 13 : 3)
+        .frame(minHeight: 36)
+        .liquidGlass(Capsule())
         .tint(Color.ink)
     }
 }

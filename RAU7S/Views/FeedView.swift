@@ -227,6 +227,9 @@ private struct Timeline: View {
                         let width = proxy.size.width
                         // On Duo the page runs on to the bottom edge of the system menu (17 pt below the content box).
                         let height = max(0, proxy.size.height + (side ? 17 : -12))
+                        // The strip of the system menu: pictures are not cut off at its edge but slide under it.
+                        // Every page is that much wider than the column, so at rest nothing shows in the strip.
+                        let under: CGFloat = side && viewport.safeAreaInsets.trailing >= 40 ? viewport.safeAreaInsets.trailing : 0
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 0) {
                                 ForEach(posts.reversed()) { post in
@@ -234,6 +237,7 @@ private struct Timeline: View {
                                         .environment(\.flushBottom, side)
                                         .environment(\.reportTint, { id, color in tints[id] = color })
                                         .frame(width: width, height: height)
+                                        .frame(width: width + under, height: height, alignment: .leading)
                                         .id(post.id)
                                 }
                             }
@@ -248,18 +252,19 @@ private struct Timeline: View {
                         // Newest is at the right edge. Keep visual coordinates
                         // and accessibility hit testing in the same direction.
                         .defaultScrollAnchor(.trailing)
-                        .frame(width: width, height: height)
-                        .clipped()
+                        .frame(width: width + under, height: height)
                         .contentMargins(.all, 0, for: .scrollContent)
                         .modifier(TrailingPull(pull: $pull, moving: $moving, threshold: pullThreshold) { refresh() })
-                        // Pages do not stop dead at the system strip: while they move, the edge fades into the night.
-                        // A flat gradient: cheap enough to stay smooth.
+                        // The scroll view reaches the screen edge; the column the layout sees stays as wide as before.
+                        .frame(width: width, height: height, alignment: .leading)
+                        // Under the system menu the moving pictures blur, strongest at the edge.
                         .overlay(alignment: .trailing) {
-                            if side {
-                                LinearGradient(colors: [.clear, Color.canvas.opacity(0.7)], startPoint: .leading, endPoint: .trailing)
-                                    .frame(width: 34)
+                            if under > 0 {
+                                EdgeBlur()
+                                    .frame(width: under + 34, height: height)
+                                    .offset(x: under)
                                     .opacity(moving ? 1 : 0)
-                                    .animation(.easeOut(duration: 0.18), value: moving)
+                                    .animation(.easeOut(duration: 0.2), value: moving)
                                     .allowsHitTesting(false)
                             }
                         }
@@ -271,8 +276,7 @@ private struct Timeline: View {
                                 Text(notice)
                                     .font(.footnote.weight(.semibold))
                                     .padding(.horizontal, 14).padding(.vertical, 8)
-                                    .background(.ultraThinMaterial, in: Capsule())
-                                    .overlay(Capsule().strokeBorder(Color.hairline))
+                                    .liquidGlass(Capsule())
                                     .padding(.top, 10)
                                     .transition(.move(edge: .top).combined(with: .opacity))
                                     .accessibilityAddTraits(.updatesFrequently)
@@ -379,7 +383,7 @@ private struct Timeline: View {
             Text(title).font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 14).frame(minHeight: 34)
                 .foregroundStyle(on ? Color.canvas : Color.textPrimary)
-                .background(on ? Color.textPrimary : Color.surface, in: Capsule())
+                .glassChip(selected: on)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -493,7 +497,7 @@ private struct UploadPill: View {
             .foregroundStyle(Color.textPrimary)
             .padding(.horizontal, 12)
             .frame(minHeight: 34)
-            .background(Color.surface, in: Capsule())
+            .liquidGlass(Capsule())
             .transition(.opacity.combined(with: .scale(scale: 0.9)))
             .animation(.easeOut(duration: 0.2), value: upload)
             .accessibilityElement(children: .contain)
@@ -553,8 +557,7 @@ private struct PullHint: View {
         LogoLoader(reveal: refreshing ? 1 : progress, turned: refreshing ? flip : armed, width: 76)
             .foregroundStyle(Color.textPrimary)
             .padding(.horizontal, 18).padding(.vertical, 12)
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.hairline))
+            .liquidGlass(Capsule())
             .scaleEffect(armed || refreshing ? 1.04 : 0.9 + 0.1 * progress)
             .animation(.snappy, value: armed)
             .offset(x: 130 - min(130, refreshing ? 130 : pull * 1.6))
