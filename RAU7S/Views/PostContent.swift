@@ -124,8 +124,7 @@ struct PostContent: View {
             DiscussionPanel(post: post) { EmptyView() }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Color.surface, in: shape)
-        .overlay { shape.strokeBorder(Color.hairline) }
+        .panelSurface(shape)
         .clipShape(shape)
         .padding(.vertical, 10)
     }

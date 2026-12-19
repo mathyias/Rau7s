@@ -202,11 +202,6 @@ private struct Timeline: View {
         let ids = posts.map(\.id)
         GeometryReader { viewport in
             let side = prefersTrailingControls(viewport.safeAreaInsets, size: viewport.size)
-            // The strip of the system menu: pictures are not cut off at its edge but slide under it.
-            let under: CGFloat = side && viewport.safeAreaInsets.trailing >= 40 ? viewport.safeAreaInsets.trailing : 0
-            // Something is under the strip while the feed moves, and whenever a newer post waits beyond the page.
-            let blurOn = under > 0 && !(prefersTrailingControls(viewport.safeAreaInsets, size: viewport.size) && showDiscussion && viewport.size.width >= 630)
-                && (moving || (pageID != nil && pageID != posts.first?.id))
             VStack(spacing: 0) {
                 // On the split page the card sits `inset` in from the edge; the pills line up with it.
                 let probe = FeedLayout(size: CGSize(width: viewport.size.width, height: max(0, viewport.size.height - 64)),
@@ -244,7 +239,7 @@ private struct Timeline: View {
                         let cardWidth = split ? (discussion ? region : alone) : width
                         let pageWidth = split ? cardWidth + probe.gap : width
                         // The pictures always run on across the whole width: under the system menu, whose own glass
-                        // shows what slides beneath, and under the comments panel, which is solid.
+                        // shows what slides beneath, and under the comments panel, which is glass too.
                         let viewportWidth = width
                         // Where the newest post rests: before the comments when they are open, else before the menu.
                         let restEdge = discussion ? probe.inset + region + probe.gap / 2 : width
@@ -253,9 +248,6 @@ private struct Timeline: View {
                         let lead = split ? max(0, probe.inset - probe.gap / 2) : 0
                         let tail = split ? (discussion ? width - restEdge : lead) : 0
                         let anchorX = min(1, max(0, (viewportWidth - tail - pageWidth / 2) / max(1, viewportWidth)))
-                        // Where the pictures run into the comments they go under the same kind of glass as at the menu.
-                        // Only while the pictures move: at rest nothing may glow over a picture.
-                        let discussionGlass = discussion && moving
                         let current = pageID.flatMap { id in posts.first { $0.id == id } } ?? posts.first
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 0) {
@@ -283,20 +275,9 @@ private struct Timeline: View {
                         .scrollClipDisabled()
                         .frame(width: viewportWidth, height: height)
                         .modifier(TrailingPull(pull: $pull, moving: $moving, threshold: pullThreshold) { refresh() })
-                        // Pictures slide under the comments panel and vanish there: they end at its right edge, with its
-                        // rounded corners, so nothing shows past it. Under the panel, and reaching a little out to its
-                        // left, lies a sheet of glass the same height and shape as the panel, strongest at the panel
-                        // and melting away towards the pictures.
+                        // Pictures slide under the comments panel, which is system glass itself, and vanish there: they end
+                        // at its right edge, with its rounded corners, so nothing shows past it.
                         .modifier(UnderPanelClip(on: discussion, edge: width - probe.inset))
-                        .overlay(alignment: .trailing) {
-                            if discussion {
-                                // 143 pt wide as the strip at the menu is (70 beside it, 73 under it), of which 70 show.
-                                GlassUnderPanel(active: discussionGlass)
-                                    .frame(width: 143)
-                                    .padding(.trailing, max(0, probe.inset + probe.panel - 73))
-                                    .allowsHitTesting(false)
-                            }
-                        }
                         .frame(width: width, height: height, alignment: .leading)
                         .overlay(alignment: .trailing) {
                             if discussion, let current {
@@ -326,16 +307,6 @@ private struct Timeline: View {
                         .sensoryFeedback(.impact(weight: .medium), trigger: pull >= pullThreshold) { _, armed in armed }
                         .sensoryFeedback(.success, trigger: notice) { _, new in new != nil }
                     }
-                }
-            }
-            // Under the system menu: a strip of glass the whole height of the screen, melting away towards the pictures.
-            .overlay(alignment: .trailing) {
-                if under > 0 {
-                    GlassStrip(active: blurOn)
-                        .frame(width: under + 70)
-                        .offset(x: under)
-                        .ignoresSafeArea(.container, edges: .vertical)
-                        .allowsHitTesting(false)
                 }
             }
         }
