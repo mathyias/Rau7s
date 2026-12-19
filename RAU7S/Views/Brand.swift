@@ -775,3 +775,23 @@ struct LogoLoader: View, Animatable {
         .accessibilityHidden(true)
     }
 }
+
+/// The pictures end at the right edge of the comments panel, with the panel's rounded corners, so nothing shows past it.
+struct UnderPanelClip: ViewModifier {
+    let on: Bool
+    let edge: CGFloat
+
+    func body(content: Content) -> some View {
+        if on {
+            content.mask(alignment: .leading) {
+                UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0,
+                                       bottomTrailingRadius: 22, topTrailingRadius: 22, style: .continuous)
+                    .frame(width: max(0, edge))
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            }
+        } else {
+            content
+        }
+    }
+}

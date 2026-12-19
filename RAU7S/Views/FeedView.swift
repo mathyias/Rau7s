@@ -204,9 +204,6 @@ private struct Timeline: View {
             let side = prefersTrailingControls(viewport.safeAreaInsets, size: viewport.size)
             // The strip of the system menu: pictures are not cut off at its edge but slide under it.
             let under: CGFloat = side && viewport.safeAreaInsets.trailing >= 40 ? viewport.safeAreaInsets.trailing : 0
-            // Something is under the strip while the feed moves, and whenever a newer post waits beyond the page.
-            let blurOn = under > 0 && !(prefersTrailingControls(viewport.safeAreaInsets, size: viewport.size) && showDiscussion && viewport.size.width >= 630)
-                && (moving || (pageID != nil && pageID != posts.first?.id))
             VStack(spacing: 0) {
                 // On the split page the card sits `inset` in from the edge; the pills line up with it.
                 let probe = FeedLayout(size: CGSize(width: viewport.size.width, height: max(0, viewport.size.height - 64)),
@@ -244,7 +241,7 @@ private struct Timeline: View {
                         let cardWidth = split ? (discussion ? region : alone) : width
                         let pageWidth = split ? cardWidth + probe.gap : width
                         // The pictures always run on across the whole width: under the system menu, whose own glass
-                        // shows what slides beneath, and under the comments panel, which is solid.
+                        // shows what slides beneath, and under the comments panel, which is glass too.
                         let viewportWidth = width
                         // Where the newest post rests: before the comments when they are open, else before the menu.
                         let restEdge = discussion ? probe.inset + region + probe.gap / 2 : width
@@ -312,16 +309,6 @@ private struct Timeline: View {
                         .sensoryFeedback(.impact(weight: .medium), trigger: pull >= pullThreshold) { _, armed in armed }
                         .sensoryFeedback(.success, trigger: notice) { _, new in new != nil }
                     }
-                }
-            }
-            // Under the system menu: a strip of glass the whole height of the screen, melting away towards the pictures.
-            .overlay(alignment: .trailing) {
-                if under > 0 {
-                    GlassStrip(active: blurOn)
-                        .frame(width: under + 70)
-                        .offset(x: under)
-                        .ignoresSafeArea(.container, edges: .vertical)
-                        .allowsHitTesting(false)
                 }
             }
         }
