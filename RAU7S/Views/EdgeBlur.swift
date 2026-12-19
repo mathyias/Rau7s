@@ -1,0 +1,50 @@
+import SwiftUI
+import UIKit
+
+/// The glass strip under the system menu on the unfolded Duo: a system blur along the whole right edge, from the top of
+/// the screen to the bottom, that melts away towards the pictures instead of ending in a straight line. Clock, network,
+/// logo and menu stand on it, so they do not merge with the picture sliding beneath.
+/// It runs the full height of the screen, so it has no top or bottom edge to see, and it is only switched on while
+/// there is something under it; the blur itself is faded in and out, which keeps it sampling what is behind it.
+struct EdgeBlur: UIViewRepresentable {
+    var active: Bool
+
+    func makeUIView(context: Context) -> FadingBlurView { FadingBlurView() }
+    func updateUIView(_ view: FadingBlurView, context: Context) { view.setBlurred(active) }
+
+    final class FadingBlurView: UIVisualEffectView {
+        private let fade = CAGradientLayer()
+        private var blurred = false
+
+        init() {
+            super.init(effect: nil)
+            // Strongest at the screen edge, an even slope towards the picture.
+            fade.colors = [
+                UIColor.clear.cgColor,
+                UIColor.black.withAlphaComponent(0.25).cgColor,
+                UIColor.black.withAlphaComponent(0.65).cgColor,
+                UIColor.black.cgColor,
+            ]
+            fade.locations = [0, 0.3, 0.55, 0.82]
+            fade.startPoint = CGPoint(x: 0, y: 0.5)
+            fade.endPoint = CGPoint(x: 1, y: 0.5)
+            layer.mask = fade
+            isUserInteractionEnabled = false
+        }
+
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+        func setBlurred(_ on: Bool) {
+            guard on != blurred else { return }
+            blurred = on
+            UIView.animate(withDuration: 0.25) {
+                self.effect = on ? UIBlurEffect(style: .systemUltraThinMaterial) : nil
+            }
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            fade.frame = bounds
+        }
+    }
+}
