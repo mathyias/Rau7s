@@ -254,7 +254,8 @@ private struct Timeline: View {
                         let tail = split ? (discussion ? width - restEdge : lead) : 0
                         let anchorX = min(1, max(0, (viewportWidth - tail - pageWidth / 2) / max(1, viewportWidth)))
                         // Where the pictures run into the comments they go under the same kind of glass as at the menu.
-                        let discussionGlass = discussion && (moving || (pageID != nil && pageID != posts.first?.id))
+                        // Only while the pictures move: at rest nothing may glow over a picture.
+                        let discussionGlass = discussion && moving
                         let current = pageID.flatMap { id in posts.first { $0.id == id } } ?? posts.first
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 0) {
