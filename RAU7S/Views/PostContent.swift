@@ -16,8 +16,15 @@ struct PostContent: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.flushBottom) private var flushBottom
+    /// Which part of the unfolded feed this is. On the unfolded screen the pictures scroll and the discussion stays
+    /// put beside them, so they are two separate views of the same post.
+    enum Role { case full, photo, discussion }
+
     let post: Post
     let detail: Bool
+    var role: Role = .full
+    /// The width of the picture card on a page of the unfolded feed.
+    var cardWidth: CGFloat?
     @State private var selection: ImageSelection?
     @State private var shareImage: (url: URL, image: Image)?
     @State private var editing = false
@@ -88,6 +95,42 @@ struct PostContent: View {
     @Environment(\.horizontalSizeClass) private var horizontalClass
 
     @ViewBuilder private func page(size: CGSize) -> some View {
+        switch role {
+        case .photo: photoPage(size: size)
+        case .discussion: discussionPage
+        case .full: fullPage(size: size)
+        }
+    }
+
+    /// One picture of the unfolded feed: the card with its icons; with the discussion put away it also carries the
+    /// author, the three dots and the caption.
+    private func photoPage(size: CGSize) -> some View {
+        splitHero
+            .frame(width: min(cardWidth ?? size.width, size.width))
+            .padding(.vertical, 10)
+            .frame(width: size.width, height: size.height)
+    }
+
+    /// The discussion of the post in view on the unfolded feed: it does not scroll away with the pictures.
+    private var discussionPage: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        return VStack(alignment: .leading, spacing: 0) {
+            byline
+            if !post.caption.isEmpty {
+                plainCaption
+                    .padding(.horizontal, 16).padding(.bottom, 14)
+            }
+            Rectangle().fill(Color.hairline).frame(height: 1)
+            DiscussionPanel(post: post) { EmptyView() }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Color.surface, in: shape)
+        .overlay { shape.strokeBorder(Color.hairline) }
+        .clipShape(shape)
+        .padding(.vertical, 10)
+    }
+
+    @ViewBuilder private func fullPage(size: CGSize) -> some View {
         let layout = FeedLayout(size: size, regular: horizontalClass == .regular,
                                 accessibility: typeSize.isAccessibilitySize)
         if layout.split {

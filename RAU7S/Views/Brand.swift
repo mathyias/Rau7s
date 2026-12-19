@@ -719,11 +719,17 @@ struct TwoSegments<Left: View, Right: View>: View {
 
 /// The name of the app as a small loader: the letters come in as it is pulled, and the L turns into the 7.
 /// While something loads the 7 keeps turning over and back.
-struct LogoLoader: View {
+struct LogoLoader: View, Animatable {
     /// 0...1: how much of the name is there.
     var reveal: CGFloat
     var turned: Bool
     var width: CGFloat = 84
+
+    /// The letters come in one after another because `reveal` itself is animated, frame by frame.
+    var animatableData: CGFloat {
+        get { reveal }
+        set { reveal = newValue }
+    }
 
     private let r: ClosedRange<CGFloat> = 0.0...0.2037
     private let au: ClosedRange<CGFloat> = 0.2037...0.6250

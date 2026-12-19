@@ -3,18 +3,22 @@ import UIKit
 
 /// The soft blur that lets pictures slide under the system menu on the unfolded Duo, the way text slides under a
 /// title bar: a system blur that is strongest at the screen edge and fades out towards the picture.
-/// It is placed over the strip and only shown while the pages move.
+/// It runs the whole height of the screen, so it has no top or bottom edge to see, and it is only switched on while
+/// there is something under it; the blur itself is faded in and out, which keeps it sampling what is behind it.
 struct EdgeBlur: UIViewRepresentable {
+    var active: Bool
+
     func makeUIView(context: Context) -> FadingBlurView { FadingBlurView() }
-    func updateUIView(_ view: FadingBlurView, context: Context) {}
+    func updateUIView(_ view: FadingBlurView, context: Context) { view.setBlurred(active) }
 
     final class FadingBlurView: UIVisualEffectView {
         private let fade = CAGradientLayer()
+        private var blurred = false
 
         init() {
-            super.init(effect: UIBlurEffect(style: .systemUltraThinMaterial))
+            super.init(effect: nil)
             fade.colors = [UIColor.clear.cgColor, UIColor.black.cgColor]
-            fade.locations = [0, 0.5]
+            fade.locations = [0, 0.55]
             fade.startPoint = CGPoint(x: 0, y: 0.5)
             fade.endPoint = CGPoint(x: 1, y: 0.5)
             layer.mask = fade
@@ -22,6 +26,14 @@ struct EdgeBlur: UIViewRepresentable {
         }
 
         required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+        func setBlurred(_ on: Bool) {
+            guard on != blurred else { return }
+            blurred = on
+            UIView.animate(withDuration: 0.25) {
+                self.effect = on ? UIBlurEffect(style: .systemUltraThinMaterial) : nil
+            }
+        }
 
         override func layoutSubviews() {
             super.layoutSubviews()
