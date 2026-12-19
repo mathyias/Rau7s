@@ -458,19 +458,13 @@ extension View {
     }
 }
 
-/// The right edge of a panel of pictures melts away instead of being cut off, where the comments begin.
-struct FadeOut: ViewModifier {
-    let width: CGFloat
+/// Where the comments begin the pictures stop: they are cut at the panel's edge, and a strip of glass stands over it.
+struct CutEdge: ViewModifier {
+    let cut: Bool
 
     func body(content: Content) -> some View {
-        if width > 0 {
-            content.mask {
-                HStack(spacing: 0) {
-                    Rectangle()
-                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: width)
-                }
-            }
+        if cut {
+            content.mask(Rectangle())
         } else {
             content
         }
