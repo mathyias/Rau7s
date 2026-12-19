@@ -289,10 +289,9 @@ private struct Timeline: View {
                         .modifier(UnderPanelClip(on: discussion, edge: width - probe.inset))
                         .overlay(alignment: .trailing) {
                             if discussion {
-                                // 143 pt wide as the strip at the menu is (70 beside it, 73 under it), of which 70 show.
-                                GlassUnderPanel(active: discussionGlass)
-                                    .frame(width: 143)
-                                    .padding(.trailing, max(0, probe.inset + probe.panel - 73))
+                                GlassUnderPanel(active: discussionGlass, reach: 56)
+                                    .frame(width: 56 + probe.panel)
+                                    .padding(.trailing, probe.inset)
                                     .allowsHitTesting(false)
                             }
                         }
