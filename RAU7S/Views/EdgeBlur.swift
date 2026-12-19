@@ -97,37 +97,34 @@ struct UnderPanelClip: ViewModifier {
     }
 }
 
-/// A sheet of glass under the comments panel: the same height and rounded shape as the panel, reaching `reach` points
-/// out to its left. The panel covers it; what shows is the part beside the panel, which melts away from the panel.
+/// The same glass as under the system menu, for the comments panel: the same slope and the same clear glass, as tall
+/// and as rounded as the panel. Its strongest end lies under the panel, so what shows beside the panel is the soft
+/// part, exactly as beside the menu.
 struct GlassUnderPanel: View {
     var active: Bool
-    var reach: CGFloat
 
     var body: some View {
-        GeometryReader { g in
-            let w = max(1, g.size.width)
-            let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-            let taper = LinearGradient(
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        Group {
+            if #available(iOS 26.0, *) {
+                Color.clear.glassEffect(.clear, in: shape)
+            } else {
+                shape.fill(.ultraThinMaterial)
+            }
+        }
+        .mask(
+            LinearGradient(
                 stops: [
                     .init(color: .clear, location: 0),
-                    .init(color: .black.opacity(0.25), location: reach * 0.4 / w),
-                    .init(color: .black.opacity(0.65), location: reach * 0.75 / w),
-                    .init(color: .black, location: reach / w),
-                    .init(color: .black, location: 1),
+                    .init(color: .black.opacity(0.25), location: 0.3),
+                    .init(color: .black.opacity(0.65), location: 0.55),
+                    .init(color: .black, location: 0.82),
                 ],
                 startPoint: .leading, endPoint: .trailing
             )
-            Group {
-                if #available(iOS 26.0, *) {
-                    Color.clear.glassEffect(.clear, in: shape)
-                } else {
-                    shape.fill(.ultraThinMaterial)
-                }
-            }
-            .mask(taper)
-            .padding(.vertical, 10)
-            .opacity(active ? 1 : 0)
-            .animation(.smooth(duration: 0.25), value: active)
-        }
+        )
+        .padding(.vertical, 10)
+        .opacity(active ? 1 : 0)
+        .animation(.smooth(duration: 0.25), value: active)
     }
 }
