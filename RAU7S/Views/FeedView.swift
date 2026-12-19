@@ -243,13 +243,15 @@ private struct Timeline: View {
                         let alone = min(room, max(280, (height - 20) * 0.8))
                         let cardWidth = split ? (discussion ? region : alone) : width
                         let pageWidth = split ? cardWidth + probe.gap : width
-                        // With the discussion open the pictures have a panel of their own that ends before the comments;
-                        // without it they run on, under the system menu, whose own glass shows what slides beneath.
-                        let viewportWidth = discussion ? probe.inset + region + probe.gap / 2 : width
+                        // The pictures always run on across the whole width: under the system menu, whose own glass
+                        // shows what slides beneath, and under the comments panel, which is solid.
+                        let viewportWidth = width
+                        // Where the newest post rests: before the comments when they are open, else before the menu.
+                        let restEdge = discussion ? probe.inset + region + probe.gap / 2 : width
                         // The newest post rests at the right, just before the system menu, and cannot be pulled further
                         // than that (it only gives a little, as any scroll view does); older ones lie to its left.
                         let lead = split ? max(0, probe.inset - probe.gap / 2) : 0
-                        let tail = split && !discussion ? lead : 0
+                        let tail = split ? (discussion ? width - restEdge : lead) : 0
                         let anchorX = min(1, max(0, (viewportWidth - tail - pageWidth / 2) / max(1, viewportWidth)))
                         // Where the pictures run into the comments they go under the same kind of glass as at the menu.
                         let discussionGlass = discussion && (moving || (pageID != nil && pageID != posts.first?.id))
@@ -280,11 +282,13 @@ private struct Timeline: View {
                         .scrollClipDisabled()
                         .frame(width: viewportWidth, height: height)
                         .modifier(TrailingPull(pull: $pull, moving: $moving, threshold: pullThreshold) { refresh() })
-                        .modifier(CutEdge(cut: discussion))
+                        // On the left edge of the comments a light glass: pictures slide under the panel, and this is
+                        // where they go under it, strongest at the panel and melting away towards the pictures.
                         .overlay(alignment: .trailing) {
                             if discussion {
                                 GlassStrip(active: discussionGlass)
                                     .frame(width: 70)
+                                    .padding(.trailing, probe.inset + probe.panel)
                                     .allowsHitTesting(false)
                             }
                         }
