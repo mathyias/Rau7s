@@ -257,6 +257,20 @@ private struct Timeline: View {
                                         .environment(\.flushBottom, side)
                                         .environment(\.reportTint, { id, color in tints[id] = color })
                                         .frame(width: pageWidth, height: height)
+                                        .background {
+                                            // How far the newest page has been drawn away from where it rests: that is the
+                                            // pull, measured on the page itself, so it is the gap the finger really opened.
+                                            if post.id == posts.first?.id {
+                                                GeometryReader { geo in
+                                                    let right = geo.frame(in: .named("feedViewport")).maxX
+                                                    let opened = Int(max(0, (width - tail) - right) / 2)
+                                                    Color.clear.onChange(of: opened, initial: true) { _, steps in
+                                                        let value = CGFloat(steps) * 2
+                                                        if value != pull { pull = value }
+                                                    }
+                                                }
+                                            }
+                                        }
                                         .id(post.id)
                                 }
                             }
@@ -275,7 +289,8 @@ private struct Timeline: View {
                         // Pictures are drawn past the edge of the scroll view, under the system strip.
                         .scrollClipDisabled()
                         .frame(width: viewportWidth, height: height)
-                        .modifier(TrailingPull(pull: $pull, moving: $moving, threshold: pullThreshold) { refresh() })
+                        .coordinateSpace(.named("feedViewport"))
+                        .modifier(TrailingPull(moving: $moving, armed: { pull >= pullThreshold }) { refresh() })
                         // Pictures slide under the comments panel, which is system glass itself, and vanish there: they end
                         // at its right edge, with its rounded corners, so nothing shows past it.
                         .modifier(UnderPanelClip(on: discussion, edge: width - probe.inset))
@@ -292,10 +307,10 @@ private struct Timeline: View {
                         }
                         .animation(.smooth(duration: 0.3), value: discussion)
                         .overlay(alignment: .trailing) {
-                            // The dot lies in the gap that opens after the newest post, before the comments when they
-                            // are open (they cover everything to their right), else before the system menu.
-                            PullHint(pull: pull, threshold: pullThreshold, refreshing: refreshing)
-                                .padding(.trailing, discussion ? probe.inset + probe.panel : 8)
+                            // The dot lies in the middle of the gap that opens after the newest post (before the comments
+                            // when they are open); while the feed loads it waits at the edge.
+                            PullHint(pull: moving ? pull : 0, threshold: pullThreshold, refreshing: refreshing)
+                                .padding(.trailing, refreshing ? 8 : max(0, tail + pull / 2 - 23))
                         }
                         .overlay(alignment: .top) {
                             if let notice {
@@ -538,28 +553,20 @@ private struct UploadPill: View {
 
 
 /// Listens for the newest post being pulled past the right edge: past the threshold, letting go asks for a refresh.
-/// Needs the scroll phase and geometry readers of iOS 18; before that the feed simply has no pull.
+/// Needs the scroll phase reader of iOS 18; before that the feed simply has no pull.
 private struct TrailingPull: ViewModifier {
-    @Binding var pull: CGFloat
     @Binding var moving: Bool
-    let threshold: CGFloat
+    /// Whether the pull has reached the threshold; asked at the moment the finger lets go.
+    let armed: () -> Bool
     let onRelease: () -> Void
 
     func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
             content
-                .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                    // Past the end of the content and of the room left after it (content insets included).
-                    max(0, geometry.contentOffset.x + geometry.containerSize.width - geometry.contentSize.width - geometry.contentInsets.trailing)
-                } action: { _, new in
-                    // In steps of 2 pt: the page is not rebuilt on every frame of the pull.
-                    let step = (new / 2).rounded() * 2
-                    if step != pull { pull = step }
-                }
                 .onScrollPhaseChange { old, new in
                     let scrolling = new != .idle
                     if scrolling != moving { moving = scrolling }
-                    if old == .interacting, new != .interacting, pull >= threshold { onRelease() }
+                    if old == .interacting, new != .interacting, armed() { onRelease() }
                 }
         } else {
             content
