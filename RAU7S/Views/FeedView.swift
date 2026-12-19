@@ -254,7 +254,8 @@ private struct Timeline: View {
                         let tail = split ? (discussion ? width - restEdge : lead) : 0
                         let anchorX = min(1, max(0, (viewportWidth - tail - pageWidth / 2) / max(1, viewportWidth)))
                         // Where the pictures run into the comments they go under the same kind of glass as at the menu.
-                        let discussionGlass = discussion && (moving || (pageID != nil && pageID != posts.first?.id))
+                        // Only while the pictures move: at rest nothing may glow over a picture.
+                        let discussionGlass = discussion && moving
                         let current = pageID.flatMap { id in posts.first { $0.id == id } } ?? posts.first
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 0) {
@@ -289,9 +290,10 @@ private struct Timeline: View {
                         .modifier(UnderPanelClip(on: discussion, edge: width - probe.inset))
                         .overlay(alignment: .trailing) {
                             if discussion {
-                                GlassUnderPanel(active: discussionGlass, reach: 56)
-                                    .frame(width: 56 + probe.panel)
-                                    .padding(.trailing, probe.inset)
+                                // 143 pt wide as the strip at the menu is (70 beside it, 73 under it), of which 70 show.
+                                GlassUnderPanel(active: discussionGlass)
+                                    .frame(width: 143)
+                                    .padding(.trailing, max(0, probe.inset + probe.panel - 73))
                                     .allowsHitTesting(false)
                             }
                         }
