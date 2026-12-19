@@ -31,48 +31,43 @@ struct DiscussionPanel<Top: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     top()
-                    VStack(alignment: .leading, spacing: 22) {
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text("Komentarze").font(.title3.weight(.bold))
-                            Text(post.comments.count, format: .number)
-                                .font(.subheadline.weight(.medium).monospacedDigit())
-                                .foregroundStyle(Color.textSecondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("Komentarze").font(.headline)
+                        Text(post.comments.count, format: .number)
+                            .font(.subheadline.monospacedDigit()).foregroundStyle(Color.textSecondary)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                    .id("thread")
+                    if post.comments.isEmpty {
+                        VStack(spacing: 8) {
+                            Image(systemName: "bubble.left.and.bubble.right")
+                                .font(.system(size: 30, weight: .light)).foregroundStyle(Color.textSecondary)
+                            Text("Jeszcze nikt nie skomentował").font(.subheadline.weight(.semibold))
+                            Text("Napisz pierwszy komentarz. Oznacz znajomego przez @.")
+                                .font(.footnote).foregroundStyle(Color.textSecondary)
+                                .multilineTextAlignment(.center)
                         }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityAddTraits(.isHeader)
-                        .id("thread")
-                        if post.comments.isEmpty {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Jeszcze nikt nie skomentował").font(.subheadline.weight(.semibold))
-                                Text("Napisz pierwszy komentarz. Oznacz znajomego przez @.")
-                                    .font(.subheadline).foregroundStyle(Color.textSecondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 24).padding(.vertical, 36)
+                    }
+                    ForEach(post.topLevelComments) { item in
+                        VStack(alignment: .leading, spacing: 0) {
+                            comment(item, on: post)
+                            ForEach(post.replies(to: item)) { reply in
+                                comment(reply, on: post, root: item).id(reply.id)
+                                    .padding(.leading, 44)
                             }
-                            .padding(.vertical, 6)
                         }
-                        ForEach(post.topLevelComments) { item in
-                            VStack(alignment: .leading, spacing: 16) {
-                                comment(item, on: post)
-                                let replies = post.replies(to: item)
-                                if !replies.isEmpty {
-                                    // A thin line down the left joins the answers to the comment above them.
-                                    HStack(alignment: .top, spacing: 0) {
-                                        Rectangle().fill(Color.hairline).frame(width: 2)
-                                            .clipShape(Capsule())
-                                            .padding(.leading, 17).padding(.trailing, 17)
-                                        VStack(alignment: .leading, spacing: 16) {
-                                            ForEach(replies) { reply in
-                                                comment(reply, on: post, root: item).id(reply.id)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            .id(item.id)
+                        .id(item.id)
+                        .overlay(alignment: .bottom) {
+                            Rectangle().fill(Color.hairline).frame(height: 0.5).padding(.leading, 62)
                         }
                     }
-                    .padding(.horizontal, 16).padding(.vertical, 20)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom, spacing: 0) { composer }
@@ -87,19 +82,19 @@ struct DiscussionPanel<Top: View>: View {
         }
     }
 
-
+    /// A row like the ones of the system apps: picture, name and age on one line, the text under it, a quiet "reply".
     private func comment(_ item: Comment, on post: Post, root: Comment? = nil) -> some View {
         HStack(alignment: .top, spacing: 12) {
             NavigationLink(value: Route.profile(item.author)) {
-                Avatar(person: item.author, size: root == nil ? 36 : 32)
+                Avatar(person: item.author, size: root == nil ? 34 : 28)
             }
             .accessibilityLabel("Profil \(store.name(item.author))")
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
-                    Text(store.handle(item.author)).font(.subheadline.weight(.semibold))
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(store.handle(item.author)).font(.subheadline.weight(.semibold)).lineLimit(1)
                     if let created = item.created {
                         AgeText(date: created)
-                            .font(.caption).foregroundStyle(Color.textSecondary)
+                            .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
                     }
                 }
                 MentionText(item.text)
@@ -111,9 +106,9 @@ struct DiscussionPanel<Top: View>: View {
                     replyTarget = root ?? item
                     writing = true
                 } label: {
-                    Text("Odpowiedz").font(.caption.weight(.semibold))
+                    Text("Odpowiedz").font(.footnote.weight(.semibold))
                         .foregroundStyle(Color.textSecondary)
-                        .frame(minHeight: 32, alignment: .leading)
+                        .frame(minHeight: 30, alignment: .leading)
                 }
                 .accessibilityLabel("Odpowiedz użytkownikowi \(store.handle(item.author))")
             }
@@ -126,12 +121,13 @@ struct DiscussionPanel<Top: View>: View {
                         Label("Usuń komentarz", systemImage: "trash")
                     }
                 } label: {
-                    Image(systemName: "ellipsis").foregroundStyle(.secondary)
-                        .frame(width: 40, height: 36)
+                    Image(systemName: "ellipsis").font(.footnote).foregroundStyle(Color.textSecondary)
+                        .frame(width: 36, height: 32)
                 }
                 .accessibilityLabel("Opcje komentarza")
             }
         }
+        .padding(.horizontal, 16).padding(.vertical, 8)
         .buttonStyle(.plain)
     }
 
@@ -140,29 +136,30 @@ struct DiscussionPanel<Top: View>: View {
             if let target = replyTarget {
                 HStack {
                     Text("Odpowiadasz \(store.handle(target.author))")
-                        .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
                     Spacer()
                     Button { replyTarget = nil } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                            .frame(width: 44, height: 32)
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(Color.textSecondary)
+                            .frame(width: 44, height: 30)
                     }
                     .accessibilityLabel("Anuluj odpowiedź")
                 }
-                .padding(.leading, 18).padding(.trailing, 6).padding(.top, 6)
+                .padding(.leading, 18).padding(.trailing, 6).padding(.top, 4)
             }
-            MentionSuggestions(text: $draft).padding(.top, 8)
+            MentionSuggestions(text: $draft).padding(.top, 4)
             composerRow
         }
     }
 
+    /// A field like the one of Messages: a rounded fill, the send arrow inside it on the right.
     private var composerRow: some View {
         let empty = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return HStack(alignment: .center, spacing: 10) {
-            Avatar(person: store.viewer, size: 34)
-            HStack(alignment: .center, spacing: 6) {
+        return HStack(alignment: .bottom, spacing: 10) {
+            Avatar(person: store.viewer, size: 32).padding(.bottom, 4)
+            HStack(alignment: .bottom, spacing: 4) {
                 TextField(replyTarget == nil ? LocalizedStringKey("Dodaj komentarz…") : LocalizedStringKey("Napisz odpowiedź…"), text: $draft, axis: .vertical)
                     .lineLimit(1...4).focused($writing)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 8)
                 Button {
                     guard !sending else { return }
                     let text = draft
@@ -176,21 +173,23 @@ struct DiscussionPanel<Top: View>: View {
                         }
                     }
                 } label: {
-                    ZStack {
-                        Circle().fill(empty ? Color.ink.opacity(0.10) : Color.brand)
-                        if sending { ProgressView().tint(.white) }
-                        else { Image(systemName: "arrow.up").font(.subheadline.weight(.bold)).foregroundStyle(.white) }
+                    Group {
+                        if sending { ProgressView() }
+                        else {
+                            Image(systemName: "arrow.up.circle.fill")
+                                .font(.system(size: 28))
+                                .foregroundStyle(empty ? Color.textSecondary.opacity(0.5) : Color.brand)
+                        }
                     }
-                    .frame(width: 32, height: 32)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 34, height: 34)
                     .contentShape(Rectangle())
                 }
                 .disabled(sending || empty)
-                .animation(.easeOut(duration: 0.15), value: empty)
+                .padding(.bottom, 1)
                 .accessibilityLabel("Wyślij komentarz")
             }
-            .padding(.leading, 16).padding(.trailing, 2)
-            .background(Color.surface, in: Capsule())
+            .padding(.leading, 14).padding(.trailing, 3)
+            .background(Color.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
     }

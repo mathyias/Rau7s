@@ -185,8 +185,8 @@ private struct Timeline: View {
     @State private var tints: [String: Color] = [:]
     /// How far the newest post has been pulled past the right edge, and what the last refresh said.
     @State private var pull: CGFloat = 0
-    /// How far the pages are from standing still on one page; 0 at rest. The right edge softens while it is not.
-    @State private var drift: CGFloat = 0
+    /// True while the pages are between two pages; the right edge softens only then.
+    @State private var moving = false
     @State private var refreshing = false
     @State private var notice: String?
     private let pullThreshold: CGFloat = 72
@@ -251,22 +251,15 @@ private struct Timeline: View {
                         .frame(width: width, height: height)
                         .clipped()
                         .contentMargins(.all, 0, for: .scrollContent)
-                        .modifier(TrailingPull(pull: $pull, drift: $drift, threshold: pullThreshold) { refresh() })
-                        // Pages do not stop dead at the system strip: while they move, they melt out in a blur.
-                        .mask {
-                            HStack(spacing: 0) {
-                                Rectangle()
-                                LinearGradient(colors: [.black, .black.opacity(1 - min(1, drift / 24))],
-                                               startPoint: .leading, endPoint: .trailing)
-                                    .frame(width: side ? 44 : 0)
-                            }
-                        }
+                        .modifier(TrailingPull(pull: $pull, moving: $moving, threshold: pullThreshold) { refresh() })
+                        // Pages do not stop dead at the system strip: while they move, the edge fades into the night.
+                        // A flat gradient: cheap enough to stay smooth.
                         .overlay(alignment: .trailing) {
                             if side {
-                                Rectangle().fill(.ultraThinMaterial)
-                                    .frame(width: 44)
-                                    .mask(LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing))
-                                    .opacity(min(1, drift / 24))
+                                LinearGradient(colors: [.clear, Color.canvas.opacity(0.7)], startPoint: .leading, endPoint: .trailing)
+                                    .frame(width: 34)
+                                    .opacity(moving ? 1 : 0)
+                                    .animation(.easeOut(duration: 0.18), value: moving)
                                     .allowsHitTesting(false)
                             }
                         }
@@ -515,7 +508,7 @@ private struct UploadPill: View {
 /// Needs the scroll phase and geometry readers of iOS 18; before that the feed simply has no pull.
 private struct TrailingPull: ViewModifier {
     @Binding var pull: CGFloat
-    @Binding var drift: CGFloat
+    @Binding var moving: Bool
     let threshold: CGFloat
     let onRelease: () -> Void
 
@@ -525,14 +518,16 @@ private struct TrailingPull: ViewModifier {
                 .onScrollGeometryChange(for: CGFloat.self) { geometry in
                     max(0, geometry.contentOffset.x + geometry.containerSize.width - geometry.contentSize.width)
                 } action: { _, new in
-                    pull = new
+                    // In steps of 2 pt: the page is not rebuilt on every frame of the pull.
+                    let step = (new / 2).rounded() * 2
+                    if step != pull { pull = step }
                 }
-                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                .onScrollGeometryChange(for: Bool.self) { geometry in
                     let page = max(1, geometry.containerSize.width)
                     let offset = geometry.contentOffset.x
-                    return abs(offset - (offset / page).rounded() * page)
+                    return abs(offset - (offset / page).rounded() * page) > 1
                 } action: { _, new in
-                    drift = new
+                    if new != moving { moving = new }
                 }
                 .onScrollPhaseChange { old, new in
                     if old == .interacting, new != .interacting, pull >= threshold { onRelease() }
@@ -543,30 +538,34 @@ private struct TrailingPull: ViewModifier {
     }
 }
 
-/// The 7 of the logo in the gap that opens on the right as the newest post is pulled to the left. It starts as the
-/// L it was made from and turns into the 7 as the pull nears the threshold; while the feed refreshes it keeps turning.
+/// A glass capsule in the gap that opens on the right as the newest post is pulled to the left. The name of the app
+/// writes itself as the pull grows, the L turns into the 7 at the threshold, and while the feed refreshes the 7
+/// keeps turning over and back.
 private struct PullHint: View {
     let pull: CGFloat
     let threshold: CGFloat
     let refreshing: Bool
-    @State private var spin = false
+    @State private var flip = false
 
     var body: some View {
         let progress = min(1, pull / threshold)
-        SevenMark(height: 30, turn: refreshing ? (spin ? 2 : 0) : 1 - progress)
+        let armed = progress >= 1
+        LogoLoader(reveal: refreshing ? 1 : progress, turned: refreshing ? flip : armed, width: 76)
             .foregroundStyle(Color.textPrimary)
-            .padding(14)
-            .background(.ultraThinMaterial, in: Circle())
-            .overlay(Circle().strokeBorder(Color.hairline))
-            .scaleEffect(0.55 + 0.45 * progress)
-            .frame(width: max(pull, refreshing ? 72 : 0))
-            .opacity(refreshing ? 1 : min(1, pull / 30))
-            .animation(.snappy, value: refreshing)
-            .onChange(of: refreshing) { _, now in
-                if now {
-                    withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: false)) { spin = true }
-                } else {
-                    withAnimation(.snappy) { spin = false }
+            .padding(.horizontal, 18).padding(.vertical, 12)
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.hairline))
+            .scaleEffect(armed || refreshing ? 1.04 : 0.9 + 0.1 * progress)
+            .animation(.snappy, value: armed)
+            .offset(x: 130 - min(130, refreshing ? 130 : pull * 1.6))
+            .frame(width: 130, alignment: .trailing)
+            .clipped()
+            .opacity(refreshing ? 1 : min(1, pull / 24))
+            .task(id: refreshing) {
+                guard refreshing else { flip = false; return }
+                while !Task.isCancelled {
+                    flip.toggle()
+                    try? await Task.sleep(for: .milliseconds(700))
                 }
             }
             .allowsHitTesting(false)

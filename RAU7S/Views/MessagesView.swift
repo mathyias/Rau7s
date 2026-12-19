@@ -5,10 +5,20 @@ private func shortTime(_ date: Date) -> String {
     return date.formatted(.dateTime.day().month(.abbreviated))
 }
 
+/// What the right segment shows on the unfolded Duo.
+private enum Pane: Equatable {
+    case none
+    case new
+    case chat(Person)
+}
+
 /// Private conversations. Messages from people who are not friends wait in "Prośby".
+/// Folded: one list, a chat opens as a page. Unfolded: two segments, the conversations on the left and the open
+/// conversation (or the choice of a person to write to) on the right, as on Instagram.
 struct MessagesView: View {
     @EnvironmentObject private var store: SocialStore
     @State private var showRequests = false
+    @State private var pane = Pane.none
 
     private var messaging: Messaging { store.messaging }
     private var rows: [MessageThread] {
@@ -16,20 +26,39 @@ struct MessagesView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            tabs
-            if rows.isEmpty {
-                empty
-            } else {
-                List(rows) { thread in
-                    NavigationLink(value: Route.chat(thread.other)) {
-                        ThreadRow(thread: thread)
+        GeometryReader { proxy in
+            if proxy.size.width >= 630 {
+                TwoSegments(leftWidth: min(380, proxy.size.width * 0.38)) {
+                    VStack(spacing: 0) {
+                        HStack {
+                            Text("Wiadomości").font(.title3.weight(.bold))
+                            Spacer()
+                            Button { pane = .new } label: {
+                                Image(systemName: "square.and.pencil").font(.title3)
+                                    .frame(width: 44, height: 44).contentShape(Rectangle())
+                            }
+                            .accessibilityLabel("Nowa wiadomość")
+                        }
+                        .padding(.leading, 20).padding(.trailing, 6).padding(.top, 8)
+                        tabs
+                        if rows.isEmpty {
+                            empty(compact: true)
+                        } else {
+                            List(rows) { thread in
+                                Button { pane = .chat(thread.other) } label: { ThreadRow(thread: thread) }
+                                    .buttonStyle(.plain)
+                                    .listRowBackground(pane == .chat(thread.other) ? Color.ink.opacity(0.10) : Color.clear)
+                                    .listRowSeparatorTint(Color.hairline)
+                            }
+                            .listStyle(.plain)
+                            .scrollContentBackground(.hidden)
+                        }
                     }
-                    .listRowBackground(Color.clear)
-                    .listRowSeparatorTint(Color.hairline)
+                } right: {
+                    detail
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
+            } else {
+                narrow
             }
         }
         .background(NightBackdrop())
@@ -44,13 +73,52 @@ struct MessagesView: View {
         }
     }
 
+    @ViewBuilder private var detail: some View {
+        switch pane {
+        case .none:
+            VStack(spacing: 12) {
+                Image(systemName: "paperplane").font(.system(size: 44, weight: .ultraLight))
+                    .foregroundStyle(Color.textSecondary)
+                Text("Twoje wiadomości").font(.title3.weight(.semibold))
+                Text("Wybierz rozmowę albo zacznij nową.")
+                    .font(.subheadline).foregroundStyle(Color.textSecondary)
+                Button("Nowa wiadomość") { pane = .new }
+                    .buttonStyle(PrimaryButton()).padding(.top, 6)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .new:
+            NewMessageView(embedded: true) { person in pane = .chat(person) }
+        case .chat(let person):
+            ChatView(person: person, embedded: true).id(person)
+        }
+    }
+
+    private var narrow: some View {
+        VStack(spacing: 0) {
+            tabs
+            if rows.isEmpty {
+                empty(compact: false)
+            } else {
+                List(rows) { thread in
+                    NavigationLink(value: Route.chat(thread.other)) {
+                        ThreadRow(thread: thread)
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparatorTint(Color.hairline)
+                }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+            }
+        }
+    }
+
     private var tabs: some View {
         HStack(spacing: 6) {
             tab("Rozmowy", selected: !showRequests, badge: 0) { showRequests = false }
             tab("Prośby", selected: showRequests, badge: messaging.requests.count) { showRequests = true }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16)
         .padding(.top, 8).padding(.bottom, 6)
     }
 
@@ -75,7 +143,7 @@ struct MessagesView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    @ViewBuilder private var empty: some View {
+    @ViewBuilder private func empty(compact: Bool) -> some View {
         if showRequests {
             ContentUnavailableView {
                 Label("Brak próśb", systemImage: "tray")
@@ -88,7 +156,11 @@ struct MessagesView: View {
             } description: {
                 Text("Napisz do znajomego albo do kogoś z Odkrywaj.")
             } actions: {
-                NavigationLink("Nowa wiadomość", value: Route.newMessage).buttonStyle(PrimaryButton())
+                if compact {
+                    Button("Nowa wiadomość") { pane = .new }.buttonStyle(PrimaryButton())
+                } else {
+                    NavigationLink("Nowa wiadomość", value: Route.newMessage).buttonStyle(PrimaryButton())
+                }
             }
         }
     }
@@ -138,6 +210,14 @@ private struct ThreadRow: View {
 struct NewMessageView: View {
     @EnvironmentObject private var store: SocialStore
     @State private var search = ""
+    /// Unfolded: shown in the right segment, a choice calls `pick` instead of opening a page.
+    var embedded = false
+    var pick: ((Person) -> Void)?
+
+    init(embedded: Bool = false, pick: ((Person) -> Void)? = nil) {
+        self.embedded = embedded
+        self.pick = pick
+    }
 
     private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
 
@@ -152,42 +232,70 @@ struct NewMessageView: View {
         }
     }
 
+    private func row(_ person: Person) -> some View {
+        HStack(spacing: 12) {
+            Avatar(person: person, size: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(store.name(person)).font(.subheadline.weight(.semibold))
+                Text(store.handle(person)).font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if store.relation(to: person) != .friend {
+                Text("Prośba").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
     var body: some View {
-        List(candidates, id: \.self) { person in
-            NavigationLink(value: Route.chat(person)) {
-                HStack(spacing: 12) {
-                    Avatar(person: person, size: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(store.name(person)).font(.subheadline.weight(.semibold))
-                        Text(store.handle(person)).font(.footnote).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if store.relation(to: person) != .friend {
-                        Text("Prośba").font(.caption).foregroundStyle(.secondary)
-                    }
+        VStack(spacing: 0) {
+            if embedded {
+                HStack {
+                    Text("Nowa wiadomość").font(.headline)
+                }
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 0.5) }
+            }
+            SearchField(text: $search, prompt: "Szukaj osoby")
+                .padding(.horizontal, 16).padding(.vertical, 10)
+            List(candidates, id: \.self) { person in
+                if let pick {
+                    Button { pick(person) } label: { row(person) }
+                        .buttonStyle(.plain)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparatorTint(Color.hairline)
+                } else {
+                    NavigationLink(value: Route.chat(person)) { row(person) }
+                        .listRowBackground(Color.clear)
+                        .listRowSeparatorTint(Color.hairline)
                 }
             }
-            .listRowBackground(Color.clear)
-            .listRowSeparatorTint(Color.hairline)
-        }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .overlay {
-            if candidates.isEmpty {
-                ContentUnavailableView(query.isEmpty ? LocalizedStringKey("Brak osób") : LocalizedStringKey("Brak wyników"),
-                                       systemImage: "person.crop.circle.badge.questionmark",
-                                       description: Text("Spróbuj innej nazwy lub nazwy użytkownika."))
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .overlay {
+                if candidates.isEmpty {
+                    ContentUnavailableView(query.isEmpty ? LocalizedStringKey("Brak osób") : LocalizedStringKey("Brak wyników"),
+                                           systemImage: "person.crop.circle.badge.questionmark",
+                                           description: Text("Spróbuj innej nazwy lub nazwy użytkownika."))
+                }
             }
         }
-        .background(NightBackdrop())
-        .searchable(text: $search, prompt: "Szukaj osoby")
-        .centeredTitle("Nowa wiadomość")
+        .background { if !embedded { NightBackdrop() } }
+        .modifier(NewMessageTitle(embedded: embedded))
+    }
+}
+
+private struct NewMessageTitle: ViewModifier {
+    let embedded: Bool
+    func body(content: Content) -> some View {
+        if embedded { content } else { content.centeredTitle("Nowa wiadomość") }
     }
 }
 
 struct ChatView: View {
     @EnvironmentObject private var store: SocialStore
     let person: Person
+    /// Unfolded: the chat fills the right segment and carries its own header instead of a navigation bar.
+    var embedded = false
     @State private var draft = ""
     @State private var sending = false
     @State private var problem: String?
@@ -237,17 +345,10 @@ struct ChatView: View {
             }
             .onAppear { if let id = items.last?.id { proxy.scrollTo(id, anchor: .bottom) } }
         }
-        .background(NightBackdrop())
+        .background { if !embedded { NightBackdrop() } }
         .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
-        .centeredTitle(verbatim: store.name(person))
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                NavigationLink(value: Route.profile(person)) {
-                    Image(systemName: "person.crop.circle")
-                }
-                .accessibilityLabel("Profil")
-            }
-        }
+        .safeAreaInset(edge: .top, spacing: 0) { if embedded { header } }
+        .modifier(ChatChrome(embedded: embedded, person: person, name: store.name(person)))
         .onChange(of: thread?.id, initial: true) { old, new in
             if let old { messaging.close(old) }
             if let new { messaging.open(new) }
@@ -261,6 +362,26 @@ struct ChatView: View {
         )) {
             Button("OK", role: .cancel) {}
         } message: { Text(problem ?? "") }
+    }
+
+    /// The header of the right segment: who you write to, and a way to their profile.
+    private var header: some View {
+        HStack(spacing: 12) {
+            Avatar(person: person, size: 36)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(store.name(person)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(store.handle(person)).font(.caption).foregroundStyle(Color.textSecondary).lineLimit(1)
+            }
+            Spacer()
+            NavigationLink(value: Route.profile(person)) {
+                Image(systemName: "person.crop.circle").font(.title3)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Profil")
+        }
+        .padding(.horizontal, 16).padding(.vertical, 6)
+        .background(Color.canvas.opacity(0.0001))
+        .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 0.5) }
     }
 
     @ViewBuilder private var bottomBar: some View {
@@ -334,6 +455,30 @@ struct ChatView: View {
         Task {
             do { try await messaging.respond(id, accept: accept) }
             catch { problem = CloudFailure.describe(error) }
+        }
+    }
+}
+
+/// Folded, the chat is a page with the name in the bar; unfolded, the right segment has its own header.
+private struct ChatChrome: ViewModifier {
+    let embedded: Bool
+    let person: Person
+    let name: String
+
+    func body(content: Content) -> some View {
+        if embedded {
+            content
+        } else {
+            content
+                .centeredTitle(verbatim: name)
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        NavigationLink(value: Route.profile(person)) {
+                            Image(systemName: "person.crop.circle")
+                        }
+                        .accessibilityLabel("Profil")
+                    }
+                }
         }
     }
 }

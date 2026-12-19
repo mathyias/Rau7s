@@ -112,9 +112,8 @@ struct SettingsView: View {
     var body: some View {
         GeometryReader { proxy in
             if proxy.size.width >= 630 {
-                // Unfolded: the person in a panel of their own, the areas in another, like the profile.
-                let margin = FeedLayout.margin(forWidth: proxy.size.width)
-                HStack(alignment: .top, spacing: 20) {
+                // Unfolded: two flat segments. The person on the left, the areas on the right.
+                TwoSegments(leftWidth: min(340, proxy.size.width * 0.32)) {
                     NavigationLink { profileEditor } label: {
                         VStack(spacing: 10) {
                             Avatar(person: store.viewer, size: 96)
@@ -124,19 +123,14 @@ struct SettingsView: View {
                                 .padding(.top, 4)
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 28).padding(.horizontal, 18)
+                        .padding(.top, 36).padding(.horizontal, 18)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .frame(width: min(320, proxy.size.width * 0.32), alignment: .top)
-                    .glassPanel(radius: 26)
+                } right: {
                     List { areas }
                         .scrollContentBackground(.hidden)
-                        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .padding(.horizontal, margin)
-                .padding(.vertical, 12)
             } else {
                 List {
                     Section {
@@ -158,7 +152,7 @@ struct SettingsView: View {
                 .scrollContentBackground(.hidden)
             }
         }
-        .settingsPage("Ustawienia", maxWidth: 1120)
+        .settingsPage("Ustawienia", maxWidth: .infinity)
         .confirmationDialog("Wylogować się z konta?", isPresented: $signingOut, titleVisibility: .visible) {
             Button("Wyloguj się", role: .destructive) {
                 Task {
