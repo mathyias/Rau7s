@@ -246,9 +246,13 @@ private struct Timeline: View {
                         // With the discussion open the pictures have a panel of their own that ends before the comments;
                         // without it they run on, under the system menu, whose own glass shows what slides beneath.
                         let viewportWidth = discussion ? probe.inset + region + probe.gap / 2 : width
-                        let lead = split ? (discussion ? max(0, probe.inset - probe.gap / 2) : max(0, (width - pageWidth) / 2)) : 0
-                        let tail = max(0, viewportWidth - pageWidth - lead)
-                        let anchorX = min(1, max(0, (lead + pageWidth / 2) / max(1, viewportWidth)))
+                        // The newest post rests at the right, just before the system menu, and cannot be pulled further
+                        // than that (it only gives a little, as any scroll view does); older ones lie to its left.
+                        let lead = split ? max(0, probe.inset - probe.gap / 2) : 0
+                        let tail = split && !discussion ? lead : 0
+                        let anchorX = min(1, max(0, (viewportWidth - tail - pageWidth / 2) / max(1, viewportWidth)))
+                        // Where the pictures run into the comments they go under the same kind of glass as at the menu.
+                        let discussionGlass = discussion && (moving || (pageID != nil && pageID != posts.first?.id))
                         let current = pageID.flatMap { id in posts.first { $0.id == id } } ?? posts.first
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 0) {
@@ -276,7 +280,14 @@ private struct Timeline: View {
                         .scrollClipDisabled()
                         .frame(width: viewportWidth, height: height)
                         .modifier(TrailingPull(pull: $pull, moving: $moving, threshold: pullThreshold) { refresh() })
-                        .modifier(FadeOut(width: discussion ? 40 : 0))
+                        .modifier(CutEdge(cut: discussion))
+                        .overlay(alignment: .trailing) {
+                            if discussion {
+                                GlassStrip(active: discussionGlass)
+                                    .frame(width: 70)
+                                    .allowsHitTesting(false)
+                            }
+                        }
                         .frame(width: width, height: height, alignment: .leading)
                         .overlay(alignment: .trailing) {
                             if discussion, let current {
@@ -340,12 +351,15 @@ private struct Timeline: View {
         GeometryReader { g in
             let inset = g.safeAreaInsets.trailing
             if prefersTrailingControls(g.safeAreaInsets, size: g.size) && inset >= 40 {
+                // Standing on a capsule of glass like the menu's, so it reads on any picture.
                 Wordmark()
                     .frame(width: 72, height: 18)
                     .rotationEffect(.degrees(-90))
                     .frame(width: 18, height: 72)
                     .foregroundStyle(Color.textPrimary)
-                    .position(x: g.size.width + inset * 0.41, y: g.size.height * 0.60 - 56)
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .liquidGlass(Capsule())
+                    .position(x: g.size.width + inset * 0.41, y: g.size.height * 0.60 - 64)
             }
         }
         .allowsHitTesting(false)
