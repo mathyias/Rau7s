@@ -184,7 +184,9 @@ final class FirebaseLibrary {
                           let text = row.data()["text"] as? String else { return nil }
                     let parent = (row.data()["parent"] as? String).flatMap { UUID(uuidString: $0) }
                     let created = (row.data()["created"] as? Timestamp)?.dateValue()
-                    return Comment(id: uuid, author: Person(rawValue: author), text: text, parent: parent, created: created)
+                    let likers = (row.data()["likedBy"] as? [String] ?? []).map { Person(rawValue: $0) }
+                    return Comment(id: uuid, author: Person(rawValue: author), text: text, parent: parent,
+                                   created: created, likedBy: Set(likers))
                 }
                 // A reply whose parent was removed is dropped from the thread.
                 let roots = Set(all.filter { $0.parent == nil }.map(\.id))
@@ -370,6 +372,11 @@ final class FirebaseLibrary {
     func tagCount(_ tag: String) async -> Int {
         let snapshot = try? await db.collection("tags").document(tag).getDocument()
         return max(0, (snapshot?.data()?["count"] as? NSNumber)?.intValue ?? 0)
+    }
+
+    func likeComment(_ value: Bool, _ comment: UUID, on id: String) async throws {
+        let update = value ? FieldValue.arrayUnion([viewer.id]) : FieldValue.arrayRemove([viewer.id])
+        try await posts.document(id).collection("comments").document(comment.uuidString).updateData(["likedBy": update])
     }
 
     func bookmark(_ value: Bool, id: String) async throws {

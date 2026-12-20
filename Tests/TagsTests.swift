@@ -27,6 +27,12 @@ struct TagsTests {
         precondition(Tags.activeWord(in: "ala \(m)") == "")
         precondition(Tags.completing("wakacje", in: "ala \(m)wa") == "ala \(m)wakacje ")
         precondition(Tags.completing("wakacje", in: "ala") == "ala")
+        // The earlier visible mark still makes a tag; the new one is invisible.
+        precondition(Tags.tags(in: "ala \u{2077}wakacje") == ["wakacje"])
+        precondition(Tags.term(from: "\u{2077}Wak") == "wak")
+        precondition(Tags.removingTrailingMarker(from: "ala \(m)") == "ala ")
+        precondition(Tags.removingTrailingMarker(from: "ala") == "ala")
+        precondition(Tags.markerString.unicodeScalars.first?.value == 0x2063)
         print("TagsTests passed")
     }
 }

@@ -1,16 +1,20 @@
 import Foundation
 
-/// Our own tag, in place of a hashtag: the small raised seven "⁷" (U+2077) followed straight away by a word, as in
-/// "⁷wakacje". It is put in by a button with the logo's seven and is not on the keyboard, so an ordinary "7" in
-/// "7 dni" or "7up" never turns into a tag.
+/// Our own tag, in place of a hashtag: an invisible mark (U+2063, "invisible separator") followed straight away by a
+/// word. The button with the logo's seven puts the mark in; it shows nowhere, so the text only shows the word, and an
+/// ordinary "7" in "7 dni" or "7up" never turns into a tag. Tags written with the earlier visible mark, the raised
+/// seven (U+2077), still count.
 enum Tags {
-    static let marker: Character = "\u{2077}"
-    static let markerString = "\u{2077}"
+    static let marker: Character = "\u{2063}"
+    static let markerString = "\u{2063}"
+    private static let legacyMarker: Character = "\u{2077}"
     private static let maxLength = 30
+
+    static func isMarker(_ character: Character) -> Bool { character == marker || character == legacyMarker }
 
     /// Letters, digits and "_" make up a word; the marker itself never does.
     private static func isWordCharacter(_ character: Character) -> Bool {
-        character != marker && (character.isLetter || character.isNumber || character == "_")
+        !isMarker(character) && (character.isLetter || character.isNumber || character == "_")
     }
 
     /// Every tag in the text in order, lowercased, without the marker and without repeats.
@@ -18,7 +22,7 @@ enum Tags {
         var result: [String] = []
         var index = text.startIndex
         while index < text.endIndex {
-            guard text[index] == marker else {
+            guard isMarker(text[index]) else {
                 index = text.index(after: index)
                 continue
             }
@@ -35,8 +39,8 @@ enum Tags {
     /// What is asked for when a search starts with the marker: the tag without it, or nil for a plain search.
     static func term(from query: String) -> String? {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.first == marker else { return nil }
-        let word = trimmed.filter { $0 != marker }.lowercased()
+        guard let first = trimmed.first, isMarker(first) else { return nil }
+        let word = trimmed.filter { !isMarker($0) }.lowercased()
         return word.isEmpty ? nil : word
     }
 
@@ -48,14 +52,14 @@ enum Tags {
     /// The text with the marker added at the end: after a space when the last word is not finished.
     static func insertingMarker(into text: String) -> String {
         guard let last = text.last else { return markerString }
-        if last == marker { return text }
+        if isMarker(last) { return text }
         return last.isWhitespace ? text + markerString : text + " " + markerString
     }
 
     /// The tag word being typed at the end of the text (after the last marker, no space yet), lowercased; nil when
     /// the end of the text is not a tag in the making.
     static func activeWord(in text: String) -> String? {
-        guard let at = text.lastIndex(of: marker) else { return nil }
+        guard let at = text.lastIndex(where: isMarker) else { return nil }
         let tail = text[text.index(after: at)...]
         guard !tail.contains(where: { $0.isWhitespace }), tail.allSatisfy(isWordCharacter) else { return nil }
         return tail.lowercased()
@@ -63,8 +67,14 @@ enum Tags {
 
     /// The text with the word being typed replaced by a whole tag, and a space after it.
     static func completing(_ tag: String, in text: String) -> String {
-        guard let at = text.lastIndex(of: marker) else { return text }
+        guard let at = text.lastIndex(where: isMarker) else { return text }
         return String(text[..<at]) + markerString + tag + " "
+    }
+
+    /// The text without a mark that stands at its very end (the button taken back before any letter was typed).
+    static func removingTrailingMarker(from text: String) -> String {
+        guard let last = text.last, isMarker(last) else { return text }
+        return String(text.dropLast())
     }
 
     /// The link a tag opens: rauls://t/<tag>.
