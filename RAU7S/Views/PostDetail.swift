@@ -50,7 +50,7 @@ struct PostDetail: View {
             .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.ink.opacity(0.14)) }
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(store.handle(post.author)).font(.subheadline.weight(.semibold))
+                Text(store.nick(post.author)).font(.subheadline.weight(.semibold))
                 if !post.caption.isEmpty {
                     MentionText(post.caption).font(.subheadline).lineLimit(2)
                         .foregroundStyle(Color.textSecondary)

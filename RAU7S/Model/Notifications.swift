@@ -116,7 +116,7 @@ struct NotificationsView: View {
     }
 
     private func title(_ item: AppNotification) -> String {
-        let who = item.from.map { store.handle($0) } ?? String(localized: "Ktoś")
+        let who = item.from.map { store.nick($0) } ?? String(localized: "Ktoś")
         switch item.type {
         case "message": return String(localized: "Wiadomość od \(who)")
         case "request": return String(localized: "Prośba o rozmowę od \(who)")

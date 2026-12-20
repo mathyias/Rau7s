@@ -173,10 +173,10 @@ struct PostContent: View {
         return NavigationLink(value: Route.comments(post.id)) {
             VStack(alignment: .leading, spacing: 6) {
                 if !post.caption.isEmpty {
-                    previewLine(store.handle(post.author), post.caption, lines: 2, strong: true)
+                    previewRow(post.author, post.caption, lines: 2, caption: true)
                 }
                 ForEach(latest) { item in
-                    previewLine(store.handle(item.author), item.text, lines: 1, strong: false)
+                    previewRow(item.author, item.text, lines: 1, caption: false)
                 }
                 Spacer(minLength: 4)
                 HStack(spacing: 10) {
@@ -197,22 +197,37 @@ struct PostContent: View {
                 .background(Color.ink.opacity(0.07), in: Capsule())
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 10)
+            .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 10)
             .contentShape(Rectangle())
         }
         .accessibilityIdentifier("comments-\(post.id)")
     }
 
-    /// "@handle text" with the handle in bold, as one text that wraps like a sentence.
-    private func previewLine(_ who: String, _ text: String, lines: Int, strong: Bool) -> some View {
-        var name = AttributedString(who + " ")
-        name.font = .subheadline.weight(.semibold)
-        var body = AttributedString(text)
-        body.font = strong ? .subheadline.weight(.medium) : .subheadline
-        return Text(name + body)
-            .foregroundStyle(strong ? Color.textPrimary : Color.textSecondary)
-            .lineLimit(lines)
-            .multilineTextAlignment(.leading)
+    /// One row of the preview: the picture of the person and, next to it, the nickname (no "@") and the text. The
+    /// caption sits in its own tinted block so that it reads apart from the comments under it.
+    private func previewRow(_ person: Person, _ text: String, lines: Int, caption: Bool) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Avatar(person: person, size: caption ? 26 : 22)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(store.nick(person))
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.textPrimary)
+                    .lineLimit(1)
+                Text(text)
+                    .font(.footnote)
+                    .foregroundStyle(caption ? Color.textPrimary : Color.textSecondary)
+                    .lineLimit(lines)
+                    .multilineTextAlignment(.leading)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, caption ? 8 : 0).padding(.vertical, caption ? 6 : 0)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if caption {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.ink.opacity(0.07))
+            }
+        }
     }
 
     private var rail: some View {
@@ -281,7 +296,7 @@ struct PostContent: View {
     private func likedText(_ likers: [Person]) -> String {
         guard let first = likers.first else { return String(localized: "\(post.likeCount) polubień") }
         let others = post.likeCount - 1
-        return others > 0 ? String(localized: "Polubił \(store.handle(first)) i \(others) innych") : String(localized: "Polubił \(store.handle(first))")
+        return others > 0 ? String(localized: "Polubił \(store.nick(first)) i \(others) innych") : String(localized: "Polubił \(store.nick(first))")
     }
 
     private func hero(fill: Bool, navigates: Bool = true) -> some View {
@@ -303,9 +318,9 @@ struct PostContent: View {
                     NavigationLink(value: Route.profile(item.author)) {
                         Avatar(person: item.author, size: 32)
                     }
-                    .accessibilityLabel(store.handle(item.author))
+                    .accessibilityLabel(store.nick(item.author))
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(store.handle(item.author)).font(.caption.weight(.semibold))
+                        Text(store.nick(item.author)).font(.caption.weight(.semibold))
                         Text(item.text).font(.subheadline).lineLimit(3)
                     }
                 }
@@ -340,7 +355,7 @@ struct PostContent: View {
                     Avatar(person: post.author, size: 38)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(store.name(post.author)).font(.headline)
-                        Text(store.handle(post.author)).font(.caption).foregroundStyle(.secondary)
+                        Text(store.nick(post.author)).font(.caption).foregroundStyle(.secondary)
                     }
                     .multilineTextAlignment(.leading)
                     .lineLimit(1)

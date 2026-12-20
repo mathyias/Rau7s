@@ -7,6 +7,8 @@ import FirebaseFirestore
 final class SocialStore: ObservableObject {
     @Published private(set) var library: Library
     @Published var problem: String?
+    /// A search that Discover should show next: set by a tap on a tag anywhere in the app.
+    @Published var pendingSearch: String?
     @Published var cameraPresented = false
     @Published var loading = true
     @Published var syncError: String?
@@ -98,6 +100,8 @@ final class SocialStore: ObservableObject {
     func hideComments(_ id: String) { cloud.hideComments(id) }
     func name(_ person: Person) -> String { library.profile(person).name }
     func handle(_ person: Person) -> String { "@" + library.profile(person).handle }
+    /// The nickname as it is shown to people: no "@" in front. `handle` keeps the "@" for mentions and lookups.
+    func nick(_ person: Person) -> String { library.profile(person).handle }
     func bio(_ person: Person) -> String { library.profile(person).bio }
     func avatarPostID(_ person: Person) -> String? { library.profile(person).avatarPostID }
     func acceptsInvites(_ person: Person) -> Bool { library.profile(person).acceptsInvites }

@@ -63,7 +63,7 @@ struct Viewer: View {
                     let side = prefersTrailingControls(proxy.safeAreaInsets, size: proxy.size)
                     VStack(spacing: 8) {
                         HStack {
-                            Text(isFrame ? "RAULS" : store.handle(post.author))
+                            Text(isFrame ? "RAULS" : store.nick(post.author))
                                 .font(.headline).lineLimit(1)
                             Spacer()
                             if !side { closeButton }

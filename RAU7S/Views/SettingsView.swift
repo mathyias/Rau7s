@@ -118,7 +118,7 @@ struct SettingsView: View {
                         VStack(spacing: 10) {
                             Avatar(person: store.viewer, size: 96)
                             Text(store.name(store.viewer)).font(.title3.weight(.semibold))
-                            Text(store.handle(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary)
+                            Text(store.nick(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary)
                             Text("Edytuj profil i zdjęcie").font(.footnote.weight(.semibold)).foregroundStyle(Color.brand)
                                 .padding(.top, 4)
                         }
@@ -139,7 +139,7 @@ struct SettingsView: View {
                                 Avatar(person: store.viewer, size: 56)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(store.name(store.viewer)).font(.headline)
-                                    Text(store.handle(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary)
+                                    Text(store.nick(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary)
                                     Text("Edytuj profil i zdjęcie").font(.caption).foregroundStyle(Color.brand)
                                 }
                             }
@@ -200,7 +200,7 @@ private struct AccountSettings: View {
                 }
                 SettingsRow(icon: "textformat", title: "Nazwa", detail: nameDetail,
                             value: store.name(store.viewer), color: .indigo)
-                SettingsRow(icon: "at", title: "Uchwyt", value: store.handle(store.viewer), color: .purple)
+                SettingsRow(icon: "at", title: "Uchwyt", value: store.nick(store.viewer), color: .purple)
                 if !email.isEmpty { SettingsRow(icon: "envelope", title: "E-mail", value: email, color: .teal) }
             } header: { Text("Dane") }
             .listRowBackground(Color.surface)
@@ -591,7 +591,7 @@ struct BlockedView: View {
                 Avatar(person: person, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(store.name(person)).font(.subheadline.weight(.semibold))
-                    Text(store.handle(person)).font(.footnote).foregroundStyle(.secondary)
+                    Text(store.nick(person)).font(.footnote).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("Odblokuj") {

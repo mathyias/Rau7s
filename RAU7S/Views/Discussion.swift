@@ -91,7 +91,7 @@ struct DiscussionPanel<Top: View>: View {
             .accessibilityLabel("Profil \(store.name(item.author))")
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(store.handle(item.author)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(store.nick(item.author)).font(.subheadline.weight(.semibold)).lineLimit(1)
                     if let created = item.created {
                         AgeText(date: created)
                             .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
@@ -110,7 +110,7 @@ struct DiscussionPanel<Top: View>: View {
                         .foregroundStyle(Color.textSecondary)
                         .frame(minHeight: 30, alignment: .leading)
                 }
-                .accessibilityLabel("Odpowiedz użytkownikowi \(store.handle(item.author))")
+                .accessibilityLabel("Odpowiedz użytkownikowi \(store.nick(item.author))")
             }
             Spacer(minLength: 0)
             if item.author == store.viewer || post.author == store.viewer {
@@ -135,7 +135,7 @@ struct DiscussionPanel<Top: View>: View {
         VStack(spacing: 0) {
             if let target = replyTarget {
                 HStack {
-                    Text("Odpowiadasz \(store.handle(target.author))")
+                    Text("Odpowiadasz \(store.nick(target.author))")
                         .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
                     Spacer()
                     Button { replyTarget = nil } label: {
@@ -157,6 +157,7 @@ struct DiscussionPanel<Top: View>: View {
         return HStack(alignment: .bottom, spacing: 10) {
             Avatar(person: store.viewer, size: 32).padding(.bottom, 4)
             HStack(alignment: .bottom, spacing: 4) {
+                TagButton(text: $draft).padding(.bottom, 0)
                 TextField(replyTarget == nil ? LocalizedStringKey("Dodaj komentarz…") : LocalizedStringKey("Napisz odpowiedź…"), text: $draft, axis: .vertical)
                     .lineLimit(1...4).focused($writing)
                     .padding(.vertical, 8)

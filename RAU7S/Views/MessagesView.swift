@@ -234,7 +234,7 @@ struct NewMessageView: View {
             Avatar(person: person, size: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(store.name(person)).font(.subheadline.weight(.semibold))
-                Text(store.handle(person)).font(.footnote).foregroundStyle(.secondary)
+                Text(store.nick(person)).font(.footnote).foregroundStyle(.secondary)
             }
             Spacer()
             if store.relation(to: person) != .friend {
@@ -367,7 +367,7 @@ struct ChatView: View {
             Avatar(person: person, size: 36)
             VStack(alignment: .leading, spacing: 0) {
                 Text(store.name(person)).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(store.handle(person)).font(.caption).foregroundStyle(Color.textSecondary).lineLimit(1)
+                Text(store.nick(person)).font(.caption).foregroundStyle(Color.textSecondary).lineLimit(1)
             }
             Spacer()
             NavigationLink(value: Route.profile(person)) {
