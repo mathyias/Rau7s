@@ -182,6 +182,7 @@ final class SocialStore: ObservableObject {
     }
 
     func tagSuggestions(prefix: String) async -> [TagUsage] { await cloud.tagSuggestions(prefix: prefix) }
+    func tagList(prefix: String, limit: Int) async -> [TagUsage] { await cloud.tagList(prefix: prefix, limit: limit) }
     func tagCount(_ tag: String) async -> Int { await cloud.tagCount(tag) }
 
     func toggleSave(_ id: String) {

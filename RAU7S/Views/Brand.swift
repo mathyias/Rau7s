@@ -665,11 +665,17 @@ struct AgeText: View {
 struct SearchField: View {
     @Binding var text: String
     var prompt: LocalizedStringKey = "Szukaj"
+    /// The tag search: the seven of the logo stands before the word typed.
+    var tag = false
     @FocusState private var focused: Bool
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Color.textSecondary)
+            if tag {
+                SevenMark(size: 18).foregroundStyle(Color.brand)
+            } else {
+                Image(systemName: "magnifyingglass").foregroundStyle(Color.textSecondary)
+            }
             TextField(prompt, text: $text)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()

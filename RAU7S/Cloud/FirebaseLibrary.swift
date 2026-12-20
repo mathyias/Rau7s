@@ -342,20 +342,29 @@ final class FirebaseLibrary {
         }
     }
 
-    /// Tags that start with the prefix, the most used first (at most five). The counters are kept by Cloud Functions.
-    func tagSuggestions(prefix: String) async -> [TagUsage] {
-        guard !prefix.isEmpty else { return [] }
-        let snapshot = try? await db.collection("tags")
-            .whereField("name", isGreaterThanOrEqualTo: prefix)
-            .whereField("name", isLessThanOrEqualTo: prefix + "\u{f8ff}")
-            .limit(to: 20).getDocuments()
+    /// Tags from the most used down; with a prefix only the ones that start with it. The counters are kept by Cloud
+    /// Functions. Without a prefix the busiest come from the server sorted; with one the matching names are sorted here.
+    func tagList(prefix: String, limit: Int) async -> [TagUsage] {
+        var query: Query = db.collection("tags")
+        if prefix.isEmpty {
+            query = query.whereField("count", isGreaterThan: 0).order(by: "count", descending: true).limit(to: limit)
+        } else {
+            query = query.whereField("name", isGreaterThanOrEqualTo: prefix)
+                .whereField("name", isLessThanOrEqualTo: prefix + "\u{f8ff}").limit(to: 200)
+        }
+        let snapshot = try? await query.getDocuments()
         let rows = (snapshot?.documents ?? []).compactMap { row -> TagUsage? in
             let data = row.data()
             guard let name = data["name"] as? String, let count = (data["count"] as? NSNumber)?.intValue, count > 0
             else { return nil }
             return TagUsage(name: name, count: count)
         }
-        return Array(rows.sorted { $0.count > $1.count }.prefix(5))
+        return Array(rows.sorted { $0.count > $1.count }.prefix(limit))
+    }
+
+    /// The few most used tags that start like the word being typed in a caption or comment.
+    func tagSuggestions(prefix: String) async -> [TagUsage] {
+        prefix.isEmpty ? [] : await tagList(prefix: prefix, limit: 5)
     }
 
     func tagCount(_ tag: String) async -> Int {
