@@ -321,6 +321,9 @@ struct PhotoShareButton: View {
             ShareLink(item: rendered.image, preview: SharePreview("Zdjęcie RAULS", image: rendered.image)) {
                 shareIcon
             }
+        } else if rendered == nil {
+            // The picture is still being drawn: the button stands there already, dimmed.
+            shareIcon.opacity(0.4)
         } else {
             Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
         }
@@ -444,6 +447,39 @@ extension View {
             liquidGlass(Capsule(), interactive: true)
         }
     }
+}
+
+/// A glass look that costs next to nothing: a translucent dark fill with a soft light on top and a thin bright
+/// edge, and no blur and no sampling of what lies behind. For the buttons that every page of the feed carries;
+/// the real Liquid Glass on several pages at once slowed the swipe.
+private struct LightGlass<S: InsettableShape>: ViewModifier {
+    let shape: S
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                shape.fill(Color.black.opacity(0.28))
+                    .overlay { shape.fill(LinearGradient(colors: [Color.white.opacity(0.2), Color.white.opacity(0.04)],
+                                                         startPoint: .top, endPoint: .bottom)) }
+            }
+            .overlay {
+                shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.5), Color.white.opacity(0.1)],
+                                                  startPoint: .top, endPoint: .bottom), lineWidth: 0.8)
+            }
+    }
+}
+
+/// A button that gives a little under the finger, in place of the touch response of interactive glass.
+struct RailPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+extension View {
+    func lightGlass<S: InsettableShape>(_ shape: S) -> some View { modifier(LightGlass(shape: shape)) }
 }
 
 /// Glass shapes that sit close together share one sampling area, as the system asks for. Before iOS 26 it is a no-op.
