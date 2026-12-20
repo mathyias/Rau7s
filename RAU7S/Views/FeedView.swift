@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum Route: Hashable {
     case profile(Person)
@@ -10,9 +11,47 @@ enum Route: Hashable {
 
 private enum SectionTab: Hashable { case feed, discover, create, messages, profile }
 
+/// The picture of the account, round and small, for the profile item of the tab bar: one plain, one with a ring
+/// for when the tab is chosen. Drawn in its own colours, because the tab bar would tint a template image.
+private struct ProfileTabIcon {
+    let plain: UIImage
+    let ring: UIImage
+
+    init?(data: Data) {
+        guard let source = UIImage(data: data), source.size.width > 0, source.size.height > 0 else { return nil }
+        func draw(ringed: Bool) -> UIImage {
+            let side: CGFloat = 28
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 3
+            let image = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
+                let bounds = CGRect(x: 0, y: 0, width: side, height: side)
+                let inner = ringed ? bounds.insetBy(dx: 2.5, dy: 2.5) : bounds
+                UIBezierPath(ovalIn: inner).addClip()
+                // The picture fills the circle, centred.
+                let scale = max(inner.width / source.size.width, inner.height / source.size.height)
+                let drawn = CGSize(width: source.size.width * scale, height: source.size.height * scale)
+                source.draw(in: CGRect(x: inner.midX - drawn.width / 2, y: inner.midY - drawn.height / 2,
+                                       width: drawn.width, height: drawn.height))
+            }
+            guard ringed else { return image.withRenderingMode(.alwaysOriginal) }
+            let withRing = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
+                image.draw(at: .zero)
+                UIColor(Color.brand).setStroke()
+                let ring = UIBezierPath(ovalIn: CGRect(x: 1, y: 1, width: side - 2, height: side - 2))
+                ring.lineWidth = 2
+                ring.stroke()
+            }
+            return withRing.withRenderingMode(.alwaysOriginal)
+        }
+        plain = draw(ringed: false)
+        ring = draw(ringed: true)
+    }
+}
+
 struct FeedView: View {
     @EnvironmentObject private var store: SocialStore
     @State private var selected = SectionTab.feed
+    @State private var profileIcon: ProfileTabIcon?
     @State private var homePath: [Route] = []
     @State private var friendsOnly = false
     @State private var timelineID = UUID()
@@ -67,8 +106,22 @@ struct FeedView: View {
                 ProfileView(person: store.viewer)
                     .navigationDestination(for: Route.self, destination: destination)
             }
-            .tabItem { Label("Profil", systemImage: "person") }
+            .tabItem {
+                if let profileIcon {
+                    Label { Text("Profil") } icon: { Image(uiImage: selected == .profile ? profileIcon.ring : profileIcon.plain) }
+                } else {
+                    Label("Profil", systemImage: "person")
+                }
+            }
             .tag(SectionTab.profile)
+        }
+        // The profile item shows the picture of the account when it has one.
+        .task(id: store.avatar(store.viewer)) {
+            guard let url = store.avatar(store.viewer), let data = try? await MediaLoader.data(url) else {
+                profileIcon = nil
+                return
+            }
+            profileIcon = ProfileTabIcon(data: data)
         }
         .tint(Color.ink)
         .toolbarBackground(Color.surface, for: .tabBar)
