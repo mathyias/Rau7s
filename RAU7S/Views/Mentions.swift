@@ -186,3 +186,29 @@ struct TagHeader: View {
         .task(id: tag) { count = await store.tagCount(tag) }
     }
 }
+
+/// One tag in a list: the seven of the logo, the tag and how many times it has been used.
+struct TagRow: View {
+    let item: TagUsage
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 12) {
+                SevenMark(size: 24).foregroundStyle(Color.brand)
+                    .frame(width: 40, height: 40)
+                    .background(Color.ink.opacity(0.07), in: Circle())
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(Tags.markerString + item.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text("Użyć: \(shortCount(item.count))").font(.caption).foregroundStyle(Color.textSecondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Color.textSecondary)
+            }
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(item.name)
+    }
+}

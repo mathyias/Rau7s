@@ -29,8 +29,15 @@ struct FriendsView: View {
     @EnvironmentObject private var store: SocialStore
     @State private var search = ""
     @State private var scope = DiscoverScope.all
+    @State private var tagMatches: [TagUsage] = []
 
     private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// What to look for among the tags: the word after the tag mark, or the plain word typed (tags have no spaces).
+    private var tagPrefix: String? {
+        let word = Tags.term(from: query) ?? query.lowercased()
+        return word.isEmpty || word.contains(where: \.isWhitespace) ? nil : word
+    }
 
     private var results: [Person] {
         let term = query
@@ -46,10 +53,11 @@ struct FriendsView: View {
     private var discoverable: [Post] {
         let term = query
         if let tag = Tags.term(from: term) {
+            // The page of one tag: everything that uses it, the newest first.
             return store.posts.filter { post in
-                post.author != store.viewer && (Tags.matches(tag, in: post.caption)
-                    || post.comments.contains { Tags.matches(tag, in: $0.text) })
+                Tags.matches(tag, in: post.caption) || post.comments.contains { Tags.matches(tag, in: $0.text) }
             }
+            .sorted { ($0.published ?? .distantPast) > ($1.published ?? .distantPast) }
         }
         return store.posts.filter { post in
             post.author != store.viewer && (term.isEmpty ||
@@ -62,23 +70,36 @@ struct FriendsView: View {
     var body: some View {
         let matches = results
         let posts = discoverable
+        let tagTerm = Tags.term(from: query)
+        let tags = tagMatches.filter { $0.name != tagTerm }
         GeometryReader { proxy in
         let margin = FeedLayout.margin(forWidth: proxy.size.width)
         VStack(spacing: 0) {
             searchBar(margin: margin)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 26) {
-                    if let tag = Tags.term(from: query) { TagHeader(tag: tag) }
+                    if let tag = tagTerm { TagHeader(tag: tag) }
+                    if scope != .people, !tags.isEmpty {
+                        SectionTitle(title: String(localized: "Znaczniki"))
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(tags) { item in
+                                TagRow(item: item) {
+                                    search = Tags.markerString + item.name
+                                    scope = .all
+                                }
+                            }
+                        }
+                    }
                     if scope != .people {
                         if !posts.isEmpty {
                             if scope == .all && query.isEmpty { SectionTitle(title: "Dla Ciebie") }
                             else if !query.isEmpty { SectionTitle(title: "Posty") }
                             Mosaic(posts: posts)
-                        } else if scope == .posts {
+                        } else if scope == .posts || tagTerm != nil {
                             empty("Brak postów", query.isEmpty ? "Gdy inni dodadzą zdjęcia, znajdziesz je tutaj." : "Nic nie pasuje do „\(query)”.")
                         }
                     }
-                    if scope != .posts {
+                    if scope != .posts, tagTerm == nil {
                         if matches.isEmpty {
                             if scope == .people || posts.isEmpty {
                                 empty("Brak osób", query.isEmpty ? "Gdy inne osoby dołączą do RAULS, znajdziesz je tutaj." : "Nikt nie pasuje do „\(query)”.")
@@ -109,6 +130,13 @@ struct FriendsView: View {
         .background(NightBackdrop())
         .toolbar(.hidden, for: .navigationBar)
         .tint(Color.brand)
+        .task(id: tagPrefix) {
+            tagMatches = []
+            guard let prefix = tagPrefix else { return }
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            tagMatches = await store.tagSuggestions(prefix: prefix)
+        }
         .onAppear(perform: takePendingSearch)
         .onChange(of: store.pendingSearch) { _, _ in takePendingSearch() }
     }
