@@ -1,31 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// The mark of a tag: a rounded tile in the accent colour with a heavy, rounded 7 in it. It is the tag button and
-/// the sign of tags in Discover. `inverted` turns it round (a white tile, the accent colour for the 7), for a lit button.
-struct TagBadge: View {
-    var size: CGFloat = 22
-    var turn: Double = 0
-    var inverted = false
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: size * 0.32, style: .continuous)
-        shape
-            .fill(inverted
-                  ? AnyShapeStyle(Color.white)
-                  : AnyShapeStyle(LinearGradient(colors: [Color.brand.opacity(0.8), Color.brand], startPoint: .top, endPoint: .bottom)))
-            .overlay { shape.strokeBorder(Color.white.opacity(inverted ? 0 : 0.25), lineWidth: max(0.5, size * 0.04)) }
-            .overlay {
-                Text("7")
-                    .font(.system(size: size * 0.74, weight: .black, design: .rounded))
-                    .foregroundStyle(inverted ? Color.brand : Color.white)
-                    .rotationEffect(.degrees(180 * turn))
-                    .accessibilityHidden(true)
-            }
-            .frame(width: size, height: size)
-    }
-}
-
 /// A text field in which the words that are tags and the people tagged with @ stand out as you write them.
 /// A tag has an invisible mark in front of it; only its word shows, in the accent colour, and no sign stands beside it.
 struct TagField: View {
@@ -60,14 +35,20 @@ struct TaggedTextView: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Context) -> UITextView {
-        let view = UITextView()
+        // The classic text system: its caret and its scrolling to the caret are predictable in a field that is sized
+        // by SwiftUI, which the newer one is not.
+        let view = UITextView(usingTextLayoutManager: false)
         view.delegate = context.coordinator
         view.backgroundColor = .clear
         view.textContainerInset = UIEdgeInsets(top: 8, left: 0, bottom: 8, right: 0)
         view.textContainer.lineFragmentPadding = 0
         view.font = .preferredFont(forTextStyle: .body)
         view.adjustsFontForContentSizeCategory = true
-        view.isScrollEnabled = false
+        // Always scrollable: the field is as high as its lines (or the room it is given) and what does not fit
+        // scrolls, with the caret kept in view by the text view itself.
+        view.isScrollEnabled = true
+        view.alwaysBounceVertical = false
+        view.showsVerticalScrollIndicator = false
         view.tintColor = UIColor(Color.brand)
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         context.coordinator.sync(view)
@@ -77,6 +58,10 @@ struct TaggedTextView: UIViewRepresentable {
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.parent = self
         context.coordinator.sync(view)
+        // The field may have been given a different height: keep the caret in sight once it is laid out.
+        DispatchQueue.main.async {
+            if view.isFirstResponder { view.scrollRangeToVisible(view.selectedRange) }
+        }
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
@@ -89,10 +74,7 @@ struct TaggedTextView: UIViewRepresentable {
         // screen that is less than four lines): what does not fit scrolls, and the caret stays in view.
         let room = proposal.height.map { $0.isFinite ? $0 : CGFloat.infinity } ?? CGFloat.infinity
         let most = min(font.lineHeight * CGFloat(maxLines) + inset, max(least, room))
-        let height = min(max(natural, least), most).rounded(.up)
-        let scrolls = natural > height + 0.5
-        if uiView.isScrollEnabled != scrolls { uiView.isScrollEnabled = scrolls }
-        return CGSize(width: width, height: height)
+        return CGSize(width: width, height: min(max(natural, least), most).rounded(.up))
     }
 
     @MainActor final class Coordinator: NSObject, UITextViewDelegate {
@@ -151,8 +133,7 @@ struct TaggedTextView: UIViewRepresentable {
             if view.markedTextRange == nil { style(view) }
             let value = plain(view)
             if parent.text != value { parent.text = value }
-            // Past the last visible line the field scrolls; keep the place being typed at in view.
-            if view.isScrollEnabled { view.scrollRangeToVisible(view.selectedRange) }
+            view.scrollRangeToVisible(view.selectedRange)
         }
 
         func textViewDidBeginEditing(_ view: UITextView) {

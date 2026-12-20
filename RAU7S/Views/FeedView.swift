@@ -253,6 +253,7 @@ private struct Timeline: View {
                             LazyHStack(spacing: 0) {
                                 ForEach(posts.reversed()) { post in
                                     PostContent(post: post, detail: false, cardWidth: split ? cardWidth : nil)
+                                        .equatable()
                                         .environment(\.flushBottom, side)
                                         .frame(width: pageWidth, height: height)
                                         .background {

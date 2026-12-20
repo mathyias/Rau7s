@@ -184,17 +184,16 @@ struct FriendsView: View {
             ForEach(DiscoverScope.allCases) { item in
                 let on = scope == item
                 Button { scope = item } label: {
-                    Group {
-                        if item == .tags {
-                            // The tag logo stands for the tags.
-                            TagBadge(size: 22)
-                        } else {
-                            Text(LocalizedStringKey(item.rawValue)).font(.subheadline.weight(.semibold))
-                        }
+                    if item == .tags {
+                        // The dot of the feed's loader, resting on the 7, stands for the tags.
+                        LetterDot(index: 3, size: 34, tint: on ? Color.brand : nil,
+                                  ink: on ? Color.white : Color.brand, letterScale: 0.8, interactive: true)
+                    } else {
+                        Text(LocalizedStringKey(item.rawValue)).font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 14).frame(minHeight: 34)
+                            .foregroundStyle(on ? Color.canvas : Color.textPrimary)
+                            .glassChip(selected: on)
                     }
-                    .padding(.horizontal, 14).frame(minHeight: 34)
-                    .foregroundStyle(on ? Color.canvas : (item == .tags ? Color.brand : Color.textPrimary))
-                    .glassChip(selected: on)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(LocalizedStringKey(item.rawValue))

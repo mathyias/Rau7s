@@ -660,7 +660,7 @@ struct SearchField: View {
     var body: some View {
         HStack(spacing: 6) {
             if tag {
-                TagBadge(size: 20)
+                LetterDot(index: 3, size: 24, ink: Color.brand, letterScale: 0.6, glass: false)
             } else {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.textSecondary)
             }
@@ -722,6 +722,8 @@ struct LetterDot: View {
     var interactive = false
     var ink: Color = .textPrimary
     var letterScale: CGFloat = 1
+    /// False for a letter without the glass round it (inside a field that is glass already).
+    var glass = true
 
     /// Where each letter lies in the picture of the name (0...1 of its width), cut where the gaps between them are.
     private static let spans: [ClosedRange<CGFloat>] = [
@@ -740,9 +742,19 @@ struct LetterDot: View {
                 ))
         }
         .frame(width: size, height: size)
-        .liquidGlass(Circle(), tint: tint, interactive: interactive)
+        .modifier(DotGlass(on: glass, tint: tint, interactive: interactive))
         .animation(.spring(response: 0.34, dampingFraction: 0.7), value: i)
         .accessibilityHidden(true)
+    }
+
+    private struct DotGlass: ViewModifier {
+        let on: Bool
+        let tint: Color?
+        let interactive: Bool
+
+        @ViewBuilder func body(content: Content) -> some View {
+            if on { content.liquidGlass(Circle(), tint: tint, interactive: interactive) } else { content }
+        }
     }
 
     private struct Letter: View {
