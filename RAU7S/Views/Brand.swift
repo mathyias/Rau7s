@@ -745,11 +745,14 @@ struct LetterDot: View {
         ZStack {
             Letter(span: Self.spans[i], seven: i == 3)
                 .id(i)
-                .transition(.scale(scale: 0.55).combined(with: .opacity))
+                .transition(.asymmetric(
+                    insertion: .scale(scale: 0.35).combined(with: .opacity),
+                    removal: .scale(scale: 1.7).combined(with: .opacity)
+                ))
         }
         .frame(width: size, height: size)
         .liquidGlass(Circle())
-        .animation(.smooth(duration: 0.2), value: i)
+        .animation(.spring(response: 0.34, dampingFraction: 0.7), value: i)
         .accessibilityHidden(true)
     }
 

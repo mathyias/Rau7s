@@ -575,24 +575,26 @@ private struct TrailingPull: ViewModifier {
 }
 
 /// A dot of glass in the gap that opens on the right as the newest post is pulled to the left. The letters of the name
-/// come in it one at a time as the pull grows, and while the feed refreshes they keep following one another.
+/// come in it one at a time, round and round, while the pull is held and while the feed refreshes.
 private struct PullHint: View {
     let pull: CGFloat
     let threshold: CGFloat
     let refreshing: Bool
-    /// While it loads the letters of the name come one after another in the dot, again and again.
+    /// The letters of the name come one after another in the dot, again and again, from the moment it shows:
+    /// while the pull is held and while the feed loads, not only at the ends of the pull.
     @State private var step = 0
 
     var body: some View {
         let progress = min(1, pull / threshold)
-        LetterDot(index: refreshing ? step : min(4, Int(progress * 5)))
+        let active = refreshing || pull > 8
+        LetterDot(index: step)
             .scaleEffect(refreshing ? 1 : 0.6 + 0.4 * progress)
             // It shows once the gap is wide enough for it, and is whole by the time the pull reaches the threshold.
             .opacity(refreshing ? 1 : min(1, max(0, (pull - 8) / 16)))
-            .task(id: refreshing) {
-                guard refreshing else { step = 0; return }
+            .task(id: active) {
+                guard active else { step = 0; return }
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: .milliseconds(420))
+                    try? await Task.sleep(for: .milliseconds(380))
                     step = (step + 1) % 5
                 }
             }
