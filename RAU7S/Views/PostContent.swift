@@ -322,7 +322,7 @@ struct PostContent: View {
     }
 
     private var rail: some View {
-        GlassGroup(spacing: 18) { railColumn }
+        railColumn
     }
 
     private var railColumn: some View {
@@ -347,11 +347,12 @@ struct PostContent: View {
             if let url = store.photo(post) {
                 PhotoShareButton(url: url, rendered: shareImage)
                     .frame(width: 48, height: 48)
-                    .background { if shareImage != nil { Color.clear.liquidGlass(Circle(), interactive: true) } }
+                    .lightGlass(Circle())
                     .accessibilityLabel("Udostępnij zdjęcie główne")
             }
         }
         .foregroundStyle(.white)
+        .buttonStyle(RailPress())
     }
 
     private func railIcon(_ symbol: String, count: Int?, tint: Color = .white) -> some View {
@@ -360,7 +361,7 @@ struct PostContent: View {
                 .foregroundStyle(tint)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 48, height: 48)
-                .liquidGlass(Circle(), interactive: true)
+                .lightGlass(Circle())
             if let count {
                 Text(count, format: .number.notation(.compactName))
                     .font(.caption.weight(.semibold).monospacedDigit()).lineLimit(1)
