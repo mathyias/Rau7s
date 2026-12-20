@@ -186,8 +186,8 @@ struct FriendsView: View {
                 Button { scope = item } label: {
                     if item == .tags {
                         // The dot of the feed's loader, resting on the 7, stands for the tags.
-                        LetterDot(index: 3, size: 34, tint: on ? Color.brand : nil,
-                                  ink: on ? Color.white : Color.brand, letterScale: 0.8, interactive: true)
+                        LetterDot(index: 3, size: 34, tint: on ? Color.brand : nil, interactive: true,
+                                  ink: on ? Color.white : Color.brand, letterScale: 0.8)
                     } else {
                         Text(LocalizedStringKey(item.rawValue)).font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 14).frame(minHeight: 34)
