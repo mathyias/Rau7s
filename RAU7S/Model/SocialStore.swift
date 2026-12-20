@@ -98,6 +98,8 @@ final class SocialStore: ObservableObject {
     func hideComments(_ id: String) { cloud.hideComments(id) }
     func name(_ person: Person) -> String { library.profile(person).name }
     func handle(_ person: Person) -> String { "@" + library.profile(person).handle }
+    /// The nickname as it is shown to people: no "@" in front. `handle` keeps the "@" for mentions and lookups.
+    func nick(_ person: Person) -> String { library.profile(person).handle }
     func bio(_ person: Person) -> String { library.profile(person).bio }
     func avatarPostID(_ person: Person) -> String? { library.profile(person).avatarPostID }
     func acceptsInvites(_ person: Person) -> Bool { library.profile(person).acceptsInvites }

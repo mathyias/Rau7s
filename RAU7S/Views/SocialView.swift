@@ -9,7 +9,7 @@ private struct IdentityRow: View {
             Avatar(person: person, size: 46)
             VStack(alignment: .leading, spacing: 2) {
                 Text(store.name(person)).font(.subheadline.weight(.semibold))
-                Text(store.handle(person)).font(.footnote).foregroundStyle(.secondary)
+                Text(store.nick(person)).font(.footnote).foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.leading)
         }
@@ -224,7 +224,7 @@ private struct RelationshipControls: View {
             .overlay { Capsule().strokeBorder(Color.hairline) }
         }
         .accessibilityHint("Usuń ze znajomych")
-        .confirmationDialog("Usunąć \(store.handle(person)) ze znajomych?",
+        .confirmationDialog("Usunąć \(store.nick(person)) ze znajomych?",
                             isPresented: $removing, titleVisibility: .visible) {
             Button("Usuń ze znajomych", role: .destructive) {
                 store.setRelation(.stranger, to: person)
@@ -298,9 +298,9 @@ struct ProfileView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         if store.isBlocked(person) {
-                            Button("Odblokuj \(store.handle(person))") { setBlocked(false) }
+                            Button("Odblokuj \(store.nick(person))") { setBlocked(false) }
                         } else {
-                            Button("Zablokuj \(store.handle(person))", role: .destructive) { blocking = true }
+                            Button("Zablokuj \(store.nick(person))", role: .destructive) { blocking = true }
                         }
                     } label: {
                         Image(systemName: "ellipsis")
@@ -309,7 +309,7 @@ struct ProfileView: View {
                 }
             }
         }
-        .confirmationDialog("Zablokować \(store.handle(person))?", isPresented: $blocking, titleVisibility: .visible) {
+        .confirmationDialog("Zablokować \(store.nick(person))?", isPresented: $blocking, titleVisibility: .visible) {
             Button("Zablokuj", role: .destructive) { setBlocked(true) }
             Button("Anuluj", role: .cancel) {}
         } message: {
@@ -420,7 +420,7 @@ struct ProfileView: View {
                 }
             VStack(spacing: 4) {
                 Text(store.name(person)).font(.title2.weight(.bold))
-                Text(store.handle(person)).font(.subheadline).foregroundStyle(Color.textSecondary)
+                Text(store.nick(person)).font(.subheadline).foregroundStyle(Color.textSecondary)
             }
             if !bio.isEmpty {
                 MentionText(bio)
@@ -533,7 +533,7 @@ private struct Mosaic: View {
                 .overlay(alignment: .top) {
                     HStack(spacing: 6) {
                         Avatar(person: post.author, size: 24)
-                        Text(store.handle(post.author))
+                        Text(store.nick(post.author))
                             .font(.caption.weight(.semibold)).lineLimit(1)
                         Spacer(minLength: 0)
                     }
@@ -561,7 +561,7 @@ private struct Mosaic: View {
                 .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.hairline) }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(post.caption.isEmpty ? "Post \(store.handle(post.author))" : "\(store.handle(post.author)): \(post.caption)")
+        .accessibilityLabel(post.caption.isEmpty ? "Post \(store.nick(post.author))" : "\(store.nick(post.author)): \(post.caption)")
     }
 }
 
