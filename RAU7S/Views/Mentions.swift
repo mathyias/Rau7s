@@ -228,7 +228,7 @@ struct TagHeader: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            SevenMark(height: 34).foregroundStyle(Color.brand)
+            TagBadge(size: 38)
             VStack(alignment: .leading, spacing: 2) {
                 Text(tag).font(.title3.weight(.semibold)).lineLimit(1)
                 if let count, count > 0 {
@@ -251,9 +251,8 @@ struct TagRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 12) {
-                SevenMark(height: 24).foregroundStyle(Color.brand)
+                TagBadge(size: 32)
                     .frame(width: 40, height: 40)
-                    .background(Color.ink.opacity(0.07), in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                     Text("Użyć: \(shortCount(item.count))").font(.caption).foregroundStyle(Color.textSecondary)

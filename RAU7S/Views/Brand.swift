@@ -653,14 +653,14 @@ struct AgeText: View {
 struct SearchField: View {
     @Binding var text: String
     var prompt: LocalizedStringKey = "Szukaj"
-    /// The tag search: the seven of the logo stands before the word typed.
+    /// The tag search: the tag logo stands before the word typed.
     var tag = false
     @FocusState private var focused: Bool
 
     var body: some View {
         HStack(spacing: 6) {
             if tag {
-                SevenMark(height: 18).foregroundStyle(Color.brand)
+                TagBadge(size: 20)
             } else {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.textSecondary)
             }
