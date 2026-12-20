@@ -162,7 +162,7 @@ struct DiscussionPanel<Top: View>: View {
             TagButton(text: $draft).padding(.bottom, 1)
             HStack(alignment: .bottom, spacing: 4) {
                 TagField(placeholder: replyTarget == nil ? LocalizedStringKey("Dodaj komentarz…") : LocalizedStringKey("Napisz odpowiedź…"),
-                         text: $draft, focused: $writing)
+                         text: $draft, focused: $writing, maxLines: 3)
                 Button {
                     guard !sending else { return }
                     let text = draft
