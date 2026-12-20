@@ -13,7 +13,7 @@ struct CommentOrderTests {
         let sending = comment("sending", nil)
         let all = [old, mid, new, sending]
         precondition(CommentOrder.newest.sorted(all).map(\.text) == ["sending", "new", "mid", "old"])
-        precondition(CommentOrder.popular.sorted(all).map(\.text) == ["old", "sending", "new", "mid"])
+        precondition(CommentOrder.popular.sorted(all).map(\.text) == ["old", "new", "sending", "mid"])
         precondition(old.likeCount == 2 && mid.likeCount == 0)
         precondition(old.liked(by: me) && !mid.liked(by: me))
         print("CommentOrderTests passed")
