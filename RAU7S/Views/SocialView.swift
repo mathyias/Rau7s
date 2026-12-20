@@ -185,9 +185,8 @@ struct FriendsView: View {
                 let on = scope == item
                 Button { scope = item } label: {
                     if item == .tags {
-                        // The dot of the feed's loader, resting on the 7, stands for the tags.
-                        LetterDot(index: 3, size: 34, tint: on ? Color.brand : nil, interactive: true,
-                                  ink: on ? Color.white : Color.brand, letterScale: 0.8)
+                        // The same dot as the tag button of the comments: the letters of the name, and the 7 when chosen.
+                        TagDot(lit: on, size: 34)
                     } else {
                         Text(LocalizedStringKey(item.rawValue)).font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 14).frame(minHeight: 34)

@@ -107,38 +107,45 @@ struct MentionSuggestions: View {
     }
 }
 
-/// The tag button: the dot of the feed's loader, with the letters of the name coming one after another. A tap starts
-/// a tag (an invisible mark goes into the text); while the word of the tag is being typed the dot rests on the 7,
-/// lit, and a space ends the tag and sets it going again.
-struct TagButton: View {
-    @Binding var text: String
+/// The dot of the feed's loader as the sign of tags: the letters of the name come one after another, R, A, U, 7, S.
+/// Lit, it rests on the 7, in the accent colour with a white 7. The tag button and the tag pill of Discover are this.
+struct TagDot: View {
+    var lit: Bool
+    var size: CGFloat = 36
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Which letter of the name the dot shows: R, A, U, 7, S, one after another, as in the loader of the feed.
     @State private var step = 3
 
     var body: some View {
+        LetterDot(index: lit ? 3 : step, size: size,
+                  tint: lit ? Color.brand : nil, interactive: true,
+                  ink: lit ? Color.white : Color.textPrimary, letterScale: size / 36 * 0.78)
+            .task(id: lit) {
+                guard !reduceMotion, !lit else { step = 3; return }
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(1100))
+                    guard !Task.isCancelled else { return }
+                    step = (step + 1) % 5
+                }
+            }
+    }
+}
+
+/// The tag button: a tap starts a tag (an invisible mark goes into the text); while the word of the tag is being
+/// typed the dot rests on the 7, lit, and a space ends the tag and sets it going again.
+struct TagButton: View {
+    @Binding var text: String
+
+    var body: some View {
         let word = Tags.activeWord(in: text)
-        let lit = word != nil
         Button {
             text = word == "" ? Tags.removingTrailingMarker(from: text) : Tags.insertingMarker(into: text)
         } label: {
-            // The same dot as the loader of the feed. While a tag is being typed it rests on the 7, lit.
-            LetterDot(index: lit ? 3 : step, size: 36,
-                      tint: lit ? Color.brand : nil, interactive: true,
-                      ink: lit ? Color.white : Color.textPrimary, letterScale: 0.78)
+            TagDot(lit: word != nil)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Dodaj znacznik")
-        .accessibilityAddTraits(lit ? .isSelected : [])
-        .task(id: lit) {
-            guard !reduceMotion, !lit else { step = 3; return }
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(1100))
-                guard !Task.isCancelled else { return }
-                step = (step + 1) % 5
-            }
-        }
+        .accessibilityAddTraits(word != nil ? .isSelected : [])
     }
 }
 
