@@ -188,7 +188,6 @@ private struct Timeline: View {
     @Environment(\.horizontalSizeClass) private var horizontalClass
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var rebuild = 0
-    @State private var tints: [String: Color] = [:]
     /// How far the newest post has been pulled past the right edge, and what the last refresh said.
     @State private var pull: CGFloat = 0
     /// True while the feed is being scrolled (dragged or coasting).
@@ -255,7 +254,6 @@ private struct Timeline: View {
                                 ForEach(posts.reversed()) { post in
                                     PostContent(post: post, detail: false, cardWidth: split ? cardWidth : nil)
                                         .environment(\.flushBottom, side)
-                                        .environment(\.reportTint, { id, color in tints[id] = color })
                                         .frame(width: pageWidth, height: height)
                                         .background {
                                             // How far the newest page has been drawn away from where it rests: that is the

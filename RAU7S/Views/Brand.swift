@@ -417,18 +417,6 @@ enum Tint {
     }
 }
 
-private struct ReportTintKey: EnvironmentKey {
-    static let defaultValue: (String, Color) -> Void = { _, _ in }
-}
-
-extension EnvironmentValues {
-    /// A page tells the feed which colour its picture has. Anywhere else this does nothing.
-    var reportTint: (String, Color) -> Void {
-        get { self[ReportTintKey.self] }
-        set { self[ReportTintKey.self] = newValue }
-    }
-}
-
 extension View {
     /// The system's Liquid Glass (iOS 26 and later). Older systems get a blurred material with a thin edge instead.
     /// `tint` colours the glass (a primary action); `interactive` makes it answer the finger the way system buttons do.

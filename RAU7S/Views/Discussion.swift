@@ -8,7 +8,7 @@ struct DiscussionPanel<Top: View>: View {
     @State private var sending = false
     @State private var replyTarget: Comment?
     @AppStorage("commentOrder") private var orderRaw = CommentOrder.newest.rawValue
-    @FocusState private var writing: Bool
+    @State private var writing = false
     let post: Post
     let jumpToComments: Bool
     /// Changing this value puts the cursor in the comment field (the speech bubble on the photo does it).
@@ -160,9 +160,8 @@ struct DiscussionPanel<Top: View>: View {
             Avatar(person: store.viewer, size: 32).padding(.bottom, 4)
             HStack(alignment: .bottom, spacing: 4) {
                 TagButton(text: $draft).padding(.bottom, 0)
-                TextField(replyTarget == nil ? LocalizedStringKey("Dodaj komentarz…") : LocalizedStringKey("Napisz odpowiedź…"), text: $draft, axis: .vertical)
-                    .lineLimit(1...4).focused($writing)
-                    .padding(.vertical, 8)
+                TagField(placeholder: replyTarget == nil ? LocalizedStringKey("Dodaj komentarz…") : LocalizedStringKey("Napisz odpowiedź…"),
+                         text: $draft, focused: $writing)
                 Button {
                     guard !sending else { return }
                     let text = draft

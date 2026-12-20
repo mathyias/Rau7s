@@ -121,8 +121,7 @@ struct TagButton: View {
         Button {
             text = word == "" ? Tags.removingTrailingMarker(from: text) : Tags.insertingMarker(into: text)
         } label: {
-            SevenMark(height: 20, turn: turn)
-                .foregroundStyle(lit ? Color.white : Color.brand)
+            TagBadge(size: 24, turn: turn, inverted: lit)
                 .frame(width: 40, height: 40)
                 .liquidGlass(Circle(), tint: lit ? Color.brand : nil, interactive: true)
                 .contentShape(Circle())

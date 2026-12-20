@@ -15,10 +15,9 @@ struct PostDetail: View {
                     let wide = proxy.size.width >= 680 && !typeSize.isAccessibilitySize
                     HStack(spacing: 0) {
                         if wide {
-                            // The picture is 4:5, so the pane is as wide as the screen's height lets it be:
-                            // byline, picture, action row and caption then fit without cutting the actions off.
-                            let paneWidth = min(proxy.size.width / 2, 540, max(300, (proxy.size.height - 200) * 0.8))
-                            ScrollView { PostContent(post: post, detail: true).padding(.bottom) }
+                            // The card takes the whole height of the pane and is about four fifths as wide as it is high.
+                            let paneWidth = min(proxy.size.width / 2, 520, max(300, proxy.size.height * 0.8))
+                            PostContent(post: post, detail: true)
                                 .frame(width: paneWidth)
                             Rectangle().fill(Color.hairline).frame(width: 1)
                         }
