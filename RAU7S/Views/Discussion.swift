@@ -157,6 +157,7 @@ struct DiscussionPanel<Top: View>: View {
         return HStack(alignment: .bottom, spacing: 10) {
             Avatar(person: store.viewer, size: 32).padding(.bottom, 4)
             HStack(alignment: .bottom, spacing: 4) {
+                TagButton(text: $draft).padding(.bottom, 0)
                 TextField(replyTarget == nil ? LocalizedStringKey("Dodaj komentarz…") : LocalizedStringKey("Napisz odpowiedź…"), text: $draft, axis: .vertical)
                     .lineLimit(1...4).focused($writing)
                     .padding(.vertical, 8)

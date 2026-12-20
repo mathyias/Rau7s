@@ -34,6 +34,7 @@ struct FriendsView: View {
 
     private var results: [Person] {
         let term = query
+        if Tags.term(from: term) != nil { return [] }
         return store.people.filter { person in
             person != store.viewer && (term.isEmpty ||
                 store.name(person).localizedCaseInsensitiveContains(term) ||
@@ -44,6 +45,12 @@ struct FriendsView: View {
     /// Photos from other people, matching the search when there is one. Newest first.
     private var discoverable: [Post] {
         let term = query
+        if let tag = Tags.term(from: term) {
+            return store.posts.filter { post in
+                post.author != store.viewer && (Tags.matches(tag, in: post.caption)
+                    || post.comments.contains { Tags.matches(tag, in: $0.text) })
+            }
+        }
         return store.posts.filter { post in
             post.author != store.viewer && (term.isEmpty ||
                 post.caption.localizedCaseInsensitiveContains(term) ||
@@ -101,6 +108,16 @@ struct FriendsView: View {
         .background(NightBackdrop())
         .toolbar(.hidden, for: .navigationBar)
         .tint(Color.brand)
+        .onAppear(perform: takePendingSearch)
+        .onChange(of: store.pendingSearch) { _, _ in takePendingSearch() }
+    }
+
+    /// A tap on a tag elsewhere in the app has asked for this search.
+    private func takePendingSearch() {
+        guard let pending = store.pendingSearch else { return }
+        search = pending
+        scope = .all
+        store.pendingSearch = nil
     }
 
     /// A fixed search field and scope pills: nothing slides, collapses or overlaps the content.

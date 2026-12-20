@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Tagging people with @handle: highlighted in text, suggested while typing.
 enum Mentions {
-    private static let pattern = try? NSRegularExpression(pattern: "@[A-Za-z0-9._]{1,30}")
+    private static let pattern = try? NSRegularExpression(pattern: "@[A-Za-z0-9._]{1,30}|\u{2077}[\\p{L}\\p{N}_]{1,30}")
 
     /// The word being typed at the end of the text, if it starts with an @ that begins a word.
     static func activeQuery(in text: String) -> String? {
@@ -34,7 +34,14 @@ enum Mentions {
             }
             let name = String(text[range].dropFirst())
             var piece = AttributedString(String(text[range]))
-            if known(name) {
+            if text[range].first == Tags.marker {
+                // A tag of ours: the raised seven and the word, in the accent colour, opening the search.
+                if let tag = Tags.tags(in: String(text[range])).first, let link = Tags.url(for: tag) {
+                    piece.foregroundColor = Color.brand
+                    piece.inlinePresentationIntent = .stronglyEmphasized
+                    piece.link = link
+                }
+            } else if known(name) {
                 piece.foregroundColor = Color.brand
                 piece.inlinePresentationIntent = .stronglyEmphasized
                 piece.link = URL(string: "rauls://u/" + name.lowercased())
@@ -91,5 +98,22 @@ struct MentionSuggestions: View {
                 .scrollIndicators(.hidden)
             }
         }
+    }
+}
+
+/// The button with the logo's seven: puts our tag mark into the text, so a plain "7" is never taken for a tag.
+struct TagButton: View {
+    @Binding var text: String
+
+    var body: some View {
+        Button { text = Tags.insertingMarker(into: text) } label: {
+            Text(Tags.markerString)
+                .font(.system(size: 22, weight: .heavy, design: .rounded))
+                .foregroundStyle(Color.brand)
+                .frame(width: 34, height: 34)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Dodaj znacznik")
     }
 }

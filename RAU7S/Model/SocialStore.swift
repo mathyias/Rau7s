@@ -7,6 +7,8 @@ import FirebaseFirestore
 final class SocialStore: ObservableObject {
     @Published private(set) var library: Library
     @Published var problem: String?
+    /// A search that Discover should show next: set by a tap on a tag anywhere in the app.
+    @Published var pendingSearch: String?
     @Published var cameraPresented = false
     @Published var loading = true
     @Published var syncError: String?

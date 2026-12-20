@@ -103,6 +103,12 @@ struct FeedView: View {
         }
         // A tagged @handle anywhere in the app opens that person's profile in the tab being used.
         .environment(\.openURL, OpenURLAction { url in
+            if url.scheme == "rauls", url.host == "t" {
+                store.pendingSearch = Tags.markerString + url.lastPathComponent
+                discoverPath = []
+                selected = .discover
+                return .handled
+            }
             guard url.scheme == "rauls", url.host == "u",
                   let person = store.person(handle: url.lastPathComponent) else { return .handled }
             switch selected {

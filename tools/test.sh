@@ -9,3 +9,5 @@ swiftc -swift-version 5 -warnings-as-errors RAU7S/Model/Library.swift RAU7S/Mode
 "$temp/library"
 swiftc -swift-version 5 -warnings-as-errors RAU7S/Model/FeedLayout.swift Tests/FeedLayoutTests.swift -o "$temp/layout"
 "$temp/layout"
+swiftc -swift-version 5 -warnings-as-errors RAU7S/Model/Tags.swift Tests/TagsTests.swift -o "$temp/tags"
+"$temp/tags"
