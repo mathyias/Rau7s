@@ -158,7 +158,7 @@ struct FeedView: View {
             guard let post = target.post else { return }
             selected = .feed
             homePath = [.comments(post)]
-        case "like", "mention":
+        case "like", "mention", "stamp":
             guard let post = target.post else { return }
             selected = .feed
             homePath = [.post(post)]

@@ -3,7 +3,7 @@ import SwiftUI
 
 struct AppNotification: Identifiable, Equatable {
     let id: String
-    /// message, request, invite, accepted, comment, reply or like.
+    /// message, request, invite, accepted, comment, reply, like, mention or stamp.
     let type: String
     let from: Person?
     let post: String?
@@ -110,7 +110,7 @@ struct NotificationsView: View {
         case "message", "request": return .chat(from)
         case "comment", "reply": return item.post.map { Route.comments($0) } ?? Route.profile(from)
         case "mention": return item.post.map { Route.post($0) } ?? Route.profile(from)
-        case "like": return item.post.map { Route.post($0) } ?? Route.profile(from)
+        case "like", "stamp": return item.post.map { Route.post($0) } ?? Route.profile(from)
         default: return .profile(from)
         }
     }
@@ -125,6 +125,7 @@ struct NotificationsView: View {
         case "comment": return String(localized: "Komentarz od \(who)")
         case "reply": return String(localized: "Odpowiedź od \(who)")
         case "like": return String(localized: "Polubienie od \(who)")
+        case "stamp": return String(localized: "Reakcja na klatkę od \(who)")
         case "mention": return String(localized: "\(who) oznaczył(a) Cię")
         default: return who
         }

@@ -133,6 +133,29 @@ try {
   }
   await assertFails(read(bob, 'frame2'));
   await assertFails(read(charlie, 'frame0'));
+  // Stamps on the neighbouring frames: the author and friends only, one per person and frame.
+  const stampDoc = (actor, key) => doc(actor.db, 'posts', id, 'frameReactions', key);
+  const stamp = (author, frame, name = 'eyes') => ({ author, frame, stamp: name, created: serverTimestamp() });
+  await assertSucceeds(setDoc(stampDoc(bob, 'bob_m1'), stamp('bob', 'm1')));
+  await assertSucceeds(setDoc(stampDoc(bob, 'bob_m1'), stamp('bob', 'm1', 'laugh'))); // a changed stamp
+  await assertSucceeds(setDoc(stampDoc(alice, 'alice_p2'), stamp('alice', 'p2', 'fire')));
+  await assertFails(setDoc(stampDoc(bob, 'bob_p1'), stamp('bob', 'm1'))); // the id must match the frame
+  await assertFails(setDoc(stampDoc(bob, 'bob_p1'), stamp('alice', 'p1'))); // not in someone else's name
+  await assertFails(setDoc(stampDoc(bob, 'alice_p1'), stamp('alice', 'p1'))); // not into someone else's slot
+  await assertFails(setDoc(stampDoc(bob, 'bob_main'), stamp('bob', 'main'))); // the main photo has no frame stamps
+  await assertFails(setDoc(stampDoc(bob, 'bob_p1'), stamp('bob', 'p1', 'thumbs'))); // only the fixed stamps
+  await assertFails(setDoc(stampDoc(bob, 'bob_p1'), { ...stamp('bob', 'p1'), extra: 1 }));
+  await assertFails(setDoc(stampDoc(bob, 'bob_p1'), { ...stamp('bob', 'p1'), created: Timestamp.now() }));
+  await assertFails(setDoc(stampDoc(charlie, 'charlie_p1'), stamp('charlie', 'p1'))); // a stranger sees no frames
+  await assertFails(setDoc(stampDoc(guest, 'x_p1'), stamp('x', 'p1')));
+  await assertSucceeds(getDocFromServer(stampDoc(alice, 'bob_m1')));
+  await assertSucceeds(getDocFromServer(stampDoc(bob, 'alice_p2')));
+  await assertSucceeds(getDocsFromServer(collection(bob.db, 'posts', id, 'frameReactions')));
+  await assertFails(getDocFromServer(stampDoc(charlie, 'bob_m1')));
+  await assertFails(getDocsFromServer(collection(charlie.db, 'posts', id, 'frameReactions')));
+  await assertFails(getDocsFromServer(collection(guest.db, 'posts', id, 'frameReactions')));
+  await assertFails(deleteDoc(stampDoc(charlie, 'bob_m1')));
+  await assertSucceeds(deleteDoc(stampDoc(alice, 'alice_p2')));
   // There is no per-friend or per-post switch: neither side can hide or add flags.
   await assertFails(updateDoc(edge(alice, alice, bob), { share: false }));
   await assertFails(updateDoc(edge(alice, alice, bob), { status: 'friend', share: false }));
@@ -144,6 +167,11 @@ try {
   await assertFails(deleteDoc(edge(bob, bob, alice)));
   await assertSucceeds(pair(bob, null, null));
   await assertFails(read(bob, 'frame0'));
+  // Removing the friendship takes the stamps away from view and stops new ones.
+  await assertFails(getDocFromServer(stampDoc(bob, 'bob_m1')));
+  await assertFails(setDoc(stampDoc(bob, 'bob_p2'), stamp('bob', 'p2')));
+  await assertSucceeds(getDocFromServer(stampDoc(alice, 'bob_m1')));
+  await assertSucceeds(deleteDoc(stampDoc(bob, 'bob_m1')));
 
   await assertFails(updateDoc(post(bob), { caption: 'Changed' }));
   await assertFails(updateDoc(post(bob), { likedBy: ['charlie'] }));

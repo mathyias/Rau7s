@@ -315,6 +315,33 @@ final class FirebaseLibrary {
         try await posts.document(id).updateData(["likedBy": update])
     }
 
+    /// The stamps on the frames of one post. Only the author and friends are allowed to read them; for anyone else
+    /// the listener fails quietly and the list stays empty.
+    func observeStamps(on id: String, _ handler: @escaping @MainActor ([FrameStamp]) -> Void) -> ListenerRegistration {
+        posts.document(id).collection("frameReactions").addSnapshotListener { snapshot, _ in
+            guard let rows = snapshot?.documents else { return }
+            let stamps = rows.compactMap { row -> FrameStamp? in
+                let data = row.data()
+                guard let author = data["author"] as? String,
+                      let frame = data["frame"] as? String, let slot = FrameSlot(rawValue: frame),
+                      let name = data["stamp"] as? String, let stamp = Stamp(rawValue: name) else { return nil }
+                return FrameStamp(author: Person(rawValue: author), slot: slot, stamp: stamp)
+            }
+            Task { @MainActor in handler(stamps) }
+        }
+    }
+
+    /// One stamp per person and frame: a new one replaces the old, nil takes it back.
+    func stamp(_ value: Stamp?, on slot: FrameSlot, post id: String) async throws {
+        let ref = posts.document(id).collection("frameReactions").document(viewer.id + "_" + slot.rawValue)
+        if let value {
+            try await ref.setData(["author": viewer.id, "frame": slot.rawValue, "stamp": value.rawValue,
+                                   "created": FieldValue.serverTimestamp()])
+        } else {
+            try await ref.delete()
+        }
+    }
+
     func bookmark(_ value: Bool, id: String) async throws {
         let ref = user.collection("saved").document(id)
         if value { try await ref.setData(["postID": id]) } else { try await ref.delete() }
