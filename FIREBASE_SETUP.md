@@ -275,6 +275,35 @@ service cloud.firestore {
       allow update: if signedIn() && (edit() || react());
       allow delete: if self(resource.data.author);
 
+      // A stamp on one of the neighbouring frames (m2, m1, p1, p2). Only the author of the post and the friends who
+      // may see the frames can read or leave one; there is one stamp per person and frame, so the document id is
+      // "<uid>_<frame>". Changing a stamp rewrites the document; nobody can edit anyone else's.
+      match /frameReactions/{reactionID} {
+        function owner() {
+          return get(post(id)).data.author;
+        }
+        function friendship(a, b) {
+          return exists(edge(a, b)) && get(edge(a, b)).data.status == 'friend';
+        }
+        function canSee() {
+          return signedIn() && exists(post(id))
+            && (self(owner()) || (friendship(request.auth.uid, owner()) && friendship(owner(), request.auth.uid)));
+        }
+        function validReaction() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['author', 'frame', 'stamp', 'created'])
+            && d.author == request.auth.uid
+            && d.frame in ['m2', 'm1', 'p1', 'p2']
+            && d.stamp in ['eyes', 'laugh', 'really', 'fire', 'heart']
+            && reactionID == request.auth.uid + '_' + d.frame
+            && d.created == request.time;
+        }
+        allow read: if canSee();
+        allow create: if canSee() && exists(profile(request.auth.uid)) && validReaction();
+        allow update: if canSee() && resource.data.author == request.auth.uid && validReaction();
+        allow delete: if signedIn() && (self(resource.data.author) || self(owner()));
+      }
+
       match /comments/{commentID} {
         function comment(other) {
           return /databases/$(database)/documents/posts/$(id)/comments/$(other);
@@ -295,6 +324,13 @@ service cloud.firestore {
         allow delete: if signedIn() && (self(resource.data.author) || self(get(post(id)).data.author)
           || ('parent' in resource.data && self(get(comment(resource.data.parent)).data.author)));
       }
+    }
+
+    // How often each tag has been used. Only the Cloud Functions write it; "name" repeats the document id so that a
+    // prefix search can use a range query.
+    match /tags/{tag} {
+      allow read: if signedIn();
+      allow write: if false;
     }
 
     // Private conversations. The thread id is the two member ids joined in sorted order.

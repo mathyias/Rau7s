@@ -22,6 +22,8 @@ private enum DiscoverScope: String, CaseIterable, Identifiable {
     case all = "Wszystko"
     case people = "Osoby"
     case posts = "Posty"
+    /// Our tags: a search of their own, the most used first.
+    case tags = "Znaczniki"
     var id: String { rawValue }
 }
 
@@ -29,12 +31,28 @@ struct FriendsView: View {
     @EnvironmentObject private var store: SocialStore
     @State private var search = ""
     @State private var scope = DiscoverScope.all
+    @State private var tagList: [TagUsage] = []
+    @State private var openedTag: String?
 
     private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    /// What is looked for in the tag search: the word typed (the mark and anything after a space are left out).
+    private var tagKey: String? {
+        guard scope == .tags else { return nil }
+        let word = query.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? ""
+        return word.filter { $0 != Tags.marker }.lowercased()
+    }
+
+    /// Everything that uses the tag, the newest first.
+    private func taggedPosts(_ tag: String) -> [Post] {
+        store.posts.filter { post in
+            Tags.matches(tag, in: post.caption) || post.comments.contains { Tags.matches(tag, in: $0.text) }
+        }
+        .sorted { ($0.published ?? .distantPast) > ($1.published ?? .distantPast) }
+    }
+
     private var results: [Person] {
         let term = query
-        if Tags.term(from: term) != nil { return [] }
         return store.people.filter { person in
             person != store.viewer && (term.isEmpty ||
                 store.name(person).localizedCaseInsensitiveContains(term) ||
@@ -45,12 +63,6 @@ struct FriendsView: View {
     /// Photos from other people, matching the search when there is one. Newest first.
     private var discoverable: [Post] {
         let term = query
-        if let tag = Tags.term(from: term) {
-            return store.posts.filter { post in
-                post.author != store.viewer && (Tags.matches(tag, in: post.caption)
-                    || post.comments.contains { Tags.matches(tag, in: $0.text) })
-            }
-        }
         return store.posts.filter { post in
             post.author != store.viewer && (term.isEmpty ||
                 post.caption.localizedCaseInsensitiveContains(term) ||
@@ -68,7 +80,10 @@ struct FriendsView: View {
             searchBar(margin: margin)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 26) {
-                    if scope != .people {
+                    if scope == .tags {
+                        tagsContent
+                    }
+                    if scope != .people, scope != .tags {
                         if !posts.isEmpty {
                             if scope == .all && query.isEmpty { SectionTitle(title: "Dla Ciebie") }
                             else if !query.isEmpty { SectionTitle(title: "Posty") }
@@ -77,7 +92,7 @@ struct FriendsView: View {
                             empty("Brak postów", query.isEmpty ? "Gdy inni dodadzą zdjęcia, znajdziesz je tutaj." : "Nic nie pasuje do „\(query)”.")
                         }
                     }
-                    if scope != .posts {
+                    if scope != .posts, scope != .tags {
                         if matches.isEmpty {
                             if scope == .people || posts.isEmpty {
                                 empty("Brak osób", query.isEmpty ? "Gdy inne osoby dołączą do RAULS, znajdziesz je tutaj." : "Nikt nie pasuje do „\(query)”.")
@@ -108,6 +123,18 @@ struct FriendsView: View {
         .background(NightBackdrop())
         .toolbar(.hidden, for: .navigationBar)
         .tint(Color.brand)
+        .task(id: tagKey) {
+            tagList = []
+            guard let key = tagKey else { return }
+            if !key.isEmpty {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled else { return }
+            }
+            tagList = await store.tagList(prefix: key, limit: 50)
+        }
+        .onChange(of: search) { _, new in
+            if scope == .tags, !new.isEmpty { openedTag = nil }
+        }
         .onAppear(perform: takePendingSearch)
         .onChange(of: store.pendingSearch) { _, _ in takePendingSearch() }
     }
@@ -115,9 +142,38 @@ struct FriendsView: View {
     /// A tap on a tag elsewhere in the app has asked for this search.
     private func takePendingSearch() {
         guard let pending = store.pendingSearch else { return }
-        search = pending
-        scope = .all
+        search = ""
+        scope = .tags
+        openedTag = Tags.term(from: pending)
         store.pendingSearch = nil
+    }
+
+    /// The tag search: the list of tags from the most used down, and the page of one tag after a tap.
+    @ViewBuilder
+    private var tagsContent: some View {
+        if let tag = openedTag {
+            let posts = taggedPosts(tag)
+            Button { openedTag = nil } label: {
+                Label("Znaczniki", systemImage: "chevron.left").font(.subheadline.weight(.semibold))
+            }
+            .buttonStyle(.plain)
+            TagHeader(tag: tag)
+            if posts.isEmpty {
+                empty("Brak postów", "Nikt jeszcze nie użył tego znacznika.")
+            } else {
+                Mosaic(posts: posts)
+            }
+        } else if tagList.isEmpty {
+            empty("Brak znaczników", query.isEmpty
+                  ? "Gdy ktoś użyje znacznika, pojawi się tutaj."
+                  : "Nic nie pasuje do „\(query)”.")
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(tagList) { item in
+                    TagRow(item: item) { openedTag = item.name }
+                }
+            }
+        }
     }
 
     /// A fixed search field and scope pills: nothing slides, collapses or overlaps the content.
@@ -128,12 +184,20 @@ struct FriendsView: View {
             ForEach(DiscoverScope.allCases) { item in
                 let on = scope == item
                 Button { scope = item } label: {
-                    Text(LocalizedStringKey(item.rawValue)).font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 14).frame(minHeight: 34)
-                        .foregroundStyle(on ? Color.canvas : Color.textPrimary)
-                        .glassChip(selected: on)
+                    Group {
+                        if item == .tags {
+                            // The seven of the logo stands for the tags.
+                            SevenMark(height: 20)
+                        } else {
+                            Text(LocalizedStringKey(item.rawValue)).font(.subheadline.weight(.semibold))
+                        }
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 34)
+                    .foregroundStyle(on ? Color.canvas : (item == .tags ? Color.brand : Color.textPrimary))
+                    .glassChip(selected: on)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(LocalizedStringKey(item.rawValue))
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
@@ -141,10 +205,10 @@ struct FriendsView: View {
             HStack(spacing: 12) {
                 pills
                 Spacer(minLength: 12)
-                SearchField(text: $search, prompt: "Szukaj").frame(width: 230)
+                SearchField(text: $search, prompt: scope == .tags ? "Szukaj znacznika" : "Szukaj", tag: scope == .tags).frame(width: 230)
             }
             VStack(alignment: .leading, spacing: 10) {
-                SearchField(text: $search, prompt: "Szukaj osób i postów")
+                SearchField(text: $search, prompt: scope == .tags ? "Szukaj znacznika" : "Szukaj osób i postów", tag: scope == .tags)
                 pills
             }
         }

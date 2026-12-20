@@ -171,6 +171,20 @@ final class SocialStore: ObservableObject {
         apply { try await $0.like(value, id: id) }
     }
 
+    /// Follows the stamps on a post's frames; the returned closure stops it.
+    func watchStamps(on id: String, _ handler: @escaping @MainActor ([FrameStamp]) -> Void) -> () -> Void {
+        let registration = cloud.observeStamps(on: id, handler)
+        return { registration.remove() }
+    }
+
+    func setStamp(_ stamp: Stamp?, on slot: FrameSlot, post id: String) {
+        apply { try await $0.stamp(stamp, on: slot, post: id) }
+    }
+
+    func tagSuggestions(prefix: String) async -> [TagUsage] { await cloud.tagSuggestions(prefix: prefix) }
+    func tagList(prefix: String, limit: Int) async -> [TagUsage] { await cloud.tagList(prefix: prefix, limit: limit) }
+    func tagCount(_ tag: String) async -> Int { await cloud.tagCount(tag) }
+
     func toggleSave(_ id: String) {
         guard let post = library.post(id) else { return }
         let value = !post.saved(by: viewer)

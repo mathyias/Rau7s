@@ -315,6 +315,63 @@ final class FirebaseLibrary {
         try await posts.document(id).updateData(["likedBy": update])
     }
 
+    /// The stamps on the frames of one post. Only the author and friends are allowed to read them; for anyone else
+    /// the listener fails quietly and the list stays empty.
+    func observeStamps(on id: String, _ handler: @escaping @MainActor ([FrameStamp]) -> Void) -> ListenerRegistration {
+        posts.document(id).collection("frameReactions").addSnapshotListener { snapshot, _ in
+            guard let rows = snapshot?.documents else { return }
+            let stamps = rows.compactMap { row -> FrameStamp? in
+                let data = row.data()
+                guard let author = data["author"] as? String,
+                      let frame = data["frame"] as? String, let slot = FrameSlot(rawValue: frame),
+                      let name = data["stamp"] as? String, let stamp = Stamp(rawValue: name) else { return nil }
+                return FrameStamp(author: Person(rawValue: author), slot: slot, stamp: stamp)
+            }
+            Task { @MainActor in handler(stamps) }
+        }
+    }
+
+    /// One stamp per person and frame: a new one replaces the old, nil takes it back.
+    func stamp(_ value: Stamp?, on slot: FrameSlot, post id: String) async throws {
+        let ref = posts.document(id).collection("frameReactions").document(viewer.id + "_" + slot.rawValue)
+        if let value {
+            try await ref.setData(["author": viewer.id, "frame": slot.rawValue, "stamp": value.rawValue,
+                                   "created": FieldValue.serverTimestamp()])
+        } else {
+            try await ref.delete()
+        }
+    }
+
+    /// Tags from the most used down; with a prefix only the ones that start with it. The counters are kept by Cloud
+    /// Functions. Without a prefix the busiest come from the server sorted; with one the matching names are sorted here.
+    func tagList(prefix: String, limit: Int) async -> [TagUsage] {
+        var query: Query = db.collection("tags")
+        if prefix.isEmpty {
+            query = query.whereField("count", isGreaterThan: 0).order(by: "count", descending: true).limit(to: limit)
+        } else {
+            query = query.whereField("name", isGreaterThanOrEqualTo: prefix)
+                .whereField("name", isLessThanOrEqualTo: prefix + "\u{f8ff}").limit(to: 200)
+        }
+        let snapshot = try? await query.getDocuments()
+        let rows = (snapshot?.documents ?? []).compactMap { row -> TagUsage? in
+            let data = row.data()
+            guard let name = data["name"] as? String, let count = (data["count"] as? NSNumber)?.intValue, count > 0
+            else { return nil }
+            return TagUsage(name: name, count: count)
+        }
+        return Array(rows.sorted { $0.count > $1.count }.prefix(limit))
+    }
+
+    /// The few most used tags that start like the word being typed in a caption or comment.
+    func tagSuggestions(prefix: String) async -> [TagUsage] {
+        prefix.isEmpty ? [] : await tagList(prefix: prefix, limit: 5)
+    }
+
+    func tagCount(_ tag: String) async -> Int {
+        let snapshot = try? await db.collection("tags").document(tag).getDocument()
+        return max(0, (snapshot?.data()?["count"] as? NSNumber)?.intValue ?? 0)
+    }
+
     func bookmark(_ value: Bool, id: String) async throws {
         let ref = user.collection("saved").document(id)
         if value { try await ref.setData(["postID": id]) } else { try await ref.delete() }

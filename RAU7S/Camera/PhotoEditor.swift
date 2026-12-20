@@ -280,6 +280,7 @@ struct PhotoEditor: View {
             }
             .background(Color(white: 0.13), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             MentionSuggestions(text: $caption)
+            TagSuggestions(text: $caption)
             if !writing {
                 HStack(spacing: 8) {
                     ForEach([-2, -1, 1, 2], id: \.self) { offset in

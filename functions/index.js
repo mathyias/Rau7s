@@ -4,7 +4,7 @@
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
-const { onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore');
+const { onDocumentCreated, onDocumentDeleted, onDocumentUpdated } = require('firebase-functions/v2/firestore');
 
 initializeApp();
 const db = getFirestore();
@@ -15,22 +15,28 @@ const region = 'europe-west1';
 const TEXT = {
   pl: { someone: 'Ktoś', request: 'Prośba o rozmowę od {who}', invite: 'Nowe zaproszenie', inviteBody: '{who} zaprasza Cię do znajomych',
     accepted: 'Zaproszenie przyjęte', acceptedBody: '{who} jest już Twoim znajomym', reply: '{who} odpowiedział(a)',
-    comment: '{who} skomentował(a)', mention: '{who} oznaczył(a) Cię', like: 'Nowe polubienie', likeBody: '{who} polubił(a) Twoje zdjęcie' },
+    comment: '{who} skomentował(a)', mention: '{who} oznaczył(a) Cię', like: 'Nowe polubienie', likeBody: '{who} polubił(a) Twoje zdjęcie',
+    stamp: 'Reakcja na klatkę', stampBody: '{who} zareagował(a) na Twoją klatkę' },
   en: { someone: 'Someone', request: 'Chat request from {who}', invite: 'New invitation', inviteBody: '{who} invited you to be friends',
     accepted: 'Invitation accepted', acceptedBody: '{who} is now your friend', reply: '{who} replied',
-    comment: '{who} commented', mention: '{who} tagged you', like: 'New like', likeBody: '{who} liked your photo' },
+    comment: '{who} commented', mention: '{who} tagged you', like: 'New like', likeBody: '{who} liked your photo',
+    stamp: 'Frame reaction', stampBody: '{who} reacted to your frame' },
   de: { someone: 'Jemand', request: 'Chat-Anfrage von {who}', invite: 'Neue Einladung', inviteBody: '{who} lädt dich zur Freundschaft ein',
     accepted: 'Einladung angenommen', acceptedBody: '{who} ist jetzt dein Freund', reply: '{who} hat geantwortet',
-    comment: '{who} hat kommentiert', mention: '{who} hat dich markiert', like: 'Neues Like', likeBody: '{who} gefällt dein Foto' },
+    comment: '{who} hat kommentiert', mention: '{who} hat dich markiert', like: 'Neues Like', likeBody: '{who} gefällt dein Foto',
+    stamp: 'Reaktion auf ein Bild', stampBody: '{who} hat auf dein Bild reagiert' },
   fr: { someone: "Quelqu'un", request: 'Demande de conversation de {who}', invite: 'Nouvelle invitation', inviteBody: "{who} t'invite à devenir ami",
     accepted: 'Invitation acceptée', acceptedBody: '{who} est maintenant ton ami', reply: '{who} a répondu',
-    comment: '{who} a commenté', mention: "{who} t'a identifié(e)", like: "Nouveau J'aime", likeBody: '{who} a aimé ta photo' },
+    comment: '{who} a commenté', mention: "{who} t'a identifié(e)", like: "Nouveau J'aime", likeBody: '{who} a aimé ta photo',
+    stamp: 'Réaction à une image', stampBody: '{who} a réagi à ton image' },
   es: { someone: 'Alguien', request: 'Solicitud de conversación de {who}', invite: 'Nueva invitación', inviteBody: '{who} te invita a ser amigos',
     accepted: 'Invitación aceptada', acceptedBody: '{who} ya es tu amigo', reply: '{who} respondió',
-    comment: '{who} comentó', mention: '{who} te etiquetó', like: 'Nuevo me gusta', likeBody: 'A {who} le gustó tu foto' },
+    comment: '{who} comentó', mention: '{who} te etiquetó', like: 'Nuevo me gusta', likeBody: 'A {who} le gustó tu foto',
+    stamp: 'Reacción a un fotograma', stampBody: '{who} reaccionó a tu fotograma' },
   it: { someone: 'Qualcuno', request: 'Richiesta di conversazione da {who}', invite: 'Nuovo invito', inviteBody: '{who} ti invita a diventare amici',
     accepted: 'Invito accettato', acceptedBody: '{who} ora è tuo amico', reply: '{who} ha risposto',
-    comment: '{who} ha commentato', mention: '{who} ti ha taggato', like: 'Nuovo mi piace', likeBody: '{who} ha messo mi piace alla tua foto' },
+    comment: '{who} ha commentato', mention: '{who} ti ha taggato', like: 'Nuovo mi piace', likeBody: '{who} ha messo mi piace alla tua foto',
+    stamp: 'Reazione a un fotogramma', stampBody: '{who} ha reagito al tuo fotogramma' },
 };
 const translator = (lang) => {
   const table = TEXT[lang] ?? TEXT.pl;
@@ -64,7 +70,7 @@ async function notify(uid, id, fields, push) {
 
 async function handleOf(uid) {
   const snap = await db.doc(`users/${uid}`).get();
-  return snap.exists ? `@${snap.get('handle')}` : '';
+  return snap.exists ? snap.get('handle') : '';
 }
 
 const clip = (text, n = 120) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
@@ -162,6 +168,55 @@ exports.onLike = onDocumentUpdated({ document: 'posts/{post}', region }, async (
   }
 });
 
+// Tag counters: tags/{tag} = { name, count } is the number of captions and comments that use the tag (once each).
+// A tag is the raised seven U+2077 followed by letters, digits or "_" (the app puts the mark in by a button, so an
+// ordinary "7" never makes one). Same rule as Tags.swift.
+const MARK = '\u2077';
+function tagsIn(text) {
+  const found = [];
+  for (const part of String(text ?? '').split(MARK).slice(1)) {
+    const word = (part.match(/^[\p{L}\p{N}_]+/u) ?? [''])[0].toLowerCase();
+    if (word && [...word].length <= 30 && !found.includes(word)) found.push(word);
+  }
+  return found;
+}
+async function bumpTags(tags, delta) {
+  await Promise.all(tags.map((tag) => db.doc(`tags/${tag}`).set(
+    { name: tag, count: FieldValue.increment(delta) }, { merge: true })));
+}
+exports.onTagPost = onDocumentCreated({ document: 'posts/{post}', region }, async (event) => {
+  await bumpTags(tagsIn(event.data.get('caption')), 1);
+});
+exports.onTagPostEdit = onDocumentUpdated({ document: 'posts/{post}', region }, async (event) => {
+  const before = tagsIn(event.data.before.get('caption'));
+  const after = tagsIn(event.data.after.get('caption'));
+  await bumpTags(after.filter((tag) => !before.includes(tag)), 1);
+  await bumpTags(before.filter((tag) => !after.includes(tag)), -1);
+});
+exports.onTagPostDelete = onDocumentDeleted({ document: 'posts/{post}', region }, async (event) => {
+  await bumpTags(tagsIn(event.data.get('caption')), -1);
+});
+exports.onTagComment = onDocumentCreated({ document: 'posts/{post}/comments/{id}', region }, async (event) => {
+  await bumpTags(tagsIn(event.data.get('text')), 1);
+});
+exports.onTagCommentDelete = onDocumentDeleted({ document: 'posts/{post}/comments/{id}', region }, async (event) => {
+  await bumpTags(tagsIn(event.data.get('text')), -1);
+});
+
+// A stamp on a neighbouring frame (only friends can leave one): the author of the post is told once per stamp.
+const SYMBOLS = { eyes: '👀', laugh: '😂', really: '🤨', fire: '🔥', heart: '❤️' };
+const FRAMES = { m2: '−2', m1: '−1', p1: '+1', p2: '+2' };
+exports.onFrameStamp = onDocumentCreated({ document: 'posts/{post}/frameReactions/{id}', region }, async (event) => {
+  const stamp = event.data.data();
+  const post = (await db.doc(`posts/${event.params.post}`).get()).data();
+  if (!post || post.author === stamp.author) return;
+  const who = await handleOf(stamp.author);
+  const text = `${SYMBOLS[stamp.stamp] ?? ''} ${FRAMES[stamp.frame] ?? ''}`.trim();
+  await notify(post.author, `stamp_${event.params.id}`, {
+    type: 'stamp', from: stamp.author, post: event.params.post, text,
+  }, (t) => ({ title: t('stamp'), body: `${t('stampBody', who)} ${text}` }));
+});
+
 // Account deletion, called by the app. It removes everything the person owns and then the sign-in itself,
 // so no recent-login step is needed on the device.
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
@@ -184,6 +239,12 @@ exports.deleteAccount = onCall({ region }, async (request) => {
     const comments = await db.collectionGroup('comments').where('author', '==', uid).get();
     for (const comment of comments.docs) await comment.ref.delete();
   } catch (error) { console.warn('comment cleanup skipped', error.code); }
+
+  // Stamps left on frames of other people's posts (same collection group index note as above).
+  try {
+    const stamps = await db.collectionGroup('frameReactions').where('author', '==', uid).get();
+    for (const stamp of stamps.docs) await stamp.ref.delete();
+  } catch (error) { console.warn('stamp cleanup skipped', error.code); }
 
   // Likes on other posts.
   const liked = await db.collection('posts').where('likedBy', 'array-contains', uid).get();

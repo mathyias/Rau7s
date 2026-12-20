@@ -21,6 +21,12 @@ struct TagsTests {
         precondition(Tags.insertingMarker(into: "ala " + m) == "ala " + m)
         precondition(Tags.url(for: "wakacje")?.absoluteString == "rauls://t/wakacje")
         precondition(Tags.url(for: "łódź")?.lastPathComponent == "łódź")
+        precondition(Tags.activeWord(in: "ala \(m)Wak") == "wak")
+        precondition(Tags.activeWord(in: "ala \(m)wak ") == nil)
+        precondition(Tags.activeWord(in: "ala wak") == nil)
+        precondition(Tags.activeWord(in: "ala \(m)") == "")
+        precondition(Tags.completing("wakacje", in: "ala \(m)wa") == "ala \(m)wakacje ")
+        precondition(Tags.completing("wakacje", in: "ala") == "ala")
         print("TagsTests passed")
     }
 }

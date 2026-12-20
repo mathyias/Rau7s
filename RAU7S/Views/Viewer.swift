@@ -4,6 +4,8 @@ struct FrameStrip: View {
     let frames: [URL]
     let selected: Int?
     var published: URL? = nil
+    /// A short text for the corner of a frame, e.g. the stamps left on it.
+    var badge: (Int) -> String? = { _ in nil }
     let choose: (Int) -> Void
     private let labels = ["−2", "−1", "+1", "+2"]
 
@@ -21,6 +23,16 @@ struct FrameStrip: View {
                                 .padding(.horizontal, 5).padding(.vertical, 3)
                                 .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 4))
                                 .padding(5)
+                        }
+                        .overlay(alignment: .topTrailing) {
+                            if i >= 0, let text = badge(i) {
+                                Text(text)
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 5).padding(.vertical, 2)
+                                    .background(.black.opacity(0.55), in: Capsule())
+                                    .padding(4)
+                            }
                         }
                         .clipShape(RoundedRectangle(cornerRadius: 7))
                         .overlay {
@@ -46,6 +58,8 @@ struct Viewer: View {
     let id: String
     let showFrames: Bool
     @State private var selected: Int
+    @State private var stamps: [FrameStamp] = []
+    @State private var stopWatching: (() -> Void)?
 
     init(id: String, initialFrame: Int, showFrames: Bool = false) {
         self.id = id
@@ -74,8 +88,20 @@ struct Viewer: View {
                             .id(source)
                             .accessibilityLabel(isFrame ? LocalizedStringKey("Oryginalna klatka") : LocalizedStringKey("Opublikowane zdjęcie"))
                         if showFrames && frames.count == 4 {
+                            if isFrame, let slot = FrameSlot(index: selected) {
+                                StampBar(slot: slot, stamps: stamps, me: store.viewer) { value in
+                                    store.setStamp(value, on: slot, post: id)
+                                }
+                            }
                             FrameStrip(frames: frames, selected: isFrame ? selected : -1,
-                                       published: store.photo(post)) { selected = $0 }
+                                       published: store.photo(post), badge: { index in
+                                guard let slot = FrameSlot(index: index) else { return nil }
+                                let here = stamps.filter { $0.slot == slot }
+                                guard let top = Stamp.allCases.max(by: { a, b in
+                                    here.filter { $0.stamp == a }.count < here.filter { $0.stamp == b }.count
+                                }), !here.isEmpty else { return nil }
+                                return "\(top.symbol) \(here.count)"
+                            }) { selected = $0 }
                                 .frame(width: max(0, min(proxy.size.width - 30, proxy.size.height * 0.85, 390)))
                         }
                     }
@@ -93,6 +119,14 @@ struct Viewer: View {
         .foregroundStyle(.white)
         .buttonStyle(.plain)
         .preferredColorScheme(.dark)
+        .onAppear {
+            guard showFrames, stopWatching == nil else { return }
+            stopWatching = store.watchStamps(on: id) { stamps = $0 }
+        }
+        .onDisappear {
+            stopWatching?()
+            stopWatching = nil
+        }
     }
 
     private var closeButton: some View {
@@ -148,4 +182,43 @@ private struct ZoomPhoto: View {
                       height: min(y, max(-y, position.height + delta.height)))
     }
 
+}
+
+/// The fixed stamps for one frame: one tap sets yours, another takes it back; the counts are everyone's.
+private struct StampBar: View {
+    let slot: FrameSlot
+    let stamps: [FrameStamp]
+    let me: Person
+    let choose: (Stamp?) -> Void
+
+    var body: some View {
+        let here = stamps.filter { $0.slot == slot }
+        let mine = here.first { $0.author == me }?.stamp
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(Stamp.allCases) { item in
+                    let count = here.filter { $0.stamp == item }.count
+                    let on = mine == item
+                    Button { choose(on ? nil : item) } label: {
+                        HStack(spacing: 5) {
+                            Text(item.symbol).font(.title3)
+                            if count > 0 {
+                                Text("\(count)").font(.footnote.weight(.semibold).monospacedDigit())
+                            }
+                        }
+                        .foregroundStyle(on ? Color.canvas : Color.textPrimary)
+                        .padding(.horizontal, 12).frame(minHeight: 40)
+                        .glassChip(selected: on)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(item.title)
+                    .accessibilityValue("\(count)")
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+        .scrollIndicators(.hidden)
+        .accessibilityElement(children: .contain)
+    }
 }
