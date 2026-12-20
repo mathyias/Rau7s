@@ -717,6 +717,29 @@ struct TwoSegments<Left: View, Right: View>: View {
     }
 }
 
+/// The seven of the logo on its own (the L turned over), in the colour of the surroundings: the button for tags.
+struct SevenMark: View {
+    var size: CGFloat = 26
+
+    var body: some View {
+        let span: ClosedRange<CGFloat> = 0.625...0.7937
+        let width: CGFloat = 76
+        let mid = (span.lowerBound + span.upperBound) / 2
+        Image("Wordmark").renderingMode(.template).resizable().scaledToFit()
+            .frame(width: width)
+            .mask(alignment: .leading) {
+                Rectangle()
+                    .frame(width: width * (span.upperBound - span.lowerBound))
+                    .offset(x: width * span.lowerBound)
+            }
+            .offset(x: width * (0.5 - mid))
+            .frame(width: 30, height: 30)
+            .scaleEffect(size / 30)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
 /// The loader of the feed: a dot of system glass, and in it the letters of the name one at a time. Each comes in, goes,
 /// and the next takes its place; the 7 begins as the L it is made of and turns over into the 7.
 struct LetterDot: View {

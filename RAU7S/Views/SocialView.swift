@@ -68,6 +68,7 @@ struct FriendsView: View {
             searchBar(margin: margin)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 26) {
+                    if let tag = Tags.term(from: query) { TagHeader(tag: tag) }
                     if scope != .people {
                         if !posts.isEmpty {
                             if scope == .all && query.isEmpty { SectionTitle(title: "Dla Ciebie") }

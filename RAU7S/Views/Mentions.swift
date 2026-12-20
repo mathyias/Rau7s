@@ -107,13 +107,82 @@ struct TagButton: View {
 
     var body: some View {
         Button { text = Tags.insertingMarker(into: text) } label: {
-            Text(Tags.markerString)
-                .font(.system(size: 22, weight: .heavy, design: .rounded))
+            SevenMark(size: 22)
                 .foregroundStyle(Color.brand)
-                .frame(width: 34, height: 34)
+                .frame(width: 36, height: 36)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Dodaj znacznik")
+    }
+}
+
+/// How a count is written: 950, 1,2 tys., 3,4 mln (as the language of the phone writes it).
+func shortCount(_ count: Int) -> String {
+    count.formatted(.number.notation(.compactName))
+}
+
+/// Tags that start like the word being typed, the most used first, each with its number of uses.
+struct TagSuggestions: View {
+    @EnvironmentObject private var store: SocialStore
+    @Binding var text: String
+    @State private var found: [TagUsage] = []
+
+    var body: some View {
+        let word = Tags.activeWord(in: text)
+        Group {
+            if word != nil, !found.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(found) { item in
+                            Button { text = Tags.completing(item.name, in: text) } label: {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(Tags.markerString + item.name).font(.footnote.weight(.semibold))
+                                    Text("Użyć: \(shortCount(item.count))")
+                                        .font(.caption2).foregroundStyle(Color.textSecondary)
+                                }
+                                .foregroundStyle(Color.textPrimary)
+                                .padding(.horizontal, 12).frame(minHeight: 40)
+                                .glassChip(selected: false)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(item.name)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+        .task(id: word) {
+            found = []
+            guard let word, !word.isEmpty else { return }
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            found = await store.tagSuggestions(prefix: word)
+        }
+    }
+}
+
+/// The top of a tag's search: the tag and how many times it has been used.
+struct TagHeader: View {
+    @EnvironmentObject private var store: SocialStore
+    let tag: String
+    @State private var count: Int?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            SevenMark(size: 34).foregroundStyle(Color.brand)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Tags.markerString + tag).font(.title3.weight(.semibold)).lineLimit(1)
+                if let count, count > 0 {
+                    Text("Użyć: \(shortCount(count))").font(.subheadline).foregroundStyle(Color.textSecondary)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .task(id: tag) { count = await store.tagCount(tag) }
     }
 }

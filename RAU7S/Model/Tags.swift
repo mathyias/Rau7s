@@ -52,9 +52,31 @@ enum Tags {
         return last.isWhitespace ? text + markerString : text + " " + markerString
     }
 
+    /// The tag word being typed at the end of the text (after the last marker, no space yet), lowercased; nil when
+    /// the end of the text is not a tag in the making.
+    static func activeWord(in text: String) -> String? {
+        guard let at = text.lastIndex(of: marker) else { return nil }
+        let tail = text[text.index(after: at)...]
+        guard !tail.contains(where: { $0.isWhitespace }), tail.allSatisfy(isWordCharacter) else { return nil }
+        return tail.lowercased()
+    }
+
+    /// The text with the word being typed replaced by a whole tag, and a space after it.
+    static func completing(_ tag: String, in text: String) -> String {
+        guard let at = text.lastIndex(of: marker) else { return text }
+        return String(text[..<at]) + markerString + tag + " "
+    }
+
     /// The link a tag opens: rauls://t/<tag>.
     static func url(for tag: String) -> URL? {
         let encoded = tag.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? tag
         return URL(string: "rauls://t/" + encoded)
     }
+}
+
+/// How often a tag has been used (in captions and comments), as counted by the Cloud Functions.
+struct TagUsage: Identifiable, Hashable {
+    let name: String
+    let count: Int
+    var id: String { name }
 }

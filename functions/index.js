@@ -4,7 +4,7 @@
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
-const { onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore');
+const { onDocumentCreated, onDocumentDeleted, onDocumentUpdated } = require('firebase-functions/v2/firestore');
 
 initializeApp();
 const db = getFirestore();
@@ -166,6 +166,41 @@ exports.onLike = onDocumentUpdated({ document: 'posts/{post}', region }, async (
       type: 'like', from: uid, post: event.params.post, text: '',
     }, (t) => ({ title: t('like'), body: t('likeBody', who) }));
   }
+});
+
+// Tag counters: tags/{tag} = { name, count } is the number of captions and comments that use the tag (once each).
+// A tag is the raised seven U+2077 followed by letters, digits or "_" (the app puts the mark in by a button, so an
+// ordinary "7" never makes one). Same rule as Tags.swift.
+const MARK = '\u2077';
+function tagsIn(text) {
+  const found = [];
+  for (const part of String(text ?? '').split(MARK).slice(1)) {
+    const word = (part.match(/^[\p{L}\p{N}_]+/u) ?? [''])[0].toLowerCase();
+    if (word && [...word].length <= 30 && !found.includes(word)) found.push(word);
+  }
+  return found;
+}
+async function bumpTags(tags, delta) {
+  await Promise.all(tags.map((tag) => db.doc(`tags/${tag}`).set(
+    { name: tag, count: FieldValue.increment(delta) }, { merge: true })));
+}
+exports.onTagPost = onDocumentCreated({ document: 'posts/{post}', region }, async (event) => {
+  await bumpTags(tagsIn(event.data.get('caption')), 1);
+});
+exports.onTagPostEdit = onDocumentUpdated({ document: 'posts/{post}', region }, async (event) => {
+  const before = tagsIn(event.data.before.get('caption'));
+  const after = tagsIn(event.data.after.get('caption'));
+  await bumpTags(after.filter((tag) => !before.includes(tag)), 1);
+  await bumpTags(before.filter((tag) => !after.includes(tag)), -1);
+});
+exports.onTagPostDelete = onDocumentDeleted({ document: 'posts/{post}', region }, async (event) => {
+  await bumpTags(tagsIn(event.data.get('caption')), -1);
+});
+exports.onTagComment = onDocumentCreated({ document: 'posts/{post}/comments/{id}', region }, async (event) => {
+  await bumpTags(tagsIn(event.data.get('text')), 1);
+});
+exports.onTagCommentDelete = onDocumentDeleted({ document: 'posts/{post}/comments/{id}', region }, async (event) => {
+  await bumpTags(tagsIn(event.data.get('text')), -1);
 });
 
 // A stamp on a neighbouring frame (only friends can leave one): the author of the post is told once per stamp.

@@ -181,6 +181,9 @@ final class SocialStore: ObservableObject {
         apply { try await $0.stamp(stamp, on: slot, post: id) }
     }
 
+    func tagSuggestions(prefix: String) async -> [TagUsage] { await cloud.tagSuggestions(prefix: prefix) }
+    func tagCount(_ tag: String) async -> Int { await cloud.tagCount(tag) }
+
     func toggleSave(_ id: String) {
         guard let post = library.post(id) else { return }
         let value = !post.saved(by: viewer)

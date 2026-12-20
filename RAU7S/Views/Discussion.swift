@@ -147,6 +147,7 @@ struct DiscussionPanel<Top: View>: View {
                 .padding(.leading, 18).padding(.trailing, 6).padding(.top, 4)
             }
             MentionSuggestions(text: $draft).padding(.top, 4)
+            TagSuggestions(text: $draft)
             composerRow
         }
     }

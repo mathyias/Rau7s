@@ -306,6 +306,17 @@ try {
   await assertFails(updateDoc(doc(alice.db, 'users/alice/devices/token-1'), { created: serverTimestamp(), lang: 'de' }));
   await assertFails(updateDoc(doc(bob.db, 'users/alice/devices/token-1'), { lang: 'fr' }));
 
+  // Tag counters: readable when signed in, written only by the Cloud Functions.
+  const tagDoc = (actor) => doc(actor.db, 'tags', 'wakacje');
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'tags', 'wakacje'), { name: 'wakacje', count: 3 });
+  });
+  await assertSucceeds(getDocFromServer(tagDoc(bob)));
+  await assertFails(getDocFromServer(tagDoc(guest)));
+  await assertFails(setDoc(tagDoc(bob), { name: 'wakacje', count: 1000000 }));
+  await assertFails(updateDoc(tagDoc(alice), { count: 0 }));
+  await assertFails(deleteDoc(tagDoc(alice)));
+
   await assertFails(deleteObject(path(bob, main)));
   await assertFails(deleteDoc(post(bob)));
   await assertSucceeds(deleteDoc(post(alice)));

@@ -326,6 +326,13 @@ service cloud.firestore {
       }
     }
 
+    // How often each tag has been used. Only the Cloud Functions write it; "name" repeats the document id so that a
+    // prefix search can use a range query.
+    match /tags/{tag} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
     // Private conversations. The thread id is the two member ids joined in sorted order.
     // Friends talk right away; anyone else starts a "request" the recipient must accept,
     // and the recipient's message setting decides whether a request may be sent at all.
