@@ -112,25 +112,30 @@ struct PostContent: View {
         }
     }
 
-    /// A post as one card: the picture takes three quarters of its height, a preview of the talk about it the last
-    /// quarter. The same on the narrow and on the unfolded screen.
+    /// A post as one capsule: the picture takes three quarters of its height, and joined to it, on a background of its
+    /// own, a preview of the talk about it takes the last quarter. The same on the narrow and on the unfolded screen.
     private func postCard(width: CGFloat, size: CGSize) -> some View {
-        let gap: CGFloat = 8
         let top: CGFloat = 4
         let bottom: CGFloat = flushBottom ? 0 : 8
-        let room = max(0, size.height - top - bottom - gap)
-        return VStack(spacing: gap) {
+        let room = max(0, size.height - top - bottom)
+        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+        return VStack(spacing: 0) {
             photoCard
                 .frame(height: room * 0.75)
+                .clipped()
             commentPreview
                 .frame(height: room * 0.25)
+                .background(Color.surface)
         }
         .frame(width: width)
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(Color.hairline).allowsHitTesting(false) }
         .padding(.top, top).padding(.bottom, bottom)
         .frame(width: size.width, height: size.height)
     }
 
-    /// The picture with who posted it above and the icons beside it; the caption lives in the preview below.
+    /// The picture with who posted it above and the icons beside it; the caption lives in the preview below. The
+    /// capsule around it does the rounding.
     private var photoCard: some View {
         mainImage(fill: true)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -155,11 +160,6 @@ struct PostContent: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 rail.padding(.trailing, 8).padding(.bottom, 14)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .strokeBorder(Color.hairline).allowsHitTesting(false)
             }
     }
 
