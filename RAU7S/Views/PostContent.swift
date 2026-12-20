@@ -12,7 +12,6 @@ private enum ImageSelection: Identifiable {
 }
 
 struct PostContent: View {
-    @Environment(\.reportTint) private var reportTint
     @EnvironmentObject private var store: SocialStore
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.flushBottom) private var flushBottom
@@ -37,13 +36,14 @@ struct PostContent: View {
     var body: some View {
         Group {
             if detail {
-                // The same card as in the feed, 4:5: the person above, the icons beside it, the caption on it.
+                // The same card as in the feed, the whole height of its pane: the person above, the icons beside it,
+                // the caption on it.
                 let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
                 photoCard
-                    .aspectRatio(4 / 5, contentMode: .fit)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipShape(shape)
                     .overlay { shape.strokeBorder(Color.hairline).allowsHitTesting(false) }
-                    .padding(.horizontal, 12).padding(.top, 6)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
             } else {
                 GeometryReader { proxy in
                     page(size: proxy.size)
@@ -464,7 +464,6 @@ struct PostContent: View {
     @ViewBuilder private func mainImage(fill: Bool, navigates: Bool = true) -> some View {
         let photo = Photo(url: store.photo(post), fill: fill, preview: store.preview(post), onReady: { url, bitmap in
             shareImage = (url, Image(decorative: bitmap, scale: 1))
-            if let wash = Tint.wash(from: bitmap) { reportTint(post.id, wash) }
         })
         .contentShape(Rectangle())
         // Like on Instagram: two fingers zoom the picture inside its card and the same fingers move it around;

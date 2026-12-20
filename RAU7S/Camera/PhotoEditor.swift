@@ -77,7 +77,7 @@ struct PhotoEditor: View {
     @State private var step = EditStep.look
     @State private var isSaving = false
     @State private var error: String?
-    @FocusState private var writing: Bool
+    @State private var writing = false
 
     init(frames: [CGImage], retake: @escaping () -> Void,
          publish: @escaping @MainActor (Data, [Data], String) async throws -> Void) {
@@ -272,10 +272,8 @@ struct PhotoEditor: View {
     private var captionStep: some View {
         VStack(spacing: 14) {
             HStack(alignment: .top, spacing: 0) {
-                TextField("Dodaj opis…", text: $caption, axis: .vertical)
-                    .lineLimit(1...4)
-                    .focused($writing)
-                    .padding(14)
+                TagField(placeholder: "Dodaj opis…", text: $caption, focused: $writing)
+                    .padding(.horizontal, 14).padding(.vertical, 6)
                 TagButton(text: $caption).padding(.top, 8).padding(.trailing, 6)
             }
             .background(Color(white: 0.13), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
