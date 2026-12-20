@@ -11,6 +11,14 @@ private enum ImageSelection: Identifiable {
     }
 }
 
+/// A page is drawn again only when its post, its mode or its width changed: the feed keeps every page it has shown,
+/// and without this each of them was worked out again whenever the feed moved on by a page.
+extension PostContent: Equatable {
+    static func == (a: PostContent, b: PostContent) -> Bool {
+        a.post == b.post && a.detail == b.detail && a.cardWidth == b.cardWidth
+    }
+}
+
 struct PostContent: View {
     @EnvironmentObject private var store: SocialStore
     /// True while this page has the listener for the talk of its post running.

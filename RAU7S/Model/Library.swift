@@ -48,7 +48,7 @@ enum Relation: String, Codable {
     case stranger, incoming, sent, friend
 }
 
-struct Comment: Codable, Identifiable {
+struct Comment: Codable, Identifiable, Equatable {
     var id = UUID()
     let author: Person
     let text: String
@@ -61,7 +61,7 @@ struct Comment: Codable, Identifiable {
     func liked(by person: Person) -> Bool { likedBy?.contains(person) == true }
 }
 
-struct Post: Identifiable, Codable {
+struct Post: Identifiable, Codable, Equatable {
     let id: String
     let author: Person
     var caption: String
