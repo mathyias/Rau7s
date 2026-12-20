@@ -13,6 +13,8 @@ private enum ImageSelection: Identifiable {
 
 struct PostContent: View {
     @EnvironmentObject private var store: SocialStore
+    /// True while this page has the listener for the talk of its post running.
+    @State private var listening = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.flushBottom) private var flushBottom
     let post: Post
@@ -51,9 +53,20 @@ struct PostContent: View {
             }
         }
         .buttonStyle(.plain)
-        .onAppear { store.showComments(post.id) }
+        // The talk of a post is listened to only once its page has stayed on screen for a moment. Every listener
+        // that answers makes the whole library publish again and the whole feed draw again, so one started by a
+        // page that is only passing by costs a stutter in the middle of the swipe.
+        .task(id: post.id) {
+            try? await Task.sleep(for: .milliseconds(450))
+            guard !Task.isCancelled, !listening else { return }
+            listening = true
+            store.showComments(post.id)
+        }
         .onDisappear {
-            store.hideComments(post.id)
+            if listening {
+                listening = false
+                store.hideComments(post.id)
+            }
             shareImage = nil
         }
         .fullScreenCover(item: $selection) { item in
