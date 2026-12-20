@@ -187,8 +187,6 @@ private struct Timeline: View {
     @State private var pull: CGFloat = 0
     /// True while the feed is being scrolled (dragged or coasting).
     @State private var moving = false
-    /// The unfolded screen can put the discussion away; the same switch the speech bubble on the photo flips.
-    @AppStorage("feed.discussion") private var showDiscussion = true
     @State private var refreshing = false
     @State private var notice: String?
     /// How far the scroll view is pulled past its end, not how far the finger moves: the rubber band gives about a third.
@@ -230,30 +228,26 @@ private struct Timeline: View {
                         let width = proxy.size.width
                         // On Duo the page runs on to the bottom edge of the system menu (17 pt below the content box).
                         let height = max(0, proxy.size.height + (side ? 17 : -12))
-                        // The unfolded screen keeps the discussion still, in a panel of its own on the right: only the
-                        // pictures scroll, freely like a feed, in a panel of their own beside it.
+                        // On the unfolded screen a post is a card of its own width (a picture three quarters high, a
+                        // preview of the talk under it) and the posts lie close together, feed-like, scrolling freely.
                         let split = probe.split
-                        let discussion = split && showDiscussion
                         let room = max(0, width - 2 * probe.inset)
-                        let region = discussion ? max(0, room - probe.panel - probe.gap) : room
-                        let alone = min(room, max(280, (height - 20) * 0.8))
-                        let cardWidth = split ? (discussion ? region : alone) : width
-                        let pageWidth = split ? cardWidth + probe.gap : width
-                        // The pictures always run on across the whole width: under the system menu, whose own glass
-                        // shows what slides beneath, and under the comments panel, which is glass too.
+                        let pictureHeight = max(0, height - 20) * 0.75
+                        let cardWidth = split ? min(room, max(300, pictureHeight * 0.84)) : width
+                        let pageGap: CGFloat = 8
+                        let pageWidth = split ? cardWidth + pageGap : width
+                        // The pictures run on across the whole width, under the system menu, whose own glass shows
+                        // what slides beneath.
                         let viewportWidth = width
-                        // Where the newest post rests: before the comments when they are open, else before the menu.
-                        let restEdge = discussion ? probe.inset + region + probe.gap / 2 : width
                         // The newest post rests at the right, just before the system menu, and cannot be pulled further
                         // than that (it only gives a little, as any scroll view does); older ones lie to its left.
-                        let lead = split ? max(0, probe.inset - probe.gap / 2) : 0
-                        let tail = split ? (discussion ? width - restEdge : lead) : 0
+                        let lead = split ? max(0, probe.inset - pageGap / 2) : 0
+                        let tail = split ? lead : 0
                         let anchorX = min(1, max(0, (viewportWidth - tail - pageWidth / 2) / max(1, viewportWidth)))
-                        let current = pageID.flatMap { id in posts.first { $0.id == id } } ?? posts.first
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 0) {
                                 ForEach(posts.reversed()) { post in
-                                    PostContent(post: post, detail: false, role: split ? .photo : .full, cardWidth: cardWidth)
+                                    PostContent(post: post, detail: false, cardWidth: split ? cardWidth : nil)
                                         .environment(\.flushBottom, side)
                                         .environment(\.reportTint, { id, color in tints[id] = color })
                                         .frame(width: pageWidth, height: height)
@@ -279,7 +273,7 @@ private struct Timeline: View {
                         .scrollIndicators(.hidden)
                         // Coming back from the background can change the safe column while the scroll offset
                         // stays put; rebuilding at the real width puts the page exactly where pageID says.
-                        .id("\(Int(width))/\(rebuild)/\(discussion)")
+                        .id("\(Int(width))/\(rebuild)")
                         .scrollPosition(id: $pageID, anchor: UnitPoint(x: anchorX, y: 0.5))
                         // Newest is at the right edge. Keep visual coordinates
                         // and accessibility hit testing in the same direction.
@@ -291,24 +285,10 @@ private struct Timeline: View {
                         .frame(width: viewportWidth, height: height)
                         .coordinateSpace(.named("feedViewport"))
                         .modifier(TrailingPull(moving: $moving, armed: { pull >= pullThreshold }) { refresh() })
-                        // Pictures slide under the comments panel, which is system glass itself, and vanish there: they end
-                        // at its right edge, with its rounded corners, so nothing shows past it.
-                        .modifier(UnderPanelClip(on: discussion, edge: width - probe.inset))
                         .frame(width: width, height: height, alignment: .leading)
                         .overlay(alignment: .trailing) {
-                            if discussion, let current {
-                                PostContent(post: current, detail: false, role: .discussion)
-                                    .id(current.id)
-                                    .frame(width: probe.panel, height: height)
-                                    .padding(.trailing, probe.inset)
-                                    .transition(.opacity)
-                                    .animation(.easeOut(duration: 0.18), value: current.id)
-                            }
-                        }
-                        .animation(.smooth(duration: 0.3), value: discussion)
-                        .overlay(alignment: .trailing) {
-                            // The dot lies in the middle of the gap that opens after the newest post (before the comments
-                            // when they are open); while the feed loads it waits at the edge.
+                            // The dot lies in the middle of the gap that opens after the newest post; while the feed
+                            // loads it waits at the edge.
                             PullHint(pull: moving ? pull : 0, threshold: pullThreshold, refreshing: refreshing)
                                 .padding(.trailing, refreshing ? 8 : max(0, tail + pull / 2 - 23))
                         }
@@ -575,24 +555,26 @@ private struct TrailingPull: ViewModifier {
 }
 
 /// A dot of glass in the gap that opens on the right as the newest post is pulled to the left. The letters of the name
-/// come in it one at a time as the pull grows, and while the feed refreshes they keep following one another.
+/// come in it one at a time, round and round, while the pull is held and while the feed refreshes.
 private struct PullHint: View {
     let pull: CGFloat
     let threshold: CGFloat
     let refreshing: Bool
-    /// While it loads the letters of the name come one after another in the dot, again and again.
+    /// The letters of the name come one after another in the dot, again and again, from the moment it shows:
+    /// while the pull is held and while the feed loads, not only at the ends of the pull.
     @State private var step = 0
 
     var body: some View {
         let progress = min(1, pull / threshold)
-        LetterDot(index: refreshing ? step : min(4, Int(progress * 5)))
+        let active = refreshing || pull > 8
+        LetterDot(index: step)
             .scaleEffect(refreshing ? 1 : 0.6 + 0.4 * progress)
             // It shows once the gap is wide enough for it, and is whole by the time the pull reaches the threshold.
             .opacity(refreshing ? 1 : min(1, max(0, (pull - 8) / 16)))
-            .task(id: refreshing) {
-                guard refreshing else { step = 0; return }
+            .task(id: active) {
+                guard active else { step = 0; return }
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: .milliseconds(420))
+                    try? await Task.sleep(for: .milliseconds(380))
                     step = (step + 1) % 5
                 }
             }

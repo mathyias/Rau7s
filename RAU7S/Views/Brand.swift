@@ -444,17 +444,6 @@ extension View {
         }
     }
 
-    /// A panel's own surface: the system's Liquid Glass on iOS 26 and later, so what slides under it shows through
-    /// as it does under the menu; before that a solid surface with a hairline.
-    @ViewBuilder func panelSurface(_ shape: RoundedRectangle) -> some View {
-        if #available(iOS 26.0, *) {
-            self.glassEffect(.regular, in: shape)
-        } else {
-            self.background(Color.surface, in: shape)
-                .overlay { shape.strokeBorder(Color.hairline) }
-        }
-    }
-
     func glassPanel(radius: CGFloat = 22) -> some View {
         liquidGlass(RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
@@ -745,11 +734,14 @@ struct LetterDot: View {
         ZStack {
             Letter(span: Self.spans[i], seven: i == 3)
                 .id(i)
-                .transition(.scale(scale: 0.55).combined(with: .opacity))
+                .transition(.asymmetric(
+                    insertion: .scale(scale: 0.35).combined(with: .opacity),
+                    removal: .scale(scale: 1.7).combined(with: .opacity)
+                ))
         }
         .frame(width: size, height: size)
         .liquidGlass(Circle())
-        .animation(.smooth(duration: 0.2), value: i)
+        .animation(.spring(response: 0.34, dampingFraction: 0.7), value: i)
         .accessibilityHidden(true)
     }
 
@@ -776,26 +768,6 @@ struct LetterDot: View {
                     guard seven else { return }
                     withAnimation(.spring(response: 0.45, dampingFraction: 0.6).delay(0.05)) { turned = true }
                 }
-        }
-    }
-}
-
-/// The pictures end at the right edge of the comments panel, with the panel's rounded corners, so nothing shows past it.
-struct UnderPanelClip: ViewModifier {
-    let on: Bool
-    let edge: CGFloat
-
-    func body(content: Content) -> some View {
-        if on {
-            content.mask(alignment: .leading) {
-                UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0,
-                                       bottomTrailingRadius: 22, topTrailingRadius: 22, style: .continuous)
-                    .frame(width: max(0, edge))
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            }
-        } else {
-            content
         }
     }
 }

@@ -16,14 +16,9 @@ struct PostContent: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.flushBottom) private var flushBottom
-    /// Which part of the unfolded feed this is. On the unfolded screen the pictures scroll and the discussion stays
-    /// put beside them, so they are two separate views of the same post.
-    enum Role { case full, photo, discussion }
-
     let post: Post
     let detail: Bool
-    var role: Role = .full
-    /// The width of the picture card on a page of the unfolded feed.
+    /// The width of the post card on a page of the unfolded feed; the narrow feed uses the width of the page.
     var cardWidth: CGFloat?
     @State private var selection: ImageSelection?
     @State private var shareImage: (url: URL, image: Image)?
@@ -32,8 +27,6 @@ struct PostContent: View {
     @State private var reporting = false
     @State private var pinch: CGFloat = 1
     @State private var pan: CGSize = .zero
-    /// The discussion beside the photo on the unfolded Duo can be put away: then the feed is the pictures alone.
-    @AppStorage("feed.discussion") private var showDiscussion = true
 
     private var mine: Bool { post.author == store.viewer }
     private var liked: Bool { post.liked(by: store.viewer) }
@@ -95,78 +88,14 @@ struct PostContent: View {
     @Environment(\.horizontalSizeClass) private var horizontalClass
 
     @ViewBuilder private func page(size: CGSize) -> some View {
-        switch role {
-        case .photo: photoPage(size: size)
-        case .discussion: discussionPage
-        case .full: fullPage(size: size)
-        }
-    }
-
-    /// One picture of the unfolded feed: the card with its icons; with the discussion put away it also carries the
-    /// author, the three dots and the caption.
-    private func photoPage(size: CGSize) -> some View {
-        splitHero
-            .frame(width: min(cardWidth ?? size.width, size.width))
-            .padding(.vertical, 10)
-            .frame(width: size.width, height: size.height)
-    }
-
-    /// The discussion of the post in view on the unfolded feed: it does not scroll away with the pictures.
-    private var discussionPage: some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-        return VStack(alignment: .leading, spacing: 0) {
-            byline
-            if !post.caption.isEmpty {
-                plainCaption
-                    .padding(.horizontal, 16).padding(.bottom, 14)
-            }
-            Rectangle().fill(Color.hairline).frame(height: 1)
-            DiscussionPanel(post: post) { EmptyView() }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .panelSurface(shape)
-        .clipShape(shape)
-        .padding(.vertical, 10)
-    }
-
-    @ViewBuilder private func fullPage(size: CGSize) -> some View {
-        let layout = FeedLayout(size: size, regular: horizontalClass == .regular,
-                                accessibility: typeSize.isAccessibilitySize)
-        if layout.split {
-            // Unfolded: the photo carries its own icons, the caption and the whole discussion sit to the right, and
-            // nothing here opens another page.
-            let room = max(0, layout.width - 2 * layout.inset)
-            let alone = min(room, max(280, (size.height - 20) * 0.8))
-            // Both widths are real numbers, so the photo glides between them instead of jumping.
-            let heroWidth = showDiscussion ? max(0, room - layout.gap - layout.panel) : alone
-            HStack(spacing: showDiscussion ? layout.gap : 0) {
-                splitHero
-                    .frame(width: heroWidth)
-                if showDiscussion {
-                    VStack(alignment: .leading, spacing: 0) {
-                        byline
-                        if !post.caption.isEmpty {
-                            plainCaption
-                                .padding(.horizontal, 16).padding(.bottom, 14)
-                        }
-                        Rectangle().fill(Color.hairline).frame(height: 1)
-                        DiscussionPanel(post: post) { EmptyView() }
-                    }
-                    .frame(width: layout.panel)
-                    .background(Color.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.hairline) }
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
-                }
-            }
-            .animation(.smooth(duration: 0.4), value: showDiscussion)
-            .padding(.horizontal, layout.inset)
-            .padding(.vertical, 10)
-            .frame(width: layout.width)
-            .frame(width: size.width, height: size.height)
+        if let cardWidth {
+            // Unfolded: a card of its own width, centred on a narrow page, so the posts lie close together.
+            postCard(width: min(cardWidth, size.width), size: size)
         } else {
-            VStack(spacing: 0) {
-                if layout.scrollDetails {
+            let layout = FeedLayout(size: size, regular: horizontalClass == .regular,
+                                    accessibility: typeSize.isAccessibilitySize)
+            if layout.scrollDetails {
+                VStack(spacing: 0) {
                     byline
                     hero(fill: false).layoutPriority(-1)
                     ScrollView {
@@ -174,16 +103,34 @@ struct PostContent: View {
                     }
                     .scrollBounceBehavior(.basedOnSize)
                     .frame(height: max(0, size.height - 70) * 0.54)
-                } else {
-                    // A rounded photo card with a floating action rail; friends get the RAULS strip beneath it.
-                    photoCard
                 }
+                .modifier(PagePanel(enabled: true, inset: layout.inset))
+                .frame(width: size.width, height: size.height)
+            } else {
+                postCard(width: max(0, size.width - 8), size: size)
             }
-            .modifier(PagePanel(enabled: layout.scrollDetails, inset: layout.inset))
-            .frame(width: size.width, height: size.height)
         }
     }
 
+    /// A post as one card: the picture takes three quarters of its height, a preview of the talk about it the last
+    /// quarter. The same on the narrow and on the unfolded screen.
+    private func postCard(width: CGFloat, size: CGSize) -> some View {
+        let gap: CGFloat = 8
+        let top: CGFloat = 4
+        let bottom: CGFloat = flushBottom ? 0 : 8
+        let room = max(0, size.height - top - bottom - gap)
+        return VStack(spacing: gap) {
+            photoCard
+                .frame(height: room * 0.75)
+            commentPreview
+                .frame(height: room * 0.25)
+        }
+        .frame(width: width)
+        .padding(.top, top).padding(.bottom, bottom)
+        .frame(width: size.width, height: size.height)
+    }
+
+    /// The picture with who posted it above and the icons beside it; the caption lives in the preview below.
     private var photoCard: some View {
         mainImage(fill: true)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -195,16 +142,16 @@ struct PostContent: View {
                                                startPoint: .top, endPoint: .bottom))
                     .environment(\.colorScheme, .dark)
             }
-            .overlay(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 8) {
-                    if !post.caption.isEmpty { caption }
-                    likedByRow
-                }
-                .padding(.top, 56).padding(.bottom, 14).padding(.trailing, 64)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(LinearGradient(colors: [.clear, .black.opacity(0.85)],
-                                           startPoint: .top, endPoint: .bottom))
-                .environment(\.colorScheme, .dark)
+            .overlay(alignment: .bottomLeading) {
+                likedByRow
+                    .padding(.top, 40).padding(.bottom, 14).padding(.trailing, 64)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background {
+                        if post.likeCount > 0 {
+                            LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom)
+                        }
+                    }
+                    .environment(\.colorScheme, .dark)
             }
             .overlay(alignment: .bottomTrailing) {
                 rail.padding(.trailing, 8).padding(.bottom, 14)
@@ -214,16 +161,50 @@ struct PostContent: View {
                 RoundedRectangle(cornerRadius: 26, style: .continuous)
                     .strokeBorder(Color.hairline).allowsHitTesting(false)
             }
-            .padding(.horizontal, 10).padding(.top, 4).padding(.bottom, flushBottom ? 0 : 8)
     }
 
-    private var rail: some View { rail(inline: false) }
-
-    private func rail(inline: Bool) -> some View {
-        GlassGroup(spacing: 18) { railColumn(inline: inline) }
+    /// The last quarter of the card: the caption and the two latest comments, and the way into all of them.
+    private var commentPreview: some View {
+        let latest = Array(post.topLevelComments.suffix(2))
+        return NavigationLink(value: Route.comments(post.id)) {
+            VStack(alignment: .leading, spacing: 4) {
+                if !post.caption.isEmpty {
+                    previewLine(store.handle(post.author), post.caption, lines: 2, strong: true)
+                }
+                ForEach(latest) { item in
+                    previewLine(store.handle(item.author), item.text, lines: 1, strong: false)
+                }
+                Spacer(minLength: 0)
+                Text(post.comments.isEmpty
+                     ? LocalizedStringKey("Dodaj komentarz")
+                     : LocalizedStringKey("Zobacz wszystkie komentarze (\(post.comments.count))"))
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Color.textSecondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("comments-\(post.id)")
     }
 
-    private func railColumn(inline: Bool) -> some View {
+    /// "@handle text" with the handle in bold, as one text that wraps like a sentence.
+    private func previewLine(_ who: String, _ text: String, lines: Int, strong: Bool) -> some View {
+        var name = AttributedString(who + " ")
+        name.font = .subheadline.weight(.semibold)
+        var body = AttributedString(text)
+        body.font = strong ? .subheadline.weight(.medium) : .subheadline
+        return Text(name + body)
+            .foregroundStyle(strong ? Color.textPrimary : Color.textSecondary)
+            .lineLimit(lines)
+            .multilineTextAlignment(.leading)
+    }
+
+    private var rail: some View {
+        GlassGroup(spacing: 18) { railColumn }
+    }
+
+    private var railColumn: some View {
         VStack(spacing: 14) {
             Button { store.toggleLike(post.id) } label: {
                 railIcon(liked ? "heart.fill" : "heart", count: post.likeCount,
@@ -232,18 +213,10 @@ struct PostContent: View {
             .accessibilityLabel(liked ? LocalizedStringKey("Cofnij polubienie") : LocalizedStringKey("Polub"))
             .accessibilityValue("\(post.likeCount)")
             .accessibilityIdentifier("like-\(post.id)")
-            if inline {
-                // The discussion is beside the photo: the bubble puts it away, so only the pictures are left, and brings it back.
-                Button { showDiscussion.toggle() } label: {
-                    railIcon(showDiscussion ? "bubble.left.fill" : "bubble.left", count: post.comments.count)
-                }
-                .accessibilityLabel(showDiscussion ? LocalizedStringKey("Ukryj komentarze") : LocalizedStringKey("Pokaż komentarze"))
-            } else {
-                NavigationLink(value: Route.comments(post.id)) {
-                    railIcon("bubble.left", count: post.comments.count)
-                }
-                .accessibilityLabel("Komentarze, \(post.comments.count)")
+            NavigationLink(value: Route.comments(post.id)) {
+                railIcon("bubble.left", count: post.comments.count)
             }
+            .accessibilityLabel("Komentarze, \(post.comments.count)")
             Button { store.toggleSave(post.id) } label: {
                 railIcon(saved ? "bookmark.fill" : "bookmark", count: nil)
             }
@@ -294,42 +267,6 @@ struct PostContent: View {
         guard let first = likers.first else { return String(localized: "\(post.likeCount) polubień") }
         let others = post.likeCount - 1
         return others > 0 ? String(localized: "Polubił \(store.handle(first)) i \(others) innych") : String(localized: "Polubił \(store.handle(first))")
-    }
-
-    private var splitHero: some View {
-        let corner = RoundedRectangle(cornerRadius: 19, style: .continuous)
-        return hero(fill: true, navigates: false)
-            // With the discussion put away, whatever it held comes back onto the picture: who posted it, the three
-            // dots, the time and the caption, as on the narrow screen.
-            .overlay(alignment: .top) {
-                if !showDiscussion {
-                    byline
-                        .padding(.bottom, 30)
-                        .background(LinearGradient(colors: [.black.opacity(0.72), .clear],
-                                                   startPoint: .top, endPoint: .bottom))
-                        .environment(\.colorScheme, .dark)
-                        .transition(.opacity)
-                }
-            }
-            .overlay(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 8) {
-                    if !showDiscussion, !post.caption.isEmpty {
-                        plainCaption.lineLimit(4).padding(.horizontal, 16)
-                    }
-                    likedByRow.shadow(color: .black.opacity(0.7), radius: 4)
-                }
-                .padding(.top, showDiscussion ? 0 : 56).padding(.bottom, 16).padding(.trailing, 76)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    if !showDiscussion {
-                        LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .top, endPoint: .bottom)
-                            .transition(.opacity)
-                    }
-                }
-                .environment(\.colorScheme, .dark)
-            }
-            .overlay(alignment: .bottomTrailing) { rail(inline: true).padding(.trailing, 10).padding(.bottom, 12) }
-            .clipShape(corner)
     }
 
     private func hero(fill: Bool, navigates: Bool = true) -> some View {
@@ -508,15 +445,6 @@ struct PostContent: View {
         Text(value, format: .number.notation(.compactName))
             .font(.subheadline.weight(.medium))
             .monospacedDigit().contentTransition(.numericText()).lineLimit(1)
-    }
-
-    /// The caption without a link: on the unfolded screen the discussion is already open next to it.
-    private var plainCaption: some View {
-        MentionText(post.caption)
-            .font(.body.weight(.medium)).lineSpacing(2)
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .textSelection(.enabled)
     }
 
     @ViewBuilder private var caption: some View {
