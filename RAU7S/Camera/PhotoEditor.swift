@@ -271,12 +271,13 @@ struct PhotoEditor: View {
 
     private var captionStep: some View {
         VStack(spacing: 14) {
-            HStack(alignment: .top, spacing: 0) {
+            HStack(alignment: .bottom, spacing: 8) {
+                MentionButton(text: $caption).padding(.bottom, 4)
+                TagButton(text: $caption).padding(.bottom, 4)
                 TagField(placeholder: "Dodaj opis…", text: $caption, focused: $writing)
-                    .padding(.horizontal, 14).padding(.vertical, 6)
-                TagButton(text: $caption).padding(.top, 8).padding(.trailing, 6)
+                    .padding(.horizontal, 14).padding(.vertical, 2)
+                    .liquidGlass(RoundedRectangle(cornerRadius: 20, style: .continuous))
             }
-            .background(Color(white: 0.13), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             MentionSuggestions(text: $caption)
             TagSuggestions(text: $caption)
             if !writing {

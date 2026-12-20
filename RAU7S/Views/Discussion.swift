@@ -156,10 +156,11 @@ struct DiscussionPanel<Top: View>: View {
     /// A field like the one of Messages: a rounded fill, the send arrow inside it on the right.
     private var composerRow: some View {
         let empty = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return HStack(alignment: .bottom, spacing: 10) {
+        return HStack(alignment: .bottom, spacing: 8) {
             Avatar(person: store.viewer, size: 32).padding(.bottom, 4)
+            MentionButton(text: $draft).padding(.bottom, 1)
+            TagButton(text: $draft).padding(.bottom, 1)
             HStack(alignment: .bottom, spacing: 4) {
-                TagButton(text: $draft).padding(.bottom, 0)
                 TagField(placeholder: replyTarget == nil ? LocalizedStringKey("Dodaj komentarz…") : LocalizedStringKey("Napisz odpowiedź…"),
                          text: $draft, focused: $writing)
                 Button {
@@ -191,7 +192,7 @@ struct DiscussionPanel<Top: View>: View {
                 .accessibilityLabel("Wyślij komentarz")
             }
             .padding(.leading, 14).padding(.trailing, 3)
-            .background(Color.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .liquidGlass(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
     }
