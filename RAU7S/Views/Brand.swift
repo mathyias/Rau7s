@@ -672,7 +672,7 @@ struct SearchField: View {
     var body: some View {
         HStack(spacing: 6) {
             if tag {
-                SevenMark(size: 18).foregroundStyle(Color.brand)
+                SevenMark(height: 18).foregroundStyle(Color.brand)
             } else {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.textSecondary)
             }
@@ -720,29 +720,6 @@ struct TwoSegments<Left: View, Right: View>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .ignoresSafeArea(.container, edges: .bottom)
-    }
-}
-
-/// The seven of the logo on its own (the L turned over), in the colour of the surroundings: the button for tags.
-struct SevenMark: View {
-    var size: CGFloat = 26
-
-    var body: some View {
-        let span: ClosedRange<CGFloat> = 0.625...0.7937
-        let width: CGFloat = 76
-        let mid = (span.lowerBound + span.upperBound) / 2
-        Image("Wordmark").renderingMode(.template).resizable().scaledToFit()
-            .frame(width: width)
-            .mask(alignment: .leading) {
-                Rectangle()
-                    .frame(width: width * (span.upperBound - span.lowerBound))
-                    .offset(x: width * span.lowerBound)
-            }
-            .offset(x: width * (0.5 - mid))
-            .frame(width: 30, height: 30)
-            .scaleEffect(size / 30)
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
     }
 }
 

@@ -107,7 +107,7 @@ struct TagButton: View {
 
     var body: some View {
         Button { text = Tags.insertingMarker(into: text) } label: {
-            SevenMark(size: 22)
+            SevenMark(height: 22)
                 .foregroundStyle(Color.brand)
                 .frame(width: 36, height: 36)
                 .contentShape(Rectangle())
@@ -172,7 +172,7 @@ struct TagHeader: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            SevenMark(size: 34).foregroundStyle(Color.brand)
+            SevenMark(height: 34).foregroundStyle(Color.brand)
             VStack(alignment: .leading, spacing: 2) {
                 Text(Tags.markerString + tag).font(.title3.weight(.semibold)).lineLimit(1)
                 if let count, count > 0 {
@@ -195,7 +195,7 @@ struct TagRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 12) {
-                SevenMark(size: 24).foregroundStyle(Color.brand)
+                SevenMark(height: 24).foregroundStyle(Color.brand)
                     .frame(width: 40, height: 40)
                     .background(Color.ink.opacity(0.07), in: Circle())
                 VStack(alignment: .leading, spacing: 1) {

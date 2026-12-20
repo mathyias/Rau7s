@@ -187,7 +187,7 @@ struct FriendsView: View {
                     Group {
                         if item == .tags {
                             // The seven of the logo stands for the tags.
-                            SevenMark(size: 20)
+                            SevenMark(height: 20)
                         } else {
                             Text(LocalizedStringKey(item.rawValue)).font(.subheadline.weight(.semibold))
                         }
