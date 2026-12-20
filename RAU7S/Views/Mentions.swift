@@ -121,8 +121,8 @@ struct TagButton: View {
         Button {
             text = word == "" ? Tags.removingTrailingMarker(from: text) : Tags.insertingMarker(into: text)
         } label: {
-            TagBadge(size: 24, turn: turn, inverted: lit)
-                .frame(width: 40, height: 40)
+            TagBadge(size: 22, turn: turn, inverted: lit)
+                .frame(width: 36, height: 36)
                 .liquidGlass(Circle(), tint: lit ? Color.brand : nil, interactive: true)
                 .contentShape(Circle())
         }
@@ -141,6 +141,35 @@ struct TagButton: View {
                 try? await Task.sleep(for: .seconds(0.9))
             }
         }
+    }
+}
+
+/// Starts tagging a person: puts an @ at the end of the text (and takes it back when nothing was typed after it).
+struct MentionButton: View {
+    @Binding var text: String
+
+    var body: some View {
+        let query = Mentions.activeQuery(in: text)
+        let lit = query != nil
+        Button {
+            if query == "" {
+                text = String(text.dropLast())
+            } else if let last = text.last, !last.isWhitespace {
+                text += " @"
+            } else {
+                text += "@"
+            }
+        } label: {
+            Image(systemName: "at")
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(lit ? Color.white : Color.brand)
+                .frame(width: 36, height: 36)
+                .liquidGlass(Circle(), tint: lit ? Color.brand : nil, interactive: true)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Oznacz osobę")
+        .accessibilityAddTraits(lit ? .isSelected : [])
     }
 }
 

@@ -1,33 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// The corner of the 7 (an L turned over), drawn with round ends. `turn` 0 is the 7, 1 is the L it comes from.
-struct TagGlyph: View {
-    var size: CGFloat = 20
-    var turn: Double = 0
-
-    var body: some View {
-        SevenCorner()
-            .stroke(style: StrokeStyle(lineWidth: size * 0.22, lineCap: .round, lineJoin: .round))
-            .frame(width: size, height: size)
-            .rotationEffect(.degrees(180 * turn))
-            .accessibilityHidden(true)
-    }
-}
-
-private struct SevenCorner: Shape {
-    func path(in rect: CGRect) -> Path {
-        // The three points are symmetric about the centre, so a half turn makes the L out of the 7.
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX + rect.width * 0.2, y: rect.minY + rect.height * 0.2))
-        path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.8, y: rect.minY + rect.height * 0.2))
-        path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.8, y: rect.minY + rect.height * 0.8))
-        return path
-    }
-}
-
-/// The mark of a tag: a rounded tile in the accent colour with the 7 in it. It stands in front of every tag in
-/// the field you type in. `inverted` turns it round (a white tile, the accent colour for the 7), for a lit button.
+/// The mark of a tag: a rounded tile in the accent colour with a heavy, rounded 7 in it. It stands in front of every
+/// tag in the field you type in. `inverted` turns it round (a white tile, the accent colour for the 7), for a lit button.
 struct TagBadge: View {
     var size: CGFloat = 22
     var turn: Double = 0
@@ -40,7 +15,13 @@ struct TagBadge: View {
                   ? AnyShapeStyle(Color.white)
                   : AnyShapeStyle(LinearGradient(colors: [Color.brand.opacity(0.8), Color.brand], startPoint: .top, endPoint: .bottom)))
             .overlay { shape.strokeBorder(Color.white.opacity(inverted ? 0 : 0.25), lineWidth: max(0.5, size * 0.04)) }
-            .overlay { TagGlyph(size: size * 0.62, turn: turn).foregroundStyle(inverted ? Color.brand : Color.white) }
+            .overlay {
+                Text("7")
+                    .font(.system(size: size * 0.74, weight: .black, design: .rounded))
+                    .foregroundStyle(inverted ? Color.brand : Color.white)
+                    .rotationEffect(.degrees(180 * turn))
+                    .accessibilityHidden(true)
+            }
             .frame(width: size, height: size)
     }
 }
