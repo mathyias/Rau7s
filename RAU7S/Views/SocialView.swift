@@ -186,8 +186,8 @@ struct FriendsView: View {
                 Button { scope = item } label: {
                     Group {
                         if item == .tags {
-                            // The seven of the logo stands for the tags.
-                            SevenMark(height: 20)
+                            // The tag logo stands for the tags.
+                            TagBadge(size: 22)
                         } else {
                             Text(LocalizedStringKey(item.rawValue)).font(.subheadline.weight(.semibold))
                         }

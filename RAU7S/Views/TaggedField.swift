@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// The mark of a tag: a rounded tile in the accent colour with a heavy, rounded 7 in it. It stands in front of every
-/// tag in the field you type in. `inverted` turns it round (a white tile, the accent colour for the 7), for a lit button.
+/// The mark of a tag: a rounded tile in the accent colour with a heavy, rounded 7 in it. It is the tag button and
+/// the sign of tags in Discover. `inverted` turns it round (a white tile, the accent colour for the 7), for a lit button.
 struct TagBadge: View {
     var size: CGFloat = 22
     var turn: Double = 0
@@ -27,7 +27,7 @@ struct TagBadge: View {
 }
 
 /// A text field in which the words that are tags and the people tagged with @ stand out as you write them.
-/// A tag has the mark in front of it; the mark is the logo in the field and an invisible character in the text.
+/// A tag has an invisible mark in front of it; only its word shows, in the accent colour, and no sign stands beside it.
 struct TagField: View {
     @EnvironmentObject private var store: SocialStore
     let placeholder: LocalizedStringKey
@@ -92,15 +92,11 @@ struct TaggedTextView: UIViewRepresentable {
 
     @MainActor final class Coordinator: NSObject, UITextViewDelegate {
         var parent: TaggedTextView
-        private static var logos: [String: UIImage] = [:]
-        private static let pattern = try? NSRegularExpression(pattern: "@[A-Za-z0-9._]{1,30}|[\u{FFFC}\u{2077}][\\p{L}\\p{N}_]{1,30}")
+        private static let pattern = try? NSRegularExpression(pattern: "@[A-Za-z0-9._]{1,30}|[\u{2063}\u{2077}][\\p{L}\\p{N}_]{1,30}")
 
         init(_ parent: TaggedTextView) { self.parent = parent }
 
-        /// What the field holds as plain text: the logo is the invisible mark again.
-        private func plain(_ view: UITextView) -> String {
-            view.textStorage.string.replacingOccurrences(of: "\u{FFFC}", with: Tags.markerString)
-        }
+        private func plain(_ view: UITextView) -> String { view.textStorage.string }
 
         /// Brings the field in line with the text and the focus it is given.
         func sync(_ view: UITextView) {
@@ -119,7 +115,8 @@ struct TaggedTextView: UIViewRepresentable {
             }
         }
 
-        /// Puts the logo where a mark stands and sets tags and tagged people in the accent colour.
+        /// Sets the words of tags and the names of tagged people in the accent colour. The mark before a tag stays
+        /// invisible.
         private func style(_ view: UITextView) {
             let storage = view.textStorage
             let font = UIFont.preferredFont(forTextStyle: .body)
@@ -129,13 +126,6 @@ struct TaggedTextView: UIViewRepresentable {
                 .foregroundColor: UIColor(Color.brand)
             ]
             storage.beginEditing()
-            // A mark that came in as a plain character (pasted, or from a draft) becomes the logo.
-            let raw = storage.string as NSString
-            var marks: [Int] = []
-            for index in 0..<raw.length where raw.character(at: index) == 0x2063 { marks.append(index) }
-            for index in marks.reversed() {
-                storage.replaceCharacters(in: NSRange(location: index, length: 1), with: logo(for: font, scale: view.traitCollection.displayScale))
-            }
             let all = NSRange(location: 0, length: storage.length)
             storage.addAttributes(base, range: all)
             let text = storage.string as NSString
@@ -150,24 +140,6 @@ struct TaggedTextView: UIViewRepresentable {
             }
             storage.endEditing()
             view.typingAttributes = base
-        }
-
-        private func logo(for font: UIFont, scale: CGFloat) -> NSAttributedString {
-            let side = (font.capHeight + 7).rounded()
-            let key = "\(side)@\(scale)"
-            let image: UIImage
-            if let cached = Self.logos[key] {
-                image = cached
-            } else {
-                let renderer = ImageRenderer(content: TagBadge(size: side))
-                renderer.scale = scale
-                image = renderer.uiImage ?? UIImage()
-                Self.logos[key] = image
-            }
-            let attachment = NSTextAttachment()
-            attachment.image = image
-            attachment.bounds = CGRect(x: 0, y: (font.capHeight - side) / 2, width: side, height: side)
-            return NSAttributedString(attachment: attachment)
         }
 
         func textViewDidChange(_ view: UITextView) {

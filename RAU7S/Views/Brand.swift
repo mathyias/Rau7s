@@ -653,14 +653,14 @@ struct AgeText: View {
 struct SearchField: View {
     @Binding var text: String
     var prompt: LocalizedStringKey = "Szukaj"
-    /// The tag search: the seven of the logo stands before the word typed.
+    /// The tag search: the tag logo stands before the word typed.
     var tag = false
     @FocusState private var focused: Bool
 
     var body: some View {
         HStack(spacing: 6) {
             if tag {
-                SevenMark(height: 18).foregroundStyle(Color.brand)
+                TagBadge(size: 20)
             } else {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.textSecondary)
             }
@@ -717,6 +717,11 @@ struct LetterDot: View {
     /// 0...4: R, A, U, 7, S.
     var index: Int
     var size: CGFloat = 46
+    /// The glass can be tinted and can answer the finger (the tag button is such a dot).
+    var tint: Color? = nil
+    var interactive = false
+    var ink: Color = .textPrimary
+    var letterScale: CGFloat = 1
 
     /// Where each letter lies in the picture of the name (0...1 of its width), cut where the gaps between them are.
     private static let spans: [ClosedRange<CGFloat>] = [
@@ -726,7 +731,8 @@ struct LetterDot: View {
     var body: some View {
         let i = min(4, max(0, index))
         ZStack {
-            Letter(span: Self.spans[i], seven: i == 3)
+            Letter(span: Self.spans[i], seven: i == 3, ink: ink)
+                .scaleEffect(letterScale)
                 .id(i)
                 .transition(.asymmetric(
                     insertion: .scale(scale: 0.35).combined(with: .opacity),
@@ -734,7 +740,7 @@ struct LetterDot: View {
                 ))
         }
         .frame(width: size, height: size)
-        .liquidGlass(Circle())
+        .liquidGlass(Circle(), tint: tint, interactive: interactive)
         .animation(.spring(response: 0.34, dampingFraction: 0.7), value: i)
         .accessibilityHidden(true)
     }
@@ -742,6 +748,7 @@ struct LetterDot: View {
     private struct Letter: View {
         let span: ClosedRange<CGFloat>
         let seven: Bool
+        let ink: Color
         @State private var turned = false
         private let width: CGFloat = 76
 
@@ -757,7 +764,7 @@ struct LetterDot: View {
                 .offset(x: width * (0.5 - mid))
                 .frame(width: 30, height: 30)
                 .rotationEffect(.degrees(seven && !turned ? 180 : 0))
-                .foregroundStyle(Color.textPrimary)
+                .foregroundStyle(ink)
                 .onAppear {
                     guard seven else { return }
                     withAnimation(.spring(response: 0.45, dampingFraction: 0.6).delay(0.05)) { turned = true }
