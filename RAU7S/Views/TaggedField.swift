@@ -84,10 +84,15 @@ struct TaggedTextView: UIViewRepresentable {
         let font = UIFont.preferredFont(forTextStyle: .body)
         let inset = uiView.textContainerInset.top + uiView.textContainerInset.bottom
         let natural = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
-        let most = font.lineHeight * CGFloat(maxLines) + inset
-        let scrolls = natural > most + 0.5
+        let least = font.lineHeight + inset
+        // The field never grows past its lines, and never past the room it is given (above a keyboard on a short
+        // screen that is less than four lines): what does not fit scrolls, and the caret stays in view.
+        let room = proposal.height.map { $0.isFinite ? $0 : CGFloat.infinity } ?? CGFloat.infinity
+        let most = min(font.lineHeight * CGFloat(maxLines) + inset, max(least, room))
+        let height = min(max(natural, least), most).rounded(.up)
+        let scrolls = natural > height + 0.5
         if uiView.isScrollEnabled != scrolls { uiView.isScrollEnabled = scrolls }
-        return CGSize(width: width, height: min(max(natural, font.lineHeight + inset), most).rounded(.up))
+        return CGSize(width: width, height: height)
     }
 
     @MainActor final class Coordinator: NSObject, UITextViewDelegate {
@@ -146,6 +151,8 @@ struct TaggedTextView: UIViewRepresentable {
             if view.markedTextRange == nil { style(view) }
             let value = plain(view)
             if parent.text != value { parent.text = value }
+            // Past the last visible line the field scrolls; keep the place being typed at in view.
+            if view.isScrollEnabled { view.scrollRangeToVisible(view.selectedRange) }
         }
 
         func textViewDidBeginEditing(_ view: UITextView) {
