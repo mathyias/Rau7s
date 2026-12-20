@@ -27,6 +27,8 @@ struct PostContent: View {
     @State private var reporting = false
     @State private var pinch: CGFloat = 1
     @State private var pan: CGSize = .zero
+    @State private var captionOpen = false
+    @AppStorage("commentOrder") private var orderRaw = CommentOrder.newest.rawValue
 
     private var mine: Bool { post.author == store.viewer }
     private var liked: Bool { post.liked(by: store.viewer) }
@@ -35,12 +37,13 @@ struct PostContent: View {
     var body: some View {
         Group {
             if detail {
-                VStack(alignment: .leading, spacing: 0) {
-                    byline
-                    mainImage(fill: false)
-                    actions
-                    if !post.caption.isEmpty { caption }
-                }
+                // The same card as in the feed, 4:5: the person above, the icons beside it, the caption on it.
+                let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+                photoCard
+                    .aspectRatio(4 / 5, contentMode: .fit)
+                    .clipShape(shape)
+                    .overlay { shape.strokeBorder(Color.hairline).allowsHitTesting(false) }
+                    .padding(.horizontal, 12).padding(.top, 6)
             } else {
                 GeometryReader { proxy in
                     page(size: proxy.size)
@@ -137,8 +140,8 @@ struct PostContent: View {
         .frame(width: size.width, height: size.height, alignment: leading == nil ? .center : .leading)
     }
 
-    /// The picture with who posted it above and the icons beside it; the caption lives in the preview below. The
-    /// capsule around it does the rounding.
+    /// The picture with who posted it above, the icons beside it and, at the bottom, the caption on the picture; a long
+    /// one opens over the whole picture, where it scrolls. The capsule around it does the rounding.
     private var photoCard: some View {
         mainImage(fill: true)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -151,36 +154,112 @@ struct PostContent: View {
                     .environment(\.colorScheme, .dark)
             }
             .overlay(alignment: .bottomLeading) {
-                likedByRow
-                    .padding(.top, 40).padding(.bottom, 14).padding(.trailing, 64)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background {
-                        if post.likeCount > 0 {
-                            LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom)
-                        }
+                VStack(alignment: .leading, spacing: 8) {
+                    likedByRow
+                    if !post.caption.isEmpty { captionOnPhoto }
+                }
+                .padding(.top, 48).padding(.bottom, 14).padding(.trailing, 64)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    if post.likeCount > 0 || !post.caption.isEmpty {
+                        LinearGradient(colors: [.clear, .black.opacity(0.74)], startPoint: .top, endPoint: .bottom)
                     }
-                    .environment(\.colorScheme, .dark)
+                }
+                .environment(\.colorScheme, .dark)
             }
             .overlay(alignment: .bottomTrailing) {
                 rail.padding(.trailing, 8).padding(.bottom, 14)
             }
+            .overlay {
+                if captionOpen { openCaption.transition(.opacity) }
+            }
     }
 
-    /// The last quarter of the card: the caption and the two latest comments on the card's own background, and at the
-    /// foot a field in the style of the comment box, which is the way into all of them.
+    private var longCaption: Bool { post.caption.count > 60 || post.caption.contains("\n") }
+
+    /// Two lines of the caption in white on the picture, and "więcej" when there is more.
+    private var captionOnPhoto: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            MentionText(post.caption)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.white)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .shadow(color: .black.opacity(0.45), radius: 2)
+            if longCaption {
+                Button {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { captionOpen = true }
+                } label: {
+                    Text("więcej").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.78))
+                        .frame(minHeight: 28, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Pokaż cały opis")
+            }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    /// The whole caption over the whole picture, with a scroll bar when it is long.
+    private var openCaption: some View {
+        ZStack(alignment: .bottomTrailing) {
+            Rectangle().fill(.black.opacity(0.76)).background(.ultraThinMaterial)
+            ScrollView {
+                MentionText(post.caption)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20).padding(.top, 84).padding(.bottom, 76)
+            }
+            .scrollIndicators(.visible)
+            Button {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { captionOpen = false }
+            } label: {
+                Text("mniej").font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                    .padding(.horizontal, 16).frame(minHeight: 40)
+                    .liquidGlass(Capsule(), interactive: true)
+            }
+            .padding(.trailing, 14).padding(.bottom, 14)
+            .accessibilityLabel("Zwiń opis")
+        }
+        .environment(\.colorScheme, .dark)
+    }
+
+    /// The last quarter of the card, on a background of its own: who wrote what, with the likes each comment has, in the
+    /// order chosen (the newest or the most liked), and at the foot a field in the style of the comment box, which is
+    /// the way into all of them. On a short card fewer comments are shown rather than cutting one off.
     private var commentPreview: some View {
-        let latest = Array(post.topLevelComments.suffix(2))
-        return NavigationLink(value: Route.comments(post.id)) {
-            VStack(alignment: .leading, spacing: 6) {
-                if !post.caption.isEmpty {
-                    previewRow(post.author, post.caption, lines: 2, caption: true)
+        ViewThatFits(in: .vertical) {
+            previewContent(rows: 2)
+            previewContent(rows: 1)
+            previewContent(rows: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityIdentifier("comments-\(post.id)")
+    }
+
+    private func previewContent(rows: Int) -> some View {
+        let order = CommentOrder(rawValue: orderRaw) ?? .newest
+        let shown = Array(order.sorted(post.topLevelComments).prefix(rows))
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                NavigationLink(value: Route.comments(post.id)) {
+                    HStack(spacing: 6) {
+                        Text("Komentarze").font(.subheadline.weight(.semibold))
+                        Text(post.comments.count, format: .number)
+                            .font(.subheadline.monospacedDigit()).foregroundStyle(Color.textSecondary)
+                    }
+                    .contentShape(Rectangle())
                 }
-                ForEach(latest) { item in
-                    previewRow(item.author, item.text, lines: 1, caption: false)
-                }
-                Spacer(minLength: 4)
+                Spacer(minLength: 0)
+                CommentOrderChips(raw: $orderRaw)
+            }
+            ForEach(shown) { item in previewRow(item) }
+            Spacer(minLength: 2)
+            NavigationLink(value: Route.comments(post.id)) {
                 HStack(spacing: 10) {
-                    Avatar(person: store.viewer, size: 28)
+                    Avatar(person: store.viewer, size: 26)
                     Text(post.comments.isEmpty
                          ? LocalizedStringKey("Dodaj komentarz")
                          : LocalizedStringKey("Zobacz wszystkie komentarze (\(post.comments.count))"))
@@ -193,40 +272,31 @@ struct PostContent: View {
                         .foregroundStyle(Color.textSecondary)
                 }
                 .padding(.horizontal, 10)
-                .frame(height: 40)
+                .frame(height: 36)
                 .background(Color.ink.opacity(0.07), in: Capsule())
+                .contentShape(Capsule())
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 10)
-            .contentShape(Rectangle())
         }
-        .accessibilityIdentifier("comments-\(post.id)")
+        .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 8)
     }
 
-    /// One row of the preview: the picture of the person and, next to it, the nickname (no "@") and the text. The
-    /// caption sits in its own tinted block so that it reads apart from the comments under it.
-    private func previewRow(_ person: Person, _ text: String, lines: Int, caption: Bool) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Avatar(person: person, size: caption ? 26 : 22)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(store.nick(person))
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.textPrimary)
-                    .lineLimit(1)
-                Text(text)
-                    .font(.footnote)
-                    .foregroundStyle(caption ? Color.textPrimary : Color.textSecondary)
-                    .lineLimit(lines)
-                    .multilineTextAlignment(.leading)
+    /// One comment of the preview: the picture of the person, the nickname and the text, and the heart with the likes.
+    private func previewRow(_ item: Comment) -> some View {
+        HStack(alignment: .center, spacing: 4) {
+            NavigationLink(value: Route.comments(post.id)) {
+                HStack(alignment: .top, spacing: 8) {
+                    Avatar(person: item.author, size: 22)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(store.nick(item.author))
+                            .font(.footnote.weight(.semibold)).foregroundStyle(Color.textPrimary).lineLimit(1)
+                        MentionText(item.text, linked: false)
+                            .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
             }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, caption ? 8 : 0).padding(.vertical, caption ? 6 : 0)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            if caption {
-                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.ink.opacity(0.07))
-            }
+            CommentLikeButton(comment: item, postID: post.id)
         }
     }
 
@@ -243,10 +313,12 @@ struct PostContent: View {
             .accessibilityLabel(liked ? LocalizedStringKey("Cofnij polubienie") : LocalizedStringKey("Polub"))
             .accessibilityValue("\(post.likeCount)")
             .accessibilityIdentifier("like-\(post.id)")
-            NavigationLink(value: Route.comments(post.id)) {
-                railIcon("bubble.left", count: post.comments.count)
+            if !detail {
+                NavigationLink(value: Route.comments(post.id)) {
+                    railIcon("bubble.left", count: post.comments.count)
+                }
+                .accessibilityLabel("Komentarze, \(post.comments.count)")
             }
-            .accessibilityLabel("Komentarze, \(post.comments.count)")
             Button { store.toggleSave(post.id) } label: {
                 railIcon(saved ? "bookmark.fill" : "bookmark", count: nil)
             }
@@ -321,7 +393,7 @@ struct PostContent: View {
                     .accessibilityLabel(store.nick(item.author))
                     VStack(alignment: .leading, spacing: 3) {
                         Text(store.nick(item.author)).font(.caption.weight(.semibold))
-                        Text(item.text).font(.subheadline).lineLimit(3)
+                        MentionText(item.text, linked: false).font(.subheadline).lineLimit(3)
                     }
                 }
             }

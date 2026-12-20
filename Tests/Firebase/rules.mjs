@@ -182,6 +182,17 @@ try {
   const body = { author: 'bob', text: 'Hej', created: serverTimestamp() };
   await assertFails(setDoc(item(charlie), body));
   await assertSucceeds(setDoc(item(bob), body));
+  // Likes on a comment: one's own uid in or out of the list, nothing else.
+  await assertSucceeds(updateDoc(item(alice), { likedBy: arrayUnion('alice') }));
+  await assertFails(updateDoc(item(alice), { likedBy: arrayUnion('alice') })); // twice
+  await assertFails(updateDoc(item(charlie), { likedBy: arrayUnion('bob') })); // in someone else's name
+  await assertFails(updateDoc(item(alice), { text: 'Zmieniony' }));
+  await assertFails(updateDoc(item(alice), { likedBy: arrayUnion('alice'), text: 'x' }));
+  await assertFails(updateDoc(item(guest), { likedBy: arrayUnion('guest') }));
+  await assertSucceeds(updateDoc(item(alice), { likedBy: arrayRemove('alice') }));
+  await assertSucceeds(updateDoc(item(bob), { likedBy: arrayUnion('bob') }));
+  await assertFails(updateDoc(item(charlie), { likedBy: arrayRemove('bob') })); // not someone else's like
+  await assertSucceeds(updateDoc(item(bob), { likedBy: arrayRemove('bob') }));
   const reply = 'A343A66A-CDFF-4F86-9502-D7EE9C302F44';
   const nested = 'B343A66A-CDFF-4F86-9502-D7EE9C302F45';
   const replyDoc = (actor, key) => doc(actor.db, 'posts', id, 'comments', key);

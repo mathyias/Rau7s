@@ -55,6 +55,10 @@ struct Comment: Codable, Identifiable {
     /// Set on a reply; it points at a top-level comment (replies do not nest).
     var parent: UUID?
     var created: Date?
+    var likedBy: Set<Person>?
+
+    var likeCount: Int { likedBy?.count ?? 0 }
+    func liked(by person: Person) -> Bool { likedBy?.contains(person) == true }
 }
 
 struct Post: Identifiable, Codable {

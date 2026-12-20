@@ -7,6 +7,7 @@ struct DiscussionPanel<Top: View>: View {
     @State private var draft = ""
     @State private var sending = false
     @State private var replyTarget: Comment?
+    @AppStorage("commentOrder") private var orderRaw = CommentOrder.newest.rawValue
     @FocusState private var writing: Bool
     let post: Post
     let jumpToComments: Bool
@@ -36,10 +37,9 @@ struct DiscussionPanel<Top: View>: View {
                         Text(post.comments.count, format: .number)
                             .font(.subheadline.monospacedDigit()).foregroundStyle(Color.textSecondary)
                         Spacer(minLength: 0)
+                        CommentOrderChips(raw: $orderRaw)
                     }
                     .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
                     .id("thread")
                     if post.comments.isEmpty {
                         VStack(spacing: 8) {
@@ -53,7 +53,7 @@ struct DiscussionPanel<Top: View>: View {
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, 24).padding(.vertical, 36)
                     }
-                    ForEach(post.topLevelComments) { item in
+                    ForEach((CommentOrder(rawValue: orderRaw) ?? .newest).sorted(post.topLevelComments)) { item in
                         VStack(alignment: .leading, spacing: 0) {
                             comment(item, on: post)
                             ForEach(post.replies(to: item)) { reply in
@@ -76,7 +76,7 @@ struct DiscussionPanel<Top: View>: View {
             }
             .onChange(of: post.comments.count) { old, new in
                 if new > old, let last = post.comments.last {
-                    withAnimation { reader.scrollTo(last.id, anchor: .bottom) }
+                    withAnimation { reader.scrollTo(last.id, anchor: .center) }
                 }
             }
         }
@@ -113,6 +113,7 @@ struct DiscussionPanel<Top: View>: View {
                 .accessibilityLabel("Odpowiedz użytkownikowi \(store.nick(item.author))")
             }
             Spacer(minLength: 0)
+            CommentLikeButton(comment: item, postID: post.id)
             if item.author == store.viewer || post.author == store.viewer {
                 Menu {
                     Button(role: .destructive) {
@@ -194,5 +195,63 @@ struct DiscussionPanel<Top: View>: View {
             .background(Color.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
+    }
+}
+
+extension CommentOrder {
+    var title: LocalizedStringKey {
+        switch self {
+        case .newest: return "Najnowsze"
+        case .popular: return "Popularne"
+        }
+    }
+}
+
+/// The two chips that choose how comments are ordered; the choice is remembered and the same everywhere.
+struct CommentOrderChips: View {
+    @Binding var raw: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(CommentOrder.allCases) { item in
+                let on = raw == item.rawValue
+                Button { raw = item.rawValue } label: {
+                    Text(item.title).font(.caption.weight(.semibold))
+                        .foregroundStyle(on ? Color.canvas : Color.textPrimary)
+                        .padding(.horizontal, 10).frame(minHeight: 28)
+                        .glassChip(selected: on)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+}
+
+/// The heart of a comment with the number of its likes.
+struct CommentLikeButton: View {
+    @EnvironmentObject private var store: SocialStore
+    let comment: Comment
+    let postID: String
+
+    var body: some View {
+        let liked = comment.liked(by: store.viewer)
+        Button { store.toggleCommentLike(comment, on: postID) } label: {
+            VStack(spacing: 0) {
+                Image(systemName: liked ? "heart.fill" : "heart")
+                    .font(.system(size: 14))
+                    .foregroundStyle(liked ? Color(red: 0.85, green: 0.25, blue: 0.29) : Color.textSecondary)
+                    .contentTransition(.symbolEffect(.replace))
+                Text(comment.likeCount, format: .number.notation(.compactName))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(Color.textSecondary)
+                    .opacity(comment.likeCount > 0 ? 1 : 0)
+            }
+            .frame(width: 34, height: 40)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(liked ? LocalizedStringKey("Cofnij polubienie") : LocalizedStringKey("Polub komentarz"))
+        .accessibilityValue("\(comment.likeCount)")
     }
 }

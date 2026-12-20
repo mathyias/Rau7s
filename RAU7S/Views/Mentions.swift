@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Tagging people with @handle: highlighted in text, suggested while typing.
 enum Mentions {
-    private static let pattern = try? NSRegularExpression(pattern: "@[A-Za-z0-9._]{1,30}|\u{2077}[\\p{L}\\p{N}_]{1,30}")
+    private static let pattern = try? NSRegularExpression(pattern: "@[A-Za-z0-9._]{1,30}|[\u{2063}\u{2077}][\\p{L}\\p{N}_]{1,30}")
 
     /// The word being typed at the end of the text, if it starts with an @ that begins a word.
     static func activeQuery(in text: String) -> String? {
@@ -23,7 +23,7 @@ enum Mentions {
     }
 
     /// The text with every known @handle in the accent colour and tappable (the link is opened by FeedView).
-    static func attributed(_ text: String, known: (String) -> Bool) -> AttributedString {
+    static func attributed(_ text: String, linked: Bool = true, known: (String) -> Bool) -> AttributedString {
         var result = AttributedString()
         var cursor = text.startIndex
         let matches = pattern?.matches(in: text, range: NSRange(text.startIndex..., in: text)) ?? []
@@ -34,17 +34,18 @@ enum Mentions {
             }
             let name = String(text[range].dropFirst())
             var piece = AttributedString(String(text[range]))
-            if text[range].first == Tags.marker {
-                // A tag of ours: the raised seven and the word, in the accent colour, opening the search.
-                if let tag = Tags.tags(in: String(text[range])).first, let link = Tags.url(for: tag) {
+            if let first = text[range].first, Tags.isMarker(first) {
+                // A tag of ours: only the word shows (the mark is invisible), in the accent colour, opening the search.
+                if let tag = Tags.tags(in: String(text[range])).first {
+                    piece = AttributedString(name)
                     piece.foregroundColor = Color.brand
                     piece.inlinePresentationIntent = .stronglyEmphasized
-                    piece.link = link
+                    if linked { piece.link = Tags.url(for: tag) }
                 }
             } else if known(name) {
                 piece.foregroundColor = Color.brand
                 piece.inlinePresentationIntent = .stronglyEmphasized
-                piece.link = URL(string: "rauls://u/" + name.lowercased())
+                if linked { piece.link = URL(string: "rauls://u/" + name.lowercased()) }
             }
             result += piece
             cursor = range.upperBound
@@ -58,11 +59,16 @@ enum Mentions {
 struct MentionText: View {
     @EnvironmentObject private var store: SocialStore
     let text: String
+    /// False inside something that is tapped as a whole (a preview): the words keep their colour but are no links.
+    let linked: Bool
 
-    init(_ text: String) { self.text = text }
+    init(_ text: String, linked: Bool = true) {
+        self.text = text
+        self.linked = linked
+    }
 
     var body: some View {
-        Text(Mentions.attributed(text) { store.person(handle: $0) != nil })
+        Text(Mentions.attributed(text, linked: linked) { store.person(handle: $0) != nil })
     }
 }
 
@@ -101,19 +107,41 @@ struct MentionSuggestions: View {
     }
 }
 
-/// The button with the logo's seven: puts our tag mark into the text, so a plain "7" is never taken for a tag.
+/// The button with the logo's seven: starts a tag (an invisible mark goes into the text), and while the word of the
+/// tag is being typed it stays lit; a space ends the tag and it goes out by itself. The seven turns over from the L
+/// it is made of every few seconds, as in the splash.
 struct TagButton: View {
     @Binding var text: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var turn = 0.0
 
     var body: some View {
-        Button { text = Tags.insertingMarker(into: text) } label: {
-            SevenMark(height: 22)
-                .foregroundStyle(Color.brand)
-                .frame(width: 36, height: 36)
-                .contentShape(Rectangle())
+        let word = Tags.activeWord(in: text)
+        let lit = word != nil
+        Button {
+            text = word == "" ? Tags.removingTrailingMarker(from: text) : Tags.insertingMarker(into: text)
+        } label: {
+            SevenMark(height: 20, turn: turn)
+                .foregroundStyle(lit ? Color.white : Color.brand)
+                .frame(width: 40, height: 40)
+                .liquidGlass(Circle(), tint: lit ? Color.brand : nil, interactive: true)
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Dodaj znacznik")
+        .accessibilityAddTraits(lit ? .isSelected : [])
+        .task {
+            guard !reduceMotion else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2.6))
+                guard !Task.isCancelled else { return }
+                var jump = Transaction()
+                jump.disablesAnimations = true
+                withTransaction(jump) { turn = 1 }
+                withAnimation(.spring(response: 0.6, dampingFraction: 0.55)) { turn = 0 }
+                try? await Task.sleep(for: .seconds(0.9))
+            }
+        }
     }
 }
 
@@ -137,7 +165,7 @@ struct TagSuggestions: View {
                         ForEach(found) { item in
                             Button { text = Tags.completing(item.name, in: text) } label: {
                                 VStack(alignment: .leading, spacing: 0) {
-                                    Text(Tags.markerString + item.name).font(.footnote.weight(.semibold))
+                                    Text(item.name).font(.footnote.weight(.semibold))
                                     Text("Użyć: \(shortCount(item.count))")
                                         .font(.caption2).foregroundStyle(Color.textSecondary)
                                 }
@@ -174,7 +202,7 @@ struct TagHeader: View {
         HStack(spacing: 12) {
             SevenMark(height: 34).foregroundStyle(Color.brand)
             VStack(alignment: .leading, spacing: 2) {
-                Text(Tags.markerString + tag).font(.title3.weight(.semibold)).lineLimit(1)
+                Text(tag).font(.title3.weight(.semibold)).lineLimit(1)
                 if let count, count > 0 {
                     Text("Użyć: \(shortCount(count))").font(.subheadline).foregroundStyle(Color.textSecondary)
                 }
@@ -199,7 +227,7 @@ struct TagRow: View {
                     .frame(width: 40, height: 40)
                     .background(Color.ink.opacity(0.07), in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(Tags.markerString + item.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(item.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                     Text("Użyć: \(shortCount(item.count))").font(.caption).foregroundStyle(Color.textSecondary)
                 }
                 Spacer(minLength: 0)

@@ -185,6 +185,11 @@ final class SocialStore: ObservableObject {
     func tagList(prefix: String, limit: Int) async -> [TagUsage] { await cloud.tagList(prefix: prefix, limit: limit) }
     func tagCount(_ tag: String) async -> Int { await cloud.tagCount(tag) }
 
+    func toggleCommentLike(_ comment: Comment, on id: String) {
+        let value = !comment.liked(by: viewer)
+        apply { try await $0.likeComment(value, comment.id, on: id) }
+    }
+
     func toggleSave(_ id: String) {
         guard let post = library.post(id) else { return }
         let value = !post.saved(by: viewer)

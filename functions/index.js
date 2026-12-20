@@ -169,9 +169,9 @@ exports.onLike = onDocumentUpdated({ document: 'posts/{post}', region }, async (
 });
 
 // Tag counters: tags/{tag} = { name, count } is the number of captions and comments that use the tag (once each).
-// A tag is the raised seven U+2077 followed by letters, digits or "_" (the app puts the mark in by a button, so an
-// ordinary "7" never makes one). Same rule as Tags.swift.
-const MARK = '\u2077';
+// A tag is an invisible mark (U+2063; the earlier visible raised seven U+2077 still counts) followed by letters, digits
+// or "_" (the app puts the mark in by a button, so an ordinary "7" never makes one). Same rule as Tags.swift.
+const MARK = /[\u2063\u2077]/;
 function tagsIn(text) {
   const found = [];
   for (const part of String(text ?? '').split(MARK).slice(1)) {
