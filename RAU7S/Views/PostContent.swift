@@ -127,9 +127,9 @@ struct PostContent: View {
                 .frame(height: room * 0.25)
                 .background(Color.surface)
         }
+        .frame(width: width)
         .clipShape(shape)
         .overlay { shape.strokeBorder(Color.hairline).allowsHitTesting(false) }
-        .frame(width: width)
         .padding(.top, top).padding(.bottom, bottom)
         .frame(width: size.width, height: size.height)
     }
