@@ -107,14 +107,16 @@ struct PostContent: View {
                 .modifier(PagePanel(enabled: true, inset: layout.inset))
                 .frame(width: size.width, height: size.height)
             } else {
-                postCard(width: max(0, size.width - 8), size: size)
+                // A margin on the left, so the card does not stand against the edge of the screen, and a thin one on
+                // the right, towards the system menu; the posts then lie 16 pt apart.
+                postCard(width: max(0, size.width - 16), size: size, leading: 12)
             }
         }
     }
 
     /// A post as one capsule: the picture takes three quarters of its height, and joined to it, on a background of its
     /// own, a preview of the talk about it takes the last quarter. The same on the narrow and on the unfolded screen.
-    private func postCard(width: CGFloat, size: CGSize) -> some View {
+    private func postCard(width: CGFloat, size: CGSize, leading: CGFloat? = nil) -> some View {
         let top: CGFloat = 4
         let bottom: CGFloat = flushBottom ? 0 : 8
         let room = max(0, size.height - top - bottom)
@@ -131,7 +133,8 @@ struct PostContent: View {
         .clipShape(shape)
         .overlay { shape.strokeBorder(Color.hairline).allowsHitTesting(false) }
         .padding(.top, top).padding(.bottom, bottom)
-        .frame(width: size.width, height: size.height)
+        .padding(.leading, leading ?? 0)
+        .frame(width: size.width, height: size.height, alignment: leading == nil ? .center : .leading)
     }
 
     /// The picture with who posted it above and the icons beside it; the caption lives in the preview below. The
@@ -163,26 +166,38 @@ struct PostContent: View {
             }
     }
 
-    /// The last quarter of the card: the caption and the two latest comments, and the way into all of them.
+    /// The last quarter of the card: the caption and the two latest comments on the card's own background, and at the
+    /// foot a field in the style of the comment box, which is the way into all of them.
     private var commentPreview: some View {
         let latest = Array(post.topLevelComments.suffix(2))
         return NavigationLink(value: Route.comments(post.id)) {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
                 if !post.caption.isEmpty {
                     previewLine(store.handle(post.author), post.caption, lines: 2, strong: true)
                 }
                 ForEach(latest) { item in
                     previewLine(store.handle(item.author), item.text, lines: 1, strong: false)
                 }
-                Spacer(minLength: 0)
-                Text(post.comments.isEmpty
-                     ? LocalizedStringKey("Dodaj komentarz")
-                     : LocalizedStringKey("Zobacz wszystkie komentarze (\(post.comments.count))"))
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(Color.textSecondary)
+                Spacer(minLength: 4)
+                HStack(spacing: 10) {
+                    Avatar(person: store.viewer, size: 28)
+                    Text(post.comments.isEmpty
+                         ? LocalizedStringKey("Dodaj komentarz")
+                         : LocalizedStringKey("Zobacz wszystkie komentarze (\(post.comments.count))"))
+                        .font(.subheadline)
+                        .foregroundStyle(Color.textSecondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.textSecondary)
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 40)
+                .background(Color.ink.opacity(0.07), in: Capsule())
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(.horizontal, 16).padding(.vertical, 8)
+            .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 10)
             .contentShape(Rectangle())
         }
         .accessibilityIdentifier("comments-\(post.id)")
