@@ -107,13 +107,14 @@ struct MentionSuggestions: View {
     }
 }
 
-/// The button with the logo's seven: starts a tag (an invisible mark goes into the text), and while the word of the
-/// tag is being typed it stays lit; a space ends the tag and it goes out by itself. The seven turns over from the L
-/// it is made of every few seconds, as in the splash.
+/// The tag button: the dot of the feed's loader, with the letters of the name coming one after another. A tap starts
+/// a tag (an invisible mark goes into the text); while the word of the tag is being typed the dot rests on the 7,
+/// lit, and a space ends the tag and sets it going again.
 struct TagButton: View {
     @Binding var text: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var turn = 0.0
+    /// Which letter of the name the dot shows: R, A, U, 7, S, one after another, as in the loader of the feed.
+    @State private var step = 3
 
     var body: some View {
         let word = Tags.activeWord(in: text)
@@ -121,24 +122,21 @@ struct TagButton: View {
         Button {
             text = word == "" ? Tags.removingTrailingMarker(from: text) : Tags.insertingMarker(into: text)
         } label: {
-            TagBadge(size: 22, turn: turn, inverted: lit)
-                .frame(width: 36, height: 36)
-                .liquidGlass(Circle(), tint: lit ? Color.brand : nil, interactive: true)
+            // The same dot as the loader of the feed. While a tag is being typed it rests on the 7, lit.
+            LetterDot(index: lit ? 3 : step, size: 36,
+                      tint: lit ? Color.brand : nil, interactive: true,
+                      ink: lit ? Color.white : Color.textPrimary, letterScale: 0.78)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Dodaj znacznik")
         .accessibilityAddTraits(lit ? .isSelected : [])
-        .task {
-            guard !reduceMotion else { return }
+        .task(id: lit) {
+            guard !reduceMotion, !lit else { step = 3; return }
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2.6))
+                try? await Task.sleep(for: .milliseconds(1100))
                 guard !Task.isCancelled else { return }
-                var jump = Transaction()
-                jump.disablesAnimations = true
-                withTransaction(jump) { turn = 1 }
-                withAnimation(.spring(response: 0.6, dampingFraction: 0.55)) { turn = 0 }
-                try? await Task.sleep(for: .seconds(0.9))
+                step = (step + 1) % 5
             }
         }
     }
