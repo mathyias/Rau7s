@@ -36,6 +36,10 @@ struct PostDetail: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
+        // The page listens to the comments itself: a card of the feed lets go of them when it leaves the screen, and
+        // a comment that is added or deleted here has to show at once, not after the page is opened again.
+        .onAppear { store.showComments(id) }
+        .onDisappear { store.hideComments(id) }
     }
 
     /// The post in one line: the conversation is the point, the picture only reminds what it is about.

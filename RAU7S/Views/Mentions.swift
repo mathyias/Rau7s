@@ -22,7 +22,7 @@ enum Mentions {
         return String(text[..<at]) + handle + " "
     }
 
-    /// The text with every known @handle in the accent colour and tappable (the link is opened by FeedView).
+    /// The text with every known @handle shown as its name in green and tappable (the link is opened by FeedView).
     static func attributed(_ text: String, linked: Bool = true, known: (String) -> Bool) -> AttributedString {
         var result = AttributedString()
         var cursor = text.startIndex
@@ -43,7 +43,9 @@ enum Mentions {
                     if linked { piece.link = Tags.url(for: tag) }
                 }
             } else if known(name) {
-                piece.foregroundColor = Color.brand
+                // A tagged person: only the name shows (no @), in green.
+                piece = AttributedString(name)
+                piece.foregroundColor = Color.mention
                 piece.inlinePresentationIntent = .stronglyEmphasized
                 if linked { piece.link = URL(string: "rauls://u/" + name.lowercased()) }
             }

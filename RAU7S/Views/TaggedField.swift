@@ -112,6 +112,12 @@ struct TaggedTextView: UIViewRepresentable {
                 .font: UIFont.systemFont(ofSize: font.pointSize, weight: .semibold),
                 .foregroundColor: UIColor(Color.brand)
             ]
+            let person: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: font.pointSize, weight: .semibold),
+                .foregroundColor: UIColor(Color.mention)
+            ]
+            // The @ stays in the text, so that a tag of a person is still found, but takes no room and shows nothing.
+            let hidden: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 0.01), .foregroundColor: UIColor.clear]
             storage.beginEditing()
             let all = NSRange(location: 0, length: storage.length)
             storage.addAttributes(base, range: all)
@@ -120,7 +126,11 @@ struct TaggedTextView: UIViewRepresentable {
                 let range = match.range
                 if text.character(at: range.location) == 0x40 {
                     let name = text.substring(with: NSRange(location: range.location + 1, length: range.length - 1))
-                    if parent.known(name) { storage.addAttributes(accent, range: range) }
+                    if parent.known(name) {
+                        // A tagged person: the @ is hidden and the name shows in green, apart from a tag.
+                        storage.addAttributes(hidden, range: NSRange(location: range.location, length: 1))
+                        storage.addAttributes(person, range: NSRange(location: range.location + 1, length: range.length - 1))
+                    }
                 } else {
                     storage.addAttributes(accent, range: NSRange(location: range.location + 1, length: range.length - 1))
                 }

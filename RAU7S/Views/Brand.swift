@@ -362,6 +362,8 @@ struct SocialError: ViewModifier {
 extension Color {
     /// The one accent: a plain blue for primary actions and links. Everything else stays neutral.
     static let brand = Color(red: 0.0, green: 0.58, blue: 0.96)
+    /// A tagged person stands out in green, apart from a tag of ours, which is in the accent blue.
+    static let mention = Color(red: 0.25, green: 0.78, blue: 0.55)
     /// Text and line tiers that follow the appearance: white on graphite, black on the light canvas.
     static let textPrimary = adaptive(dark: UIColor(white: 1, alpha: 0.94), light: UIColor(white: 0, alpha: 0.90))
     static let textSecondary = adaptive(dark: UIColor(white: 1, alpha: 0.62), light: UIColor(white: 0, alpha: 0.58))
