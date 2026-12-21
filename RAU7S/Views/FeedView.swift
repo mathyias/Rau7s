@@ -502,7 +502,21 @@ private struct Timeline: View {
         loadingMore = true
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(650))
-            shown = min(visible.count, shown + Timeline.batch)
+            // Older posts are added at the left, in front of the page being looked at. Doing that while the feed
+            // still coasts made the page jump to the left, so the batch waits until it has come to rest, and the
+            // page that was on screen is put back at its place at once, without an animation.
+            var waited = 0
+            while moving, waited < 40, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(50))
+                waited += 1
+            }
+            let keep = pageID
+            var plain = Transaction(animation: nil)
+            plain.disablesAnimations = true
+            withTransaction(plain) {
+                shown = min(visible.count, shown + Timeline.batch)
+                if let keep { pageID = keep }
+            }
             loadingMore = false
         }
     }
