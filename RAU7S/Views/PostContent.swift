@@ -263,13 +263,13 @@ struct PostContent: View {
 
     private func previewContent(rows: Int) -> some View {
         let order = CommentOrder(rawValue: orderRaw) ?? .newest
-        let shown = Array(order.sorted(post.topLevelComments).prefix(rows))
+        let shown = Array(order.sorted(post.previewSource).prefix(rows))
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 NavigationLink(value: Route.comments(post.id)) {
                     HStack(spacing: 6) {
                         Text("Komentarze").font(.subheadline.weight(.semibold))
-                        Text(post.comments.count, format: .number)
+                        Text(post.commentsCount, format: .number)
                             .font(.subheadline.monospacedDigit()).foregroundStyle(Color.textSecondary)
                     }
                     .contentShape(Rectangle())
@@ -282,9 +282,9 @@ struct PostContent: View {
             NavigationLink(value: Route.comments(post.id)) {
                 HStack(spacing: 10) {
                     Avatar(person: store.viewer, size: 26)
-                    Text(post.comments.isEmpty
+                    Text(post.commentsCount == 0
                          ? LocalizedStringKey("Dodaj komentarz")
-                         : LocalizedStringKey("Zobacz wszystkie komentarze (\(post.comments.count))"))
+                         : LocalizedStringKey("Zobacz wszystkie komentarze (\(post.commentsCount))"))
                         .font(.subheadline)
                         .foregroundStyle(Color.textSecondary)
                         .lineLimit(1)
@@ -337,9 +337,9 @@ struct PostContent: View {
             .accessibilityIdentifier("like-\(post.id)")
             if !detail {
                 NavigationLink(value: Route.comments(post.id)) {
-                    railIcon("bubble.left", count: post.comments.count)
+                    railIcon("bubble.left", count: post.commentsCount)
                 }
-                .accessibilityLabel("Komentarze, \(post.comments.count)")
+                .accessibilityLabel("Komentarze, \(post.commentsCount)")
             }
             Button { store.toggleSave(post.id) } label: {
                 railIcon(saved ? "bookmark.fill" : "bookmark", count: nil)
@@ -422,7 +422,7 @@ struct PostContent: View {
             }
             NavigationLink(value: Route.comments(post.id)) {
                 HStack {
-                    Text(post.comments.isEmpty ? LocalizedStringKey("Dodaj komentarz") : LocalizedStringKey("Komentarze (\(post.comments.count))"))
+                    Text(post.commentsCount == 0 ? LocalizedStringKey("Dodaj komentarz") : LocalizedStringKey("Komentarze (\(post.commentsCount))"))
                     Spacer()
                     Image(systemName: "arrow.up.right")
                 }
@@ -491,12 +491,18 @@ struct PostContent: View {
         .contentShape(Rectangle())
         // Like on Instagram: two fingers zoom the picture inside its card and the same fingers move it around;
         // letting go springs it back. One finger is left to the feed, so the page still turns from the photo.
+        // Only on the post opened from the comments: a feed card has no zoom, which saves it a recogniser and the
+        // scaled layer while the pages go by.
         let zoomable = ZStack {
-            photo
-                .scaleEffect(pinch)
-                .offset(pan)
+            if navigates && !detail {
+                photo
+            } else {
+                photo
+                    .scaleEffect(pinch)
+                    .offset(pan)
+            }
         }
-        .background(PinchZoomLayer(scale: $pinch, offset: $pan))
+        .background { if !navigates || detail { PinchZoomLayer(scale: $pinch, offset: $pan) } }
         if detail {
             Button { selection = .photo } label: {
                 zoomable.aspectRatio(4/5, contentMode: .fit)
@@ -544,10 +550,10 @@ struct PostContent: View {
                 NavigationLink(value: Route.comments(post.id)) {
                     HStack(spacing: 6) {
                         Image(systemName: "bubble.left")
-                        if !compact { count(post.comments.count) }
+                        if !compact { count(post.commentsCount) }
                     }.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
-                .accessibilityLabel("Komentarze, \(post.comments.count)")
+                .accessibilityLabel("Komentarze, \(post.commentsCount)")
             }
             if let url = store.photo(post) {
                 PhotoShareButton(url: url, rendered: shareImage)
