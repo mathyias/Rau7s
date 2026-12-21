@@ -82,18 +82,8 @@ struct PostContent: View {
             Viewer(id: post.id, initialFrame: item.id)
         }
         .fullScreenCover(isPresented: $editing) {
-            if let url = store.photo(post), mine {
-                EditPostView(main: url, film: store.originals(post), caption: post.caption) { data, caption in
-                    try await store.edit(post.id, replacement: data, caption: caption)
-                }
-            } else {
-                ContentUnavailableView {
-                    Label("Zdjęcie niedostępne", systemImage: "photo")
-                } description: {
-                    Text("Nie można otworzyć tego posta do edycji.")
-                } actions: {
-                    Button("Zamknij") { editing = false }
-                }
+            EditCaptionView(caption: post.caption) { text in
+                try await store.edit(post.id, replacement: nil, caption: text)
             }
         }
         .confirmationDialog("Dlaczego zgłaszasz ten post?", isPresented: $reporting, titleVisibility: .visible) {
