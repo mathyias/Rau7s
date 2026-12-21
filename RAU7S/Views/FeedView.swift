@@ -9,6 +9,24 @@ enum Route: Hashable {
     case newMessage
 }
 
+/// Whether the feed is being scrolled. Read by the pages when they want to start work: a page that only passes by
+/// during a swipe starts nothing, one that the feed comes to rest on starts it at once. It is a plain object that
+/// never changes identity, so reading it does not draw the pages again when the feed starts or stops.
+final class FeedMotion {
+    var moving = false
+}
+
+private struct FeedMotionKey: EnvironmentKey {
+    static let defaultValue = FeedMotion()
+}
+
+extension EnvironmentValues {
+    var feedMotion: FeedMotion {
+        get { self[FeedMotionKey.self] }
+        set { self[FeedMotionKey.self] = newValue }
+    }
+}
+
 private enum SectionTab: Hashable { case feed, discover, create, messages, profile }
 
 /// The picture of the account, round and small, for the profile item of the tab bar: one plain, one with a ring
@@ -245,6 +263,7 @@ private struct Timeline: View {
     @State private var pull: CGFloat = 0
     /// True while the feed is being scrolled (dragged or coasting).
     @State private var moving = false
+    @State private var motion = FeedMotion()
     @State private var refreshing = false
     @State private var notice: String?
     /// How far the scroll view is pulled past its end, not how far the finger moves: the rubber band gives about a third.
@@ -308,6 +327,7 @@ private struct Timeline: View {
                                     PostContent(post: post, detail: false, cardWidth: split ? cardWidth : nil)
                                         .equatable()
                                         .environment(\.flushBottom, side)
+                                        .environment(\.feedMotion, motion)
                                         .frame(width: pageWidth, height: height)
                                         .background {
                                             // How far the newest page has been drawn away from where it rests: that is the
@@ -373,6 +393,7 @@ private struct Timeline: View {
         .onChange(of: friendsOnly) { _, _ in pageID = visible.first?.id }
         .onChange(of: scene) { _, new in if new == .active { rebuild += 1 } }
         .onChange(of: pageID) { _, id in prefetch(around: id) }
+        .onChange(of: moving) { _, now in motion.moving = now }
         .onChange(of: ids, initial: true) { previous, current in
             guard let pageID else { self.pageID = current.first; return }
             guard !current.contains(pageID) else { return }

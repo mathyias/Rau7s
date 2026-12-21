@@ -23,6 +23,7 @@ struct PostContent: View {
     @EnvironmentObject private var store: SocialStore
     /// True while this page has the listener for the talk of its post running.
     @State private var listening = false
+    @Environment(\.feedMotion) private var motion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.flushBottom) private var flushBottom
     let post: Post
@@ -61,11 +62,11 @@ struct PostContent: View {
             }
         }
         .buttonStyle(.plain)
-        // The talk of a post is listened to only once its page has stayed on screen for a moment. Every listener
-        // that answers makes the whole library publish again and the whole feed draw again, so one started by a
-        // page that is only passing by costs a stutter in the middle of the swipe.
+        // The talk of a post is listened to as soon as the feed is still. Every listener that answers makes the whole
+        // library publish again and the whole feed draw again, so one started in the middle of a swipe, by a page
+        // that is only passing by, costs a stutter; the page the feed stops on gets its listener at once.
         .task(id: post.id) {
-            try? await Task.sleep(for: .milliseconds(450))
+            while motion.moving, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(80)) }
             guard !Task.isCancelled, !listening else { return }
             listening = true
             store.showComments(post.id)

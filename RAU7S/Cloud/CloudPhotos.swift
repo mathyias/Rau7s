@@ -18,14 +18,26 @@ extension FirebaseLibrary {
     /// The small preview when the post has one, otherwise the full photo.
     func previewURL(_ post: Post) -> URL? {
         guard let revision = post.revision else { return nil }
+        let key = "t\(post.hasThumb ? 1 : 0)|\(post.author.id)|\(post.id)|\(revision.uuidString)" as NSString
+        if let known = Self.addresses.object(forKey: key) { return known as URL }
         let ref = post.hasThumb ? thumbImage(post.author, post.id, revision) : image(post.author, post.id, revision)
-        return URL(string: ref.description)
+        guard let url = URL(string: ref.description) else { return nil }
+        Self.addresses.setObject(url as NSURL, forKey: key)
+        return url
     }
 
     func publicURL(_ post: Post) -> URL? {
         guard let revision = post.revision else { return nil }
-        return URL(string: image(post.author, post.id, revision).description)
+        let key = "p|\(post.author.id)|\(post.id)|\(revision.uuidString)" as NSString
+        if let known = Self.addresses.object(forKey: key) { return known as URL }
+        guard let url = URL(string: image(post.author, post.id, revision).description) else { return nil }
+        Self.addresses.setObject(url as NSURL, forKey: key)
+        return url
     }
+
+    /// The addresses of the pictures of a post never change for one revision, and every page asks for them on every
+    /// draw; building a storage reference each time was work done in the middle of the swipe.
+    private static let addresses = NSCache<NSString, NSURL>()
 
     func frames(_ post: Post, editing: Bool) -> [URL] {
         guard let current = owner?.library.post(post.id), current.author == post.author,

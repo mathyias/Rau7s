@@ -3,8 +3,9 @@ import UIKit
 
 /// Two fingers zoom a picture and the same fingers move it around, like on Instagram; letting go springs it back.
 /// SwiftUI's own gestures cannot zoom and pan together, and a drag on the picture fights the feed for the finger
-/// that should turn the page. So this listens through UIKit: the recogniser sits on the window, begins only when
-/// two fingers touch down inside the picture, and switches the enclosing scroll views off while they are down.
+/// that should turn the page. So this listens through UIKit: one recogniser sits on the window (not one per page, as
+/// the feed keeps every page it has shown), begins only when two fingers touch down inside a picture, and switches
+/// the enclosing scroll views off while they are down.
 struct PinchZoomLayer: UIViewRepresentable {
     @Binding var scale: CGFloat
     @Binding var offset: CGSize
@@ -35,19 +36,19 @@ struct PinchZoomLayer: UIViewRepresentable {
         }
     }
 
+    /// The one recogniser on the window, and the pictures that have asked for it. It hands a pinch to the picture
+    /// under the fingers.
     @MainActor
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        var scale: Binding<CGFloat> = .constant(1)
-        var offset: Binding<CGSize> = .constant(.zero)
-        private weak var anchor: Anchor?
+    final class Hub: NSObject, UIGestureRecognizerDelegate {
+        static let shared = Hub()
+        private let listeners = NSHashTable<Coordinator>.weakObjects()
         private var recogniser: UIPinchGestureRecognizer?
-        private var frozen: [UIScrollView] = []
-        private var last = CGPoint.zero
+        private weak var active: Coordinator?
 
-        func attach(to anchor: Anchor) {
-            detach()
-            guard let window = anchor.window else { return }
-            self.anchor = anchor
+        func register(_ listener: Coordinator, in window: UIWindow) {
+            listeners.add(listener)
+            guard recogniser?.view !== window else { return }
+            if let recogniser { recogniser.view?.removeGestureRecognizer(recogniser) }
             let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:)))
             pinch.delegate = self
             pinch.cancelsTouchesInView = false
@@ -55,19 +56,55 @@ struct PinchZoomLayer: UIViewRepresentable {
             recogniser = pinch
         }
 
-        func detach() {
-            if let recogniser { recogniser.view?.removeGestureRecognizer(recogniser) }
-            recogniser = nil
-            unfreeze()
+        func unregister(_ listener: Coordinator) {
+            listeners.remove(listener)
+            if listeners.count == 0, let recogniser {
+                recogniser.view?.removeGestureRecognizer(recogniser)
+                self.recogniser = nil
+            }
         }
 
         func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
-            guard let anchor, anchor.window != nil, gesture.numberOfTouches == 2 else { return false }
-            return anchor.bounds.contains(gesture.location(in: anchor))
+            guard gesture.numberOfTouches == 2 else { return false }
+            for listener in listeners.allObjects {
+                if let anchor = listener.anchor, anchor.window != nil, anchor.bounds.contains(gesture.location(in: anchor)) {
+                    active = listener
+                    return true
+                }
+            }
+            return false
         }
 
         func gestureRecognizer(_ gesture: UIGestureRecognizer,
                                shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+        @objc private func pinched(_ gesture: UIPinchGestureRecognizer) {
+            active?.pinched(gesture)
+            switch gesture.state {
+            case .ended, .cancelled, .failed: active = nil
+            default: break
+            }
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var scale: Binding<CGFloat> = .constant(1)
+        var offset: Binding<CGSize> = .constant(.zero)
+        fileprivate weak var anchor: Anchor?
+        private var frozen: [UIScrollView] = []
+        private var last = CGPoint.zero
+
+        func attach(to anchor: Anchor) {
+            self.anchor = anchor
+            guard let window = anchor.window else { return }
+            Hub.shared.register(self, in: window)
+        }
+
+        func detach() {
+            Hub.shared.unregister(self)
+            unfreeze()
+        }
 
         private func freeze() {
             var view: UIView? = anchor
@@ -85,7 +122,7 @@ struct PinchZoomLayer: UIViewRepresentable {
             frozen = []
         }
 
-        @objc private func pinched(_ gesture: UIPinchGestureRecognizer) {
+        func pinched(_ gesture: UIPinchGestureRecognizer) {
             guard let anchor else { return }
             let point = gesture.location(in: anchor)
             switch gesture.state {
