@@ -13,6 +13,8 @@ final class FirebaseLibrary {
     private var peerListeners: [Person: ListenerRegistration] = [:]
     private var commentListeners: [String: ListenerRegistration] = [:]
     private var commentViews: [String: Int] = [:]
+    /// Threads of pages that are off screen but still kept, oldest first.
+    private var recentThreads: [String] = []
     private var profiles: [Person: ProfileData] = [:]
     private var relationships: [Person: Relation] = [:]
     private var allowedBy: Set<Person> = []
@@ -161,6 +163,7 @@ final class FirebaseLibrary {
     // Only keep listeners for onscreen threads (including a detail pushed over a page).
     func showComments(_ id: String) {
         commentViews[id, default: 0] += 1
+        recentThreads.removeAll { $0 == id }
         guard commentListeners[id] == nil else { return }
         listenToComments(id, attempt: 0)
     }
@@ -209,7 +212,11 @@ final class FirebaseLibrary {
         if count > 1 { commentViews[id] = count - 1; return }
         commentViews[id] = nil
         commentListeners.removeValue(forKey: id)?.remove()
-        threads[id] = nil
+        // The loaded thread stays for a while, so a page that comes back shows its comments at once and only the
+        // listener brings in what has changed. The last thirty are kept.
+        recentThreads.removeAll { $0 == id }
+        recentThreads.append(id)
+        while recentThreads.count > 30 { threads[recentThreads.removeFirst()] = nil }
     }
 
     private func emit() {

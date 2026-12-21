@@ -1,0 +1,39 @@
+name: Backfill comment previews
+
+# One-off, by hand: writes commentCount and commentPreview onto every existing post, so the cards of old posts
+# show a few comments at once. New comments keep them up to date by themselves (function onCommentPreview).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+          package-manager-cache: false
+      - name: Backfill
+        run: |
+          set -euo pipefail
+          if [[ -z "${FIREBASE_SERVICE_ACCOUNT}" || -z "${FIREBASE_PROJECT_ID}" ]]; then
+            echo "FIREBASE_SERVICE_ACCOUNT or FIREBASE_PROJECT_ID is not set." >&2
+            exit 1
+          fi
+          key="$(mktemp "${RUNNER_TEMP}/firebase-key.XXXXXX")"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "${FIREBASE_SERVICE_ACCOUNT}" > "$key"
+          export GOOGLE_APPLICATION_CREDENTIALS="$key"
+          cd functions
+          npm install --no-audit --no-fund
+          node backfill.js | tee -a "$GITHUB_STEP_SUMMARY"
