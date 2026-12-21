@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import {
-  arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocFromServer, getDocsFromServer,
+  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDocFromServer, getDocsFromServer,
   serverTimestamp, setDoc, setLogLevel, Timestamp, updateDoc, writeBatch,
 } from 'firebase/firestore';
 import { deleteObject, getBytes, ref, uploadBytes } from 'firebase/storage';
@@ -278,6 +278,13 @@ try {
   await assertSucceeds(updateDoc(thread(alice, alice, bob), { 'seen.alice': serverTimestamp() }));
   await assertFails(updateDoc(thread(alice, alice, bob), { 'seen.bob': serverTimestamp() }));
   await assertFails(updateDoc(thread(alice, alice, bob), { status: 'declined' }));
+  // Hiding and deleting a conversation is one's own: a stamp under one's own id, never someone else's.
+  await assertSucceeds(updateDoc(thread(alice, alice, bob), { 'hidden.alice': serverTimestamp() }));
+  await assertSucceeds(updateDoc(thread(alice, alice, bob), { 'cleared.alice': serverTimestamp(), 'hidden.alice': serverTimestamp() }));
+  await assertFails(updateDoc(thread(alice, alice, bob), { 'hidden.bob': serverTimestamp() }));
+  await assertFails(updateDoc(thread(alice, alice, bob), { 'hidden.alice': Timestamp.fromDate(new Date(0)) }));
+  await assertSucceeds(updateDoc(thread(alice, alice, bob), { 'hidden.alice': deleteField() })); // brought back
+  await assertFails(updateDoc(thread(charlie, alice, bob), { 'hidden.charlie': serverTimestamp() }));
   await assertSucceeds(deleteDoc(line(bob, alice, bob, 'm2')));
   await assertFails(deleteDoc(line(alice, alice, bob, 'm2')));
   // A stranger writes a request; the recipient's settings decide.

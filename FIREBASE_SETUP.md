@@ -379,6 +379,11 @@ service cloud.firestore {
                 ? d.status == 'open'
                 : (d.status == 'request' && messagePolicy(other) == 'everyone'));
       }
+      // Hiding or deleting a conversation is the person's own: a stamp under their own id, or taking it away again.
+      function ownStamp(after, before) {
+        return after.diff(before).affectedKeys().hasOnly([request.auth.uid])
+          && (!(request.auth.uid in after) || after[request.auth.uid] == request.time);
+      }
       function validChange() {
         let d = request.resource.data;
         let o = resource.data;
@@ -390,6 +395,9 @@ service cloud.firestore {
             && (o.status == 'open' || (o.status == 'request' && o.starter == request.auth.uid)))
           || (changed.hasOnly(['status']) && o.status == 'request' && o.starter != request.auth.uid
             && d.status in ['open', 'declined'])
+          || (changed.hasOnly(['hidden', 'cleared'])
+            && ownStamp(d.get('hidden', {}), o.get('hidden', {}))
+            && ownStamp(d.get('cleared', {}), o.get('cleared', {})))
           || (changed.hasOnly(['seen'])
             && d.seen.diff(o.seen).affectedKeys().hasOnly([request.auth.uid])
             && d.seen[request.auth.uid] == request.time);

@@ -17,13 +17,86 @@ private enum Pane: Equatable {
 /// conversation (or the choice of a person to write to) on the right, as on Instagram.
 struct MessagesView: View {
     @EnvironmentObject private var store: SocialStore
-    @State private var showRequests = false
+    private enum Filter { case chats, requests, hidden }
+    @State private var filter = Filter.chats
+    @State private var search = ""
     @State private var pane = Pane.none
     @State private var wide = false
+    /// The conversation the person is about to delete (they are asked once).
+    @State private var deleting: MessageThread?
+    @State private var problem: String?
 
+    private var showRequests: Bool { filter == .requests }
     private var messaging: Messaging { store.messaging }
     private var rows: [MessageThread] {
-        (showRequests ? messaging.requests : messaging.conversations).filter { !store.isBlocked($0.other) }
+        let base: [MessageThread]
+        switch filter {
+        case .chats: base = messaging.conversations
+        case .requests: base = messaging.requests
+        case .hidden: base = messaging.hiddenConversations
+        }
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return base.filter { !store.isBlocked($0.other) }.filter {
+            query.isEmpty || store.name($0.other).lowercased().contains(query)
+                || store.nick($0.other).lowercased().contains(query) || $0.last.lowercased().contains(query)
+        }
+    }
+
+    private func hide(_ thread: MessageThread) {
+        if pane == .chat(thread.other) { pane = .none }
+        Task { do { try await messaging.hide(thread.id) } catch { problem = CloudFailure.describe(error) } }
+    }
+
+    private func unhide(_ thread: MessageThread) {
+        Task { do { try await messaging.unhide(thread.id) } catch { problem = CloudFailure.describe(error) } }
+    }
+
+    private func remove(_ thread: MessageThread) {
+        if pane == .chat(thread.other) { pane = .none }
+        Task { do { try await messaging.delete(thread.id) } catch { problem = CloudFailure.describe(error) } }
+    }
+
+    /// The actions on a conversation: swipe and long press give the same ones.
+    @ViewBuilder private func actions(_ thread: MessageThread) -> some View {
+        if filter == .hidden {
+            Button { unhide(thread) } label: { Label("Przywróć", systemImage: "tray.and.arrow.up") }.tint(Color.brand)
+        } else {
+            Button { hide(thread) } label: { Label("Ukryj", systemImage: "eye.slash") }.tint(.gray)
+        }
+        Button(role: .destructive) { deleting = thread } label: { Label("Usuń", systemImage: "trash") }
+    }
+
+    private func conversationRow(_ thread: MessageThread, open: @escaping () -> Void, wideRow: Bool) -> some View {
+        Group {
+            if wideRow {
+                Button(action: open) { ThreadRow(thread: thread) }.buttonStyle(.plain)
+            } else {
+                NavigationLink(value: Route.chat(thread.other)) { ThreadRow(thread: thread) }
+            }
+        }
+        .listRowBackground(wideRow && pane == .chat(thread.other) ? Color.ink.opacity(0.10) : Color.clear)
+        .listRowSeparatorTint(Color.hairline)
+        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) { actions(thread) }
+        .contextMenu { actions(thread) }
+    }
+
+    /// The round blue button for a new message, on the trailing side where a thumb reaches it.
+    @ViewBuilder private var newMessageButton: some View {
+        let icon = Image(systemName: "square.and.pencil")
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(.white)
+            .frame(width: 56, height: 56)
+            .liquidGlass(Circle(), tint: Color.brand, interactive: true)
+        if wide {
+            Button { pane = .new } label: { icon }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Nowa wiadomość")
+        } else {
+            NavigationLink(value: Route.newMessage) { icon }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Nowa wiadomość")
+        }
     }
 
     var body: some View {
@@ -37,20 +110,19 @@ struct MessagesView: View {
                             Spacer()
                         }
                         .padding(.leading, 20).padding(.trailing, 6).padding(.top, 14)
+                        searchField
                         tabs
                         if rows.isEmpty {
                             empty(compact: true)
                         } else {
                             List(rows) { thread in
-                                Button { pane = .chat(thread.other) } label: { ThreadRow(thread: thread) }
-                                    .buttonStyle(.plain)
-                                    .listRowBackground(pane == .chat(thread.other) ? Color.ink.opacity(0.10) : Color.clear)
-                                    .listRowSeparatorTint(Color.hairline)
+                                conversationRow(thread, open: { pane = .chat(thread.other) }, wideRow: true)
                             }
                             .listStyle(.plain)
                             .scrollContentBackground(.hidden)
                         }
                     }
+                    .overlay(alignment: .bottomTrailing) { newMessageButton.padding(16) }
                 } right: {
                     detail
                 }
@@ -61,21 +133,23 @@ struct MessagesView: View {
             .onChange(of: proxy.size.width >= 630, initial: true) { _, new in wide = new }
         }
         .background(NightBackdrop())
-        // Unfolded, the list on the left already says "Wiadomości"; the bar keeps only the one blue button for a new message.
+        // Unfolded, the list on the left already says "Wiadomości"; the new message is a round button over the list.
         .centeredTitle(verbatim: wide ? "" : String(localized: "Wiadomości"))
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                if wide {
-                    Button { pane = .new } label: { Image(systemName: "square.and.pencil") }
-                        .buttonStyle(.borderedProminent).tint(Color.brand)
-                        .accessibilityLabel("Nowa wiadomość")
-                } else {
-                    NavigationLink(value: Route.newMessage) { Image(systemName: "square.and.pencil") }
-                        .buttonStyle(.borderedProminent).tint(Color.brand)
-                        .accessibilityLabel("Nowa wiadomość")
-                }
-            }
+        .confirmationDialog("Usunąć rozmowę?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                            titleVisibility: .visible) {
+            Button("Usuń rozmowę", role: .destructive) { if let thread = deleting { remove(thread) }; deleting = nil }
+            Button("Anuluj", role: .cancel) { deleting = nil }
+        } message: {
+            Text("Rozmowa zniknie tylko u Ciebie, a druga osoba zachowa swoją kopię. Nowa wiadomość od niej otworzy ją od początku.")
         }
+        .alert("Nie udało się", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(problem ?? "") }
+    }
+
+    private var searchField: some View {
+        SearchField(text: $search, prompt: "Szukaj rozmów")
+            .padding(.horizontal, 16).padding(.top, 8)
     }
 
     @ViewBuilder private var detail: some View {
@@ -92,33 +166,34 @@ struct MessagesView: View {
         case .new:
             NewMessageView(embedded: true) { person in pane = .chat(person) }
         case .chat(let person):
-            ChatView(person: person, embedded: true).id(person)
+            ChatView(person: person, embedded: true, onLeave: { pane = .none }).id(person)
         }
     }
 
     private var narrow: some View {
         VStack(spacing: 0) {
+            searchField
             tabs
             if rows.isEmpty {
                 empty(compact: false)
             } else {
                 List(rows) { thread in
-                    NavigationLink(value: Route.chat(thread.other)) {
-                        ThreadRow(thread: thread)
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowSeparatorTint(Color.hairline)
+                    conversationRow(thread, open: {}, wideRow: false)
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
             }
         }
+        .overlay(alignment: .bottomTrailing) { newMessageButton.padding(16) }
     }
 
     private var tabs: some View {
         HStack(spacing: 6) {
-            tab("Rozmowy", selected: !showRequests, badge: 0) { showRequests = false }
-            tab("Prośby", selected: showRequests, badge: messaging.requests.count) { showRequests = true }
+            tab("Rozmowy", selected: filter == .chats, badge: 0) { filter = .chats }
+            tab("Prośby", selected: filter == .requests, badge: messaging.requests.count) { filter = .requests }
+            if !messaging.hiddenConversations.isEmpty || filter == .hidden {
+                tab("Ukryte", selected: filter == .hidden, badge: 0) { filter = .hidden }
+            }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 16)
@@ -147,7 +222,15 @@ struct MessagesView: View {
     }
 
     @ViewBuilder private func empty(compact: Bool) -> some View {
-        if showRequests {
+        if filter == .hidden {
+            ContentUnavailableView {
+                Label("Brak ukrytych rozmów", systemImage: "eye.slash")
+            } description: {
+                Text("Ukryta rozmowa wróci na listę, gdy ktoś w niej napisze.")
+            }
+        } else if !search.isEmpty {
+            ContentUnavailableView.search(text: search)
+        } else if showRequests {
             ContentUnavailableView {
                 Label("Brak próśb", systemImage: "tray")
             } description: {
@@ -171,20 +254,21 @@ private struct ThreadRow: View {
     private var mine: Bool { thread.lastFrom == store.viewer }
 
     var body: some View {
-        HStack(spacing: 12) {
-            Avatar(person: thread.other, size: 48)
+        HStack(spacing: 14) {
+            Avatar(person: thread.other, size: 54)
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
                     Text(store.name(thread.other))
-                        .font(.subheadline.weight(unread ? .bold : .semibold))
+                        .font(.body.weight(unread ? .bold : .semibold))
                         .lineLimit(1)
                     Spacer(minLength: 6)
                     if let updated = thread.updated {
-                        Text(shortTime(updated)).font(.caption).foregroundStyle(.secondary)
+                        Text(shortTime(updated)).font(.caption)
+                            .foregroundStyle(unread ? Color.brand : Color.textSecondary)
                     }
                 }
                 Text((mine ? String(localized: "Ty: ") : "") + thread.last)
-                    .font(.footnote)
+                    .font(.subheadline)
                     .foregroundStyle(unread ? Color.ink : Color.textSecondary)
                     .lineLimit(1)
                 if thread.status == "request" && thread.starter == store.viewer {
@@ -198,7 +282,7 @@ private struct ThreadRow: View {
                     .accessibilityLabel("Nieprzeczytana")
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
     }
 }
@@ -293,13 +377,24 @@ struct ChatView: View {
     let person: Person
     /// Unfolded: the chat fills the right segment and carries its own header instead of a navigation bar.
     var embedded = false
+    /// Unfolded: called when the conversation has been hidden or deleted, so the right segment can close it.
+    var onLeave: (() -> Void)?
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmDelete = false
     @State private var draft = ""
     @State private var sending = false
     @State private var problem: String?
 
     private var messaging: Messaging { store.messaging }
     private var thread: MessageThread? { messaging.thread(with: person) }
-    private var items: [ChatMessage] { thread.flatMap { messaging.messages[$0.id] } ?? [] }
+    private var items: [ChatMessage] {
+        guard let thread else { return [] }
+        let cleared = thread.cleared
+        return (messaging.messages[thread.id] ?? []).filter { item in
+            guard let cleared, let created = item.created else { return true }
+            return created > cleared
+        }
+    }
     private var friend: Bool { store.relation(to: person) == .friend }
 
     private enum Composer { case input, incoming, waiting, declined, closed }
@@ -345,7 +440,13 @@ struct ChatView: View {
         .background { if !embedded { NightBackdrop() } }
         .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
         .safeAreaInset(edge: .top, spacing: 0) { if embedded { header } }
-        .modifier(ChatChrome(embedded: embedded, person: person, name: store.name(person)))
+        .modifier(ChatChrome(embedded: embedded, name: store.name(person), menu: chatMenu))
+        .confirmationDialog("Usunąć rozmowę?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Usuń rozmowę", role: .destructive) { leave(delete: true) }
+            Button("Anuluj", role: .cancel) {}
+        } message: {
+            Text("Rozmowa zniknie tylko u Ciebie, a druga osoba zachowa swoją kopię. Nowa wiadomość od niej otworzy ją od początku.")
+        }
         .onChange(of: thread?.id, initial: true) { old, new in
             if let old { messaging.close(old) }
             if let new { messaging.open(new) }
@@ -361,7 +462,32 @@ struct ChatView: View {
         } message: { Text(problem ?? "") }
     }
 
-    /// The header of the right segment: who you write to, and a way to their profile.
+    /// The profile, hiding and deleting of this conversation, behind one button.
+    private var chatMenu: some View {
+        Menu {
+            NavigationLink(value: Route.profile(person)) { Label("Profil", systemImage: "person.crop.circle") }
+            if thread != nil {
+                Button { leave(delete: false) } label: { Label("Ukryj rozmowę", systemImage: "eye.slash") }
+                Button(role: .destructive) { confirmDelete = true } label: { Label("Usuń rozmowę", systemImage: "trash") }
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle").font(.title3)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel("Opcje rozmowy")
+    }
+
+    private func leave(delete: Bool) {
+        guard let id = thread?.id else { return }
+        Task {
+            do {
+                if delete { try await messaging.delete(id) } else { try await messaging.hide(id) }
+                if embedded { onLeave?() } else { dismiss() }
+            } catch { problem = CloudFailure.describe(error) }
+        }
+    }
+
+    /// The header of the right segment: who you write to, and the menu of the conversation.
     private var header: some View {
         HStack(spacing: 12) {
             Avatar(person: person, size: 36)
@@ -370,11 +496,7 @@ struct ChatView: View {
                 Text(store.nick(person)).font(.caption).foregroundStyle(Color.textSecondary).lineLimit(1)
             }
             Spacer()
-            NavigationLink(value: Route.profile(person)) {
-                Image(systemName: "person.crop.circle").font(.title3)
-                    .frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .accessibilityLabel("Profil")
+            chatMenu
         }
         .padding(.horizontal, 16).padding(.vertical, 6)
         .background(Color.canvas.opacity(0.0001))
@@ -457,10 +579,10 @@ struct ChatView: View {
 }
 
 /// Folded, the chat is a page with the name in the bar; unfolded, the right segment has its own header.
-private struct ChatChrome: ViewModifier {
+private struct ChatChrome<Items: View>: ViewModifier {
     let embedded: Bool
-    let person: Person
     let name: String
+    let menu: Items
 
     func body(content: Content) -> some View {
         if embedded {
@@ -468,14 +590,7 @@ private struct ChatChrome: ViewModifier {
         } else {
             content
                 .centeredTitle(verbatim: name)
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        NavigationLink(value: Route.profile(person)) {
-                            Image(systemName: "person.crop.circle")
-                        }
-                        .accessibilityLabel("Profil")
-                    }
-                }
+                .toolbar { ToolbarItem(placement: .primaryAction) { menu } }
         }
     }
 }
