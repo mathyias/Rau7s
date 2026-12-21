@@ -6,6 +6,8 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
 const { onDocumentCreated, onDocumentDeleted, onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 
+const { refreshCommentPreview } = require('./preview');
+
 initializeApp();
 const db = getFirestore();
 const region = 'europe-west1';
@@ -203,27 +205,10 @@ exports.onTagCommentDelete = onDocumentDeleted({ document: 'posts/{post}/comment
   await bumpTags(tagsIn(event.data.get('text')), -1);
 });
 
-// The talk of a post, written onto the post itself: how many comments there are, and a few of them (the two newest
-// and the two most liked, top level only). A card of the feed shows them at once, before its own listener has loaded
-// the whole thread, so nothing is empty while the feed is scrolled fast. Any write to a comment (new, edited, liked,
-// deleted) brings it up to date.
+// The talk of a post is written onto the post itself (see preview.js), so a card of the feed shows a few comments at
+// once. Any write to a comment (new, edited, liked, deleted) brings it up to date.
 exports.onCommentPreview = onDocumentWritten({ document: 'posts/{post}/comments/{id}', region }, async (event) => {
-  const ref = db.doc(`posts/${event.params.post}`);
-  if (!(await ref.get()).exists) return;
-  const comments = ref.collection('comments');
-  const total = (await comments.count().get()).data().count;
-  const rows = (await comments.orderBy('created', 'desc').limit(60).get()).docs
-    .map((doc) => ({ id: doc.id, ...doc.data() }))
-    .filter((row) => !row.parent);
-  const likes = (row) => (row.likedBy ?? []).length;
-  const chosen = new Map();
-  for (const row of [...rows.slice(0, 2), ...[...rows].sort((a, b) => likes(b) - likes(a)).slice(0, 2)]) {
-    chosen.set(row.id, {
-      id: row.id, author: row.author, text: String(row.text ?? '').slice(0, 300),
-      created: row.created ?? null, likes: likes(row),
-    });
-  }
-  await ref.update({ commentCount: total, commentPreview: [...chosen.values()] });
+  await refreshCommentPreview(db, event.params.post);
 });
 
 // A stamp on a neighbouring frame (only friends can leave one): the author of the post is told once per stamp.
