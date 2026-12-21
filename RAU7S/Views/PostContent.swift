@@ -133,8 +133,8 @@ struct PostContent: View {
                 .frame(width: size.width, height: size.height)
             } else {
                 // A margin on the left, so the card does not stand against the edge of the screen, and a thin one on
-                // the right, towards the system menu; the posts then lie 16 pt apart.
-                postCard(width: max(0, size.width - 16), size: size, leading: 12)
+                // the right, towards the system menu; the posts then lie 8 pt apart, as on the unfolded screen.
+                postCard(width: max(0, size.width - 8), size: size, leading: 6)
             }
         }
     }
