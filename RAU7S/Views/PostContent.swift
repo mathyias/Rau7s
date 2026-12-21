@@ -491,12 +491,18 @@ struct PostContent: View {
         .contentShape(Rectangle())
         // Like on Instagram: two fingers zoom the picture inside its card and the same fingers move it around;
         // letting go springs it back. One finger is left to the feed, so the page still turns from the photo.
+        // Only on the post opened from the comments: a feed card has no zoom, which saves it a recogniser and the
+        // scaled layer while the pages go by.
         let zoomable = ZStack {
-            photo
-                .scaleEffect(pinch)
-                .offset(pan)
+            if navigates && !detail {
+                photo
+            } else {
+                photo
+                    .scaleEffect(pinch)
+                    .offset(pan)
+            }
         }
-        .background(PinchZoomLayer(scale: $pinch, offset: $pan))
+        .background { if !navigates || detail { PinchZoomLayer(scale: $pinch, offset: $pan) } }
         if detail {
             Button { selection = .photo } label: {
                 zoomable.aspectRatio(4/5, contentMode: .fit)
