@@ -56,8 +56,10 @@ struct Comment: Codable, Identifiable, Equatable {
     var parent: UUID?
     var created: Date?
     var likedBy: Set<Person>?
+    /// The number of likes as the preview on the post says it, before the whole thread is loaded.
+    var likes: Int?
 
-    var likeCount: Int { likedBy?.count ?? 0 }
+    var likeCount: Int { likedBy?.count ?? likes ?? 0 }
     func liked(by person: Person) -> Bool { likedBy?.contains(person) == true }
 }
 
@@ -73,6 +75,13 @@ struct Post: Identifiable, Codable, Equatable {
     var savedBy: Set<Person>?
     /// New posts carry a small preview file next to the full photo; older posts only have the full one.
     var hasThumb = false
+    /// What the post document says about its talk, so that a card has something to show before its comments are
+    /// loaded: how many there are, and a few of them (the newest and the most liked).
+    var commentTotal: Int?
+    var previewComments: [Comment]?
+    var commentsCount: Int { max(comments.count, commentTotal ?? 0) }
+    /// The comments a card shows: the whole thread once it is loaded, the preview from the post until then.
+    var previewSource: [Comment] { comments.isEmpty ? (previewComments ?? []) : topLevelComments }
 
     var topLevelComments: [Comment] { comments.filter { $0.parent == nil } }
     func replies(to comment: Comment) -> [Comment] { comments.filter { $0.parent == comment.id } }

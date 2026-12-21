@@ -16,6 +16,14 @@ struct CommentOrderTests {
         precondition(CommentOrder.popular.sorted(all).map(\.text) == ["old", "new", "sending", "mid"])
         precondition(old.likeCount == 2 && mid.likeCount == 0)
         precondition(old.liked(by: me) && !mid.liked(by: me))
+        // A card shows what the post document says until the thread is loaded.
+        var post = Post(id: "p", author: me, caption: "")
+        post.commentTotal = 5
+        post.previewComments = [new, old]
+        precondition(post.commentsCount == 5 && post.previewSource.map(\.text) == ["new", "old"])
+        precondition(Comment(author: me, text: "x", parent: nil, created: nil, likedBy: nil, likes: 7).likeCount == 7)
+        post.comments = [mid]
+        precondition(post.commentsCount == 5 && post.previewSource.map(\.text) == ["mid"])
         print("CommentOrderTests passed")
     }
 }

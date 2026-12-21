@@ -263,13 +263,13 @@ struct PostContent: View {
 
     private func previewContent(rows: Int) -> some View {
         let order = CommentOrder(rawValue: orderRaw) ?? .newest
-        let shown = Array(order.sorted(post.topLevelComments).prefix(rows))
+        let shown = Array(order.sorted(post.previewSource).prefix(rows))
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 NavigationLink(value: Route.comments(post.id)) {
                     HStack(spacing: 6) {
                         Text("Komentarze").font(.subheadline.weight(.semibold))
-                        Text(post.comments.count, format: .number)
+                        Text(post.commentsCount, format: .number)
                             .font(.subheadline.monospacedDigit()).foregroundStyle(Color.textSecondary)
                     }
                     .contentShape(Rectangle())
@@ -282,9 +282,9 @@ struct PostContent: View {
             NavigationLink(value: Route.comments(post.id)) {
                 HStack(spacing: 10) {
                     Avatar(person: store.viewer, size: 26)
-                    Text(post.comments.isEmpty
+                    Text(post.commentsCount == 0
                          ? LocalizedStringKey("Dodaj komentarz")
-                         : LocalizedStringKey("Zobacz wszystkie komentarze (\(post.comments.count))"))
+                         : LocalizedStringKey("Zobacz wszystkie komentarze (\(post.commentsCount))"))
                         .font(.subheadline)
                         .foregroundStyle(Color.textSecondary)
                         .lineLimit(1)
@@ -337,9 +337,9 @@ struct PostContent: View {
             .accessibilityIdentifier("like-\(post.id)")
             if !detail {
                 NavigationLink(value: Route.comments(post.id)) {
-                    railIcon("bubble.left", count: post.comments.count)
+                    railIcon("bubble.left", count: post.commentsCount)
                 }
-                .accessibilityLabel("Komentarze, \(post.comments.count)")
+                .accessibilityLabel("Komentarze, \(post.commentsCount)")
             }
             Button { store.toggleSave(post.id) } label: {
                 railIcon(saved ? "bookmark.fill" : "bookmark", count: nil)
@@ -422,7 +422,7 @@ struct PostContent: View {
             }
             NavigationLink(value: Route.comments(post.id)) {
                 HStack {
-                    Text(post.comments.isEmpty ? LocalizedStringKey("Dodaj komentarz") : LocalizedStringKey("Komentarze (\(post.comments.count))"))
+                    Text(post.commentsCount == 0 ? LocalizedStringKey("Dodaj komentarz") : LocalizedStringKey("Komentarze (\(post.commentsCount))"))
                     Spacer()
                     Image(systemName: "arrow.up.right")
                 }
@@ -544,10 +544,10 @@ struct PostContent: View {
                 NavigationLink(value: Route.comments(post.id)) {
                     HStack(spacing: 6) {
                         Image(systemName: "bubble.left")
-                        if !compact { count(post.comments.count) }
+                        if !compact { count(post.commentsCount) }
                     }.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
-                .accessibilityLabel("Komentarze, \(post.comments.count)")
+                .accessibilityLabel("Komentarze, \(post.commentsCount)")
             }
             if let url = store.photo(post) {
                 PhotoShareButton(url: url, rendered: shareImage)

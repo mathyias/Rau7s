@@ -78,6 +78,14 @@ final class FirebaseLibrary {
                             published: (data["published"] as? Timestamp)?.dateValue(),
                             revision: revision, likedBy: Set(liked))
             post.hasThumb = data["thumb"] as? Bool ?? false
+            post.commentTotal = data["commentCount"] as? Int
+            post.previewComments = (data["commentPreview"] as? [[String: Any]])?.compactMap { item in
+                guard let id = UUID(uuidString: item["id"] as? String ?? ""), let author = item["author"] as? String,
+                      let text = item["text"] as? String else { return nil }
+                return Comment(id: id, author: Person(rawValue: author), text: text, parent: nil,
+                               created: (item["created"] as? Timestamp)?.dateValue(), likedBy: nil,
+                               likes: item["likes"] as? Int)
+            }
             return post
         }
     }
