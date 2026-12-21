@@ -727,13 +727,6 @@ struct ProfileEditor: View {
                     field("Nazwa profilu") {
                         TextField("Imię i nazwisko", text: $name)
                             .textInputAutocapitalization(.words)
-                            .disabled(store.nameUnlocks != nil)
-                            .opacity(store.nameUnlocks != nil ? 0.55 : 1)
-                    }
-                    if let unlock = store.nameUnlocks {
-                        Label("Nazwę zmienisz raz na 30 dni. Następna zmiana: \(unlock.formatted(date: .long, time: .omitted)).",
-                              systemImage: "lock")
-                            .font(.caption).foregroundStyle(Color.textSecondary)
                     }
                     Rectangle().fill(Color.hairline).frame(height: 1)
                     field("Nazwa użytkownika") {
@@ -742,7 +735,14 @@ struct ProfileEditor: View {
                             TextField("nazwa", text: $handle)
                                 .autocorrectionDisabled()
                                 .textInputAutocapitalization(.never)
+                                .disabled(store.handleUnlocks != nil)
+                                .opacity(store.handleUnlocks != nil ? 0.55 : 1)
                         }
+                    }
+                    if let unlock = store.handleUnlocks {
+                        Label("Nazwę użytkownika zmienisz raz na 30 dni. Następna zmiana: \(unlock.formatted(date: .long, time: .omitted)).",
+                              systemImage: "lock")
+                            .font(.caption).foregroundStyle(Color.textSecondary)
                     }
                 }
                 card {
@@ -758,7 +758,7 @@ struct ProfileEditor: View {
                     }
                     MentionSuggestions(text: $bio).padding(.horizontal, -14)
                 }
-                Text("Nazwa profilu może mieć 50 znaków. W nazwie użytkownika użyj do 30 znaków: liter a–z, cyfr, kropek i podkreśleń.")
+                Text("Nazwę profilu możesz zmieniać w każdej chwili (do 50 znaków). Nazwę użytkownika zmienisz raz na 30 dni: użyj do 30 znaków, liter a–z, cyfr, kropek i podkreśleń.")
                     .font(.footnote).foregroundStyle(Color.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

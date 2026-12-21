@@ -14416,6 +14416,210 @@
           }
         }
       }
+    },
+    "Nazwę użytkownika możesz zmienić raz na 30 dni. Następna zmiana będzie możliwa %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can change your username once every 30 days. The next change is possible on %@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst deinen Benutzernamen einmal alle 30 Tage ändern. Die nächste Änderung ist ab %@ möglich."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu peux changer ton nom d'utilisateur une fois tous les 30 jours. Le prochain changement sera possible le %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes cambiar tu nombre de usuario una vez cada 30 días. El próximo cambio será posible el %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puoi cambiare il nome utente una volta ogni 30 giorni. Il prossimo cambio sarà possibile dal %@."
+          }
+        }
+      }
+    },
+    "Nazwę użytkownika zmienisz raz na 30 dni. Następna zmiana: %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can change your username once every 30 days. Next change: %@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst deinen Benutzernamen einmal alle 30 Tage ändern. Nächste Änderung: %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu peux changer ton nom d'utilisateur une fois tous les 30 jours. Prochain changement : %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes cambiar tu nombre de usuario una vez cada 30 días. Próximo cambio: %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puoi cambiare il nome utente una volta ogni 30 giorni. Prossimo cambio: %@."
+          }
+        }
+      }
+    },
+    "Nazwę profilu możesz zmieniać w każdej chwili (do 50 znaków). Nazwę użytkownika zmienisz raz na 30 dni: użyj do 30 znaków, liter a–z, cyfr, kropek i podkreśleń.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can change the profile name at any time (up to 50 characters). The username changes once every 30 days: use up to 30 characters, letters a–z, digits, dots and underscores."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Profilnamen kannst du jederzeit ändern (bis 50 Zeichen). Der Benutzername ändert sich einmal alle 30 Tage: bis 30 Zeichen, Buchstaben a–z, Ziffern, Punkte und Unterstriche."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu peux changer le nom du profil à tout moment (50 caractères max.). Le nom d'utilisateur change une fois tous les 30 jours : 30 caractères max., lettres a–z, chiffres, points et tirets bas."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes cambiar el nombre del perfil en cualquier momento (hasta 50 caracteres). El nombre de usuario cambia una vez cada 30 días: hasta 30 caracteres, letras a–z, cifras, puntos y guiones bajos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puoi cambiare il nome del profilo in qualsiasi momento (fino a 50 caratteri). Il nome utente cambia una volta ogni 30 giorni: fino a 30 caratteri, lettere a–z, cifre, punti e trattini bassi."
+          }
+        }
+      }
+    },
+    "Nazwę użytkownika zmienisz od %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can change your username from %@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst den Benutzernamen ab %@ ändern."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu pourras changer ton nom d'utilisateur à partir du %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podrás cambiar tu nombre de usuario a partir del %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Potrai cambiare il nome utente dal %@."
+          }
+        }
+      }
+    },
+    "Nazwę zmienisz w każdej chwili, nazwę użytkownika raz na 30 dni.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can change the name at any time, the username once every 30 days."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Namen kannst du jederzeit ändern, den Benutzernamen einmal alle 30 Tage."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu peux changer le nom à tout moment, le nom d'utilisateur une fois tous les 30 jours."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes cambiar el nombre en cualquier momento y el nombre de usuario una vez cada 30 días."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puoi cambiare il nome in qualsiasi momento, il nome utente una volta ogni 30 giorni."
+          }
+        }
+      }
+    },
+    "Ustawienia → Edytuj profil. Nazwę profilu zmienisz w każdej chwili, a nazwę użytkownika raz na 30 dni. Zdjęcie profilowe wybierasz z galerii albo ze swoich postów i możesz je przyciąć.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings → Edit profile. You can change the profile name at any time and the username once every 30 days. You choose the profile picture from the gallery or from your posts, and you can crop it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einstellungen → Profil bearbeiten. Den Profilnamen kannst du jederzeit ändern, den Benutzernamen einmal alle 30 Tage. Das Profilbild wählst du aus der Galerie oder aus deinen Beiträgen und kannst es zuschneiden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages → Modifier le profil. Tu peux changer le nom du profil à tout moment et le nom d'utilisateur une fois tous les 30 jours. Tu choisis la photo de profil dans la galerie ou dans tes posts, et tu peux la recadrer."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes → Editar perfil. Puedes cambiar el nombre del perfil en cualquier momento y el nombre de usuario una vez cada 30 días. Eliges la foto de perfil de la galería o de tus publicaciones, y puedes recortarla."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impostazioni → Modifica profilo. Puoi cambiare il nome del profilo in qualsiasi momento e il nome utente una volta ogni 30 giorni. Scegli la foto profilo dalla galleria o dai tuoi post e puoi ritagliarla."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

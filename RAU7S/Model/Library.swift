@@ -20,8 +20,8 @@ struct ProfileData: Codable {
     var handle: String
     var bio: String
     var avatarPostID: String?
-    /// When the name was last changed; it can change once every 30 days.
-    var nameChanged: Date?
+    /// When the nickname (handle) was last changed; it can change once every 30 days. The name changes freely.
+    var handleChanged: Date?
     /// Who may send this person an invitation: "everyone" or "nobody".
     var invites = "everyone"
     /// Who may write to this person: "everyone" (strangers land in requests), "friends" or "nobody".
@@ -29,12 +29,12 @@ struct ProfileData: Codable {
     /// A profile picture chosen from the gallery: the id of its file under avatars/{uid}/ in Storage.
     var avatarFile: String?
 
-    static let nameCooldown: TimeInterval = 30 * 24 * 3600
+    static let handleCooldown: TimeInterval = 30 * 24 * 3600
 
-    /// The first moment the name can change again, or nil when it can change now.
-    func nameUnlocks(now: Date = Date()) -> Date? {
-        guard let nameChanged else { return nil }
-        let unlock = nameChanged.addingTimeInterval(Self.nameCooldown)
+    /// The first moment the nickname can change again, or nil when it can change now.
+    func handleUnlocks(now: Date = Date()) -> Date? {
+        guard let handleChanged else { return nil }
+        let unlock = handleChanged.addingTimeInterval(Self.handleCooldown)
         return unlock > now ? unlock : nil
     }
 
@@ -95,7 +95,7 @@ struct Post: Identifiable, Codable, Equatable {
 
 enum LibraryError: LocalizedError {
     case forbidden, incomplete, name, handle, duplicate, bio
-    case nameLocked(Date), message
+    case handleLocked(Date), message
 
     var errorDescription: String? {
         switch self {
@@ -106,8 +106,8 @@ enum LibraryError: LocalizedError {
         case .duplicate: String(localized: "Ta nazwa użytkownika jest już zajęta.")
         case .bio: String(localized: "Skróć biogram do 160 znaków.")
         case .message: String(localized: "Wiadomość może mieć do 2000 znaków.")
-        case .nameLocked(let date):
-            String(localized: "Nazwę możesz zmienić raz na 30 dni. Następna zmiana będzie możliwa \(date.formatted(date: .long, time: .omitted)).")
+        case .handleLocked(let date):
+            String(localized: "Nazwę użytkownika możesz zmienić raz na 30 dni. Następna zmiana będzie możliwa \(date.formatted(date: .long, time: .omitted)).")
         }
     }
 }

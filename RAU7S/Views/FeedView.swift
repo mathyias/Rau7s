@@ -279,6 +279,7 @@ private struct Timeline: View {
     @State private var shown = Timeline.batch
     @State private var loadingMore = false
     @State private var refreshing = false
+    @State private var fetchingQuietly = false
     @State private var notice: String?
     /// How far the scroll view is pulled past its end, not how far the finger moves: the rubber band gives about a third.
     private let pullThreshold: CGFloat = 32
@@ -431,7 +432,7 @@ private struct Timeline: View {
         .onChange(of: homeTaps) {
             // The house tapped again: back to the newest post, and the feed is fetched anew.
             if let newest = visible.first?.id { withAnimation(.snappy) { pageID = newest } }
-            refresh()
+            refresh(showIcon: false)
         }
         .onChange(of: ids, initial: true) { previous, current in
             guard let pageID else { self.pageID = current.first; return }
@@ -486,13 +487,16 @@ private struct Timeline: View {
     }
 
     /// Pull the newest post to the left and let go: the newest posts are fetched from the server right away.
-    private func refresh() {
-        guard !refreshing else { return }
-        refreshing = true
+    /// `showIcon` is false for the house tapped in the menu: the posts are fetched without the loader dot, and only
+    /// the short note says what came of it.
+    private func refresh(showIcon: Bool = true) {
+        guard !refreshing, !fetchingQuietly else { return }
+        if showIcon { refreshing = true } else { fetchingQuietly = true }
         let before = visible.first?.id
         Task {
             let ok = await store.refreshFeed()
             refreshing = false
+            fetchingQuietly = false
             let now = visible.first?.id
             if ok, let now, now != before {
                 withAnimation(.snappy) { pageID = now }

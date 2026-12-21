@@ -35,7 +35,7 @@ service cloud.firestore {
     match /users/{uid} {
       function validProfile() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['name', 'handle', 'bio', 'avatarPostID', 'avatarFile', 'nameChanged', 'invites', 'messages'])
+        return d.keys().hasOnly(['name', 'handle', 'bio', 'avatarPostID', 'avatarFile', 'nameChanged', 'handleChanged', 'invites', 'messages'])
           && d.name is string && d.name.size() > 0 && d.name.size() <= 50
           && d.handle is string && d.handle.matches('^[a-z0-9._]{1,30}$')
           && !(d.handle in ['.', '..']) && !d.handle.matches('^__.*__$')
@@ -47,19 +47,21 @@ service cloud.firestore {
           && (!('invites' in d) || d.invites in ['everyone', 'nobody'])
           && (!('messages' in d) || d.messages in ['everyone', 'friends', 'nobody']);
       }
-      // The name can change once every 30 days. A change stamps the server time; any
-      // other edit must leave the stamp exactly as it was.
-      function nameRule() {
+      // The name changes freely; the nickname (handle) once every 30 days. A change stamps the server time; any
+      // other edit must leave the stamp exactly as it was. The old nameChanged stamp stays as it is.
+      function handleRule() {
         let d = request.resource.data;
         let o = resource.data;
-        return d.name == o.name
-          ? d.get('nameChanged', null) == o.get('nameChanged', null)
-          : (d.get('nameChanged', null) == request.time
-              && (!('nameChanged' in o) || request.time >= o.nameChanged + duration.value(30, 'd')));
+        return d.get('nameChanged', null) == o.get('nameChanged', null)
+          && (d.handle == o.handle
+            ? d.get('handleChanged', null) == o.get('handleChanged', null)
+            : (d.get('handleChanged', null) == request.time
+                && (!('handleChanged' in o) || request.time >= o.handleChanged + duration.value(30, 'd'))));
       }
       allow read: if signedIn();
-      allow create: if self(uid) && validProfile() && !('nameChanged' in request.resource.data);
-      allow update: if self(uid) && validProfile() && nameRule()
+      allow create: if self(uid) && validProfile()
+        && !('nameChanged' in request.resource.data) && !('handleChanged' in request.resource.data);
+      allow update: if self(uid) && validProfile() && handleRule()
         && (request.resource.data.handle == resource.data.handle ||
             !existsAfter(handleIndex(resource.data.handle)));
 

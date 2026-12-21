@@ -67,7 +67,7 @@ try {
   const rename = writeBatch(alice.db);
   rename.delete(doc(alice.db, 'handles/alice'));
   rename.set(doc(alice.db, 'handles/alice2'), { uid: 'alice' });
-  rename.update(profile(alice), { handle: 'alice2' });
+  rename.update(profile(alice), { handle: 'alice2', handleChanged: serverTimestamp() });
   await assertSucceeds(rename.commit());
 
   await assertFails(upload(bob, main));
@@ -225,15 +225,23 @@ try {
   await assertSucceeds(setDoc(doc(bob.db, 'users/bob/saved', id), { postID: id }));
   await assertFails(getDocFromServer(doc(alice.db, 'users/bob/saved', id)));
 
-  // Settings: one name change per 30 days; invitations can be switched off by the recipient.
-  await assertSucceeds(updateDoc(profile(alice), { name: 'Alicja', nameChanged: serverTimestamp() }));
-  await assertFails(updateDoc(profile(alice), { name: 'Alicja Nowak', nameChanged: serverTimestamp() }));
-  await assertFails(updateDoc(profile(alice), { name: 'Alicja Nowak' }));
-  await assertFails(updateDoc(profile(bob), { name: 'Bobby' })); // the first change stamps the time too
-  await assertSucceeds(updateDoc(profile(bob), { name: 'Bobby', nameChanged: serverTimestamp() }));
-  await assertFails(updateDoc(profile(charlie), { name: 'Karol', nameChanged: Timestamp.fromDate(new Date(0)) }));
+  // Settings: the name changes freely, the nickname once per 30 days; invitations can be switched off by the recipient.
+  const move = (who, from, to, extra = {}) => {
+    const batch = writeBatch(who.db);
+    batch.delete(doc(who.db, 'handles', from));
+    batch.set(doc(who.db, 'handles', to), { uid: who.uid });
+    batch.update(profile(who), { handle: to, ...extra });
+    return batch.commit();
+  };
+  await assertSucceeds(updateDoc(profile(alice), { name: 'Alicja' }));
+  await assertSucceeds(updateDoc(profile(alice), { name: 'Alicja Nowak' }));
+  await assertFails(move(alice, 'alice2', 'alice3', { handleChanged: serverTimestamp() })); // within 30 days
+  await assertFails(move(bob, 'bob', 'bobby')); // the first change stamps the time too
+  await assertSucceeds(move(bob, 'bob', 'bobby', { handleChanged: serverTimestamp() }));
+  await assertFails(move(charlie, 'charlie', 'karol', { handleChanged: Timestamp.fromDate(new Date(0)) }));
   await assertSucceeds(updateDoc(profile(alice), { bio: 'Nowy opis' })); // other edits stay free
-  await assertFails(updateDoc(profile(alice), { nameChanged: serverTimestamp() })); // the clock cannot be reset
+  await assertFails(updateDoc(profile(alice), { handleChanged: serverTimestamp() })); // the clock cannot be reset
+  await assertFails(updateDoc(profile(alice), { nameChanged: serverTimestamp() })); // nor can the old stamp be set
   await assertSucceeds(updateDoc(profile(alice), { invites: 'nobody' }));
   await assertFails(updateDoc(profile(alice), { invites: 'friends' }));
   const invitation = (actor) => {
