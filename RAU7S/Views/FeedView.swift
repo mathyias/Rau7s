@@ -88,9 +88,11 @@ struct FeedView: View {
         Binding(get: { selected }, set: { new in
             // The middle item is an action, not a place: it opens the camera and leaves the tab as it was.
             if new == .create { store.openCamera(); return }
-            // A second tap on the open house: from a post it goes back to the feed, from the feed to its start.
+            // The house tapped while the feed is the open tab: one tap takes it back to the newest post and fetches
+            // new ones, from a post opened out of the feed as well.
             if new == .feed && selected == .feed {
-                if homePath.isEmpty { homeTaps += 1 } else { homePath = [] }
+                homePath = []
+                homeTaps += 1
                 return
             }
             selected = new
