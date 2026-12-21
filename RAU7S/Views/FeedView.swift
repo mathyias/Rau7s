@@ -4,6 +4,8 @@ import UIKit
 enum Route: Hashable {
     case profile(Person)
     case post(String)
+    /// A post as the card of the feed, on a page of its own: opened from a grid of pictures.
+    case card(String)
     case comments(String)
     case chat(Person)
     case newMessage
@@ -252,6 +254,7 @@ struct FeedView: View {
         switch route {
         case .profile(let person): ProfileView(person: person)
         case .post(let id): PostDetail(id: id, jumpToComments: false)
+        case .card(let id): PostCardPage(id: id)
         case .comments(let id): PostDetail(id: id, jumpToComments: true)
         case .chat(let person): ChatView(person: person)
         case .newMessage: NewMessageView()

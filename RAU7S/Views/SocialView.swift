@@ -439,7 +439,7 @@ struct ProfileView: View {
                 .accessibilityElement(children: .contain)
             } else {
                 PhotoGrid(posts: shown) { post, thumbnail in
-                    NavigationLink(value: Route.post(post.id)) { thumbnail }
+                    NavigationLink(value: Route.card(post.id)) { thumbnail }
                         .accessibilityLabel(post.caption.isEmpty ? "Otwórz zdjęcie" : post.caption)
                 }
             }
@@ -608,7 +608,7 @@ private struct Mosaic: View {
     }
 
     private func card(_ post: Post) -> some View {
-        NavigationLink(value: Route.post(post.id)) {
+        NavigationLink(value: Route.card(post.id)) {
             Color.surface
                 .aspectRatio(4 / 5, contentMode: .fit)
                 .overlay { Photo(url: store.preview(post), maxSide: 720) }

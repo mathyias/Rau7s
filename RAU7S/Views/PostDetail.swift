@@ -63,3 +63,35 @@ struct PostDetail: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+/// A post as the card of the feed, the whole page: the picture with the person above it and the icons beside it,
+/// and under it the preview of the comments, which opens them. Opened from a grid of pictures, where a tap on a
+/// picture shows the post as it looks, not its discussion.
+struct PostCardPage: View {
+    @EnvironmentObject private var store: SocialStore
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let id: String
+
+    var body: some View {
+        Group {
+            if let post = store.library.post(id) {
+                GeometryReader { proxy in
+                    let wide = proxy.size.width >= 680 && !typeSize.isAccessibilitySize
+                    // On the unfolded screen the card has a width of its own, as in the feed; on the narrow one it
+                    // takes the page.
+                    let pictureHeight = max(0, proxy.size.height - 20) * 0.75
+                    PostContent(post: post, detail: false,
+                                cardWidth: wide ? min(proxy.size.width - 32, max(300, pictureHeight * 0.84)) : nil)
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                }
+            } else {
+                Color.clear.onAppear { dismiss() }
+            }
+        }
+        .background(NightBackdrop())
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+    }
+}

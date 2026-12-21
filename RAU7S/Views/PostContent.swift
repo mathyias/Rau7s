@@ -494,10 +494,9 @@ struct PostContent: View {
         }
         .background { if !navigates || detail { PinchZoomLayer(scale: $pinch, offset: $pan) } }
         if detail {
-            Button { selection = .photo } label: {
-                zoomable.aspectRatio(4/5, contentMode: .fit)
-            }
-            .accessibilityLabel("Powiększ zdjęcie")
+            // In the post opened from the comments the picture only zooms with two fingers; a tap does not open it.
+            zoomable.aspectRatio(4/5, contentMode: .fit)
+                .accessibilityElement(children: .contain)
         } else if !navigates {
             zoomable
                 .accessibilityElement(children: .contain)
