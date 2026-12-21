@@ -104,6 +104,7 @@ final class SocialStore: ObservableObject {
     func nick(_ person: Person) -> String { library.profile(person).handle }
     func bio(_ person: Person) -> String { library.profile(person).bio }
     func avatarPostID(_ person: Person) -> String? { library.profile(person).avatarPostID }
+    func avatarFile(_ person: Person) -> String? { library.profile(person).avatarFile }
     func acceptsInvites(_ person: Person) -> Bool { library.profile(person).acceptsInvites }
     func acceptsMessages(_ person: Person) -> Bool { library.profile(person).acceptsMessages }
     /// True when a new conversation with this person may be started.
@@ -114,6 +115,7 @@ final class SocialStore: ObservableObject {
     /// The date the viewer's name can change again, or nil when it can change now.
     var nameUnlocks: Date? { library.profile(viewer).nameUnlocks() }
     func avatar(_ person: Person) -> URL? {
+        if let file = library.profile(person).avatarFile { return cloud.avatarURL(person, file: file) }
         guard let id = avatarPostID(person), let post = library.post(id), post.author == person else { return nil }
         return preview(post)
     }
@@ -135,11 +137,14 @@ final class SocialStore: ObservableObject {
         }
     }
 
-    func updateProfile(name: String, handle: String, bio: String, avatarPostID: String?) async throws {
+    func updateProfile(name: String, handle: String, bio: String, avatarPostID: String?,
+                       avatarUpload: Data? = nil, keepAvatarFile: Bool = false) async throws {
         try cloud.requireSession()
         do {
             try await FirebaseLibrary.saveProfile(uid: viewer.id, name: name, handle: handle,
-                bio: bio, avatarPostID: avatarPostID, previous: library.profile(viewer).handle)
+                bio: bio, avatarPostID: avatarPostID, avatarUpload: avatarUpload,
+                keepFile: keepAvatarFile ? library.profile(viewer).avatarFile : nil,
+                previous: library.profile(viewer).handle)
         } catch { throw CloudFailure(CloudFailure.describe(error)) }
     }
 
