@@ -78,6 +78,8 @@ struct FeedView: View {
     @State private var askingPush = false
 
     @State private var activeID: String?
+    /// Counts the taps on the house while the feed is already open: the feed goes back to the newest post and refreshes.
+    @State private var homeTaps = 0
     @State private var discoverPath: [Route] = []
     @State private var messagesPath: [Route] = []
     @State private var profilePath: [Route] = []
@@ -85,7 +87,13 @@ struct FeedView: View {
     private var tabSelection: Binding<SectionTab> {
         Binding(get: { selected }, set: { new in
             // The middle item is an action, not a place: it opens the camera and leaves the tab as it was.
-            if new == .create { store.openCamera() } else { selected = new }
+            if new == .create { store.openCamera(); return }
+            // A second tap on the open house: from a post it goes back to the feed, from the feed to its start.
+            if new == .feed && selected == .feed {
+                if homePath.isEmpty { homeTaps += 1 } else { homePath = [] }
+                return
+            }
+            selected = new
         })
     }
 
@@ -95,7 +103,7 @@ struct FeedView: View {
         // Duo status strip, and adapts it to the fold, so nothing is measured or drawn by hand here.
         TabView(selection: tabSelection) {
             NavigationStack(path: $homePath) {
-                Timeline(friendsOnly: $friendsOnly, pageID: $activeID)
+                Timeline(friendsOnly: $friendsOnly, pageID: $activeID, homeTaps: homeTaps)
                     .id(timelineID)
                     .navigationDestination(for: Route.self, destination: destination)
             }
@@ -255,6 +263,7 @@ private struct Timeline: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var friendsOnly: Bool
     @Binding var pageID: String?
+    let homeTaps: Int
     @Environment(\.scenePhase) private var scene
     @Environment(\.horizontalSizeClass) private var horizontalClass
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -417,6 +426,11 @@ private struct Timeline: View {
             loadMoreIfNeeded(near: id)
         }
         .onChange(of: moving) { _, now in motion.moving = now }
+        .onChange(of: homeTaps) {
+            // The house tapped again: back to the newest post, and the feed is fetched anew.
+            if let newest = visible.first?.id { withAnimation(.snappy) { pageID = newest } }
+            refresh()
+        }
         .onChange(of: ids, initial: true) { previous, current in
             guard let pageID else { self.pageID = current.first; return }
             guard !current.contains(pageID) else { return }
