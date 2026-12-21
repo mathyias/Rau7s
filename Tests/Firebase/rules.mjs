@@ -92,7 +92,7 @@ try {
   await assertSucceeds(updateDoc(profile(alice), { avatarFile: revision }));
   await assertSucceeds(updateDoc(profile(alice), { avatarFile: '' }));
   await assertFails(updateDoc(profile(alice), { avatarFile: 'photo.jpg' }));
-  await assertFails(updateDoc(profile(bob), { avatarFile: revision }));
+  await assertFails(updateDoc(doc(bob.db, 'users/alice'), { avatarFile: revision }));
   const face = (who, owner, name = revision, contentType = 'image/jpeg') =>
     uploadBytes(ref(who.storage, `avatars/${owner}/${name}.jpg`), new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), { contentType });
   await assertSucceeds(face(alice, 'alice'));
