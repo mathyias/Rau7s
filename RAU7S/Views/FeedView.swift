@@ -9,6 +9,24 @@ enum Route: Hashable {
     case newMessage
 }
 
+/// Whether the feed is being scrolled. Read by the pages when they want to start work: a page that only passes by
+/// during a swipe starts nothing, one that the feed comes to rest on starts it at once. It is a plain object that
+/// never changes identity, so reading it does not draw the pages again when the feed starts or stops.
+final class FeedMotion {
+    var moving = false
+}
+
+private struct FeedMotionKey: EnvironmentKey {
+    static let defaultValue = FeedMotion()
+}
+
+extension EnvironmentValues {
+    var feedMotion: FeedMotion {
+        get { self[FeedMotionKey.self] }
+        set { self[FeedMotionKey.self] = newValue }
+    }
+}
+
 private enum SectionTab: Hashable { case feed, discover, create, messages, profile }
 
 /// The picture of the account, round and small, for the profile item of the tab bar: one plain, one with a ring
@@ -245,6 +263,10 @@ private struct Timeline: View {
     @State private var pull: CGFloat = 0
     /// True while the feed is being scrolled (dragged or coasting).
     @State private var moving = false
+    @State private var motion = FeedMotion()
+    /// How many of the newest posts are in the feed, and whether the next batch is on its way.
+    @State private var shown = Timeline.batch
+    @State private var loadingMore = false
     @State private var refreshing = false
     @State private var notice: String?
     /// How far the scroll view is pulled past its end, not how far the finger moves: the rubber band gives about a third.
@@ -255,7 +277,11 @@ private struct Timeline: View {
     }
 
     var body: some View {
-        let posts = visible
+        // Like Instagram, the feed shows a batch of posts and loads the next one when you come to its end, with a
+        // short turn of the loader in between. Fewer pages at a time are kept and drawn, and the pictures of a
+        // batch are not all asked for at once.
+        let everything = visible
+        let posts = Array(everything.prefix(shown))
         let ids = posts.map(\.id)
         GeometryReader { viewport in
             let side = prefersTrailingControls(viewport.safeAreaInsets, size: viewport.size)
@@ -308,6 +334,7 @@ private struct Timeline: View {
                                     PostContent(post: post, detail: false, cardWidth: split ? cardWidth : nil)
                                         .equatable()
                                         .environment(\.flushBottom, side)
+                                        .environment(\.feedMotion, motion)
                                         .frame(width: pageWidth, height: height)
                                         .background {
                                             // How far the newest page has been drawn away from where it rests: that is the
@@ -344,6 +371,16 @@ private struct Timeline: View {
                         .coordinateSpace(.named("feedViewport"))
                         .modifier(TrailingPull(moving: $moving, armed: { pull >= pullThreshold }) { refresh() })
                         .frame(width: width, height: height, alignment: .leading)
+                        .overlay(alignment: .leading) {
+                            // The end of what is loaded: the dot turns for a moment while the next batch comes.
+                            if loadingMore, let id = pageID, let index = everything.firstIndex(where: { $0.id == id }),
+                               index >= shown - 2 {
+                                LoadMoreDot()
+                                    .padding(.leading, max(12, probe.split ? probe.inset : 12))
+                                    .transition(.opacity)
+                            }
+                        }
+                        .animation(.easeOut(duration: 0.2), value: loadingMore)
                         .overlay(alignment: .trailing) {
                             // The dot lies in the middle of the gap that opens after the newest post; while the feed
                             // loads it waits at the edge.
@@ -370,9 +407,16 @@ private struct Timeline: View {
         .overlay(alignment: .bottomTrailing) { sideLogo }
         .background(NightBackdrop())
         .toolbar(.hidden, for: .navigationBar)
-        .onChange(of: friendsOnly) { _, _ in pageID = visible.first?.id }
+        .onChange(of: friendsOnly) { _, _ in
+            shown = Timeline.batch
+            pageID = visible.first?.id
+        }
         .onChange(of: scene) { _, new in if new == .active { rebuild += 1 } }
-        .onChange(of: pageID) { _, id in prefetch(around: id) }
+        .onChange(of: pageID) { _, id in
+            prefetch(around: id)
+            loadMoreIfNeeded(near: id)
+        }
+        .onChange(of: moving) { _, now in motion.moving = now }
         .onChange(of: ids, initial: true) { previous, current in
             guard let pageID else { self.pageID = current.first; return }
             guard !current.contains(pageID) else { return }
@@ -448,6 +492,21 @@ private struct Timeline: View {
     }
 
     /// Pictures a few pages either side of the open one are fetched ahead of the swipe.
+    static let batch = 10
+
+    /// Near the end of the posts that are in the feed, the next batch is added after a short turn of the loader.
+    private func loadMoreIfNeeded(near id: String?) {
+        let list = visible
+        guard !loadingMore, shown < list.count, let id, let index = list.firstIndex(where: { $0.id == id }),
+              index >= shown - 3 else { return }
+        loadingMore = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(650))
+            shown = min(visible.count, shown + Timeline.batch)
+            loadingMore = false
+        }
+    }
+
     private func prefetch(around id: String?) {
         let list = visible
         guard let id, let index = list.firstIndex(where: { $0.id == id }) else { return }
@@ -609,6 +668,24 @@ private struct TrailingPull: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// The loader of the feed at the end of what is loaded: the letters of the name come one after another in a dot of
+/// glass, as in the pull to refresh.
+private struct LoadMoreDot: View {
+    @State private var step = 0
+
+    var body: some View {
+        LetterDot(index: step)
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(380))
+                    step = (step + 1) % 5
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

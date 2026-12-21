@@ -1,4 +1,5 @@
 import SwiftUI
+import ImageIO
 import UIKit
 import CoreImage
 import FirebaseCore
@@ -245,6 +246,19 @@ private enum ImageDecoder {
     private static let context = CIContext(options: [.cacheIntermediates: false])
 
     static func read(_ data: Data, maxSide: CGFloat) -> CGImage? {
+        // ImageIO scales while it decodes, which is several times cheaper than decoding the whole picture first.
+        if let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+           let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+           let width = properties[kCGImagePropertyPixelWidth] as? Int,
+           let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0 {
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true,
+                kCGImageSourceThumbnailMaxPixelSize: min(Int(maxSide), max(width, height)),
+            ]
+            if let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) { return image }
+        }
         guard let source = CIImage(data: data, options: [.applyOrientationProperty: true]),
               source.extent.width > 0, source.extent.height > 0 else { return nil }
         let ratio = min(1, maxSide / max(source.extent.width, source.extent.height))
