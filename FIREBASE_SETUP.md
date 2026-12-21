@@ -70,7 +70,7 @@ Plik klienta trafia do paczki aplikacji. Zabezpieczenia zapewniają uwierzytelni
 
 | Ścieżka | Zawartość i zasady |
 |---|---|
-| `users/{uid}` | Nazwa (zmiana raz na 30 dni, `nameChanged` ustawia serwer), unikatowy identyfikator, bio, opcjonalne ID własnego zdjęcia oraz ustawienia: `invites` (`everyone`/`nobody`) i `messages` (`everyone`/`friends`/`nobody`). Odczyt po zalogowaniu. |
+| `users/{uid}` | Nazwa (zmiana raz na 30 dni, `nameChanged` ustawia serwer), unikatowy identyfikator, bio, opcjonalne ID własnego zdjęcia albo plik zdjęcia profilowego wybranego z galerii (`avatarFile`, w Storage pod `avatars/{uid}/`) oraz ustawienia: `invites` (`everyone`/`nobody`) i `messages` (`everyone`/`friends`/`nobody`). Odczyt po zalogowaniu. |
 | `handles/{handle}` | Rezerwacja identyfikatora razem z profilem w jednym zapisie atomowym. |
 | `users/{uid}/edges/{other}` | Dwa kierunki zaproszenia. Akceptuje wyłącznie odbiorca. Pole `status` to `sent`, `incoming` lub `friend`. Dokument nie ma przełączników dostępu. |
 | `users/{uid}/blocks/{other}` | Lista zablokowanych osób, widoczna tylko dla właściciela. Blokada zatrzymuje zaproszenia i wiadomości w obu kierunkach. |
@@ -141,7 +141,7 @@ service cloud.firestore {
     match /users/{uid} {
       function validProfile() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['name', 'handle', 'bio', 'avatarPostID', 'nameChanged', 'invites', 'messages'])
+        return d.keys().hasOnly(['name', 'handle', 'bio', 'avatarPostID', 'avatarFile', 'nameChanged', 'invites', 'messages'])
           && d.name is string && d.name.size() > 0 && d.name.size() <= 50
           && d.handle is string && d.handle.matches('^[a-z0-9._]{1,30}$')
           && !(d.handle in ['.', '..']) && !d.handle.matches('^__.*__$')
@@ -149,6 +149,7 @@ service cloud.firestore {
           && d.bio is string && d.bio.size() <= 160
           && (d.avatarPostID == '' ||
              (uuid(d.avatarPostID) && getAfter(post(d.avatarPostID)).data.author == uid))
+          && (!('avatarFile' in d) || d.avatarFile == '' || uuid(d.avatarFile))
           && (!('invites' in d) || d.invites in ['everyone', 'nobody'])
           && (!('messages' in d) || d.messages in ['everyone', 'friends', 'nobody']);
       }
@@ -482,6 +483,16 @@ service firebase.storage {
         && request.resource.size > 0 && request.resource.size <= 12 * 1024 * 1024
         && request.resource.contentType == 'image/jpeg';
       allow delete: if author();
+    }
+
+    // A profile picture chosen from the gallery: any signed-in person may look at it, only its owner writes it.
+    match /avatars/{owner}/{file} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && request.auth.uid == owner
+        && file.matches('^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}[.]jpg$')
+        && request.resource.size > 0 && request.resource.size <= 3 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow delete: if request.auth != null && request.auth.uid == owner;
     }
   }
 }

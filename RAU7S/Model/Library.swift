@@ -26,6 +26,8 @@ struct ProfileData: Codable {
     var invites = "everyone"
     /// Who may write to this person: "everyone" (strangers land in requests), "friends" or "nobody".
     var messages = "everyone"
+    /// A profile picture chosen from the gallery: the id of its file under avatars/{uid}/ in Storage.
+    var avatarFile: String?
 
     static let nameCooldown: TimeInterval = 30 * 24 * 3600
 

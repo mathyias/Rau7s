@@ -88,6 +88,21 @@ try {
   await assertSucceeds(getDocFromServer(post(bob)));
   await assertSucceeds(updateDoc(profile(alice), { avatarPostID: id }));
   await assertFails(updateDoc(profile(bob), { avatarPostID: id }));
+  // A profile picture from the gallery: a file id of its own, nobody else's.
+  await assertSucceeds(updateDoc(profile(alice), { avatarFile: revision }));
+  await assertSucceeds(updateDoc(profile(alice), { avatarFile: '' }));
+  await assertFails(updateDoc(profile(alice), { avatarFile: 'photo.jpg' }));
+  await assertFails(updateDoc(profile(bob), { avatarFile: revision }));
+  const face = (who, owner, name = revision, contentType = 'image/jpeg') =>
+    uploadBytes(ref(who.storage, `avatars/${owner}/${name}.jpg`), new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), { contentType });
+  await assertSucceeds(face(alice, 'alice'));
+  await assertFails(face(bob, 'alice', comment));
+  await assertFails(face(alice, 'alice', 'not-a-uuid'));
+  await assertFails(face(alice, 'alice', comment, 'image/png'));
+  await assertSucceeds(getBytes(ref(bob.storage, `avatars/alice/${revision}.jpg`)));
+  await assertFails(getBytes(ref(guest.storage, `avatars/alice/${revision}.jpg`)));
+  await assertFails(deleteObject(ref(bob.storage, `avatars/alice/${revision}.jpg`)));
+  await assertSucceeds(deleteObject(ref(alice.storage, `avatars/alice/${revision}.jpg`)));
   const report = (who, extra = {}) => setDoc(doc(who.db, 'reports/' + randomUUID()), {
     post: id, author: 'alice', reporter: who === bob ? 'bob' : 'alice', reason: 'spam', created: serverTimestamp(), ...extra });
   await assertSucceeds(report(bob));

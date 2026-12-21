@@ -1,4 +1,7 @@
 import SwiftUI
+import PhotosUI
+import ImageIO
+import UIKit
 
 private struct IdentityRow: View {
     @EnvironmentObject private var store: SocialStore
@@ -671,14 +674,49 @@ struct ProfileEditor: View {
     @State var avatarPostID: String?
     @State private var error: String?
     @State private var saving = false
+    /// A picture from the gallery: the one chosen now (small JPEG and its look), or the one the profile already has.
+    @State private var pickerItem: PhotosPickerItem?
+    @State private var pickedData: Data?
+    @State private var pickedImage: UIImage?
+    @State private var hasFile = false
+    @State private var loadingPicture = false
 
     private var posts: [Post] { store.posts.filter { $0.author == store.viewer } }
+
+    /// A square-ish JPEG of at most 640 px a side: a profile picture is never shown larger than that.
+    private nonisolated static func avatarJPEG(from data: Data) -> Data? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                        kCGImageSourceCreateThumbnailWithTransform: true,
+                                        kCGImageSourceThumbnailMaxPixelSize: 640]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return UIImage(cgImage: image).jpegData(compressionQuality: 0.85)
+    }
 
     init(name: String, handle: String, bio: String, avatarPostID: String?) {
         _name = State(initialValue: name)
         _handle = State(initialValue: handle)
         _bio = State(initialValue: bio)
         _avatarPostID = State(initialValue: avatarPostID)
+    }
+
+    private func pick(_ item: PhotosPickerItem?) {
+        guard let item else { return }
+        loadingPicture = true
+        error = nil
+        Task {
+            defer { loadingPicture = false; pickerItem = nil }
+            guard let raw = try? await item.loadTransferable(type: Data.self),
+                  let jpeg = await Task.detached(operation: { Self.avatarJPEG(from: raw) }).value,
+                  let image = UIImage(data: jpeg) else {
+                error = String(localized: "Nie udało się wczytać tego zdjęcia.")
+                return
+            }
+            pickedData = jpeg
+            pickedImage = image
+            avatarPostID = nil
+            hasFile = false
+        }
     }
 
     var body: some View {
@@ -766,11 +804,19 @@ struct ProfileEditor: View {
         }
     }
 
-    /// The picture is chosen from the person's own posts: every photo in RAULS comes from the RAULS camera.
+    /// The picture comes from the gallery or from one of the person's own posts (a post of RAULS keeps its frames to
+    /// itself; the profile picture is only the main photo).
     private var avatarHeader: some View {
         VStack(spacing: 14) {
             Group {
-                if let selected = posts.first(where: { $0.id == avatarPostID }) {
+                if let pickedImage {
+                    Image(uiImage: pickedImage).resizable().scaledToFill()
+                        .frame(width: 112, height: 112).clipShape(Circle())
+                } else if hasFile, let url = store.avatar(store.viewer) {
+                    Photo(url: url, maxSide: 320)
+                        .frame(width: 112, height: 112)
+                        .clipShape(Circle())
+                } else if let selected = posts.first(where: { $0.id == avatarPostID }) {
                     Photo(url: store.preview(selected), maxSide: 320)
                         .frame(width: 112, height: 112)
                         .clipShape(Circle())
@@ -783,35 +829,50 @@ struct ProfileEditor: View {
                 }
             }
             .overlay { Circle().strokeBorder(Color.ink.opacity(0.18), lineWidth: 2) }
+            .overlay { if loadingPicture { ProgressView() } }
             .shadow(color: .black.opacity(0.35), radius: 14, y: 5)
-            if posts.isEmpty {
-                Text("Po publikacji możesz wybrać zdjęcie profilowe ze swoich postów.")
-                    .font(.footnote).foregroundStyle(Color.textSecondary)
-                    .multilineTextAlignment(.center)
-            } else {
-                HStack(spacing: 10) {
+            HStack(spacing: 10) {
+                PhotosPicker(selection: $pickerItem, matching: .images, photoLibrary: .shared()) {
+                    Label("Z galerii", systemImage: "photo.on.rectangle")
+                        .font(.footnote.weight(.semibold))
+                        .padding(.horizontal, 14).frame(minHeight: 36)
+                        .background(Color.surface, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .onChange(of: pickerItem) { _, item in pick(item) }
+                if !posts.isEmpty {
                     NavigationLink {
                         AvatarPicker(posts: posts, selection: $avatarPostID)
                     } label: {
-                        Label(avatarPostID == nil ? LocalizedStringKey("Wybierz zdjęcie") : LocalizedStringKey("Zmień zdjęcie"), systemImage: "photo.on.rectangle")
+                        Label("Z moich postów", systemImage: "square.grid.2x2")
                             .font(.footnote.weight(.semibold))
                             .padding(.horizontal, 14).frame(minHeight: 36)
                             .background(Color.surface, in: Capsule())
                     }
                     .buttonStyle(.plain)
-                    if avatarPostID != nil {
-                        Button { avatarPostID = nil } label: {
-                            Text("Usuń").font(.footnote.weight(.semibold)).foregroundStyle(.red)
-                                .padding(.horizontal, 14).frame(minHeight: 36)
-                                .background(Color.surface, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
+                }
+                if avatarPostID != nil || pickedData != nil || hasFile {
+                    Button {
+                        avatarPostID = nil
+                        pickedData = nil
+                        pickedImage = nil
+                        hasFile = false
+                    } label: {
+                        Text("Usuń").font(.footnote.weight(.semibold)).foregroundStyle(.red)
+                            .padding(.horizontal, 14).frame(minHeight: 36)
+                            .background(Color.surface, in: Capsule())
                     }
+                    .buttonStyle(.plain)
                 }
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 6)
+        .onAppear { hasFile = store.avatarFile(store.viewer) != nil && avatarPostID == nil }
+        .onChange(of: avatarPostID) { _, new in
+            // A post chosen from the list takes the place of a picture from the gallery.
+            if new != nil { pickedData = nil; pickedImage = nil; hasFile = false }
+        }
     }
 
     private func save() {
@@ -825,7 +886,8 @@ struct ProfileEditor: View {
         Task {
             defer { saving = false }
             do {
-                try await store.updateProfile(name: name, handle: username, bio: bio, avatarPostID: avatarPostID)
+                try await store.updateProfile(name: name, handle: username, bio: bio, avatarPostID: avatarPostID,
+                                              avatarUpload: pickedData, keepAvatarFile: hasFile && pickedData == nil)
                 dismiss()
             } catch {
                 self.error = error.localizedDescription

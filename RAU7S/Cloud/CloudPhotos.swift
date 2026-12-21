@@ -15,6 +15,15 @@ extension FirebaseLibrary {
         folder(author, id).child("thumb_\(revision.uuidString).jpg")
     }
 
+    /// A profile picture chosen from the gallery.
+    func avatarURL(_ person: Person, file: String) -> URL? {
+        let key = "a|\(person.id)|\(file)" as NSString
+        if let known = Self.addresses.object(forKey: key) { return known as URL }
+        guard let url = URL(string: Storage.storage().reference(withPath: "avatars/\(person.id)/\(file).jpg").description) else { return nil }
+        Self.addresses.setObject(url as NSURL, forKey: key)
+        return url
+    }
+
     /// The small preview when the post has one, otherwise the full photo.
     func previewURL(_ post: Post) -> URL? {
         guard let revision = post.revision else { return nil }

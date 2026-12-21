@@ -29,5 +29,15 @@ service firebase.storage {
         && request.resource.contentType == 'image/jpeg';
       allow delete: if author();
     }
+
+    // A profile picture chosen from the gallery: any signed-in person may look at it, only its owner writes it.
+    match /avatars/{owner}/{file} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && request.auth.uid == owner
+        && file.matches('^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}[.]jpg$')
+        && request.resource.size > 0 && request.resource.size <= 3 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow delete: if request.auth != null && request.auth.uid == owner;
+    }
   }
 }

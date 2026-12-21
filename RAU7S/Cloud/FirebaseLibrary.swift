@@ -51,7 +51,8 @@ final class FirebaseLibrary {
                     avatarPostID: avatar.isEmpty ? nil : avatar,
                     nameChanged: (data["nameChanged"] as? Timestamp)?.dateValue(),
                     invites: data["invites"] as? String ?? "everyone",
-                    messages: data["messages"] as? String ?? "everyone"
+                    messages: data["messages"] as? String ?? "everyone",
+                    avatarFile: (data["avatarFile"] as? String).flatMap { $0.isEmpty ? nil : $0 }
                 )
             }
             cloud.profiles = profiles
@@ -249,8 +250,10 @@ final class FirebaseLibrary {
         guard owner != nil, Auth.auth().currentUser?.uid == viewer.id else { throw LibraryError.forbidden }
     }
 
+    /// `avatarUpload` is a new profile picture from the gallery (a small JPEG); `keepFile` is the gallery picture the
+    /// profile already has, which stays unless it is replaced or the picture is taken away.
     static func saveProfile(uid: String, name: String, handle: String, bio: String, avatarPostID: String?,
-                            previous: String?) async throws {
+                            avatarUpload: Data? = nil, keepFile: String? = nil, previous: String?) async throws {
         guard Auth.auth().currentUser?.uid == uid else { throw LibraryError.forbidden }
         let db = Firestore.firestore()
         let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -269,7 +272,22 @@ final class FirebaseLibrary {
             if let previous { batch.deleteDocument(index.document(previous)) }
         }
         let profile = db.collection("users").document(uid)
-        var fields: [String: Any] = ["name": title, "handle": username, "bio": bio, "avatarPostID": avatarPostID ?? ""]
+        // A picture from the gallery goes up first; the profile only points at it once it is there. A picture
+        // chosen from a post, or none, replaces the one from the gallery.
+        var file = avatarPostID == nil ? keepFile : nil
+        var uploaded: StorageReference?
+        if let avatarUpload {
+            guard !avatarUpload.isEmpty, avatarUpload.count <= 3 * 1024 * 1024 else { throw LibraryError.incomplete }
+            let name = UUID().uuidString
+            let reference = Storage.storage().reference(withPath: "avatars/\(uid)/\(name).jpg")
+            let metadata = StorageMetadata()
+            metadata.contentType = "image/jpeg"
+            _ = try await reference.putDataAsync(avatarUpload, metadata: metadata)
+            uploaded = reference
+            file = name
+        }
+        var fields: [String: Any] = ["name": title, "handle": username, "bio": bio,
+                                     "avatarPostID": file == nil ? (avatarPostID ?? "") : "", "avatarFile": file ?? ""]
         // A new name stamps the server time; the rules refuse a second change within 30 days.
         let existing = try await profile.getDocument(source: .server)
         if let oldName = existing.data()?["name"] as? String, oldName != title {
@@ -281,7 +299,14 @@ final class FirebaseLibrary {
         }
         // merge keeps settings stored on the document (nameChanged, invites).
         batch.setData(fields, forDocument: profile, merge: true)
-        try await batch.commit()
+        do { try await batch.commit() } catch {
+            try? await uploaded?.delete()
+            throw error
+        }
+        // The picture the profile had before is not needed any more.
+        if let old = existing.data()?["avatarFile"] as? String, !old.isEmpty, old != file {
+            try? await Storage.storage().reference(withPath: "avatars/\(uid)/\(old).jpg").delete()
+        }
     }
 
     func setInvites(_ policy: String) async throws {
