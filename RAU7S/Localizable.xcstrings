@@ -14280,6 +14280,40 @@
           }
         }
       }
+    },
+    "Zmieniasz tylko opis. Zdjęcie i klatki zostają bez zmian.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You only change the caption. The photo and the frames stay as they are."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du änderst nur die Beschreibung. Foto und Bilder bleiben unverändert."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu ne modifies que la légende. La photo et les images restent inchangées."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo cambias la descripción. La foto y los fotogramas quedan igual."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifichi solo la didascalia. La foto e i fotogrammi restano invariati."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
