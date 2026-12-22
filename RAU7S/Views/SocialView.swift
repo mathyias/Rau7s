@@ -496,7 +496,7 @@ struct ProfileView: View {
                 })
                 .frame(width: 1, height: 1).opacity(0).accessibilityHidden(true)
             }
-        let names = VStack(compact ? .leading : .center, spacing: 4) {
+        let names = VStack(alignment: compact ? .leading : .center, spacing: 4) {
             Text(store.name(person)).font(compact ? .title3.weight(.bold) : .title2.weight(.bold)).lineLimit(2)
             Text(store.nick(person)).font(.subheadline).foregroundStyle(Color.textSecondary).lineLimit(1)
         }
