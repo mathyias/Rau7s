@@ -35,6 +35,8 @@ const path = (who, name) => ref(who.storage, `media/alice/${id}/${name}.jpg`);
 const main = 'public_' + revision;
 const thumb = 'thumb_' + revision;
 const read = (who, name) => getBytes(path(who, name));
+const film = (who) => ref(who.storage, `media/alice/${id}/live.mp4`);
+const record = (who, contentType = 'video/mp4') => uploadBytes(film(who), new Uint8Array([0, 0, 0, 24]), { contentType });
 const upload = (who, name, contentType = 'image/jpeg') =>
   uploadBytes(path(who, name), new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), { contentType });
 
@@ -76,6 +78,11 @@ try {
   for (const name of [main, thumb, 'frame0', 'frame1', 'frame2', 'frame3', 'frame4']) {
     await assertSucceeds(upload(alice, name));
   }
+  await assertFails(record(bob));
+  await assertFails(record(alice, 'image/jpeg'));
+  await assertFails(upload(alice, 'frame0', 'video/mp4'));
+  await assertSucceeds(record(alice));
+  await assertFails(getBytes(film(bob)));
   await assertFails(read(bob, main)); // The shutter has fired, but there is no publication yet.
   const data = {
     author: 'alice', caption: 'Hello', published: serverTimestamp(), revision,
@@ -137,7 +144,12 @@ try {
   await assertFails(pair(alice, 'friend', 'friend')); // sender cannot accept
   await assertFails(pair(charlie, 'friend', 'friend'));
   await assertFails(read(bob, 'frame1'));
+  await assertFails(getBytes(film(bob)));
   await assertSucceeds(pair(bob, 'friend', 'friend'));
+  await assertSucceeds(getBytes(film(bob))); // the recording opens with the friendship
+  await assertSucceeds(getBytes(film(alice)));
+  await assertFails(getBytes(film(charlie)));
+  await assertFails(getBytes(film(guest)));
   await assertSucceeds(getDocFromServer(edge(bob, alice, bob)));
   await assertFails(getDocFromServer(edge(charlie, alice, bob)));
   await assertFails(getDocsFromServer(collection(bob.db, 'users/alice/edges')));
@@ -182,6 +194,7 @@ try {
   await assertFails(deleteDoc(edge(bob, bob, alice)));
   await assertSucceeds(pair(bob, null, null));
   await assertFails(read(bob, 'frame0'));
+  await assertFails(getBytes(film(bob)));
   // Removing the friendship takes the stamps away from view and stops new ones.
   await assertFails(getDocFromServer(stampDoc(bob, 'bob_m1')));
   await assertFails(setDoc(stampDoc(bob, 'bob_p2'), stamp('bob', 'p2')));
@@ -223,6 +236,8 @@ try {
   await assertFails(newPost(alice, randomUUID().toUpperCase(), { moment: today - 1 }));
   await assertFails(newPost(alice, randomUUID().toUpperCase(), { moment: String(today) }));
   await assertFails(newPost(alice, randomUUID().toUpperCase(), { anything: 1 }));
+  await assertSucceeds(newPost(alice, randomUUID().toUpperCase(), { live: true }));
+  await assertFails(newPost(alice, randomUUID().toUpperCase(), { live: 'yes' }));
   await assertFails(updateDoc(post(bob), { likedBy: ['charlie'] }));
   await assertSucceeds(updateDoc(post(bob), { likedBy: arrayUnion('bob') }));
   await assertFails(updateDoc(post(charlie), { likedBy: arrayRemove('bob') }));

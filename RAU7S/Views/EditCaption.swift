@@ -26,7 +26,7 @@ struct EditCaptionView: View {
                 }
                 MentionSuggestions(text: $text)
                 TagSuggestions(text: $text)
-                Label("Zmieniasz tylko opis. Zdjęcie i klatki zostają bez zmian.", systemImage: "lock")
+                Label("Zmieniasz tylko opis. Zdjęcie i nagranie live zostają bez zmian.", systemImage: "lock")
                     .font(.footnote)
                     .foregroundStyle(Color.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)

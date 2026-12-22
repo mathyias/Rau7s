@@ -77,6 +77,8 @@ struct Post: Identifiable, Codable, Equatable {
     var savedBy: Set<Person>?
     /// New posts carry a small preview file next to the full photo; older posts only have the full one.
     var hasThumb = false
+    /// The moment around the photo is a recording. Older posts have four single frames instead.
+    var hasLive = false
     /// What the post document says about its talk, so that a card has something to show before its comments are
     /// loaded: how many there are, and a few of them (the newest and the most liked).
     var commentTotal: Int?
@@ -111,7 +113,7 @@ enum LibraryError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .forbidden: String(localized: "Brak dostępu do tego zdjęcia.")
-        case .incomplete: String(localized: "Brakuje klatek ujęcia. Zrób zdjęcie ponownie.")
+        case .incomplete: String(localized: "Nie udało się zapisać ujęcia. Zrób zdjęcie ponownie.")
         case .name: String(localized: "Nazwa musi zawierać od 1 do 50 znaków.")
         case .handle: String(localized: "Użyj od 1 do 30 liter, cyfr, kropek lub znaków podkreślenia.")
         case .duplicate: String(localized: "Ta nazwa użytkownika jest już zajęta.")

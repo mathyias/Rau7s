@@ -48,21 +48,25 @@ extension FirebaseLibrary {
     /// draw; building a storage reference each time was work done in the middle of the swipe.
     private static let addresses = NSCache<NSString, NSURL>()
 
-    func frames(_ post: Post, editing: Bool) -> [URL] {
-        guard let current = owner?.library.post(post.id), current.author == post.author,
-              editing ? current.author == viewer : owner?.library.canViewFilm(of: post.id) == true
-        else { return [] }
-        let indices = editing ? [0, 1, 2, 3, 4] : [0, 1, 3, 4]
-        let path = folder(post.author, post.id)
-        return indices.compactMap { URL(string: path.child("frame\($0).jpg").description) }
+    /// The recording around the photo, for its author and the author's friends.
+    func liveURL(_ post: Post) -> URL? {
+        guard post.hasLive, owner?.library.canViewFilm(of: post.id) == true else { return nil }
+        return URL(string: folder(post.author, post.id).child("live.mp4").description)
     }
 
-    private func upload(_ data: Data, to reference: StorageReference,
+    /// The four frames of a post from before the recordings: −2, −1, +1, +2.
+    func frames(_ post: Post) -> [URL] {
+        guard !post.hasLive, owner?.library.canViewFilm(of: post.id) == true else { return [] }
+        let path = folder(post.author, post.id)
+        return [0, 1, 3, 4].compactMap { URL(string: path.child("frame\($0).jpg").description) }
+    }
+
+    private func upload(_ data: Data, to reference: StorageReference, type: String = "image/jpeg",
                         progress: (@Sendable (Double) -> Void)? = nil) async throws {
         try requireSession()
         guard !data.isEmpty, data.count <= 12 * 1024 * 1024 else { throw LibraryError.incomplete }
         let metadata = StorageMetadata()
-        metadata.contentType = "image/jpeg"
+        metadata.contentType = type
         metadata.cacheControl = "private, no-store"
         _ = try await reference.putDataAsync(data, metadata: metadata) { value in
             if let value { progress?(value.fractionCompleted) }
@@ -76,31 +80,30 @@ extension FirebaseLibrary {
     /// All files go up at the same time, weighted by size into one progress value. The post document
     /// is written last, so nobody sees a post whose files are still on their way.
     @discardableResult
-    func publish(main: Data, film: [Data], thumb: Data?, caption: String,
+    func publish(main: Data, live: Data, thumb: Data?, caption: String,
                  partner: Person? = nil, joint: Post? = nil,
                  progress: @escaping @Sendable (Double) -> Void) async throws -> String {
-        guard film.count == 5 else { throw LibraryError.incomplete }
         try checkCaption(caption)
         let id = UUID().uuidString
         let revision = UUID()
         let folder = self.folder(viewer, id)
-        var jobs: [(data: Data, ref: StorageReference)] = film.enumerated().map { index, frame in
-            (frame, folder.child("frame\(index).jpg"))
-        }
-        jobs.append((main, image(viewer, id, revision)))
-        if let thumb { jobs.append((thumb, thumbImage(viewer, id, revision))) }
+        var jobs: [(data: Data, ref: StorageReference, type: String)] = [
+            (live, folder.child("live.mp4"), "video/mp4"),
+            (main, image(viewer, id, revision), "image/jpeg"),
+        ]
+        if let thumb { jobs.append((thumb, thumbImage(viewer, id, revision), "image/jpeg")) }
         let tracker = UploadTracker(sizes: jobs.map(\.data.count), report: progress)
         do {
             try await withThrowingTaskGroup(of: Void.self) { group in
                 for (index, job) in jobs.enumerated() {
-                    group.addTask { try await self.upload(job.data, to: job.ref) { tracker.update(index, $0) } }
+                    group.addTask { try await self.upload(job.data, to: job.ref, type: job.type) { tracker.update(index, $0) } }
                 }
                 try await group.waitForAll()
             }
             try requireSession()
             var fields: [String: Any] = [
                 "author": viewer.id, "caption": caption, "revision": revision.uuidString,
-                "likedBy": [String](), "published": FieldValue.serverTimestamp()
+                "likedBy": [String](), "live": true, "published": FieldValue.serverTimestamp()
             ]
             if thumb != nil { fields["thumb"] = true }
             var post = Post(id: id, author: viewer, caption: caption, published: Date(), revision: revision)
@@ -119,6 +122,7 @@ extension FirebaseLibrary {
             }
             try await posts.document(id).setData(fields)
             post.hasThumb = thumb != nil
+            post.hasLive = true
             confirmPublished(post)
             return id
         } catch {
@@ -127,30 +131,11 @@ extension FirebaseLibrary {
         }
     }
 
-    func edit(_ post: Post, replacement: Data?, thumb: Data?, caption: String) async throws {
+    func edit(_ post: Post, caption: String) async throws {
         try requireSession()
         try checkCaption(caption)
-        guard viewer == post.author, let old = post.revision else { throw LibraryError.forbidden }
-        let document = posts.document(post.id)
-        guard let replacement else {
-            try await document.updateData(["caption": caption])
-            return
-        }
-        let revision = UUID()
-        let ref = image(viewer, post.id, revision)
-        let thumbRef = thumbImage(viewer, post.id, revision)
-        try await upload(replacement, to: ref)
-        if let thumb { try await upload(thumb, to: thumbRef) }
-        do {
-            try await document.updateData(["caption": caption, "revision": revision.uuidString,
-                                           "thumb": thumb != nil])
-        } catch {
-            try? await ref.delete()
-            try? await thumbRef.delete()
-            throw error
-        }
-        try? await image(viewer, post.id, old).delete()
-        if post.hasThumb { try? await thumbImage(viewer, post.id, old).delete() }
+        guard viewer == post.author else { throw LibraryError.forbidden }
+        try await posts.document(post.id).updateData(["caption": caption])
     }
 
     func remove(_ post: Post) async throws {
@@ -174,7 +159,8 @@ extension FirebaseLibrary {
         try await batch.commit()
         // Once the index is removed, only the author can access the objects.
         let path = folder(viewer, post.id)
-        var files = (0...4).map { path.child("frame\($0).jpg") } + [image(viewer, post.id, revision)]
+        var files = post.hasLive ? [path.child("live.mp4")] : (0...4).map { path.child("frame\($0).jpg") }
+        files.append(image(viewer, post.id, revision))
         if post.hasThumb { files.append(thumbImage(viewer, post.id, revision)) }
         var failed = false
         for file in files {

@@ -149,7 +149,7 @@ service cloud.firestore {
     match /posts/{id} {
       function validFields() {
         let d = request.resource.data;
-        return (!('thumb' in d) || d.thumb is bool)
+        return (!('thumb' in d) || d.thumb is bool) && (!('live' in d) || d.live is bool)
           && d.caption is string && d.caption.size() <= 5000 && uuid(d.revision);
       }
       function friends(a, b) {
@@ -191,7 +191,7 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn() && uuid(id) && validFields()
         && request.resource.data.keys().hasOnly(['author', 'caption', 'published', 'revision', 'likedBy', 'thumb',
-          'partner', 'joint', 'moment'])
+          'partner', 'joint', 'moment', 'live'])
         && validPartner() && validJoint() && validMoment() && exists(profile(request.auth.uid))
         && self(request.resource.data.author) && request.resource.data.likedBy == []
         && request.resource.data.published == request.time;

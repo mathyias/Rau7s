@@ -3,7 +3,7 @@ import AVFoundation
 
 @MainActor
 struct CameraView: View {
-    let onPublish: @MainActor (_ main: Data, _ film: [Data], _ caption: String, _ partner: Person?) async throws -> Void
+    let onPublish: @MainActor (_ main: Data, _ live: Data, _ caption: String, _ partner: Person?) async throws -> Void
 
     @EnvironmentObject private var store: SocialStore
     @StateObject private var camera = CameraController()
@@ -13,9 +13,9 @@ struct CameraView: View {
 
     var body: some View {
         Group {
-            if case .review(let frames) = camera.phase {
-                PhotoEditor(frames: frames, retake: { camera.restart() }) { main, originals, caption, partner in
-                    try await onPublish(main, originals, caption, partner)
+            if case .review(let shot) = camera.phase {
+                PhotoEditor(shot: shot, retake: { camera.restart() }) { main, caption, partner in
+                    try await onPublish(main, shot.live, caption, partner)
                     dismiss()
                 }
             } else {
@@ -122,7 +122,7 @@ struct CameraView: View {
                 if let session = camera.previewSession {
                     // Live picture straight from the capture session: smooth, no per-frame SwiftUI work.
                     CameraPreview(session: session)
-                } else if case .preview(let frame, _, _) = camera.phase {
+                } else if case .preview(let frame?, _, _) = camera.phase {
                     Image(decorative: frame, scale: 1)
                         .resizable()
                         .scaledToFit()

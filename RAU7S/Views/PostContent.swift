@@ -76,6 +76,9 @@ struct PostContent: View {
             guard !Task.isCancelled, !listening else { return }
             listening = true
             store.showComments(post.id)
+            // The recording of a post that is being looked at is fetched ahead, so a held photo moves at once.
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled, !motion.moving { MediaLoader.prefetch(films.compactMap { store.live($0) }) }
         }
         .onDisappear {
             if listening {
@@ -89,7 +92,7 @@ struct PostContent: View {
         }
         .fullScreenCover(isPresented: $editing) {
             EditCaptionView(caption: post.caption) { text in
-                try await store.edit(post.id, replacement: nil, caption: text)
+                try await store.edit(post.id, caption: text)
             }
         }
         .confirmationDialog("Dlaczego zgłaszasz ten post?", isPresented: $reporting, titleVisibility: .visible) {
@@ -100,7 +103,7 @@ struct PostContent: View {
         } message: {
             Text("Zgłoszenie jest anonimowe. Ukryjemy ten post w Twoim feedzie.")
         }
-        .confirmationDialog("Usunąć zdjęcie i wszystkie jego klatki?", isPresented: $deleting, titleVisibility: .visible) {
+        .confirmationDialog("Usunąć zdjęcie razem z jego nagraniem live?", isPresented: $deleting, titleVisibility: .visible) {
             Button("Usuń post", role: .destructive) { store.remove(post.id) }
             Button("Anuluj", role: .cancel) {}
         } message: { Text("Usuniesz też komentarze i polubienia. Tej operacji nie można cofnąć.") }
@@ -565,9 +568,12 @@ struct PostContent: View {
         })
         .overlay {
             if playing, films.contains(where: { $0.id == item.id }) {
-                MomentPlayer(frames: store.film(item), main: store.photo(item), fill: fill) {
-                    // The first one ends it for both.
-                    if item.id == films.first?.id { withAnimation(.easeOut(duration: 0.2)) { playing = false } }
+                // The first one ends it for both.
+                let done: () -> Void = { if item.id == films.first?.id { withAnimation(.easeOut(duration: 0.2)) { playing = false } } }
+                if let live = store.live(item) {
+                    LivePlayer(source: .remote(live), fill: fill, end: done)
+                } else {
+                    MomentPlayer(frames: store.film(item), main: store.photo(item), fill: fill, end: done)
                 }
             }
         }
@@ -728,8 +734,8 @@ private struct TapOrHold: PrimitiveButtonStyle {
     }
 }
 
-/// The moment around the shutter, played over the photo: −2, −1, the photo, +1, +2, back, and to the photo again.
-private struct MomentPlayer: View {
+/// The moment of a post from before the recordings, played over the photo: −2, −1, the photo, +1, +2, back, and to the photo again.
+struct MomentPlayer: View {
     let frames: [URL]
     let main: URL?
     let fill: Bool

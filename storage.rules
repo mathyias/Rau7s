@@ -14,19 +14,19 @@ service firebase.storage {
         return post.author == owner && (
           file == 'public_' + post.revision + '.jpg' ||
           file == 'thumb_' + post.revision + '.jpg' ||
-          (file in ['frame0.jpg', 'frame1.jpg', 'frame3.jpg', 'frame4.jpg'] && sharedWithViewer())
+          (file in ['live.mp4', 'frame0.jpg', 'frame1.jpg', 'frame3.jpg', 'frame4.jpg'] && sharedWithViewer())
         );
       }
 
-      // Each request checks at most two Firestore documents. The unedited
-      // center (frame2) is private to the photographer, even after publication.
+      // Each request checks at most two Firestore documents. New posts have the moment around
+      // the photo as a recording (live.mp4), older ones as frames; their unedited center (frame2) is private to the photographer, even after publication.
       allow get: if request.auth != null && (author() || published());
       allow create: if author()
         && id.matches('^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$')
-        && (file.matches('^frame[0-4][.]jpg$')
-          || file.matches('^(public|thumb)_[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}[.]jpg$'))
-        && request.resource.size > 0 && request.resource.size <= 12 * 1024 * 1024
-        && request.resource.contentType == 'image/jpeg';
+        && ((file == 'live.mp4' && request.resource.contentType == 'video/mp4')
+          || (request.resource.contentType == 'image/jpeg' && (file.matches('^frame[0-4][.]jpg$')
+          || file.matches('^(public|thumb)_[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}[.]jpg$'))))
+        && request.resource.size > 0 && request.resource.size <= 12 * 1024 * 1024;
       allow delete: if author();
     }
 

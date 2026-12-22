@@ -1,56 +1,5 @@
 import SwiftUI
 
-@MainActor
-struct EditPostView: View {
-    let main: URL
-    let film: [URL]
-    let caption: String
-    let onSave: @MainActor (_ replacement: Data?, _ caption: String) async throws -> Void
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var shot: ExistingShot?
-    @State private var failed = false
-    @State private var attempt = 0
-
-    var body: some View {
-        Group {
-            if let shot {
-                PhotoEditor(shot: shot, caption: caption, cancel: { dismiss() }) { image, text in
-                    try await onSave(image, text)
-                    dismiss()
-                }
-            } else {
-                VStack(spacing: 18) {
-                    if failed {
-                        Image(systemName: "photo.badge.exclamationmark").font(.largeTitle)
-                        Text("Nie udało się otworzyć tego ujęcia.").multilineTextAlignment(.center)
-                        Button("Spróbuj ponownie") { attempt += 1 }.buttonStyle(PrimaryButton())
-                    } else {
-                        ProgressView().tint(.white)
-                    }
-                    Button("Anuluj") { dismiss() }
-                }
-                .padding()
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .foregroundStyle(.white)
-        .background(Color.black.ignoresSafeArea())
-        .tint(.white)
-        .preferredColorScheme(.dark)
-        .task(id: attempt) {
-            guard shot == nil else { return }
-            failed = false
-            do {
-                let loaded = try await PhotoProcessor.shared.load(main: main, film: film)
-                if !Task.isCancelled { shot = loaded }
-            } catch {
-                if !Task.isCancelled { failed = true }
-            }
-        }
-    }
-}
-
 private enum EditStep: Int, CaseIterable {
     case look, finish, caption
 
@@ -66,8 +15,7 @@ private enum EditStep: Int, CaseIterable {
 /// Full-screen, one step at a time: filter, finishing touches, caption. The bar is the system one.
 @MainActor
 struct PhotoEditor: View {
-    private let frames: [CGImage]
-    private let published: CGImage?
+    private let shot: CapturedShot
     private let cancel: () -> Void
     private let commit: @MainActor (PhotoAdjustments, String, Person?) async throws -> Void
 
@@ -82,34 +30,18 @@ struct PhotoEditor: View {
     @State private var isSaving = false
     @State private var error: String?
     @State private var writing = false
+    @State private var playing = false
 
-    init(frames: [CGImage], retake: @escaping () -> Void,
-         publish: @escaping @MainActor (Data, [Data], String, Person?) async throws -> Void) {
-        self.frames = frames
-        published = nil
+    init(shot: CapturedShot, retake: @escaping () -> Void,
+         publish: @escaping @MainActor (Data, String, Person?) async throws -> Void) {
+        self.shot = shot
         cancel = retake
         _caption = State(initialValue: "")
         _adjustments = State(initialValue: PhotoAdjustments())
         commit = { settings, text, partner in
-            let images = try await PhotoProcessor.shared.encode(frames, settings: settings)
-            try await publish(images.main, images.film, text, partner)
+            try await publish(try await PhotoProcessor.shared.encode(shot.photo, settings: settings), text, partner)
         }
     }
-
-    fileprivate init(shot: ExistingShot, caption: String, cancel: @escaping () -> Void,
-                     save: @escaping @MainActor (Data?, String) async throws -> Void) {
-        frames = shot.frames
-        published = shot.published
-        self.cancel = cancel
-        _caption = State(initialValue: caption)
-        _adjustments = State(initialValue: PhotoAdjustments(look: .published))
-        commit = { settings, text, _ in
-            let image = try await PhotoProcessor.shared.replacement(for: shot, settings: settings)
-            try await save(image, text)
-        }
-    }
-
-    private var isEditing: Bool { published != nil }
 
     var body: some View {
         NavigationStack {
@@ -133,7 +65,7 @@ struct PhotoEditor: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if step == .look {
-                        Button(isEditing ? LocalizedStringKey("Anuluj") : LocalizedStringKey("Powtórz"), action: cancel)
+                        Button("Powtórz", action: cancel)
                     } else {
                         Button { go(-1) } label: { Label("Wstecz", systemImage: "chevron.left") }
                     }
@@ -150,7 +82,7 @@ struct PhotoEditor: View {
                     if step == .caption {
                         Button(action: save) {
                             if isSaving { ProgressView() }
-                            else { Text(isEditing ? LocalizedStringKey("Zapisz") : LocalizedStringKey("Opublikuj")).fontWeight(.semibold) }
+                            else { Text("Opublikuj").fontWeight(.semibold) }
                         }
                         .disabled(isSaving)
                     } else {
@@ -165,11 +97,11 @@ struct PhotoEditor: View {
         .disabled(isSaving)
         .interactiveDismissDisabled(isSaving)
         .task(id: adjustments) {
-            if adjustments.look == .published || adjustments == PhotoAdjustments() {
+            if adjustments == PhotoAdjustments() {
                 preview = nil
                 return
             }
-            let image = await PhotoProcessor.shared.preview(frames[2], settings: adjustments)
+            let image = await PhotoProcessor.shared.preview(shot.photo, settings: adjustments)
             if !Task.isCancelled { preview = image }
         }
         .alert("Nie udało się zapisać zmian", isPresented: Binding(
@@ -189,13 +121,28 @@ struct PhotoEditor: View {
     }
 
     private var mainImage: some View {
-        let photo = adjustments.look == .published ? published : preview
-        return Image(decorative: photo ?? frames[2], scale: 1)
+        Image(decorative: preview ?? shot.photo, scale: 1)
             .resizable()
             .scaledToFit()
+            .overlay {
+                if playing { LivePlayer(source: .local(shot.live)) { playing = false } }
+            }
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .accessibilityLabel("Publiczne zdjęcie główne")
             .onTapGesture { writing = false }
+            .onLongPressGesture(minimumDuration: 0.28) { playing = true }
+            .overlay(alignment: .bottomLeading) {
+                if !playing {
+                    Button { playing = true } label: {
+                        Label("Live", systemImage: "livephoto").font(.footnote.weight(.semibold))
+                            .padding(.horizontal, 12).frame(minHeight: 34)
+                            .background(.black.opacity(0.5), in: Capsule())
+                            .padding(10)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Odtwórz moment")
+                }
+            }
     }
 
     @ViewBuilder private var panel: some View {
@@ -215,15 +162,10 @@ struct PhotoEditor: View {
         ScrollView(.horizontal) {
             HStack(spacing: 10) {
                 ForEach(FilmLook.allCases, id: \.self) { look in
-                    if look != .published || isEditing {
-                        LookButton(look: look,
-                                   original: look == .published ? published ?? frames[2] : frames[2],
-                                   selected: adjustments.look == look) {
-                            if look == .published { adjustments = PhotoAdjustments(look: .published) }
-                            else { adjustments.look = look }
-                        }
-                        .frame(width: 76)
+                    LookButton(look: look, original: shot.photo, selected: adjustments.look == look) {
+                        adjustments.look = look
                     }
+                    .frame(width: 76)
                 }
             }
             .padding(.horizontal, 16)
@@ -240,7 +182,7 @@ struct PhotoEditor: View {
                 Label("Temperatura", systemImage: "thermometer.medium").font(.subheadline)
                 Picker("Temperatura", selection: Binding(
                     get: { adjustments.warmth },
-                    set: { touch(); adjustments.warmth = $0 }
+                    set: { adjustments.warmth = $0 }
                 )) {
                     Text("Chłodno").tag(-1)
                     Text("Neutralnie").tag(0)
@@ -258,7 +200,7 @@ struct PhotoEditor: View {
             Label(title, systemImage: icon).font(.subheadline)
             Picker(title, selection: Binding(
                 get: { adjustments[keyPath: path] },
-                set: { touch(); adjustments[keyPath: path] = $0 }
+                set: { adjustments[keyPath: path] = $0 }
             )) {
                 Text("Wył.").tag(0)
                 Text("Lekko").tag(1)
@@ -266,11 +208,6 @@ struct PhotoEditor: View {
             }
             .pickerStyle(.segmented)
         }
-    }
-
-    /// Effects are always applied to the unfiltered original, never on top of the published file.
-    private func touch() {
-        if adjustments.look == .published { adjustments.look = .original }
     }
 
     private var captionStep: some View {
@@ -285,18 +222,8 @@ struct PhotoEditor: View {
             MentionSuggestions(text: $caption)
             TagSuggestions(text: $caption)
             if !writing {
-                if !isEditing { sharedMoment }
-                HStack(spacing: 8) {
-                    ForEach([-2, -1, 1, 2], id: \.self) { offset in
-                        Image(decorative: frames[2 + offset], scale: 1)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(height: 48)
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .opacity(0.9)
-                    }
-                }
-                Label(isEditing ? LocalizedStringKey("Klatki zostają bez zmian.") : LocalizedStringKey("Surowe klatki przed i po zapisują się razem ze zdjęciem. Widzą je tylko znajomi."),
+                sharedMoment
+                Label("Chwila sprzed i po zdjęciu publikuje się razem z nim, bez dźwięku. Widzą ją tylko znajomi.",
                       systemImage: "lock")
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.65))

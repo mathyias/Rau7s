@@ -82,9 +82,10 @@ Plik klienta trafia do paczki aplikacji. Zabezpieczenia zapewniają uwierzytelni
 | `threads/{a_b}` | Rozmowa dwóch osób, identyfikator to ich ID w kolejności alfabetycznej. Znajomi piszą od razu (`status` `open`). Pozostali wysyłają prośbę (`request`), którą odbiorca akceptuje (`open`) albo odrzuca (`declined`). Odbiorca ustawieniem `messages` decyduje, kto może zacząć rozmowę. |
 | `threads/{a_b}/messages/{id}` | Wiadomości. Czyta je tylko dwoje uczestników, usuwa tylko autor. Tekst do 2000 znaków. |
 | `media/{uid}/{postID}/public_{revision}.jpg` | Opublikowana wersja zdjęcia. Udostępnianie przekazuje obraz, bez adresu pliku w Storage. |
-| `media/{uid}/{postID}/frame0.jpg` … `frame4.jpg` | Cztery klatki dla uprawnionych osób. Środkowa `frame2.jpg` jest oryginałem do edycji tylko dla autora. |
+| `media/{uid}/{postID}/live.mp4` | Nagranie chwili sprzed i po zdjęciu, ok. 3 s, bez dźwięku. Czyta je autor i jego znajomi. |
+| `media/{uid}/{postID}/frame0.jpg` … `frame4.jpg` | Tylko starsze posty: cztery klatki dla uprawnionych osób. Środkowa `frame2.jpg` jest oryginałem do edycji tylko dla autora. |
 
-Klisza znajomego wymaga wyłącznie wzajemnie zaakceptowanej relacji. Każdy post ma klatki RAULS i nie można ich wyłączyć ani ukryć dla pojedynczej osoby. Usunięcie znajomego blokuje kolejne odczyty. Kopie wcześniej zapisane przez odbiorcę, np. zrzuty ekranu, pozostają poza kontrolą aplikacji. Nie twórz publicznych linków pobierania ani tokenów dla klatek.
+Klisza znajomego wymaga wyłącznie wzajemnie zaakceptowanej relacji. Każdy nowy post ma nagranie live, starsze mają klatki, i nie można ich wyłączyć ani ukryć dla pojedynczej osoby. Usunięcie znajomego blokuje kolejne odczyty. Kopie wcześniej zapisane przez odbiorcę, np. zrzuty ekranu, pozostają poza kontrolą aplikacji. Nie twórz publicznych linków pobierania ani tokenów dla klatek.
 
 ## 7. Sprawdzenie
 
@@ -255,7 +256,7 @@ service cloud.firestore {
     match /posts/{id} {
       function validFields() {
         let d = request.resource.data;
-        return (!('thumb' in d) || d.thumb is bool)
+        return (!('thumb' in d) || d.thumb is bool) && (!('live' in d) || d.live is bool)
           && d.caption is string && d.caption.size() <= 5000 && uuid(d.revision);
       }
       function friends(a, b) {
@@ -297,7 +298,7 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn() && uuid(id) && validFields()
         && request.resource.data.keys().hasOnly(['author', 'caption', 'published', 'revision', 'likedBy', 'thumb',
-          'partner', 'joint', 'moment'])
+          'partner', 'joint', 'moment', 'live'])
         && validPartner() && validJoint() && validMoment() && exists(profile(request.auth.uid))
         && self(request.resource.data.author) && request.resource.data.likedBy == []
         && request.resource.data.published == request.time;
@@ -507,19 +508,19 @@ service firebase.storage {
         return post.author == owner && (
           file == 'public_' + post.revision + '.jpg' ||
           file == 'thumb_' + post.revision + '.jpg' ||
-          (file in ['frame0.jpg', 'frame1.jpg', 'frame3.jpg', 'frame4.jpg'] && sharedWithViewer())
+          (file in ['live.mp4', 'frame0.jpg', 'frame1.jpg', 'frame3.jpg', 'frame4.jpg'] && sharedWithViewer())
         );
       }
 
-      // Each request checks at most two Firestore documents. The unedited
-      // center (frame2) is private to the photographer, even after publication.
+      // Each request checks at most two Firestore documents. New posts have the moment around
+      // the photo as a recording (live.mp4), older ones as frames; their unedited center (frame2) is private to the photographer, even after publication.
       allow get: if request.auth != null && (author() || published());
       allow create: if author()
         && id.matches('^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$')
-        && (file.matches('^frame[0-4][.]jpg$')
-          || file.matches('^(public|thumb)_[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}[.]jpg$'))
-        && request.resource.size > 0 && request.resource.size <= 12 * 1024 * 1024
-        && request.resource.contentType == 'image/jpeg';
+        && ((file == 'live.mp4' && request.resource.contentType == 'video/mp4')
+          || (request.resource.contentType == 'image/jpeg' && (file.matches('^frame[0-4][.]jpg$')
+          || file.matches('^(public|thumb)_[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}[.]jpg$'))))
+        && request.resource.size > 0 && request.resource.size <= 12 * 1024 * 1024;
       allow delete: if author();
     }
 

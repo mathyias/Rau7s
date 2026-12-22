@@ -16592,6 +16592,958 @@
           }
         }
       }
+    },
+    "Live": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live"
+          }
+        }
+      }
+    },
+    "Nie udało się zapisać ujęcia. Zrób zdjęcie ponownie.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The shot could not be saved. Take the photo again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufnahme konnte nicht gespeichert werden. Mach das Foto noch einmal."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La prise n’a pas pu être enregistrée. Reprends la photo."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo guardar la toma. Haz la foto otra vez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile salvare lo scatto. Rifai la foto."
+          }
+        }
+      }
+    },
+    "Chwila sprzed i po zdjęciu publikuje się razem z nim, bez dźwięku. Widzą ją tylko znajomi.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The moment before and after the photo is published with it, without sound. Only friends can see it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Moment vor und nach dem Foto wird mitveröffentlicht, ohne Ton. Nur Freunde sehen ihn."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le moment avant et après la photo est publié avec elle, sans son. Seuls tes amis le voient."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El momento anterior y posterior a la foto se publica con ella, sin sonido. Solo lo ven tus amigos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il momento prima e dopo la foto viene pubblicato insieme, senza audio. Lo vedono solo gli amici."
+          }
+        }
+      }
+    },
+    "Usunąć zdjęcie razem z jego nagraniem live?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the photo and its live recording?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto samt Live-Aufnahme löschen?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer la photo et sa séquence live ?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar la foto y su grabación live?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminare la foto e la sua registrazione live?"
+          }
+        }
+      }
+    },
+    "Naciśnij migawkę raz. Zdjęcie zobaczą wszyscy, a chwilę sprzed i po nim tylko znajomi.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press the shutter once. Everyone sees the photo, only friends see the moment around it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drück einmal auf den Auslöser. Das Foto sehen alle, den Moment davor und danach nur Freunde."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appuie une fois sur le déclencheur. Tout le monde voit la photo, seuls tes amis voient le moment autour."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsa el disparador una vez. La foto la ven todos; el momento de antes y después, solo tus amigos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premi l’otturatore una volta. La foto la vedono tutti, il momento prima e dopo solo gli amici."
+          }
+        }
+      }
+    },
+    "Brak zdjęć live": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No live photos"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Live-Fotos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune photo live"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay fotos live"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna foto live"
+          }
+        }
+      }
+    },
+    "Każde nowe zdjęcie z aparatu pojawi się tu z chwilą sprzed i po nim.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every new photo from the camera appears here with the moment before and after it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jedes neue Foto aus der Kamera erscheint hier mit dem Moment davor und danach."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaque nouvelle photo de l’appareil apparaît ici avec le moment avant et après."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada foto nueva de la cámara aparece aquí con el momento de antes y después."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ogni nuova foto della fotocamera appare qui con il momento prima e dopo."
+          }
+        }
+      }
+    },
+    "Po wzajemnej akceptacji zaproszenia znajomi widzą chwilę sprzed i po zdjęciu. Usunięcie znajomego odbiera ten dostęp.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once an invitation is accepted, friends see the moment before and after a photo. Removing a friend takes this access away."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach angenommener Einladung sehen Freunde den Moment vor und nach dem Foto. Entfernst du jemanden, endet dieser Zugriff."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une fois l’invitation acceptée, les amis voient le moment avant et après la photo. Retirer un ami supprime cet accès."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al aceptar la invitación, los amigos ven el momento anterior y posterior a la foto. Al eliminar a un amigo pierde ese acceso."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accettato l’invito, gli amici vedono il momento prima e dopo la foto. Rimuovendo un amico, l’accesso finisce."
+          }
+        }
+      }
+    },
+    "Jedno zdjęcie. Cała chwila.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One photo. The whole moment."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Foto. Der ganze Moment."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une photo. Tout le moment."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una foto. Todo el momento."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una foto. Tutto il momento."
+          }
+        }
+      }
+    },
+    "Zmieniasz tylko opis. Zdjęcie i nagranie live zostają bez zmian.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You only change the caption. The photo and its live recording stay as they are."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du änderst nur die Beschreibung. Foto und Live-Aufnahme bleiben unverändert."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu ne modifies que la légende. La photo et sa séquence live restent inchangées."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo cambias la descripción. La foto y su grabación live no cambian."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifichi solo la descrizione. La foto e la registrazione live restano invariate."
+          }
+        }
+      }
+    },
+    "Usunięcie konta kasuje Twoje zdjęcia i nagrania live, komentarze, znajomych i wiadomości. Tego nie można cofnąć.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleting your account erases your photos and live recordings, comments, friends and messages. This cannot be undone."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Löschen des Kontos entfernt deine Fotos und Live-Aufnahmen, Kommentare, Freunde und Nachrichten. Das lässt sich nicht rückgängig machen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer ton compte efface tes photos et séquences live, commentaires, amis et messages. C’est irréversible."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al eliminar la cuenta se borran tus fotos y grabaciones live, comentarios, amigos y mensajes. No se puede deshacer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminando l’account cancelli foto e registrazioni live, commenti, amici e messaggi. Non si può annullare."
+          }
+        }
+      }
+    },
+    "Zdjęcia, nagrania live, komentarze, znajomi i wiadomości zostaną skasowane.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos, live recordings, comments, friends and messages will be erased."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos, Live-Aufnahmen, Kommentare, Freunde und Nachrichten werden gelöscht."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les photos, séquences live, commentaires, amis et messages seront effacés."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se borrarán fotos, grabaciones live, comentarios, amigos y mensajes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto, registrazioni live, commenti, amici e messaggi verranno cancellati."
+          }
+        }
+      }
+    },
+    "Nagranie live": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live recording"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live-Aufnahme"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Séquence live"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabación live"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrazione live"
+          }
+        }
+      }
+    },
+    "Od razu odbiera mu dostęp do nagrań live.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Takes away their access to live recordings at once."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entzieht sofort den Zugriff auf Live-Aufnahmen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lui retire aussitôt l’accès aux séquences live."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le quita al instante el acceso a las grabaciones live."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toglie subito l’accesso alle registrazioni live."
+          }
+        }
+      }
+    },
+    "Nagrania live nie można wyłączyć ani usunąć osobno od zdjęcia.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The live recording cannot be turned off or deleted apart from the photo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Live-Aufnahme lässt sich nicht abschalten oder getrennt vom Foto löschen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La séquence live ne peut être ni désactivée ni supprimée séparément de la photo."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La grabación live no se puede desactivar ni eliminar por separado de la foto."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La registrazione live non si può disattivare né eliminare separatamente dalla foto."
+          }
+        }
+      }
+    },
+    "Zdjęcia live": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live photos"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live-Fotos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos live"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos live"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto live"
+          }
+        }
+      }
+    },
+    "Czym są zdjęcia live?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What are live photos?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was sind Live-Fotos?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Que sont les photos live ?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Qué son las fotos live?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cosa sono le foto live?"
+          }
+        }
+      }
+    },
+    "Aparat nagrywa półtorej sekundy przed zdjęciem i półtorej po nim, bez dźwięku. Nagrania nie da się edytować. Pokazuje, co naprawdę działo się wokół zdjęcia. Starsze posty mają zamiast nagrania pięć klatek.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The camera records a second and a half before the photo and a second and a half after it, without sound. The recording cannot be edited. It shows what really happened around the photo. Older posts have five frames instead."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Kamera nimmt anderthalb Sekunden vor und anderthalb nach dem Foto auf, ohne Ton. Die Aufnahme lässt sich nicht bearbeiten. Sie zeigt, was wirklich rund um das Foto geschah. Ältere Beiträge haben stattdessen fünf Bilder."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’appareil enregistre une seconde et demie avant la photo et une seconde et demie après, sans son. La séquence ne peut pas être modifiée. Elle montre ce qui s’est vraiment passé autour de la photo. Les anciennes publications ont cinq images à la place."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cámara graba segundo y medio antes de la foto y segundo y medio después, sin sonido. La grabación no se puede editar. Muestra lo que de verdad pasó alrededor de la foto. Las publicaciones antiguas tienen cinco fotogramas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La fotocamera registra un secondo e mezzo prima della foto e un secondo e mezzo dopo, senza audio. La registrazione non si può modificare. Mostra cosa è successo davvero intorno alla foto. I post più vecchi hanno invece cinque fotogrammi."
+          }
+        }
+      }
+    },
+    "Przytrzymaj zdjęcie w feedzie albo stuknij ikonę kółek przy autorze. Zdjęcie ożyje na około trzy sekundy. Działa przy Twoich zdjęciach i zdjęciach znajomych.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold a photo in the feed or tap the circles icon next to the author. The photo comes to life for about three seconds. It works for your photos and your friends’ photos."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halte ein Foto im Feed gedrückt oder tippe auf das Kreissymbol neben dem Namen. Das Foto wird für etwa drei Sekunden lebendig. Das geht bei deinen Fotos und denen deiner Freunde."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintiens une photo dans le fil ou touche l’icône de cercles près de l’auteur. La photo prend vie pendant environ trois secondes. Cela marche pour tes photos et celles de tes amis."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén pulsada una foto en el feed o toca el icono de círculos junto al autor. La foto cobra vida unos tres segundos. Funciona con tus fotos y las de tus amigos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tieni premuta una foto nel feed o tocca l’icona dei cerchi accanto all’autore. La foto prende vita per circa tre secondi. Funziona con le tue foto e con quelle degli amici."
+          }
+        }
+      }
+    },
+    "Przy publikacji wybierz znajomego. Dostanie powiadomienie i ma 15 minut na swoje zdjęcie. Oba pokażą się w jednym poście. Nagranie live każdego zdjęcia widzą tylko znajomi jego autora.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a friend when you publish. They get a notification and have 15 minutes to add their photo. Both appear in one post. The live recording of each photo is visible only to its author’s friends."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle beim Veröffentlichen einen Freund. Die Person wird benachrichtigt und hat 15 Minuten für ihr Foto. Beide erscheinen in einem Beitrag. Die Live-Aufnahme jedes Fotos sehen nur die Freunde seines Autors."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisis un ami en publiant. Il reçoit une notification et a 15 minutes pour sa photo. Les deux apparaissent dans une seule publication. La séquence live de chaque photo n’est visible que par les amis de son auteur."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige a un amigo al publicar. Recibe un aviso y tiene 15 minutos para su foto. Las dos aparecen en una publicación. La grabación live de cada foto solo la ven los amigos de su autor."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli un amico quando pubblichi. Riceve una notifica e ha 15 minuti per la sua foto. Entrambe appaiono in un solo post. La registrazione live di ogni foto la vedono solo gli amici del suo autore."
+          }
+        }
+      }
+    },
+    "Kto widzi nagranie live?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who sees the live recording?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer sieht die Live-Aufnahme?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qui voit la séquence live ?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Quién ve la grabación live?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chi vede la registrazione live?"
+          }
+        }
+      }
+    },
+    "Tylko Ty i znajomi, którzy zaakceptowali zaproszenie. Pozostali widzą wyłącznie zdjęcie główne. Gdy usuniesz znajomego, od razu traci dostęp do nagrań.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only you and friends who accepted the invitation. Everyone else sees just the main photo. When you remove a friend, they lose access to the recordings at once."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur du und Freunde, die die Einladung angenommen haben. Alle anderen sehen nur das Hauptfoto. Entfernst du jemanden, endet der Zugriff auf die Aufnahmen sofort."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seulement toi et les amis qui ont accepté l’invitation. Les autres ne voient que la photo principale. Quand tu retires un ami, il perd aussitôt l’accès aux séquences."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo tú y los amigos que aceptaron la invitación. Los demás ven solo la foto principal. Si eliminas a un amigo, pierde al instante el acceso a las grabaciones."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo tu e gli amici che hanno accettato l’invito. Gli altri vedono solo la foto principale. Se rimuovi un amico, perde subito l’accesso alle registrazioni."
+          }
+        }
+      }
+    },
+    "Nie. Każde zdjęcie powstaje w aparacie RAULS, bo tylko wtedy ma chwilę sprzed i po.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No. Every photo is taken with the RAULS camera, because only then does it have the moment before and after."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nein. Jedes Foto entsteht in der RAULS-Kamera, denn nur dann hat es den Moment davor und danach."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non. Chaque photo est prise avec l’appareil RAULS, car c’est ainsi qu’elle garde le moment avant et après."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No. Cada foto se hace con la cámara RAULS, porque solo así tiene el momento de antes y después."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No. Ogni foto nasce nella fotocamera RAULS, perché solo così ha il momento prima e dopo."
+          }
+        }
+      }
+    },
+    "Czy mogę usunąć nagranie live albo go nie publikować?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can I delete the live recording or not publish it?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kann ich die Live-Aufnahme löschen oder nicht veröffentlichen?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puis-je supprimer la séquence live ou ne pas la publier ?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Puedo eliminar la grabación live o no publicarla?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posso eliminare la registrazione live o non pubblicarla?"
+          }
+        }
+      }
+    },
+    "Nie. Nagranie jest częścią zdjęcia. Możesz usunąć cały post razem z nagraniem.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No. The recording is part of the photo. You can delete the whole post together with it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nein. Die Aufnahme gehört zum Foto. Du kannst den ganzen Beitrag samt Aufnahme löschen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non. La séquence fait partie de la photo. Tu peux supprimer toute la publication avec elle."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No. La grabación es parte de la foto. Puedes eliminar la publicación entera con ella."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No. La registrazione fa parte della foto. Puoi eliminare l’intero post insieme a essa."
+          }
+        }
+      }
+    },
+    "Wejdź w Odkrywaj, wyszukaj osobę i stuknij „Zaproś”. Gdy zaakceptuje, zobaczycie nawzajem swoje zdjęcia live.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Discover, find the person and tap “Invite”. Once they accept, you see each other’s live photos."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne Entdecken, suche die Person und tippe auf „Einladen“. Nimmt sie an, seht ihr gegenseitig eure Live-Fotos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre Découvrir, cherche la personne et touche « Inviter ». Quand elle accepte, vous voyez vos photos live respectives."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Descubrir, busca a la persona y toca «Invitar». Cuando acepte, veréis vuestras fotos live."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri Scopri, cerca la persona e tocca “Invita”. Quando accetta, vedrete le vostre foto live a vicenda."
+          }
+        }
+      }
+    },
+    "Ustawienia → Konto → Usuń konto. Zdjęcia, nagrania live, komentarze, znajomi i wiadomości zostaną skasowane. Tego nie można cofnąć.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings → Account → Delete account. Photos, live recordings, comments, friends and messages will be erased. This cannot be undone."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einstellungen → Konto → Konto löschen. Fotos, Live-Aufnahmen, Kommentare, Freunde und Nachrichten werden gelöscht. Das lässt sich nicht rückgängig machen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages → Compte → Supprimer le compte. Photos, séquences live, commentaires, amis et messages seront effacés. C’est irréversible."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes → Cuenta → Eliminar cuenta. Se borrarán fotos, grabaciones live, comentarios, amigos y mensajes. No se puede deshacer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impostazioni → Account → Elimina account. Foto, registrazioni live, commenti, amici e messaggi verranno cancellati. Non si può annullare."
+          }
+        }
+      }
+    },
+    "Zdjęcia z chwilą sprzed i po.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos with the moment before and after."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos mit dem Moment davor und danach."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Des photos avec le moment avant et après."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos con el momento de antes y después."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto con il momento prima e dopo."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

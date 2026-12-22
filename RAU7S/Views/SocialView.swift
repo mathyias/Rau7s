@@ -106,7 +106,7 @@ struct FriendsView: View {
                             people(matches, relation: .friend, title: "Twoi znajomi")
                             people(matches, relation: .sent, title: "Wysłane zaproszenia")
                             Label {
-                                Text("Po wzajemnej akceptacji zaproszenia znajomi widzą klatki przed i po. Usunięcie znajomego odbiera ten dostęp.")
+                                Text("Po wzajemnej akceptacji zaproszenia znajomi widzą chwilę sprzed i po zdjęciu. Usunięcie znajomego odbiera ten dostęp.")
                             } icon: {
                                 Image(systemName: "lock")
                             }
@@ -420,7 +420,7 @@ struct ProfileView: View {
     @State private var blocking = false
 
     @ViewBuilder private func gallery(_ posts: [Post]) -> some View {
-        // Only the owner and accepted friends are offered the RAULS frames; everyone else sees no trace of them.
+        // Only the owner and accepted friends are offered the moments around the photos; everyone else sees no trace of them.
         let canSeeFrames = isOwn || store.relation(to: person) == .friend
         let current: ProfileTab = (tab == .frames && !canSeeFrames) || (tab == .saved && !isOwn) ? .gallery : tab
         let shown = current == .saved ? store.posts.filter { $0.saved(by: store.viewer) } : posts
@@ -459,28 +459,36 @@ struct ProfileView: View {
         }
     }
 
-    /// The RAULS frames of each post: -2, -1, the main photo, +1, +2, raw and unedited.
+    /// The moments around the photos: recordings that play where they stand, and under them the frames of older posts.
     @ViewBuilder private func framesList(_ posts: [Post]) -> some View {
+        let moving = posts.filter { store.live($0) != nil }
         let rows = posts.compactMap { post -> (Post, [URL])? in
             let frames = store.film(post)
             return frames.count == 4 ? (post, frames) : nil
         }
-        if rows.isEmpty {
+        if moving.isEmpty && rows.isEmpty {
             VStack(spacing: 10) {
-                Image(systemName: "film").font(.system(size: 30, weight: .light))
+                Image(systemName: "livephoto").font(.system(size: 30, weight: .light))
                     .foregroundStyle(Color.textSecondary)
-                Text("Brak klatek do pokazania").font(.headline)
-                Text("Klatki sprzed i po zdjęciu pojawią się tu, gdy będą dostępne.")
+                Text("Brak zdjęć live").font(.headline)
+                Text("Każde nowe zdjęcie z aparatu pojawi się tu z chwilą sprzed i po nim.")
                     .font(.subheadline).foregroundStyle(Color.textSecondary)
                     .multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 40)
         } else {
-            LazyVStack(alignment: .leading, spacing: 14) {
-                ForEach(rows, id: \.0.id) { post, frames in
-                    FilmCard(post: post, frames: frames, main: store.photo(post)) { index in
-                        frameViewer = FrameRoute(post: post.id, frame: index)
+            VStack(alignment: .leading, spacing: 18) {
+                if !moving.isEmpty {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
+                        ForEach(moving) { LiveTile(post: $0) }
+                    }
+                }
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    ForEach(rows, id: \.0.id) { post, frames in
+                        FilmCard(post: post, frames: frames, main: store.photo(post)) { index in
+                            frameViewer = FrameRoute(post: post.id, frame: index)
+                        }
                     }
                 }
             }
@@ -571,7 +579,7 @@ struct ProfileView: View {
         HStack(spacing: 4) {
             tabButton("Galeria", "square.grid.2x2", .gallery, current)
             if isOwn { tabButton("Zapisane", "bookmark", .saved, current) }
-            if canSeeFrames { tabButton("RAULS", "film", .frames, current) }
+            if canSeeFrames { tabButton("RAULS", "livephoto", .frames, current) }
         }
         .padding(4)
         .liquidGlass(Capsule())
@@ -973,7 +981,42 @@ private struct AvatarPicker: View {
     }
 }
 
-/// The frames of one post as a contact sheet: five pictures side by side, the two before the shutter, the published
+/// A photo that moves when it is tapped or held, right where it stands.
+private struct LiveTile: View {
+    @EnvironmentObject private var store: SocialStore
+    let post: Post
+    @State private var playing = false
+
+    var body: some View {
+        Color.surface
+            .aspectRatio(4 / 5, contentMode: .fit)
+            .overlay { Photo(url: store.preview(post), maxSide: 720) }
+            .overlay {
+                if playing, let url = store.live(post) { LivePlayer(source: .remote(url)) { playing = false } }
+            }
+            .overlay(alignment: .bottomLeading) {
+                HStack(spacing: 5) {
+                    Image(systemName: "livephoto")
+                    if let day = post.published { Text(day.formatted(date: .abbreviated, time: .omitted)) }
+                }
+                .font(.caption2.weight(.semibold)).foregroundStyle(.white)
+                .padding(8)
+                .shadow(color: .black.opacity(0.6), radius: 3)
+                .opacity(playing ? 0 : 1)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.hairline) }
+            .contentShape(Rectangle())
+            .onTapGesture { playing = true }
+            .onLongPressGesture(minimumDuration: 0.28) { playing = true }
+            .accessibilityElement()
+            .accessibilityLabel(post.caption.isEmpty ? String(localized: "Odtwórz moment") : post.caption)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { playing = true }
+    }
+}
+
+/// The frames of one older post as a contact sheet: five pictures side by side, the two before the shutter, the published
 /// photo and the two after, close together and edge to edge, and over them the day and the caption. A tap on a frame
 /// opens it.
 private struct FilmCard: View {
