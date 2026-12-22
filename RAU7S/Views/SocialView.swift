@@ -500,18 +500,11 @@ struct ProfileView: View {
             Text(store.name(person)).font(compact ? .title3.weight(.bold) : .title2.weight(.bold)).lineLimit(2)
             Text(store.nick(person)).font(.subheadline).foregroundStyle(Color.textSecondary).lineLimit(1)
         }
-        let counts = HStack(spacing: 0) {
+        let counts = HStack(spacing: 8) {
             metric("Posty", authored.count)
-            if isOwn {
-                Rectangle().fill(Color.hairline).frame(width: 1, height: 24)
-                metric("Znajomi", friends)
-            }
-            Rectangle().fill(Color.hairline).frame(width: 1, height: 24)
+            if isOwn { metric("Znajomi", friends) }
             metric("Polubienia", received)
         }
-        .padding(.vertical, compact ? 8 : 14)
-        .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
-        .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 1) }
         return VStack(spacing: compact ? 12 : 16) {
             if compact {
                 HStack(spacing: 16) {
@@ -567,12 +560,13 @@ struct ProfileView: View {
 
     /// Icon tabs of equal width with a thin underline: no boxes, nothing competing with the photos.
     private func tabBar(_ current: ProfileTab, canSeeFrames: Bool) -> some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 4) {
             tabButton("Galeria", "square.grid.2x2", .gallery, current)
             if isOwn { tabButton("Zapisane", "bookmark", .saved, current) }
             if canSeeFrames { tabButton("RAULS", "film", .frames, current) }
         }
-        .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 1) }
+        .padding(4)
+        .liquidGlass(Capsule())
     }
 
     private func tabButton(_ title: String, _ icon: String, _ value: ProfileTab, _ current: ProfileTab) -> some View {
@@ -581,21 +575,25 @@ struct ProfileView: View {
                 .labelStyle(.titleAndIcon)
                 .font(.subheadline.weight(current == value ? .semibold : .regular))
                 .foregroundStyle(current == value ? Color.textPrimary : Color.textSecondary)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .overlay(alignment: .bottom) {
-                    if current == value { Rectangle().fill(Color.textPrimary).frame(height: 2) }
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background {
+                    if current == value { Capsule().fill(Color.ink.opacity(0.16)) }
                 }
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(current == value ? .isSelected : [])
     }
 
+    /// A count as a tile: the number large, the word under it.
     private func metric(_ label: String, _ count: Int) -> some View {
         VStack(spacing: 2) {
-            Text(count, format: .number.notation(.compactName)).font(.headline.monospacedDigit())
-            Text(label).font(.caption).foregroundStyle(Color.textSecondary)
+            Text(count, format: .number.notation(.compactName)).font(.title3.weight(.bold).monospacedDigit())
+            Text(LocalizedStringKey(label)).font(.caption).foregroundStyle(Color.textSecondary)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, minHeight: 58)
+        .background(Color.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.hairline) }
         .accessibilityElement(children: .combine)
     }
 }
