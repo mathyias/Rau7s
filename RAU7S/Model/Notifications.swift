@@ -74,8 +74,20 @@ struct NotificationsView: View {
 
     private var items: [AppNotification] { store.notifications.items }
 
+    /// People who asked to be friends and wait for my answer, and people I asked who have not answered yet.
+    private var incoming: [Person] { store.people.filter { store.relation(to: $0) == .incoming && !store.isBlocked($0) } }
+    private var sent: [Person] { store.people.filter { store.relation(to: $0) == .sent && !store.isBlocked($0) } }
+
     var body: some View {
         List {
+            if !incoming.isEmpty || !sent.isEmpty {
+                Section {
+                    ForEach(incoming, id: \.self) { person in pending(person, incoming: true) }
+                    ForEach(sent, id: \.self) { person in pending(person, incoming: false) }
+                } header: {
+                    Text("Oczekujące na potwierdzenie").font(.footnote.weight(.semibold)).textCase(nil)
+                }
+            }
             ForEach(items) { item in
                 if let route = route(item) {
                     NavigationLink(value: route) { row(item) }
@@ -94,7 +106,7 @@ struct NotificationsView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .overlay {
-            if items.isEmpty {
+            if items.isEmpty && incoming.isEmpty && sent.isEmpty {
                 ContentUnavailableView("Brak powiadomień", systemImage: "bell",
                                        description: Text("Polubienia, komentarze, zaproszenia i wiadomości pojawią się tutaj."))
             }
@@ -102,6 +114,37 @@ struct NotificationsView: View {
         .background(NightBackdrop())
         .centeredTitle("Powiadomienia")
         .onAppear { store.notifications.markAllRead() }
+    }
+
+    /// A friend request that has not been settled: mine to answer, or waiting for the other person.
+    private func pending(_ person: Person, incoming: Bool) -> some View {
+        HStack(spacing: 12) {
+            NavigationLink(value: Route.profile(person)) {
+                HStack(spacing: 12) {
+                    Avatar(person: person, size: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(store.name(person)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        Text(incoming ? LocalizedStringKey("Chce być Twoim znajomym") : LocalizedStringKey("Czeka na potwierdzenie"))
+                            .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+            if incoming {
+                Button("Akceptuj") { store.setRelation(.friend, to: person) }
+                    .buttonStyle(PrimaryButton())
+                Button { store.setRelation(.stranger, to: person) } label: { Image(systemName: "xmark") }
+                    .buttonStyle(SoftButton())
+                    .accessibilityLabel("Odrzuć")
+            } else {
+                Button("Cofnij") { store.setRelation(.stranger, to: person) }
+                    .buttonStyle(SoftButton())
+                    .accessibilityLabel("Cofnij zaproszenie")
+            }
+        }
+        .listRowBackground(Color.clear)
+        .listRowSeparatorTint(Color.hairline)
+        .padding(.vertical, 2)
     }
 
     private func route(_ item: AppNotification) -> Route? {

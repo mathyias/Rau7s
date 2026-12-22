@@ -58,12 +58,17 @@ struct MessagesView: View {
 
     /// The actions on a conversation: swipe and long press give the same ones.
     @ViewBuilder private func actions(_ thread: MessageThread) -> some View {
+        // The colours are named: a swipe action takes the accent of the page, which is light, and then neither its icon
+        // nor its word can be read.
         if filter == .hidden {
-            Button { unhide(thread) } label: { Label("Przywróć", systemImage: "tray.and.arrow.up") }.tint(Color.brand)
+            Button { unhide(thread) } label: { Label("Przywróć", systemImage: "tray.and.arrow.up").labelStyle(.titleAndIcon) }
+                .tint(Color(red: 0.0, green: 0.45, blue: 0.85))
         } else {
-            Button { hide(thread) } label: { Label("Ukryj", systemImage: "eye.slash") }.tint(.gray)
+            Button { hide(thread) } label: { Label("Ukryj", systemImage: "eye.slash").labelStyle(.titleAndIcon) }
+                .tint(Color(red: 0.36, green: 0.38, blue: 0.45))
         }
-        Button(role: .destructive) { deleting = thread } label: { Label("Usuń", systemImage: "trash") }
+        Button { deleting = thread } label: { Label("Usuń", systemImage: "trash").labelStyle(.titleAndIcon) }
+            .tint(Color(red: 0.86, green: 0.18, blue: 0.22))
     }
 
     private func conversationRow(_ thread: MessageThread, open: @escaping () -> Void, wideRow: Bool) -> some View {
@@ -81,24 +86,6 @@ struct MessagesView: View {
         .contextMenu { actions(thread) }
     }
 
-    /// The round blue button for a new message, on the trailing side where a thumb reaches it.
-    @ViewBuilder private var newMessageButton: some View {
-        let icon = Image(systemName: "square.and.pencil")
-            .font(.title3.weight(.semibold))
-            .foregroundStyle(.white)
-            .frame(width: 56, height: 56)
-            .liquidGlass(Circle(), tint: Color.brand, interactive: true)
-        if wide {
-            Button { pane = .new } label: { icon }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Nowa wiadomość")
-        } else {
-            NavigationLink(value: Route.newMessage) { icon }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Nowa wiadomość")
-        }
-    }
-
     var body: some View {
         GeometryReader { proxy in
             Group {
@@ -110,8 +97,6 @@ struct MessagesView: View {
                             Spacer()
                         }
                         .padding(.leading, 20).padding(.trailing, 6).padding(.top, 14)
-                        searchField
-                        tabs
                         if rows.isEmpty {
                             empty(compact: true)
                         } else {
@@ -122,7 +107,12 @@ struct MessagesView: View {
                             .scrollContentBackground(.hidden)
                         }
                     }
-                    .overlay(alignment: .bottomTrailing) { newMessageButton.padding(16) }
+                    .softHeader {
+                        VStack(spacing: 0) {
+                            searchField
+                            tabs
+                        }
+                    }
                 } right: {
                     detail
                 }
@@ -133,8 +123,19 @@ struct MessagesView: View {
             .onChange(of: proxy.size.width >= 630, initial: true) { _, new in wide = new }
         }
         .background(NightBackdrop())
-        // Unfolded, the list on the left already says "Wiadomości"; the new message is a round button over the list.
+        // Unfolded, the list on the left already says "Wiadomości"; the new message is the glass button of the bar.
         .centeredTitle(verbatim: wide ? "" : String(localized: "Wiadomości"))
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                if wide {
+                    Button { pane = .new } label: { Image(systemName: "square.and.pencil") }
+                        .accessibilityLabel("Nowa wiadomość")
+                } else {
+                    NavigationLink(value: Route.newMessage) { Image(systemName: "square.and.pencil") }
+                        .accessibilityLabel("Nowa wiadomość")
+                }
+            }
+        }
         .confirmationDialog("Usunąć rozmowę?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible) {
             Button("Usuń rozmowę", role: .destructive) { if let thread = deleting { remove(thread) }; deleting = nil }
@@ -172,8 +173,6 @@ struct MessagesView: View {
 
     private var narrow: some View {
         VStack(spacing: 0) {
-            searchField
-            tabs
             if rows.isEmpty {
                 empty(compact: false)
             } else {
@@ -184,7 +183,12 @@ struct MessagesView: View {
                 .scrollContentBackground(.hidden)
             }
         }
-        .overlay(alignment: .bottomTrailing) { newMessageButton.padding(16) }
+        .softHeader {
+            VStack(spacing: 0) {
+                searchField
+                tabs
+            }
+        }
     }
 
     private var tabs: some View {
@@ -336,8 +340,6 @@ struct NewMessageView: View {
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 0.5) }
             }
-            SearchField(text: $search, prompt: "Szukaj osoby")
-                .padding(.horizontal, 16).padding(.vertical, 10)
             List(candidates, id: \.self) { person in
                 if let pick {
                     Button { pick(person) } label: { row(person) }
@@ -359,6 +361,10 @@ struct NewMessageView: View {
                                            description: Text("Spróbuj innej nazwy lub nazwy użytkownika."))
                 }
             }
+        }
+        .softHeader {
+            SearchField(text: $search, prompt: "Szukaj osoby")
+                .padding(.horizontal, 16).padding(.vertical, 10)
         }
         .background { if !embedded { NightBackdrop() } }
         .modifier(NewMessageTitle(embedded: embedded))

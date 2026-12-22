@@ -80,7 +80,6 @@ struct FriendsView: View {
         GeometryReader { proxy in
         let margin = FeedLayout.margin(forWidth: proxy.size.width)
         VStack(spacing: 0) {
-            searchBar(margin: margin)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 26) {
                     if scope == .tags {
@@ -121,6 +120,7 @@ struct FriendsView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
+            .softHeader { searchBar(margin: margin) }
         }
         }
         .background(NightBackdrop())
@@ -343,15 +343,15 @@ struct ProfileView: View {
                 // Unfolded: two flat segments with a hairline between them. The person on the left; the pictures,
                 // saved posts and RAULS frames on the right.
                 TwoSegments(leftWidth: min(360, proxy.size.width * 0.34)) {
-                    ScrollView { header.padding(.horizontal, 22).padding(.top, 30).padding(.bottom, 24) }
+                    ScrollView { header(compact: false).padding(.horizontal, 22).padding(.top, 30).padding(.bottom, 24) }
                         .scrollBounceBehavior(.basedOnSize)
                 } right: {
                     ScrollView { gallery(posts).padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 20) }
                 }
             } else {
                 ScrollView {
-                    VStack(spacing: 24) {
-                        header.frame(maxWidth: .infinity)
+                    VStack(spacing: 16) {
+                        header(compact: true).frame(maxWidth: .infinity)
                         gallery(posts).frame(maxWidth: .infinity)
                     }
                     .frame(maxWidth: 680)
@@ -366,6 +366,8 @@ struct ProfileView: View {
         .toolbar {
             if isOwn {
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    NavigationLink { editor } label: { Image(systemName: "pencil") }
+                        .accessibilityLabel("Edytuj profil")
                     NavigationLink { NotificationsView() } label: {
                         Image(systemName: store.notifications.unreadCount > 0 ? "bell.badge" : "bell")
                     }
@@ -477,32 +479,50 @@ struct ProfileView: View {
         }
     }
 
-    private var header: some View {
+    /// The person: the picture, the name, the description and the counts. `compact` is the folded screen, where the
+    /// picture and the name stand side by side so that the pictures of the profile begin high on the page.
+    private func header(compact: Bool) -> some View {
         let authored = store.posts.filter { $0.author == person }
         let friends = store.people.filter { store.relation(to: $0) == .friend }.count
         let received = authored.reduce(0) { $0 + $1.likeCount }
         let bio = store.bio(person)
-        return VStack(spacing: 16) {
-            Avatar(person: person, size: 104)
-                .overlay { Circle().strokeBorder(Color.ink.opacity(0.18), lineWidth: 2) }
-                .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
-                .background {
-                    // The profile takes its colour from the profile picture.
-                    Photo(url: store.avatar(person), maxSide: 160, onReady: { _, bitmap in
-                        if let wash = Tint.wash(from: bitmap) { tint = wash }
-                    })
-                    .frame(width: 1, height: 1).opacity(0).accessibilityHidden(true)
+        let picture = Avatar(person: person, size: compact ? 76 : 104)
+            .overlay { Circle().strokeBorder(Color.ink.opacity(0.18), lineWidth: 2) }
+            .shadow(color: .black.opacity(0.35), radius: compact ? 10 : 16, y: compact ? 4 : 6)
+            .background {
+                // The profile takes its colour from the profile picture.
+                Photo(url: store.avatar(person), maxSide: 160, onReady: { _, bitmap in
+                    if let wash = Tint.wash(from: bitmap) { tint = wash }
+                })
+                .frame(width: 1, height: 1).opacity(0).accessibilityHidden(true)
+            }
+        let names = VStack(alignment: compact ? .leading : .center, spacing: 4) {
+            Text(store.name(person)).font(compact ? .title3.weight(.bold) : .title2.weight(.bold)).lineLimit(2)
+            Text(store.nick(person)).font(.subheadline).foregroundStyle(Color.textSecondary).lineLimit(1)
+        }
+        let counts = HStack(spacing: 8) {
+            metric("Posty", authored.count)
+            if isOwn { metric("Znajomi", friends) }
+            metric("Polubienia", received)
+        }
+        return VStack(spacing: compact ? 12 : 16) {
+            if compact {
+                HStack(spacing: 16) {
+                    picture
+                    names
+                    Spacer(minLength: 0)
                 }
-            VStack(spacing: 4) {
-                Text(store.name(person)).font(.title2.weight(.bold))
-                Text(store.nick(person)).font(.subheadline).foregroundStyle(Color.textSecondary)
+            } else {
+                picture
+                names
             }
             if !bio.isEmpty {
                 MentionText(bio)
                     .font(.subheadline)
-                    .multilineTextAlignment(.center)
+                    .multilineTextAlignment(compact ? .leading : .center)
                     .foregroundStyle(Color.textPrimary)
-                    .padding(.horizontal, 6)
+                    .frame(maxWidth: .infinity, alignment: compact ? .leading : .center)
+                    .padding(.horizontal, compact ? 0 : 6)
             } else if isOwn {
                 NavigationLink { editor } label: {
                     Label("Dodaj opis profilu", systemImage: "plus")
@@ -512,24 +532,8 @@ struct ProfileView: View {
                 }
                 .buttonStyle(.plain)
             }
-            HStack(spacing: 0) {
-                metric("Posty", authored.count)
-                if isOwn {
-                    Rectangle().fill(Color.hairline).frame(width: 1, height: 28)
-                    metric("Znajomi", friends)
-                }
-                Rectangle().fill(Color.hairline).frame(width: 1, height: 28)
-                metric("Polubienia", received)
-            }
-            .padding(.vertical, 14)
-            .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
-            .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 1) }
-            if isOwn {
-                NavigationLink { editor } label: {
-                    Label("Edytuj profil", systemImage: "pencil").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(SoftButton())
-            } else {
+            counts
+            if !isOwn {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) { otherActions }.fixedSize(horizontal: true, vertical: false)
                     VStack(spacing: 10) { otherActions }
@@ -556,12 +560,13 @@ struct ProfileView: View {
 
     /// Icon tabs of equal width with a thin underline: no boxes, nothing competing with the photos.
     private func tabBar(_ current: ProfileTab, canSeeFrames: Bool) -> some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 4) {
             tabButton("Galeria", "square.grid.2x2", .gallery, current)
             if isOwn { tabButton("Zapisane", "bookmark", .saved, current) }
             if canSeeFrames { tabButton("RAULS", "film", .frames, current) }
         }
-        .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 1) }
+        .padding(4)
+        .liquidGlass(Capsule())
     }
 
     private func tabButton(_ title: String, _ icon: String, _ value: ProfileTab, _ current: ProfileTab) -> some View {
@@ -570,21 +575,25 @@ struct ProfileView: View {
                 .labelStyle(.titleAndIcon)
                 .font(.subheadline.weight(current == value ? .semibold : .regular))
                 .foregroundStyle(current == value ? Color.textPrimary : Color.textSecondary)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .overlay(alignment: .bottom) {
-                    if current == value { Rectangle().fill(Color.textPrimary).frame(height: 2) }
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background {
+                    if current == value { Capsule().fill(Color.ink.opacity(0.16)) }
                 }
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(current == value ? .isSelected : [])
     }
 
+    /// A count as a tile: the number large, the word under it.
     private func metric(_ label: String, _ count: Int) -> some View {
         VStack(spacing: 2) {
-            Text(count, format: .number.notation(.compactName)).font(.headline.monospacedDigit())
-            Text(label).font(.caption).foregroundStyle(Color.textSecondary)
+            Text(count, format: .number.notation(.compactName)).font(.title3.weight(.bold).monospacedDigit())
+            Text(LocalizedStringKey(label)).font(.caption).foregroundStyle(Color.textSecondary)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, minHeight: 58)
+        .background(Color.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.hairline) }
         .accessibilityElement(children: .combine)
     }
 }
@@ -949,8 +958,9 @@ private struct AvatarPicker: View {
     }
 }
 
-/// The frames of one post as a strip of film: the four neighbours raw, the published photo in the middle, between two
-/// rows of perforations; under it the day and the caption. A tap on a frame opens it.
+/// The frames of one post as a contact sheet: five pictures side by side, the two before the shutter, the published
+/// photo and the two after, close together and edge to edge, and over them the day and the caption. A tap on a frame
+/// opens it.
 private struct FilmCard: View {
     @EnvironmentObject private var store: SocialStore
     let post: Post
@@ -962,77 +972,45 @@ private struct FilmCard: View {
     private let labels = ["−2", "−1", "0", "+1", "+2"]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                if let day = post.published {
-                    Text(day.formatted(date: .abbreviated, time: .omitted))
-                        .font(.footnote.weight(.semibold))
-                }
-                Spacer(minLength: 8)
-                Text("−2 … +2").font(.caption.monospacedDigit()).foregroundStyle(Color.textSecondary)
+        VStack(alignment: .leading, spacing: 8) {
+            if let day = post.published {
+                Text(day.formatted(date: .abbreviated, time: .omitted))
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.textSecondary)
             }
-            film
+            HStack(spacing: 3) {
+                ForEach(0..<5, id: \.self) { slot in tile(slot) }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.hairline) }
             if !post.caption.isEmpty {
                 MentionText(post.caption, linked: false)
                     .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(2)
             }
         }
-        .padding(12)
-        .background(Color.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.hairline) }
         .accessibilityElement(children: .contain)
     }
 
-    private var film: some View {
-        GeometryReader { proxy in
-            let gap: CGFloat = 4
-            let inner = proxy.size.width - 16
-            let unit = (inner - gap * 4) / 5.3
-            VStack(spacing: 5) {
-                perforations(width: proxy.size.width)
-                HStack(spacing: gap) {
-                    ForEach(0..<5, id: \.self) { slot in
-                        let isMain = slot == 2
-                        let index = isMain ? -1 : (slot < 2 ? slot : slot - 1)
-                        Button { open(index) } label: {
-                            Photo(url: isMain ? main : frames[index], maxSide: 360)
-                                .frame(width: isMain ? unit * 1.3 : unit, height: unit * 1.45)
-                                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                                .overlay {
-                                    if isMain { RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Color.brand, lineWidth: 2) }
-                                }
-                                .overlay(alignment: .bottomLeading) {
-                                    Text(labels[slot])
-                                        .font(.system(size: 9, weight: .semibold).monospacedDigit())
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 4).padding(.vertical, 2)
-                                        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 3))
-                                        .padding(3)
-                                }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Klatka \(labels[slot])")
-                    }
+    /// One frame: the neighbours as they were taken, the middle one marked as the published photo.
+    private func tile(_ slot: Int) -> some View {
+        let isMain = slot == 2
+        let index = isMain ? -1 : (slot < 2 ? slot : slot - 1)
+        return Button { open(index) } label: {
+            Color.surface
+                .aspectRatio(3 / 4, contentMode: .fit)
+                .overlay { Photo(url: isMain ? main : frames[index], maxSide: 300) }
+                .clipped()
+                .overlay(alignment: .bottom) {
+                    Text(labels[slot])
+                        .font(.system(size: 10, weight: .bold).monospacedDigit())
+                        .foregroundStyle(isMain ? Color.white : Color.white.opacity(0.92))
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(isMain ? Color.brand : Color.black.opacity(0.55), in: Capsule())
+                        .padding(.bottom, 5)
                 }
-                perforations(width: proxy.size.width)
-            }
-            .padding(.vertical, 7).padding(.horizontal, 8)
-            .frame(width: proxy.size.width)
-            .background(Color(white: 0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
+        .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
-        .aspectRatio(3.5, contentMode: .fit)
-    }
-
-    /// A row of holes along the edge of the film.
-    private func perforations(width: CGFloat) -> some View {
-        let count = max(1, Int((width - 16) / 13))
-        return HStack(spacing: 7) {
-            ForEach(0..<count, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                    .fill(Color(white: 0.28)).frame(width: 6, height: 4)
-            }
-        }
-        .frame(maxWidth: .infinity)
+        .accessibilityLabel("Klatka \(labels[slot])")
     }
 }
