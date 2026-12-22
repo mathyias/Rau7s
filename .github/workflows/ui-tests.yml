@@ -12,7 +12,7 @@ on:
         options: [screens, tests]
         default: screens
       key:
-        description: "screens: base64 of the public key (PEM) the pictures are encrypted for"
+        description: "screens: base64 of the public key (PEM) the pictures are encrypted for; empty: tools/pictures-public-key.txt"
         type: string
         default: ""
 
