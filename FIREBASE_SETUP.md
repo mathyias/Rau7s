@@ -85,7 +85,7 @@ Plik klienta trafia do paczki aplikacji. Zabezpieczenia zapewniają uwierzytelni
 | `media/{uid}/{postID}/live.mp4` | Nagranie chwili sprzed i po zdjęciu, ok. 3 s, bez dźwięku. Czyta je autor i jego znajomi. |
 | `media/{uid}/{postID}/frame0.jpg` … `frame4.jpg` | Tylko starsze posty: cztery klatki dla uprawnionych osób. Środkowa `frame2.jpg` jest oryginałem do edycji tylko dla autora. |
 
-Klisza znajomego wymaga wyłącznie wzajemnie zaakceptowanej relacji. Każdy nowy post ma nagranie live, starsze mają klatki, i nie można ich wyłączyć ani ukryć dla pojedynczej osoby. Usunięcie znajomego blokuje kolejne odczyty. Kopie wcześniej zapisane przez odbiorcę, np. zrzuty ekranu, pozostają poza kontrolą aplikacji. Nie twórz publicznych linków pobierania ani tokenów dla klatek.
+Klisza znajomego wymaga wyłącznie wzajemnie zaakceptowanej relacji. Każdy nowy post ma nagranie RAULS, starsze mają klatki, i nie można ich wyłączyć ani ukryć dla pojedynczej osoby. Usunięcie znajomego blokuje kolejne odczyty. Kopie wcześniej zapisane przez odbiorcę, np. zrzuty ekranu, pozostają poza kontrolą aplikacji. Nie twórz publicznych linków pobierania ani tokenów dla klatek.
 
 ## 7. Sprawdzenie
 
@@ -254,9 +254,18 @@ service cloud.firestore {
     }
 
     match /posts/{id} {
+      // The song of a post: its name in the app, the second its fragment starts at, and whether its words are shown.
+      function validMusic() {
+        let d = request.resource.data;
+        return !('music' in d) || (d.music is map && d.music.keys().hasOnly(['song', 'start', 'words'])
+          && d.music.keys().hasAll(['song', 'start', 'words']) && d.music.song is string
+          && d.music.song.matches('^[a-z0-9]{1,40}$') && d.music.start is number && d.music.start >= 0
+          && d.music.start < 3600 && d.music.words is bool);
+      }
       function validFields() {
         let d = request.resource.data;
         return (!('thumb' in d) || d.thumb is bool) && (!('live' in d) || d.live is bool)
+          && validMusic()
           && d.caption is string && d.caption.size() <= 5000 && uuid(d.revision);
       }
       function friends(a, b) {
@@ -298,7 +307,7 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn() && uuid(id) && validFields()
         && request.resource.data.keys().hasOnly(['author', 'caption', 'published', 'revision', 'likedBy', 'thumb',
-          'partner', 'joint', 'moment', 'live'])
+          'partner', 'joint', 'moment', 'live', 'music'])
         && validPartner() && validJoint() && validMoment() && exists(profile(request.auth.uid))
         && self(request.resource.data.author) && request.resource.data.likedBy == []
         && request.resource.data.published == request.time;

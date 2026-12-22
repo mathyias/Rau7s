@@ -15,7 +15,7 @@ final class SocialStore: ObservableObject {
     /// The photo being published in the background, if any.
     @Published private(set) var upload: UploadState?
     @Published private(set) var lastPublished: String?
-    private var pendingUpload: (main: Data, live: Data, caption: String, partner: Person?, joint: Post?)?
+    private var pendingUpload: (photo: NewPhoto, partner: Person?, joint: Post?)?
     /// The shared moment the camera has been opened for, when it is an answer to a friend.
     @Published private(set) var jointTarget: Post?
     private let liveUpload = LiveUpload()
@@ -249,8 +249,8 @@ final class SocialStore: ObservableObject {
 
     /// Returns at once: the files go up in the background while the person keeps browsing. Progress shows
     /// in the app and in the Dynamic Island; a failure keeps the photo in memory so it can be retried.
-    func startPublish(main: Data, live: Data, caption: String, partner: Person? = nil) {
-        pendingUpload = (main, live, caption, jointTarget == nil ? partner : nil, jointTarget)
+    func startPublish(_ photo: NewPhoto) {
+        pendingUpload = (photo, jointTarget == nil ? photo.partner : nil, jointTarget)
         jointTarget = nil
         runUpload()
     }
@@ -273,9 +273,10 @@ final class SocialStore: ObservableObject {
         let answered = job.joint.flatMap { library.post($0.id) }
         Task {
             defer { grant.end() }
-            let thumb = await PhotoProcessor.shared.thumbnail(from: job.main)
+            let thumb = await PhotoProcessor.shared.thumbnail(from: job.photo.main)
             do {
-                let id = try await cloud.publish(main: job.main, live: job.live, thumb: thumb, caption: job.caption,
+                let id = try await cloud.publish(main: job.photo.main, live: job.photo.live, thumb: thumb,
+                                                 caption: job.photo.caption, music: job.photo.music,
                                                  partner: job.partner, joint: answered) { value in
                     Task { @MainActor [weak self] in self?.report(value) }
                 }

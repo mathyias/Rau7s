@@ -80,7 +80,7 @@ extension FirebaseLibrary {
     /// All files go up at the same time, weighted by size into one progress value. The post document
     /// is written last, so nobody sees a post whose files are still on their way.
     @discardableResult
-    func publish(main: Data, live: Data, thumb: Data?, caption: String,
+    func publish(main: Data, live: Data, thumb: Data?, caption: String, music: PostMusic? = nil,
                  partner: Person? = nil, joint: Post? = nil,
                  progress: @escaping @Sendable (Double) -> Void) async throws -> String {
         try checkCaption(caption)
@@ -107,6 +107,10 @@ extension FirebaseLibrary {
             ]
             if thumb != nil { fields["thumb"] = true }
             var post = Post(id: id, author: viewer, caption: caption, published: Date(), revision: revision)
+            if let music {
+                fields["music"] = ["song": music.song, "start": music.start, "words": music.words] as [String: Any]
+                post.music = music
+            }
             // An answer that comes too late, or to a moment that is over, is still a photo worth keeping: it goes out as
             // an ordinary post.
             if let joint, let deadline = joint.jointDeadline, deadline.addingTimeInterval(4 * 60) > Date() {

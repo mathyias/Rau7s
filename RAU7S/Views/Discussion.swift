@@ -185,7 +185,7 @@ struct DiscussionPanel<Top: View>: View {
                     }
                 } label: {
                     Group {
-                        if sending { ProgressView() }
+                        if sending { RaulsLoader() }
                         else {
                             Image(systemName: "arrow.up.circle.fill")
                                 .font(.system(size: 28))
@@ -227,7 +227,8 @@ struct CommentOrderChips: View {
                     Text(item.title).font(.caption.weight(.semibold))
                         .foregroundStyle(on ? Color.canvas : Color.textPrimary)
                         .padding(.horizontal, 10).frame(minHeight: 28)
-                        .glassChip(selected: on)
+                        // Plain: these stand on every card of the feed, and real glass on each of them slowed the swipe.
+                        .background(on ? Color.textPrimary : Color.ink.opacity(0.09), in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])

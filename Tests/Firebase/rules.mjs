@@ -238,6 +238,15 @@ try {
   await assertFails(newPost(alice, randomUUID().toUpperCase(), { anything: 1 }));
   await assertSucceeds(newPost(alice, randomUUID().toUpperCase(), { live: true }));
   await assertFails(newPost(alice, randomUUID().toUpperCase(), { live: 'yes' }));
+  // The song of a post.
+  const music = { song: 'crazyglue', start: 34.2, words: true };
+  const tuned = randomUUID().toUpperCase();
+  await assertSucceeds(newPost(alice, tuned, { music }));
+  await assertSucceeds(updateDoc(doc(alice.db, 'posts', tuned), { caption: 'Z muzyką' }));
+  await assertFails(updateDoc(doc(alice.db, 'posts', tuned), { music: { ...music, start: 1 } }));
+  for (const bad of ['crazyglue', { song: 'crazyglue' }, { ...music, song: '../x' }, { ...music, start: -1 },
+    { ...music, start: '3' }, { ...music, words: 1 }, { ...music, more: 1 }])
+    await assertFails(newPost(alice, randomUUID().toUpperCase(), { music: bad }));
   await assertFails(updateDoc(post(bob), { likedBy: ['charlie'] }));
   await assertSucceeds(updateDoc(post(bob), { likedBy: arrayUnion('bob') }));
   await assertFails(updateDoc(post(charlie), { likedBy: arrayRemove('bob') }));

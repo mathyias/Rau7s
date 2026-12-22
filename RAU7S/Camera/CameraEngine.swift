@@ -5,7 +5,7 @@ import CoreImage
 enum CameraPhase {
     case starting
     case unavailable(String)
-    /// The picture is there only when no live session draws it: in the simulator and while a take is being saved.
+    /// The picture is there only when no live session draws it: in the simulator.
     case preview(CGImage?, ready: Bool, capturing: Bool)
     case review(CapturedShot)
 }
@@ -18,6 +18,15 @@ final class CameraController: ObservableObject {
     private let worker = CameraEngine()
     private var activeID: UUID?
     private var position: AVCaptureDevice.Position = .back
+    nonisolated static let maxZoom: CGFloat = 5
+    @Published private(set) var zoom: CGFloat = 1
+
+    func zoom(to factor: CGFloat) {
+        let value = min(max(1, factor), Self.maxZoom)
+        guard value != zoom else { return }
+        zoom = value
+        worker.zoom(value)
+    }
 
     func resume() {
         if case .review = phase { return }
@@ -36,6 +45,7 @@ final class CameraController: ObservableObject {
     func restart(flip: Bool = false) {
         if flip { position = position == .back ? .front : .back }
         phase = .starting
+        zoom = 1
         let id = UUID()
         activeID = id
         worker.start(position: position, onSession: { [weak self] session in
@@ -162,19 +172,20 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         }
     }
 
-    /// The take is complete: the camera is let go, the photo stays on screen while the recording is written.
+    /// The take is complete: the camera is let go and the photo is there at once; the recording is written behind it.
     private func develop(_ photo: CGImage, _ take: LiveTake) {
-        guard let report = callback else { return }
-        show(.preview(photo, ready: false, capturing: true))
-        close()
-        Task {
-            let event: CameraPhase
-            do {
-                event = .review(CapturedShot(photo: photo, live: try await LiveEncoder.encode(take)))
-            } catch {
-                event = .unavailable(String(localized: "Nie udało się zapisać ujęcia. Zrób zdjęcie ponownie."))
-            }
-            await report(event)
+        finish(.review(CapturedShot(photo: photo, recording: Task.detached(priority: .userInitiated) {
+            try await LiveEncoder.encode(take)
+        })))
+    }
+
+    /// How close the picture is: 1 is the lens as it is.
+    func zoom(_ factor: CGFloat) {
+        queue.async {
+            guard let device = (self.session?.inputs.first as? AVCaptureDeviceInput)?.device,
+                  (try? device.lockForConfiguration()) != nil else { return }
+            device.videoZoomFactor = min(max(1, factor), min(CameraController.maxZoom, device.activeFormat.videoMaxZoomFactor))
+            device.unlockForConfiguration()
         }
     }
 

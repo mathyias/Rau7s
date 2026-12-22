@@ -31,7 +31,10 @@ struct RAU7SApp: App {
                         }
                     }
                 } else if session.restoring {
-                    ProgressView("Otwieranie profilu…")
+                    VStack(spacing: 14) {
+                        RaulsLoader(size: 46, glass: true)
+                        Text("Otwieranie profilu…").font(.subheadline).foregroundStyle(Color.textSecondary)
+                    }
                 } else if session.needsProfile {
                     CompleteProfileView()
                 } else {

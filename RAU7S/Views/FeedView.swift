@@ -107,7 +107,7 @@ struct FeedView: View {
         // Duo status strip, and adapts it to the fold, so nothing is measured or drawn by hand here.
         TabView(selection: tabSelection) {
             NavigationStack(path: $homePath) {
-                Timeline(friendsOnly: $friendsOnly, pageID: $activeID, homeTaps: homeTaps)
+                Timeline(friendsOnly: $friendsOnly, start: activeID, homeTaps: homeTaps)
                     .id(timelineID)
                     .navigationDestination(for: Route.self, destination: destination)
             }
@@ -159,9 +159,9 @@ struct FeedView: View {
         .toolbarBackground(.visible, for: .tabBar)
         .background(Color.canvas.ignoresSafeArea())
         .fullScreenCover(isPresented: $store.cameraPresented) {
-            CameraView { main, live, caption, partner in
+            CameraView { photo in
                 // Publishing continues in the background: the camera closes at once and the feed stays usable.
-                store.startPublish(main: main, live: live, caption: caption, partner: partner)
+                store.startPublish(photo)
                 friendsOnly = false
                 homePath = []
                 selected = .feed
@@ -262,7 +262,7 @@ struct FeedView: View {
         case "person":
             selected = .discover
             if let friend { discoverPath = [.profile(friend)] }
-        case "camera": store.openCamera()
+        case let name where name.hasPrefix("camera") || name.hasPrefix("studio"): store.openCamera()
         default: break
         }
     }
@@ -312,16 +312,16 @@ private struct Timeline: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var friendsOnly: Bool
-    @Binding var pageID: String?
     let homeTaps: Int
+    /// The page on screen. It is kept here and not higher up: every swipe changes it, and the whole tab view was worked
+    /// out again with each page when it lived there.
+    @State private var pageID: String?
     @Environment(\.scenePhase) private var scene
     @Environment(\.horizontalSizeClass) private var horizontalClass
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var rebuild = 0
-    /// How far the newest post has been pulled past the right edge, and what the last refresh said.
-    @State private var pull: CGFloat = 0
-    /// True while the feed is being scrolled (dragged or coasting).
-    @State private var moving = false
+    /// The pull past the newest post changes with every frame of a swipe, so only the dot that shows it listens to it.
+    @State private var pull = FeedPull()
     @State private var motion = FeedMotion()
     /// How many of the newest posts are in the feed, and whether the next batch is on its way.
     @State private var shown = Timeline.batch
@@ -329,8 +329,12 @@ private struct Timeline: View {
     @State private var refreshing = false
     @State private var fetchingQuietly = false
     @State private var notice: String?
-    /// How far the scroll view is pulled past its end, not how far the finger moves: the rubber band gives about a third.
-    private let pullThreshold: CGFloat = 32
+
+    init(friendsOnly: Binding<Bool>, start: String?, homeTaps: Int) {
+        _friendsOnly = friendsOnly
+        _pageID = State(initialValue: start)
+        self.homeTaps = homeTaps
+    }
 
     /// Today's moment of the day instead of the whole feed.
     @State private var momentOnly = false
@@ -391,7 +395,12 @@ private struct Timeline: View {
                         // than that (it only gives a little, as any scroll view does); older ones lie to its left.
                         let lead = split ? max(0, probe.inset - pageGap / 2) : 0
                         let tail = split ? lead : 0
-                        let anchorX = min(1, max(0, (viewportWidth - tail - pageWidth / 2) / max(1, viewportWidth)))
+                        // An anchor lines up the same part of the page and of the viewport (0 their left edges, 1 their
+                        // right ones), so for a page that ends `tail` before the edge it is a part of the room left
+                        // beside the page. Measured by the middle of the page instead, the feed came to rest about
+                        // 100 pt too far to the left on the unfolded screen, with a gap after the newest post.
+                        let beside = viewportWidth - pageWidth
+                        let anchorX = beside > 1 ? min(1, max(0, 1 - tail / beside)) : 1
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 0) {
                                 ForEach(posts.reversed()) { post in
@@ -409,8 +418,7 @@ private struct Timeline: View {
                                                     let right = geo.frame(in: .named("feedViewport")).maxX
                                                     let opened = Int(max(0, (width - tail) - right) / 2)
                                                     Color.clear.onChange(of: opened, initial: true) { _, steps in
-                                                        let value = CGFloat(steps) * 2
-                                                        if value != pull { pull = value }
+                                                        pull.set(CGFloat(steps) * 2)
                                                     }
                                                 }
                                             }
@@ -434,13 +442,13 @@ private struct Timeline: View {
                         .scrollClipDisabled()
                         .frame(width: viewportWidth, height: height)
                         .coordinateSpace(.named("feedViewport"))
-                        .modifier(TrailingPull(moving: $moving, armed: { pull >= pullThreshold }) { refresh() })
+                        .modifier(TrailingPull(motion: motion, pull: pull) { refresh() })
                         .frame(width: width, height: height, alignment: .leading)
                         .overlay(alignment: .leading) {
                             // The end of what is loaded: the dot turns for a moment while the next batch comes.
                             if loadingMore, let id = pageID, let index = everything.firstIndex(where: { $0.id == id }),
                                index >= shown - 2 {
-                                LoadMoreDot()
+                                RaulsLoader(size: 46, glass: true)
                                     .padding(.leading, max(12, probe.split ? probe.inset : 12))
                                     .transition(.opacity)
                             }
@@ -449,10 +457,8 @@ private struct Timeline: View {
                         .overlay(alignment: .trailing) {
                             // The dot lies in the middle of the gap that opens after the newest post; while the feed
                             // loads it waits at the edge.
-                            PullHint(pull: moving ? pull : 0, threshold: pullThreshold, refreshing: refreshing)
-                                .padding(.trailing, refreshing ? 8 : max(0, tail + pull / 2 - 23))
+                            PullHint(pull: pull, tail: tail, refreshing: refreshing)
                         }
-                        .sensoryFeedback(.impact(weight: .medium), trigger: pull >= pullThreshold) { _, armed in armed }
                     }
                 }
             }
@@ -469,11 +475,13 @@ private struct Timeline: View {
             pageID = visible.first?.id
         }
         .onChange(of: scene) { _, new in if new == .active { rebuild += 1 } }
+        .onDisappear { MusicPlayer.shared.stop() }
         .onChange(of: pageID) { _, id in
+            // The song belongs to the post it was started on.
+            MusicPlayer.shared.stop()
             prefetch(around: id)
             loadMoreIfNeeded(near: id)
         }
-        .onChange(of: moving) { _, now in motion.moving = now }
         .onChange(of: homeTaps) {
             // The house tapped again: back to the newest post, and the feed is fetched anew.
             if let newest = visible.first?.id { withAnimation(.snappy) { pageID = newest } }
@@ -572,7 +580,7 @@ private struct Timeline: View {
             // still coasts made the page jump to the left, so the batch waits until it has come to rest, and the
             // page that was on screen is put back at its place at once, without an animation.
             var waited = 0
-            while moving, waited < 40, !Task.isCancelled {
+            while motion.moving, waited < 40, !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(50))
                 waited += 1
             }
@@ -676,7 +684,7 @@ private struct FirstCapture: View {
                         .accessibilityAddTraits(.isButton)
                         .frame(height: max(160, min(470, proxy.size.height - (wide ? 48 : 300))))
                         .overlay(alignment: .bottomLeading) {
-                            Label("Przytrzymaj zdjęcie, a ożyje", systemImage: "livephoto").font(.caption.weight(.medium))
+                            Label("Przytrzymaj zdjęcie, a ożyje", systemImage: "hand.tap.fill").font(.caption.weight(.medium))
                                 .padding(10).glassPanel(radius: 12).padding(14)
                         }
                         .clipShape(RoundedRectangle(cornerRadius: 24))
@@ -789,18 +797,20 @@ private struct UploadPill: View {
 /// Listens for the newest post being pulled past the right edge: past the threshold, letting go asks for a refresh.
 /// Needs the scroll phase reader of iOS 18; before that the feed simply has no pull.
 private struct TrailingPull: ViewModifier {
-    @Binding var moving: Bool
-    /// Whether the pull has reached the threshold; asked at the moment the finger lets go.
-    let armed: () -> Bool
+    let motion: FeedMotion
+    let pull: FeedPull
     let onRelease: () -> Void
 
     func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
             content
                 .onScrollPhaseChange { old, new in
-                    let scrolling = new != .idle
-                    if scrolling != moving { moving = scrolling }
-                    if old == .interacting, new != .interacting, armed() { onRelease() }
+                    motion.moving = new != .idle
+                    // Whether it is far enough is asked at the moment the finger lets go.
+                    if old == .interacting, new != .interacting, pull.armed { onRelease() }
+                    // Only a finger pulls. A feed that runs back to its start by itself (the house tapped in the menu)
+                    // opens the same gap for a moment, and must not show the dot.
+                    pull.set(held: new == .interacting)
                 }
         } else {
             content
@@ -808,49 +818,48 @@ private struct TrailingPull: ViewModifier {
     }
 }
 
-/// The loader of the feed at the end of what is loaded: the letters of the name come one after another in a dot of
-/// glass, as in the pull to refresh.
-private struct LoadMoreDot: View {
-    @State private var step = 0
+/// How far the newest post is pulled past the right edge, and whether a finger holds it there.
+@MainActor
+private final class FeedPull: ObservableObject {
+    /// How far the scroll view is pulled past its end, not how far the finger moves: the rubber band gives about a third.
+    static let threshold: CGFloat = 32
+    private(set) var value: CGFloat = 0
+    private(set) var held = false
+    var armed: Bool { value >= Self.threshold }
 
-    var body: some View {
-        LetterDot(index: step)
-            .task {
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .milliseconds(380))
-                    step = (step + 1) % 5
-                }
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+    func set(_ new: CGFloat) {
+        guard new != value else { return }
+        if held { objectWillChange.send() }
+        value = new
+    }
+
+    func set(held new: Bool) {
+        guard new != held else { return }
+        // A swipe through the feed never comes near the end, so there is nobody to tell.
+        if value > 0 { objectWillChange.send() }
+        held = new
     }
 }
 
 /// A dot of glass in the gap that opens on the right as the newest post is pulled to the left. The letters of the name
 /// come in it one at a time, round and round, while the pull is held and while the feed refreshes.
 private struct PullHint: View {
-    let pull: CGFloat
-    let threshold: CGFloat
+    @ObservedObject var pull: FeedPull
+    let tail: CGFloat
     let refreshing: Bool
-    /// The letters of the name come one after another in the dot, again and again, from the moment it shows:
-    /// while the pull is held and while the feed loads, not only at the ends of the pull.
-    @State private var step = 0
 
     var body: some View {
-        let progress = min(1, pull / threshold)
-        let active = refreshing || pull > 8
-        LetterDot(index: step)
-            .scaleEffect(refreshing ? 1 : 0.6 + 0.4 * progress)
+        let open = pull.held ? pull.value : 0
+        ZStack {
             // It shows once the gap is wide enough for it, and is whole by the time the pull reaches the threshold.
-            .opacity(refreshing ? 1 : min(1, max(0, (pull - 8) / 16)))
-            .task(id: active) {
-                guard active else { step = 0; return }
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .milliseconds(380))
-                    step = (step + 1) % 5
-                }
+            if refreshing || open > 8 {
+                RaulsLoader(size: 46, glass: true)
+                    .scaleEffect(refreshing ? 1 : 0.6 + 0.4 * min(1, open / FeedPull.threshold))
+                    .opacity(refreshing ? 1 : min(1, (open - 8) / 16))
+                    .padding(.trailing, refreshing ? 8 : max(0, tail + open / 2 - 23))
             }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        }
+        .accessibilityHidden(true)
+        .sensoryFeedback(.impact(weight: .medium), trigger: pull.held && pull.armed) { _, armed in armed }
     }
 }
