@@ -6,7 +6,7 @@ xcodegen generate
 test -s RAU7S.xcodeproj/xcshareddata/xcschemes/RAU7S.xcscheme
 xcodebuild -project RAU7S.xcodeproj -scheme RAU7S -configuration Debug \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath "$PWD/build" \
-  CODE_SIGNING_ALLOWED=NO clean build
+  ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO clean build
 app="build/Build/Products/Debug-iphonesimulator/RAU7S.app"
 test -x "$app/RAU7S"
 test -f "$app/Assets.car"

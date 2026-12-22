@@ -25,19 +25,27 @@ struct Avatar: View {
 
     var body: some View {
         ZStack {
-            Color.surface
+            // A person without a picture has a colour of their own, always the same one, so that a list of people is
+            // not a list of identical dark circles.
+            LinearGradient(colors: [color.opacity(0.95), color.opacity(0.7)], startPoint: .top, endPoint: .bottom)
+                .background(.black)
             if let url = store.avatar(person) {
                 Photo(url: url, maxSide: max(160, size * 3))
             } else {
                 Text(store.name(person).split(separator: " ").prefix(2).map { String($0.prefix(1)) }.joined().uppercased())
-                    .font(.system(size: size * 0.37, weight: .medium))
-                    .foregroundStyle(Color.primary)
+                    .font(.system(size: size * 0.37, weight: .semibold))
+                    .foregroundStyle(.white)
             }
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
         .overlay { Circle().strokeBorder(.primary.opacity(0.1), lineWidth: 0.5) }
         .accessibilityHidden(true)
+    }
+
+    private var color: Color {
+        let sum = person.rawValue.unicodeScalars.reduce(0) { ($0 * 31 + Int($1.value)) % 9973 }
+        return Color(hue: Double(sum % 12) / 12, saturation: 0.42, brightness: 0.58)
     }
 }
 
@@ -369,6 +377,8 @@ struct SocialError: ViewModifier {
 }
 
 extension Color {
+    /// A given like, everywhere the same red.
+    static let liked = Color(red: 0.85, green: 0.25, blue: 0.29)
     /// The one accent: a plain blue for primary actions and links. Everything else stays neutral.
     static let brand = Color(red: 0.0, green: 0.58, blue: 0.96)
     /// A tagged person stands out in green, apart from a tag of ours, which is in the accent blue.
@@ -690,6 +700,15 @@ extension View {
             self.safeAreaInset(edge: .top, spacing: 0) { header() }
         }
     }
+
+    /// The same at the bottom, for a field to write in: what scrolls under it fades out instead of showing through.
+    @ViewBuilder func softFooter<Footer: View>(@ViewBuilder _ footer: () -> Footer) -> some View {
+        if #available(iOS 26.0, *) {
+            self.safeAreaBar(edge: .bottom, spacing: 0) { footer() }
+        } else {
+            self.safeAreaInset(edge: .bottom, spacing: 0) { footer().background(Color.canvas) }
+        }
+    }
 }
 
 
@@ -788,7 +807,9 @@ struct TwoSegments<Left: View, Right: View>: View {
                 .frame(width: leftWidth)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .background(Color.ink.opacity(0.045))
+            // As high as the shade of the left segment, which reaches under the bar.
             Rectangle().fill(Color.hairline).frame(width: 1)
+                .ignoresSafeArea(.container, edges: .top)
             right
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }

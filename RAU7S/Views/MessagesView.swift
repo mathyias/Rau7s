@@ -79,10 +79,16 @@ struct MessagesView: View {
                 Button(action: open) { ThreadRow(thread: thread) }.buttonStyle(.plain)
             } else {
                 NavigationLink(value: Route.chat(thread.other)) { ThreadRow(thread: thread) }
+                    .navigationLinkIndicatorVisibility(.hidden)
             }
         }
         .listRowBackground(wideRow && pane == .chat(thread.other) ? Color.ink.opacity(0.10) : Color.clear)
         .listRowSeparatorTint(Color.hairline)
+        // Only between conversations, from the name to the end of the row.
+        .listRowSeparator(thread.id == rows.first?.id ? .hidden : .automatic, edges: .top)
+        .listRowSeparator(thread.id == rows.last?.id ? .hidden : .automatic, edges: .bottom)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 68 }
+        .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
         .swipeActions(edge: .trailing, allowsFullSwipe: false) { actions(thread) }
         .contextMenu { actions(thread) }
@@ -338,12 +344,11 @@ struct NewMessageView: View {
                 if let pick {
                     Button { pick(person) } label: { row(person) }
                         .buttonStyle(.plain)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparatorTint(Color.hairline)
+                        .modifier(PersonLine(first: person == candidates.first, last: person == candidates.last))
                 } else {
                     NavigationLink(value: Route.chat(person)) { row(person) }
-                        .listRowBackground(Color.clear)
-                        .listRowSeparatorTint(Color.hairline)
+                        .navigationLinkIndicatorVisibility(.hidden)
+                        .modifier(PersonLine(first: person == candidates.first, last: person == candidates.last))
                 }
             }
             .listStyle(.plain)
@@ -460,9 +465,9 @@ struct ChatView: View {
             .onAppear { if let id = items.last?.id { proxy.scrollTo(id, anchor: .bottom) } }
         }
         .background { if !embedded { NightBackdrop() } }
-        .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
+        .softFooter { bottomBar }
         .safeAreaInset(edge: .top, spacing: 0) { if embedded { header } }
-        .modifier(ChatChrome(embedded: embedded, name: store.name(person), menu: chatMenu))
+        .modifier(ChatChrome(embedded: embedded, person: person, name: store.name(person), menu: chatMenu))
         .confirmationDialog("Usunąć rozmowę?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Usuń rozmowę", role: .destructive) { leave(delete: true) }
             Button("Anuluj", role: .cancel) {}
@@ -514,7 +519,7 @@ struct ChatView: View {
                 Button(role: .destructive) { confirmDelete = true } label: { Label("Usuń rozmowę", systemImage: "trash") }
             }
         } label: {
-            Image(systemName: "ellipsis.circle").font(.title3)
+            Image(systemName: "ellipsis").font(.body.weight(.semibold))
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .accessibilityLabel("Opcje rozmowy")
@@ -554,8 +559,7 @@ struct ChatView: View {
                     TextField("Napisz wiadomość", text: $draft, axis: .vertical)
                         .lineLimit(1...5)
                         .padding(.horizontal, 14).padding(.vertical, 10)
-                        .background(Color.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.hairline) }
+                        .liquidGlass(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     Button(action: send) {
                         Image(systemName: "arrow.up")
                             .font(.headline)
@@ -584,8 +588,6 @@ struct ChatView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Color.canvas)
-        .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 0.5) }
     }
 
     private func note(_ text: LocalizedStringKey) -> some View {
@@ -621,9 +623,27 @@ struct ChatView: View {
     }
 }
 
+/// A row of the list of people: a line only between two of them, from the name to the end of the row.
+private struct PersonLine: ViewModifier {
+    let first: Bool
+    let last: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+            .listRowSeparatorTint(Color.hairline)
+            .listRowSeparator(first ? .hidden : .automatic, edges: .top)
+            .listRowSeparator(last ? .hidden : .automatic, edges: .bottom)
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 56 }
+            .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
+    }
+}
+
 /// Folded, the chat is a page with the name in the bar; unfolded, the right segment has its own header.
 private struct ChatChrome<Items: View>: ViewModifier {
     let embedded: Bool
+    let person: Person
     let name: String
     let menu: Items
 
@@ -632,8 +652,24 @@ private struct ChatChrome<Items: View>: ViewModifier {
             content
         } else {
             content
-                .centeredTitle(verbatim: name)
-                .toolbar { ToolbarItem(placement: .primaryAction) { menu } }
+                .navigationTitle(name)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    // Who it is with the picture; a tap opens the profile.
+                    ToolbarItem(placement: .principal) {
+                        NavigationLink(value: Route.profile(person)) {
+                            HStack(spacing: 8) {
+                                Avatar(person: person, size: 26)
+                                Text(name).font(.headline).lineLimit(1)
+                            }
+                            .padding(.leading, 5).padding(.trailing, 14)
+                            .frame(minHeight: 36)
+                            .liquidGlass(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    ToolbarItem(placement: .primaryAction) { menu }
+                }
         }
     }
 }

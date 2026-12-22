@@ -39,7 +39,7 @@ struct DiscussionPanel<Top: View>: View {
                         Text(post.commentsCount, format: .number)
                             .font(.subheadline.monospacedDigit()).foregroundStyle(Color.textSecondary)
                         Spacer(minLength: 0)
-                        CommentOrderChips(raw: $orderRaw)
+                        if post.commentsCount > 1 { CommentOrderChips(raw: $orderRaw) }
                     }
                     .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
                     .id("thread")
@@ -67,14 +67,14 @@ struct DiscussionPanel<Top: View>: View {
                         }
                         .id(item.id)
                         .overlay(alignment: .bottom) {
-                            Rectangle().fill(Color.hairline).frame(height: 0.5).padding(.leading, 62)
+                            Rectangle().fill(Color.hairline).frame(height: 0.5).padding(.leading, 62).padding(.trailing, 16)
                         }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+            .softFooter { composer }
             .onAppear {
                 if jumpToComments { reader.scrollTo("thread", anchor: .top) }
             }
@@ -107,31 +107,34 @@ struct DiscussionPanel<Top: View>: View {
                     .foregroundStyle(Color.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
-                Button {
-                    replyTarget = root ?? item
-                    writing = true
-                } label: {
-                    Text("Odpowiedz").font(.footnote.weight(.semibold))
-                        .foregroundStyle(Color.textSecondary)
-                        .frame(minHeight: 30, alignment: .leading)
-                }
-                .accessibilityLabel("Odpowiedz użytkownikowi \(store.nick(item.author))")
-            }
-            Spacer(minLength: 0)
-            CommentLikeButton(comment: item, postID: post.id)
-            if item.author == store.viewer || post.author == store.viewer {
-                Menu {
-                    Button(role: .destructive) {
-                        store.removeComment(item.id, on: post.id)
+                HStack(spacing: 10) {
+                    Button {
+                        replyTarget = root ?? item
+                        writing = true
                     } label: {
-                        Label("Usuń komentarz", systemImage: "trash")
+                        Text("Odpowiedz").font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.textSecondary)
+                            .frame(minHeight: 30, alignment: .leading)
                     }
-                } label: {
-                    Image(systemName: "ellipsis").font(.footnote).foregroundStyle(Color.textSecondary)
-                        .frame(width: 36, height: 32)
+                    .accessibilityLabel("Odpowiedz użytkownikowi \(store.nick(item.author))")
+                    // Beside the reply, not beside the heart: the name and the text get the width of the row.
+                    if item.author == store.viewer || post.author == store.viewer {
+                        Menu {
+                            Button(role: .destructive) {
+                                store.removeComment(item.id, on: post.id)
+                            } label: {
+                                Label("Usuń komentarz", systemImage: "trash")
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis").font(.footnote).foregroundStyle(Color.textSecondary)
+                                .frame(width: 40, height: 30).contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Opcje komentarza")
+                    }
                 }
-                .accessibilityLabel("Opcje komentarza")
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            CommentLikeButton(comment: item, postID: post.id)
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
         .buttonStyle(.plain)
@@ -162,7 +165,6 @@ struct DiscussionPanel<Top: View>: View {
     private var composerRow: some View {
         let empty = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return HStack(alignment: .bottom, spacing: 8) {
-            Avatar(person: store.viewer, size: 32).padding(.bottom, 4)
             MentionButton(text: $draft).padding(.bottom, 1)
             TagButton(text: $draft).padding(.bottom, 1)
             HStack(alignment: .bottom, spacing: 4) {
@@ -239,21 +241,26 @@ struct CommentLikeButton: View {
     @EnvironmentObject private var store: SocialStore
     let comment: Comment
     let postID: String
+    /// In the preview on a card: the number beside the heart, so that a row is no higher than its text.
+    var compact = false
 
     var body: some View {
+        let layout = compact ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(spacing: 0))
         let liked = comment.liked(by: store.viewer)
         Button { store.toggleCommentLike(comment, on: postID) } label: {
-            VStack(spacing: 0) {
+            layout {
                 Image(systemName: liked ? "heart.fill" : "heart")
                     .font(.system(size: 14))
-                    .foregroundStyle(liked ? Color(red: 0.85, green: 0.25, blue: 0.29) : Color.textSecondary)
+                    .foregroundStyle(liked ? Color.liked : Color.textSecondary)
                     .contentTransition(.symbolEffect(.replace))
-                Text(comment.likeCount, format: .number.notation(.compactName))
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(Color.textSecondary)
-                    .opacity(comment.likeCount > 0 ? 1 : 0)
+                if !compact || comment.likeCount > 0 {
+                    Text(comment.likeCount, format: .number.notation(.compactName))
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(Color.textSecondary)
+                        .opacity(comment.likeCount > 0 ? 1 : 0)
+                }
             }
-            .frame(width: 34, height: 40)
+            .frame(minWidth: 34, minHeight: compact ? 26 : 40)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

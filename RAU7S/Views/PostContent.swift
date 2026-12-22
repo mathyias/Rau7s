@@ -275,9 +275,15 @@ struct PostContent: View {
                     .contentShape(Rectangle())
                 }
                 Spacer(minLength: 0)
-                CommentOrderChips(raw: $orderRaw)
+                // Nothing to put in order while there is one comment or none.
+                if post.commentsCount > 1 { CommentOrderChips(raw: $orderRaw) }
             }
+            .frame(minHeight: 28)
             ForEach(shown) { item in previewRow(item) }
+            if post.commentsCount == 0 && rows > 0 {
+                Text("Jeszcze nikt nie skomentował")
+                    .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
+            }
             Spacer(minLength: 2)
             NavigationLink(value: Route.comments(post.id)) {
                 HStack(spacing: 10) {
@@ -294,7 +300,7 @@ struct PostContent: View {
                         .foregroundStyle(Color.textSecondary)
                 }
                 .padding(.horizontal, 10)
-                .frame(height: 36)
+                .frame(height: 34)
                 .background(Color.ink.opacity(0.07), in: Capsule())
                 .contentShape(Capsule())
             }
@@ -306,19 +312,19 @@ struct PostContent: View {
     private func previewRow(_ item: Comment) -> some View {
         HStack(alignment: .center, spacing: 4) {
             NavigationLink(value: Route.comments(post.id)) {
-                HStack(alignment: .top, spacing: 8) {
+                // On one line, so that two comments fit on the card.
+                HStack(spacing: 7) {
                     Avatar(person: item.author, size: 22)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(store.nick(item.author))
-                            .font(.footnote.weight(.semibold)).foregroundStyle(Color.textPrimary).lineLimit(1)
-                        MentionText(item.text, linked: false)
-                            .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
-                    }
+                    Text(store.nick(item.author))
+                        .font(.footnote.weight(.semibold)).foregroundStyle(Color.textPrimary).lineLimit(1)
+                        .layoutPriority(1)
+                    MentionText(item.text, linked: false)
+                        .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
             }
-            CommentLikeButton(comment: item, postID: post.id)
+            CommentLikeButton(comment: item, postID: post.id, compact: true)
         }
     }
 
@@ -330,7 +336,7 @@ struct PostContent: View {
         VStack(spacing: 14) {
             Button { store.toggleLike(post.id) } label: {
                 railIcon(liked ? "heart.fill" : "heart", count: post.likeCount,
-                         tint: liked ? Color(red: 0.85, green: 0.25, blue: 0.29) : .white)
+                         tint: liked ? Color.liked : .white)
             }
             .accessibilityLabel(liked ? LocalizedStringKey("Cofnij polubienie") : LocalizedStringKey("Polub"))
             .accessibilityValue("\(post.likeCount)")
@@ -366,7 +372,8 @@ struct PostContent: View {
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 48, height: 48)
                 .lightGlass(Circle())
-            if let count {
+            // No zero: a number appears with the first one.
+            if let count, count > 0 {
                 Text(count, format: .number.notation(.compactName))
                     .font(.caption.weight(.semibold).monospacedDigit()).lineLimit(1)
                     .contentTransition(.numericText())
@@ -455,7 +462,7 @@ struct PostContent: View {
                     Avatar(person: post.author, size: 38)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(store.name(post.author)).font(.headline)
-                        Text(authors).font(.caption).foregroundStyle(.secondary)
+                        Text(authors).font(.caption).foregroundStyle(.white.opacity(0.85))
                     }
                     .multilineTextAlignment(.leading)
                     .lineLimit(1)
@@ -475,7 +482,7 @@ struct PostContent: View {
             }
             if let published = post.published, !typeSize.isAccessibilitySize {
                 AgeText(date: published, short: true)
-                    .lineLimit(1).font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1).font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.85))
             }
             Menu {
                 if mine {
@@ -496,6 +503,7 @@ struct PostContent: View {
             }
             .accessibilityLabel("Opcje posta")
         }
+        .shadow(color: .black.opacity(0.4), radius: 2)
         .padding(.leading, 16).padding(.trailing, 5)
         .padding(.vertical, 9)
     }
@@ -631,7 +639,8 @@ struct PostContent: View {
                         }
                     }
                 }
-            } else if !hintSeen, playable, !playing {
+            } else if !hintSeen, playable, !playing, post.id == store.posts.first(where: { store.library.canViewFilm(of: $0.id) })?.id {
+                // Said once, on the newest of them, not over every picture.
                 Label("Przytrzymaj zdjęcie, a ożyje", systemImage: "hand.tap.fill")
                     .font(.footnote.weight(.semibold)).noteBackground().allowsHitTesting(false)
             }
@@ -654,7 +663,7 @@ struct PostContent: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: liked ? "heart.fill" : "heart")
-                        .foregroundStyle(liked ? Color(red: 0.85, green: 0.25, blue: 0.29) : Color.primary)
+                        .foregroundStyle(liked ? Color.liked : Color.primary)
                         .symbolEffect(.bounce, value: liked)
                     if !compact { count(post.likeCount) }
                 }

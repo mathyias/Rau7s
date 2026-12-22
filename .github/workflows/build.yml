@@ -53,3 +53,13 @@ jobs:
       - run: command -v xcodegen >/dev/null || brew install xcodegen
       - run: ./tools/test.sh
       - run: ./tools/build.sh
+      - name: Pictures of every screen
+        # Asked for with [pictures] in the message of the pushed commit, so that a change to the looks waits for one
+        # machine only. They never fail the build, and leave the machine encrypted (tools/screens.sh).
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[pictures]')
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          TOUR_EMAIL: ${{ secrets.UITEST_EMAIL }}
+          TOUR_PASSWORD: ${{ secrets.UITEST_PASSWORD }}
+        run: ./tools/screens.sh
