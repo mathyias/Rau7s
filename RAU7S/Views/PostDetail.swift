@@ -82,12 +82,16 @@ struct PostCardPage: View {
             if let post = store.library.post(id) {
                 GeometryReader { proxy in
                     let wide = proxy.size.width >= 680 && !typeSize.isAccessibilitySize
-                    // On the unfolded screen the card has a width of its own, as in the feed; on the narrow one it
-                    // takes the page.
-                    let pictureHeight = max(0, proxy.size.height - 20) * 0.75
-                    PostContent(post: post, detail: false,
-                                cardWidth: wide ? min(proxy.size.width - 32, max(300, pictureHeight * 0.84)) : nil)
-                        .frame(width: proxy.size.width, height: proxy.size.height)
+                    if wide {
+                        // Unfolded: the post opens as everywhere else, the card on the left and its comments beside it.
+                        PostDetail(id: id, jumpToComments: false)
+                    } else {
+                        // The card ends where the card of the feed does: on the trailing menu it runs on to its bottom edge.
+                        let side = prefersTrailingControls(proxy.safeAreaInsets, size: proxy.size)
+                        let height = max(0, proxy.size.height + (side ? 17 : -12))
+                        PostContent(post: post, detail: false, cardWidth: nil)
+                            .frame(width: proxy.size.width, height: height, alignment: .top)
+                    }
                 }
             } else {
                 Color.clear.onAppear { dismiss() }

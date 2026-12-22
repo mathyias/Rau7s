@@ -120,13 +120,15 @@ struct TaggedTextView: UIViewRepresentable {
             let hidden: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 0.01), .foregroundColor: UIColor.clear]
             storage.beginEditing()
             let all = NSRange(location: 0, length: storage.length)
+            // The name being typed after an @ already shows as a tagged person (as a tag does while it is typed).
+            let typing = Mentions.activeQuery(in: storage.string) != nil
             storage.addAttributes(base, range: all)
             let text = storage.string as NSString
             for match in Self.pattern?.matches(in: storage.string, range: all) ?? [] {
                 let range = match.range
                 if text.character(at: range.location) == 0x40 {
                     let name = text.substring(with: NSRange(location: range.location + 1, length: range.length - 1))
-                    if parent.known(name) {
+                    if parent.known(name) || (typing && NSMaxRange(range) == storage.length) {
                         // A tagged person: the @ is hidden and the name shows in green, apart from a tag.
                         storage.addAttributes(hidden, range: NSRange(location: range.location, length: 1))
                         storage.addAttributes(person, range: NSRange(location: range.location + 1, length: range.length - 1))

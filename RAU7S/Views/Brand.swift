@@ -645,19 +645,41 @@ extension EnvironmentValues {
     }
 }
 
+/// The name of a page, as a pill of glass in the middle of the bar.
+private struct TitlePill: View {
+    let text: Text
+
+    var body: some View {
+        text.font(.headline).lineLimit(1)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 34)
+            .liquidGlass(Capsule())
+    }
+}
+
 extension View {
-    /// Every page names itself the same way: a small bold title in the middle of the bar, as on Instagram.
+    /// Every page names itself the same way: a pill of glass with a bold title in the middle of the bar.
     func centeredTitle(_ title: LocalizedStringKey) -> some View {
         navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .principal) { Text(title).font(.headline).lineLimit(1) } }
+            .toolbar { ToolbarItem(placement: .principal) { TitlePill(text: Text(title)) } }
     }
 
     /// The same for a title that is not translated, such as a person's name.
     func centeredTitle(verbatim title: String) -> some View {
         navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .principal) { Text(verbatim: title).font(.headline).lineLimit(1) } }
+            .toolbar { ToolbarItem(placement: .principal) { if !title.isEmpty { TitlePill(text: Text(verbatim: title)) } } }
+    }
+
+    /// A bar of controls above a list (a search field, pills) that does not end in a hard edge: the list slides under
+    /// the system's soft edge of glass (iOS 26 and later; before that it is a plain inset).
+    @ViewBuilder func softHeader<Header: View>(@ViewBuilder _ header: () -> Header) -> some View {
+        if #available(iOS 26.0, *) {
+            self.safeAreaBar(edge: .top, spacing: 0) { header() }
+        } else {
+            self.safeAreaInset(edge: .top, spacing: 0) { header() }
+        }
     }
 }
 

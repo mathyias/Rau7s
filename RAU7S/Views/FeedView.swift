@@ -402,19 +402,7 @@ private struct Timeline: View {
                             PullHint(pull: moving ? pull : 0, threshold: pullThreshold, refreshing: refreshing)
                                 .padding(.trailing, refreshing ? 8 : max(0, tail + pull / 2 - 23))
                         }
-                        .overlay(alignment: .top) {
-                            if let notice {
-                                Text(notice)
-                                    .font(.footnote.weight(.semibold))
-                                    .padding(.horizontal, 14).padding(.vertical, 8)
-                                    .liquidGlass(Capsule())
-                                    .padding(.top, 10)
-                                    .transition(.move(edge: .top).combined(with: .opacity))
-                                    .accessibilityAddTraits(.updatesFrequently)
-                            }
-                        }
                         .sensoryFeedback(.impact(weight: .medium), trigger: pull >= pullThreshold) { _, armed in armed }
-                        .sensoryFeedback(.success, trigger: notice) { _, new in new != nil }
                     }
                 }
             }
@@ -480,7 +468,7 @@ private struct Timeline: View {
                 scopeButton("Dla Ciebie", friends: false)
                 scopeButton("Znajomi", friends: true)
                 Spacer(minLength: 4)
-                UploadPill(store: store)
+                HeaderIsland(store: store, notice: notice)
             }
             .padding(.bottom, 4)
         }
@@ -645,22 +633,67 @@ private struct FirstCapture: View {
     }
 }
 
+/// The small island at the end of the row with the feed tabs: what the feed has to say ("Zaktualizowano", "Nowe posty")
+/// and the progress of a post being published share it. When the feed speaks while a post is going up, the progress
+/// pill shrinks to its ring with a short wobble, the words slide out of it, stay a moment and draw back in, and the
+/// pill grows to its full size again.
+private struct HeaderIsland: View {
+    @ObservedObject var store: SocialStore
+    let notice: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let speaking = notice != nil
+        HStack(spacing: 6) {
+            if let notice {
+                Text(notice)
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 34)
+                    .liquidGlass(Capsule())
+                    .transition(.asymmetric(
+                        insertion: .scale(scale: 0.3, anchor: .trailing).combined(with: .opacity),
+                        removal: .scale(scale: 0.3, anchor: .trailing).combined(with: .opacity)))
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
+            UploadPill(store: store, compact: speaking)
+                .keyframeAnimator(initialValue: 1.0, trigger: speaking) { view, scale in
+                    view.scaleEffect(reduceMotion ? 1 : scale)
+                } keyframes: { _ in
+                    KeyframeTrack {
+                        SpringKeyframe(0.82, duration: 0.14)
+                        SpringKeyframe(1.1, duration: 0.2, spring: .bouncy)
+                        SpringKeyframe(1.0, duration: 0.22)
+                    }
+                }
+        }
+        .animation(reduceMotion ? nil : .bouncy(duration: 0.5, extraBounce: 0.18), value: speaking)
+        .animation(reduceMotion ? nil : .snappy, value: notice)
+        .sensoryFeedback(.success, trigger: notice) { _, new in new != nil }
+    }
+}
+
 /// Progress of a post being published in the background, small enough to sit beside the feed tabs.
 private struct UploadPill: View {
     @ObservedObject var store: SocialStore
+    /// Only the sign (the ring, the tick, the warning) while the feed has something to say beside it.
+    var compact = false
 
     var body: some View {
         if let upload = store.upload {
             HStack(spacing: 7) {
                 if let failure = upload.failure {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                    Button("Ponów") { store.retryUpload() }.font(.footnote.weight(.semibold))
-                    Button { store.dismissUpload() } label: { Image(systemName: "xmark").font(.caption.weight(.bold)) }
-                        .accessibilityLabel("Odrzuć")
-                        .accessibilityHint(failure)
+                    if !compact {
+                        Button("Ponów") { store.retryUpload() }.font(.footnote.weight(.semibold))
+                        Button { store.dismissUpload() } label: { Image(systemName: "xmark").font(.caption.weight(.bold)) }
+                            .accessibilityLabel("Odrzuć")
+                            .accessibilityHint(failure)
+                    }
                 } else if upload.finished {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                    Text("Gotowe").font(.footnote.weight(.semibold))
+                    if !compact { Text("Gotowe").font(.footnote.weight(.semibold)) }
                 } else {
                     Circle().stroke(Color.ink.opacity(0.18), lineWidth: 2.5)
                         .overlay {
@@ -669,11 +702,11 @@ private struct UploadPill: View {
                                 .rotationEffect(.degrees(-90))
                         }
                         .frame(width: 16, height: 16)
-                    Text("\(Int(upload.progress * 100))%").font(.footnote.weight(.semibold).monospacedDigit())
+                    if !compact { Text("\(Int(upload.progress * 100))%").font(.footnote.weight(.semibold).monospacedDigit()) }
                 }
             }
             .foregroundStyle(Color.textPrimary)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, compact ? 9 : 12)
             .frame(minHeight: 34)
             .liquidGlass(Capsule())
             .transition(.opacity.combined(with: .scale(scale: 0.9)))
