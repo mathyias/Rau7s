@@ -79,7 +79,9 @@ const clip = (text, n = 120) => (text.length > n ? `${text.slice(0, n - 1)}…` 
 
 // @handle mentions in a caption or comment: resolves the handles to people (at most 5 per text).
 async function mentioned(text) {
-  const names = [...new Set((text.match(/@[A-Za-z0-9._]{1,30}/g) ?? []).map((m) => m.slice(1).toLowerCase()))].slice(0, 5);
+  // A full stop that ends the sentence is not part of the name ("Dzięki @ola.").
+  const names = [...new Set((text.match(/@[A-Za-z0-9._]{1,30}/g) ?? [])
+    .map((m) => m.slice(1).toLowerCase().replace(/\.+$/, '')).filter(Boolean))].slice(0, 5);
   const found = await Promise.all(names.map((name) => db.doc(`handles/${name}`).get()));
   return found.filter((d) => d.exists).map((d) => d.get('uid'));
 }
@@ -240,7 +242,10 @@ exports.deleteAccount = onCall({ region }, async (request) => {
   // Posts with their comments, and the photo files.
   const posts = await db.collection('posts').where('author', '==', uid).get();
   for (const post of posts.docs) await db.recursiveDelete(post.ref);
-  await getStorage().bucket().deleteFiles({ prefix: `media/${uid}/` }).catch(() => {});
+  // Best effort, but never silent: files left behind have to be visible in the logs.
+  for (const prefix of [`media/${uid}/`, `avatars/${uid}/`]) {
+    await getStorage().bucket().deleteFiles({ prefix }).catch((error) => console.error('file cleanup failed', prefix, error.message));
+  }
 
   // Comments left under other people's posts (needs the collection group index on "author").
   try {

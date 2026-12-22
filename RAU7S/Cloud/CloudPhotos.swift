@@ -75,8 +75,9 @@ extension FirebaseLibrary {
 
     /// All files go up at the same time, weighted by size into one progress value. The post document
     /// is written last, so nobody sees a post whose files are still on their way.
+    @discardableResult
     func publish(main: Data, film: [Data], thumb: Data?, caption: String,
-                 progress: @escaping @Sendable (Double) -> Void) async throws {
+                 progress: @escaping @Sendable (Double) -> Void) async throws -> String {
         guard film.count == 5 else { throw LibraryError.incomplete }
         try checkCaption(caption)
         let id = UUID().uuidString
@@ -105,6 +106,7 @@ extension FirebaseLibrary {
             var post = Post(id: id, author: viewer, caption: caption, published: Date(), revision: revision)
             post.hasThumb = thumb != nil
             confirmPublished(post)
+            return id
         } catch {
             for job in jobs { try? await job.ref.delete() }
             throw error

@@ -248,7 +248,7 @@ struct PhotoEditor: View {
         .padding(.horizontal, 16)
     }
 
-    private func level(_ title: String, _ icon: String,
+    private func level(_ title: LocalizedStringKey, _ icon: String,
                        _ path: WritableKeyPath<PhotoAdjustments, Int>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Label(title, systemImage: icon).font(.subheadline)

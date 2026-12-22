@@ -196,7 +196,7 @@ private struct AccountSettings: View {
                                   bio: store.bio(me), avatarPostID: store.avatarPostID(me))
                 } label: {
                     SettingsRow(icon: "person.crop.circle", title: "Edytuj profil i zdjęcie",
-                                detail: "Zdjęcie profilowe wybierasz ze swoich postów.", color: .blue)
+                                detail: "Zdjęcie, nazwa i opis", color: .blue)
                 }
                 SettingsRow(icon: "textformat", title: "Nazwa", detail: nameDetail,
                             value: store.name(store.viewer), color: .indigo)

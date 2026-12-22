@@ -224,6 +224,7 @@ final class FirebaseLibrary {
         let items = timeline.map { item -> Post in
             var post = item
             post.comments = threads[item.id] ?? []
+            post.commentsLoaded = threads[item.id] != nil
             post.savedBy = saved.contains(item.id) ? [viewer] : []
             return post
         }

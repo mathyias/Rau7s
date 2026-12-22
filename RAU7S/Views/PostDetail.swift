@@ -22,7 +22,15 @@ struct PostDetail: View {
                             Rectangle().fill(Color.hairline).frame(width: 1)
                         }
                         DiscussionPanel(post: post, jumpToComments: jumpToComments && !wide) {
-                            if !wide { summary(post) }
+                            if !wide {
+                                // Opened from the picture, the page begins with the whole picture (two fingers zoom it);
+                                // opened from the comments, with one line that reminds what they are about.
+                                if jumpToComments || typeSize.isAccessibilitySize { summary(post) }
+                                else {
+                                    PostContent(post: post, detail: true)
+                                        .frame(height: max(0, proxy.size.width - 24) * 1.25 + 16)
+                                }
+                            }
                         }
                         .frame(maxWidth: 540)
                     }

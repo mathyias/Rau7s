@@ -24,6 +24,11 @@ struct CommentOrderTests {
         precondition(Comment(author: me, text: "x", parent: nil, created: nil, likedBy: nil, likes: 7).likeCount == 7)
         post.comments = [mid]
         precondition(post.commentsCount == 5 && post.previewSource.map(\.text) == ["mid"])
+        // Once the thread is loaded it decides alone: a deleted comment is gone at once, from the count as well.
+        post.commentsLoaded = true
+        precondition(post.commentsCount == 1)
+        post.comments = []
+        precondition(post.commentsCount == 0 && post.previewSource.isEmpty)
         print("CommentOrderTests passed")
     }
 }

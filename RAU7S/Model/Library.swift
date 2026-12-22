@@ -81,9 +81,12 @@ struct Post: Identifiable, Codable, Equatable {
     /// loaded: how many there are, and a few of them (the newest and the most liked).
     var commentTotal: Int?
     var previewComments: [Comment]?
-    var commentsCount: Int { max(comments.count, commentTotal ?? 0) }
+    /// True once the whole thread has come. From then on the thread itself is what counts, so a comment that has
+    /// just been added or deleted shows at once, without waiting for the server to refresh the preview.
+    var commentsLoaded = false
+    var commentsCount: Int { commentsLoaded ? comments.count : max(comments.count, commentTotal ?? 0) }
     /// The comments a card shows: the whole thread once it is loaded, the preview from the post until then.
-    var previewSource: [Comment] { comments.isEmpty ? (previewComments ?? []) : topLevelComments }
+    var previewSource: [Comment] { commentsLoaded || !comments.isEmpty ? topLevelComments : (previewComments ?? []) }
 
     var topLevelComments: [Comment] { comments.filter { $0.parent == nil } }
     func replies(to comment: Comment) -> [Comment] { comments.filter { $0.parent == comment.id } }
@@ -139,6 +142,7 @@ struct Library {
         self.posts = posts.filter { !blocked.contains($0.author) }.map { item in
             var post = item
             post.comments = item.comments.filter { !blocked.contains($0.author) }
+            post.previewComments = item.previewComments?.filter { !blocked.contains($0.author) }
             return post
         }
         for (person, state) in edges where person != viewer {

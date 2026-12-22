@@ -92,11 +92,6 @@ struct MessagesView: View {
                 if proxy.size.width >= 630 {
                     TwoSegments(leftWidth: min(380, proxy.size.width * 0.38)) {
                     VStack(spacing: 0) {
-                        HStack {
-                            Text("Wiadomości").font(.title3.weight(.bold))
-                            Spacer()
-                        }
-                        .padding(.leading, 20).padding(.trailing, 6).padding(.top, 14)
                         if rows.isEmpty {
                             empty(compact: true)
                         } else {
@@ -109,6 +104,10 @@ struct MessagesView: View {
                     }
                     .softHeader {
                         VStack(spacing: 0) {
+                            Text("Wiadomości").font(.title3.weight(.bold))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.leading, 20).padding(.top, 14)
+                                .accessibilityAddTraits(.isHeader)
                             searchField
                             tabs
                         }
@@ -333,13 +332,6 @@ struct NewMessageView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if embedded {
-                HStack {
-                    Text("Nowa wiadomość").font(.headline)
-                }
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 0.5) }
-            }
             List(candidates, id: \.self) { person in
                 if let pick {
                     Button { pick(person) } label: { row(person) }
@@ -363,8 +355,13 @@ struct NewMessageView: View {
             }
         }
         .softHeader {
-            SearchField(text: $search, prompt: "Szukaj osoby")
-                .padding(.horizontal, 16).padding(.vertical, 10)
+            VStack(spacing: 0) {
+                if embedded {
+                    Text("Nowa wiadomość").font(.headline).frame(maxWidth: .infinity).padding(.top, 14)
+                }
+                SearchField(text: $search, prompt: "Szukaj osoby")
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+            }
         }
         .background { if !embedded { NightBackdrop() } }
         .modifier(NewMessageTitle(embedded: embedded))
@@ -387,6 +384,8 @@ struct ChatView: View {
     var onLeave: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @State private var confirmDelete = false
+    /// The conversation whose messages this page is listening to.
+    @State private var listening: String?
     @State private var draft = ""
     @State private var sending = false
     @State private var problem: String?
@@ -422,7 +421,7 @@ struct ChatView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 6) {
+                LazyVStack(spacing: 0) {
                     if thread == nil || items.isEmpty {
                         Text(friend ? LocalizedStringKey("Zacznij rozmowę.") : LocalizedStringKey("Ta osoba nie jest Twoim znajomym. Wiadomość trafi do jej próśb i zobaczy ją dopiero po akceptacji."))
                             .font(.footnote)
@@ -430,8 +429,22 @@ struct ChatView: View {
                             .multilineTextAlignment(.center)
                             .padding(.vertical, 24)
                     }
-                    ForEach(items) { item in
-                        Bubble(text: item.text, mine: item.from == store.viewer).id(item.id)
+                    let list = items
+                    ForEach(Array(list.enumerated()), id: \.element.id) { index, item in
+                        let previous = index > 0 ? list[index - 1] : nil
+                        let next = index + 1 < list.count ? list[index + 1] : nil
+                        VStack(spacing: 0) {
+                            // The time stands above the first message and after every longer pause.
+                            if let time = item.created, pause(previous, item) {
+                                Text(groupTime(time)).font(.caption2.weight(.medium))
+                                    .foregroundStyle(Color.textSecondary)
+                                    .padding(.top, previous == nil ? 4 : 18).padding(.bottom, 8)
+                            }
+                            Bubble(text: item.text, mine: item.from == store.viewer,
+                                   last: next == nil || next?.from != item.from || pause(item, next))
+                                .padding(.top, previous?.from == item.from ? 2 : 10)
+                        }
+                        .id(item.id)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -453,19 +466,40 @@ struct ChatView: View {
         } message: {
             Text("Rozmowa zniknie tylko u Ciebie, a druga osoba zachowa swoją kopię. Nowa wiadomość od niej otworzy ją od początku.")
         }
-        .onChange(of: thread?.id, initial: true) { old, new in
-            if let old { messaging.close(old) }
-            if let new { messaging.open(new) }
+        // Coming back from the profile of the person shows the page again without starting it anew, so the messages
+        // are asked for every time it appears, not only the first time.
+        .onAppear {
+            listen()
+            PushCenter.shared.openChat = person.id
         }
+        .onChange(of: thread?.id) { _, _ in listen() }
         .onChange(of: thread?.updated, initial: true) { _, _ in
             if let thread, messaging.isUnread(thread) { messaging.markSeen(thread.id) }
         }
-        .onDisappear { if let id = thread?.id { messaging.close(id) } }
+        .onDisappear {
+            if let listening { messaging.close(listening) }
+            listening = nil
+            if PushCenter.shared.openChat == person.id { PushCenter.shared.openChat = nil }
+        }
         .alert("Nie udało się wysłać", isPresented: Binding(
             get: { problem != nil }, set: { if !$0 { problem = nil } }
         )) {
             Button("OK", role: .cancel) {}
         } message: { Text(problem ?? "") }
+    }
+
+    /// True when a quarter of an hour or more lies between two messages, or there is nothing before.
+    private func pause(_ first: ChatMessage?, _ second: ChatMessage?) -> Bool {
+        guard let a = first?.created, let b = second?.created else { return first == nil }
+        return b.timeIntervalSince(a) > 15 * 60
+    }
+
+    private func listen() {
+        let id = thread?.id
+        guard id != listening else { return }
+        if let listening { messaging.close(listening) }
+        if let id { messaging.open(id) }
+        listening = id
     }
 
     /// The profile, hiding and deleting of this conversation, behind one button.
@@ -540,9 +574,9 @@ struct ChatView: View {
             case .waiting:
                 note("Wiadomość czeka na akceptację. Kolejne napiszesz, gdy ją zaakceptuje.")
             case .declined:
-                note(thread?.starter == store.viewer ? "Ta osoba nie przyjęła rozmowy." : "Odrzuciłeś tę rozmowę.")
+                note(thread?.starter == store.viewer ? "Ta osoba nie przyjęła rozmowy." : "Rozmowa została odrzucona.")
             case .closed:
-                note(store.isBlocked(person) ? "Zablokowałeś tę osobę." : "Ta osoba nie przyjmuje teraz wiadomości.")
+                note(store.isBlocked(person) ? "Ta osoba jest zablokowana." : "Ta osoba nie przyjmuje teraz wiadomości.")
             }
         }
         .padding(.horizontal, 16)
@@ -601,21 +635,35 @@ private struct ChatChrome<Items: View>: ViewModifier {
     }
 }
 
+/// One message. Messages one person sends in a row stand close together, and only the last of them has the small
+/// corner that points at who wrote it.
 private struct Bubble: View {
     let text: String
     let mine: Bool
+    let last: Bool
 
     var body: some View {
-        HStack {
+        HStack(spacing: 0) {
             if mine { Spacer(minLength: 56) }
             Text(text)
                 .font(.body)
-                .foregroundStyle(.white)
+                .foregroundStyle(mine ? Color.white : Color.textPrimary)
                 .padding(.horizontal, 14).padding(.vertical, 9)
-                .background(mine ? Color.brand : Color.surface,
-                            in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(mine ? Color.brand : Color.surface, in: shape)
                 .textSelection(.enabled)
             if !mine { Spacer(minLength: 56) }
         }
     }
+
+    private var shape: UnevenRoundedRectangle {
+        let tail: CGFloat = last ? 6 : 20
+        return UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: mine ? 20 : tail,
+                                      bottomTrailingRadius: mine ? tail : 20, topTrailingRadius: 20, style: .continuous)
+    }
+}
+
+/// The time above a group of messages: the hour today, the day and the hour before that.
+private func groupTime(_ date: Date) -> String {
+    if Calendar.current.isDateInToday(date) { return date.formatted(.dateTime.hour().minute()) }
+    return date.formatted(.dateTime.day().month(.wide).hour().minute())
 }

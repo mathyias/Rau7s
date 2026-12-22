@@ -253,11 +253,11 @@ final class SocialStore: ObservableObject {
             defer { grant.end() }
             let thumb = await PhotoProcessor.shared.thumbnail(from: job.main)
             do {
-                try await cloud.publish(main: job.main, film: job.film, thumb: thumb, caption: job.caption) { value in
+                let id = try await cloud.publish(main: job.main, film: job.film, thumb: thumb, caption: job.caption) { value in
                     Task { @MainActor [weak self] in self?.report(value) }
                 }
                 pendingUpload = nil
-                lastPublished = posts.first?.id
+                lastPublished = id
                 upload = UploadState(progress: 1, finished: true)
                 liveUpload.finish(success: true)
                 try? await Task.sleep(for: .seconds(2.5))

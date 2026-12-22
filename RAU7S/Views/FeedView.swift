@@ -143,6 +143,7 @@ struct FeedView: View {
                     Label("Profil", systemImage: "person")
                 }
             }
+            .badge(store.notifications.unreadCount)
             .tag(SectionTab.profile)
         }
         // The profile item shows the picture of the account when it has one.
@@ -168,11 +169,11 @@ struct FeedView: View {
         }
         .onChange(of: store.lastPublished) { _, id in
             guard let id else { return }
+            // The new post waits at the start of the feed. Whoever is in the middle of something else by now (writing a
+            // message, reading comments) is left where they are.
             friendsOnly = false
-            homePath = []
             activeID = id
             timelineID = UUID()
-            selected = .feed
         }
 
         .modifier(SocialError())
@@ -202,6 +203,9 @@ struct FeedView: View {
             }
             return .handled
         })
+        #if DEBUG
+        .task { await tour() }
+        #endif
         .task {
             await push.start()
             guard !pushAsked, push.status == .notDetermined else { return }
@@ -224,6 +228,37 @@ struct FeedView: View {
         }
         .onChange(of: store.messaging.unreadCount, initial: true) { _, count in push.setBadge(count) }
     }
+
+    #if DEBUG
+    private func tour() async {
+        guard let screen = ScreenTour.screen else { return }
+        for _ in 0..<60 where store.loading { try? await Task.sleep(for: .milliseconds(250)) }
+        let busiest = store.posts.max { $0.commentsCount < $1.commentsCount }
+        let friend = store.people.first { store.relation(to: $0) == .friend }
+            ?? store.posts.first { $0.author != store.viewer }?.author
+        switch screen {
+        case "post": if let busiest { homePath = [.post(busiest.id)] }
+        case "comments": if let busiest { homePath = [.comments(busiest.id)] }
+        case "discover": selected = .discover
+        case "tags":
+            store.pendingSearch = Tags.markerString
+            selected = .discover
+        case "messages": selected = .messages
+        case "newmessage":
+            selected = .messages
+            messagesPath = [.newMessage]
+        case "chat":
+            selected = .messages
+            if let person = store.messaging.conversations.first?.other ?? friend { messagesPath = [.chat(person)] }
+        case "profile", "frames": selected = .profile
+        case "person":
+            selected = .discover
+            if let friend { discoverPath = [.profile(friend)] }
+        case "camera": store.openCamera()
+        default: break
+        }
+    }
+    #endif
 
     /// A tapped notification opens the matching place on top of the tab it belongs to.
     private func open(_ target: PushTarget) {
@@ -546,7 +581,7 @@ private struct Timeline: View {
         return Button {
             withAnimation(reduceMotion ? nil : .snappy) { friendsOnly = friends }
         } label: {
-            Text(title).font(.subheadline.weight(.semibold))
+            Text(LocalizedStringKey(title)).font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 14).frame(minHeight: 34)
                 .foregroundStyle(on ? Color.canvas : Color.textPrimary)
                 .glassChip(selected: on)

@@ -49,7 +49,8 @@ struct FriendsView: View {
     /// Everything that uses the tag, the newest first.
     private func taggedPosts(_ tag: String) -> [Post] {
         store.posts.filter { post in
-            Tags.matches(tag, in: post.caption) || post.comments.contains { Tags.matches(tag, in: $0.text) }
+            // The whole word: the page of "kot" is not the place for "kotlet".
+            Tags.tags(in: post.caption).contains(tag) || post.comments.contains { Tags.tags(in: $0.text).contains(tag) }
         }
         .sorted { ($0.published ?? .distantPast) > ($1.published ?? .distantPast) }
     }
@@ -246,7 +247,7 @@ private struct SectionTitle: View {
     let title: String
 
     var body: some View {
-        Text(title).font(.headline)
+        Text(LocalizedStringKey(title)).font(.headline)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -334,6 +335,13 @@ struct ProfileView: View {
     let person: Person
 
     private var isOwn: Bool { person == store.viewer }
+
+    init(person: Person) {
+        self.person = person
+        #if DEBUG
+        if ScreenTour.screen == "frames" { _tab = State(initialValue: .frames) }
+        #endif
+    }
 
     var body: some View {
         let posts = store.posts.filter { $0.author == person }
@@ -442,7 +450,7 @@ struct ProfileView: View {
             } else {
                 PhotoGrid(posts: shown) { post, thumbnail in
                     NavigationLink(value: Route.card(post.id)) { thumbnail }
-                        .accessibilityLabel(post.caption.isEmpty ? "Otwórz zdjęcie" : post.caption)
+                        .accessibilityLabel(post.caption.isEmpty ? String(localized: "Otwórz zdjęcie") : post.caption)
                 }
             }
         }
@@ -571,7 +579,7 @@ struct ProfileView: View {
 
     private func tabButton(_ title: String, _ icon: String, _ value: ProfileTab, _ current: ProfileTab) -> some View {
         Button { withAnimation(.snappy) { tab = value } } label: {
-            Label(title, systemImage: icon)
+            Label(LocalizedStringKey(title), systemImage: icon)
                 .labelStyle(.titleAndIcon)
                 .font(.subheadline.weight(current == value ? .semibold : .regular))
                 .foregroundStyle(current == value ? Color.textPrimary : Color.textSecondary)
@@ -631,7 +639,7 @@ private struct Mosaic: View {
                         }
                         HStack(spacing: 12) {
                             Label("\(post.likeCount)", systemImage: post.liked(by: store.viewer) ? "heart.fill" : "heart")
-                            Label("\(post.comments.count)", systemImage: "bubble.left")
+                            Label("\(post.commentsCount)", systemImage: "bubble.left")
                             Spacer(minLength: 0)
                         }
                         .font(.caption2.weight(.semibold).monospacedDigit())
@@ -907,7 +915,7 @@ struct ProfileEditor: View {
         guard !saving else { return }
         let username = normalizedHandle(handle)
         if !validCloudHandle(username) {
-            error = "Użyj od 1 do 30 liter a–z, cyfr, kropek lub podkreśleń."
+            error = String(localized: "Użyj od 1 do 30 liter a–z, cyfr, kropek lub podkreśleń.")
             return
         }
         saving = true

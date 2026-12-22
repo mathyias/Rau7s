@@ -6,6 +6,8 @@ struct DiscussionPanel<Top: View>: View {
     @EnvironmentObject private var store: SocialStore
     @State private var draft = ""
     @State private var sending = false
+    /// Set while a comment written here is on its way, so that the list goes to it when it shows.
+    @State private var justSent = false
     @State private var replyTarget: Comment?
     @AppStorage("commentOrder") private var orderRaw = CommentOrder.newest.rawValue
     @State private var writing = false
@@ -34,14 +36,16 @@ struct DiscussionPanel<Top: View>: View {
                     top()
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text("Komentarze").font(.headline)
-                        Text(post.comments.count, format: .number)
+                        Text(post.commentsCount, format: .number)
                             .font(.subheadline.monospacedDigit()).foregroundStyle(Color.textSecondary)
                         Spacer(minLength: 0)
                         CommentOrderChips(raw: $orderRaw)
                     }
                     .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
                     .id("thread")
-                    if post.comments.isEmpty {
+                    // Until the thread has come, the comments the card already showed stand in for it.
+                    let roots = post.commentsLoaded ? post.topLevelComments : post.previewSource
+                    if roots.isEmpty && post.commentsCount == 0 {
                         VStack(spacing: 8) {
                             Image(systemName: "bubble.left.and.bubble.right")
                                 .font(.system(size: 30, weight: .light)).foregroundStyle(Color.textSecondary)
@@ -53,7 +57,7 @@ struct DiscussionPanel<Top: View>: View {
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, 24).padding(.vertical, 36)
                     }
-                    ForEach((CommentOrder(rawValue: orderRaw) ?? .newest).sorted(post.topLevelComments)) { item in
+                    ForEach((CommentOrder(rawValue: orderRaw) ?? .newest).sorted(roots)) { item in
                         VStack(alignment: .leading, spacing: 0) {
                             comment(item, on: post)
                             ForEach(post.replies(to: item)) { reply in
@@ -75,9 +79,10 @@ struct DiscussionPanel<Top: View>: View {
                 if jumpToComments { reader.scrollTo("thread", anchor: .top) }
             }
             .onChange(of: post.comments.count) { old, new in
-                if new > old, let last = post.comments.last {
-                    withAnimation { reader.scrollTo(last.id, anchor: .center) }
-                }
+                // Only to a comment just written here. The thread arriving, or somebody else writing, moves nothing.
+                guard new > old, justSent, let mine = post.comments.last(where: { $0.author == store.viewer }) else { return }
+                justSent = false
+                withAnimation { reader.scrollTo(mine.id, anchor: .center) }
             }
         }
     }
@@ -93,7 +98,7 @@ struct DiscussionPanel<Top: View>: View {
                 HStack(spacing: 6) {
                     Text(store.nick(item.author)).font(.subheadline.weight(.semibold)).lineLimit(1)
                     if let created = item.created {
-                        AgeText(date: created)
+                        AgeText(date: created, short: true)
                             .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
                     }
                 }
@@ -167,8 +172,9 @@ struct DiscussionPanel<Top: View>: View {
                     guard !sending else { return }
                     let text = draft
                     sending = true
+                    justSent = true
                     Task {
-                        defer { sending = false }
+                        defer { sending = false; justSent = false }
                         if await store.comment(text, on: post.id, parent: replyTarget?.id), draft == text {
                             draft = ""
                             replyTarget = nil

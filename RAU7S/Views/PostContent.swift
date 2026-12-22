@@ -325,6 +325,9 @@ struct PostContent: View {
             .accessibilityLabel(liked ? LocalizedStringKey("Cofnij polubienie") : LocalizedStringKey("Polub"))
             .accessibilityValue("\(post.likeCount)")
             .accessibilityIdentifier("like-\(post.id)")
+            // A light tap in the hand and a small jump of the heart answer a like, not taking one back.
+            .symbolEffect(.bounce, value: liked)
+            .sensoryFeedback(.impact(weight: .light), trigger: liked) { _, now in now }
             if !detail {
                 NavigationLink(value: Route.comments(post.id)) {
                     railIcon("bubble.left", count: post.commentsCount)
@@ -356,6 +359,8 @@ struct PostContent: View {
             if let count {
                 Text(count, format: .number.notation(.compactName))
                     .font(.caption.weight(.semibold).monospacedDigit()).lineLimit(1)
+                    .contentTransition(.numericText())
+                    .animation(.snappy, value: count)
                     .shadow(color: .black.opacity(0.55), radius: 3)
             }
         }
@@ -381,7 +386,7 @@ struct PostContent: View {
     private func likedText(_ likers: [Person]) -> String {
         guard let first = likers.first else { return String(localized: "\(post.likeCount) polubień") }
         let others = post.likeCount - 1
-        return others > 0 ? String(localized: "Polubił \(store.nick(first)) i \(others) innych") : String(localized: "Polubił \(store.nick(first))")
+        return others > 0 ? String(localized: "Lubi to \(store.nick(first)) i jeszcze \(others)") : String(localized: "Lubi to \(store.nick(first))")
     }
 
     private func hero(fill: Bool, navigates: Bool = true) -> some View {
@@ -447,13 +452,8 @@ struct PostContent: View {
                 }
             }
             Spacer(minLength: 0)
-            if !typeSize.isAccessibilitySize {
-                Image(systemName: "globe")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .accessibilityLabel("Publiczne zdjęcie główne, klatka 0")
-            }
             if let published = post.published, !typeSize.isAccessibilitySize {
-                AgeText(date: published)
+                AgeText(date: published, short: true)
                     .lineLimit(1).font(.caption).foregroundStyle(.secondary)
             }
             Menu {

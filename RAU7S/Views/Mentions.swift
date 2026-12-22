@@ -42,18 +42,29 @@ enum Mentions {
                     piece.inlinePresentationIntent = .stronglyEmphasized
                     if linked { piece.link = Tags.url(for: tag) }
                 }
-            } else if known(name) {
+            } else if let person = [name, name.trimmingDots].first(where: { !$0.isEmpty && known($0) }) {
                 // A tagged person: only the name shows (no @), in green.
-                piece = AttributedString(name)
+                piece = AttributedString(person)
                 piece.foregroundColor = Color.mention
                 piece.inlinePresentationIntent = .stronglyEmphasized
-                if linked { piece.link = URL(string: "rauls://u/" + name.lowercased()) }
+                if linked { piece.link = URL(string: "rauls://u/" + person.lowercased()) }
+                // A full stop that ends the sentence is not part of the name; it stays as plain text.
+                piece += AttributedString(String(name.dropFirst(person.count)))
             }
             result += piece
             cursor = range.upperBound
         }
         if cursor < text.endIndex { result += AttributedString(String(text[cursor...])) }
         return result
+    }
+}
+
+private extension String {
+    /// The text without the full stops at its end.
+    var trimmingDots: String {
+        var text = self
+        while text.hasSuffix(".") { text.removeLast() }
+        return text
     }
 }
 

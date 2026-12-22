@@ -24,7 +24,8 @@ final class Notifications: ObservableObject {
 
     init(me: Person) { self.me = me }
 
-    var unreadCount: Int { items.filter { !$0.read }.count }
+    /// Messages have a count of their own on the messages tab, so they are not counted twice.
+    var unreadCount: Int { items.filter { !$0.read && $0.type != "message" && $0.type != "request" }.count }
 
     private var collection: CollectionReference {
         db.collection("users").document(me.id).collection("notifications")
@@ -118,7 +119,7 @@ struct NotificationsView: View {
 
     /// A friend request that has not been settled: mine to answer, or waiting for the other person.
     private func pending(_ person: Person, incoming: Bool) -> some View {
-        HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             NavigationLink(value: Route.profile(person)) {
                 HStack(spacing: 12) {
                     Avatar(person: person, size: 44)
@@ -129,18 +130,20 @@ struct NotificationsView: View {
                     }
                 }
             }
-            Spacer(minLength: 0)
-            if incoming {
-                Button("Akceptuj") { store.setRelation(.friend, to: person) }
-                    .buttonStyle(PrimaryButton())
-                Button { store.setRelation(.stranger, to: person) } label: { Image(systemName: "xmark") }
-                    .buttonStyle(SoftButton())
-                    .accessibilityLabel("Odrzuć")
-            } else {
-                Button("Cofnij") { store.setRelation(.stranger, to: person) }
-                    .buttonStyle(SoftButton())
-                    .accessibilityLabel("Cofnij zaproszenie")
+            // Under the person, in line with the name: beside it they left the name no room on the folded screen.
+            HStack(spacing: 8) {
+                if incoming {
+                    Button("Akceptuj") { store.setRelation(.friend, to: person) }
+                        .buttonStyle(PrimaryButton())
+                    Button("Odrzuć") { store.setRelation(.stranger, to: person) }
+                        .buttonStyle(SoftButton())
+                } else {
+                    Button("Cofnij") { store.setRelation(.stranger, to: person) }
+                        .buttonStyle(SoftButton())
+                        .accessibilityLabel("Cofnij zaproszenie")
+                }
             }
+            .padding(.leading, 56)
         }
         .listRowBackground(Color.clear)
         .listRowSeparatorTint(Color.hairline)
@@ -169,7 +172,7 @@ struct NotificationsView: View {
         case "reply": return String(localized: "Odpowiedź od \(who)")
         case "like": return String(localized: "Polubienie od \(who)")
         case "stamp": return String(localized: "Reakcja na klatkę od \(who)")
-        case "mention": return String(localized: "\(who) oznaczył(a) Cię")
+        case "mention": return String(localized: "Oznaczenie od \(who)")
         default: return who
         }
     }

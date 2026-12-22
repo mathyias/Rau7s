@@ -30,6 +30,8 @@ final class PushCenter: ObservableObject {
     @Published var target: PushTarget?
     @Published private(set) var status = UNAuthorizationStatus.notDetermined
     weak var messagingDelegate: MessagingDelegate?
+    /// The person whose conversation is on screen: their messages need no banner over it.
+    var openChat: String?
     private var token: String?
 
     var allowed: Bool {
@@ -113,7 +115,10 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound, .badge]
+        let target = PushTarget(notification.request.content.userInfo)
+        let reading = await MainActor.run { PushCenter.shared.openChat }
+        if target.type == "message", let from = target.from, from == reading { return [] }
+        return [.banner, .list, .sound, .badge]
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
