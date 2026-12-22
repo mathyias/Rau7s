@@ -77,6 +77,15 @@ enum MediaLoader {
         return bytes
     }
 
+    /// A picture ready to draw.
+    static func image(_ url: URL, maxSide: CGFloat) async throws -> CGImage {
+        let bytes = try await data(url)
+        guard let image = await Task.detached(priority: .userInitiated, operation: {
+            ImageDecoder.read(bytes, maxSide: maxSide)
+        }).value else { throw LibraryError.incomplete }
+        return image
+    }
+
     /// Warm the cache for pages the viewer is about to reach. Only a few downloads run at once, so the
     /// photo on screen is never queued behind a pile of prefetches. Failures are ignored.
     static func prefetch(_ urls: [URL]) {

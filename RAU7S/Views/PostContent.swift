@@ -15,7 +15,7 @@ private enum ImageSelection: Identifiable {
 /// and without this each of them was worked out again whenever the feed moved on by a page.
 extension PostContent: Equatable {
     static func == (a: PostContent, b: PostContent) -> Bool {
-        a.post == b.post && a.detail == b.detail && a.cardWidth == b.cardWidth
+        a.post == b.post && a.detail == b.detail && a.cardWidth == b.cardWidth && a.answer == b.answer
     }
 }
 
@@ -30,6 +30,12 @@ struct PostContent: View {
     let detail: Bool
     /// The width of the post card on a page of the unfolded feed; the narrow feed uses the width of the page.
     var cardWidth: CGFloat?
+    /// The friend's photo, when the post is a shared moment that has been answered.
+    var answer: Post?
+    /// True while the frames around the shutter are being played on the card.
+    @State private var playing = false
+    @State private var locked = false
+    @AppStorage("momentHintSeen") private var hintSeen = false
     @State private var selection: ImageSelection?
     @State private var shareImage: (url: URL, image: Image)?
     @State private var editing = false
@@ -182,6 +188,7 @@ struct PostContent: View {
             .overlay(alignment: .bottomTrailing) {
                 rail.padding(.trailing, 8).padding(.bottom, 14)
             }
+            .overlay { momentNotes }
             .overlay {
                 if captionOpen { openCaption.transition(.opacity) }
             }
@@ -445,13 +452,24 @@ struct PostContent: View {
                     Avatar(person: post.author, size: 38)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(store.name(post.author)).font(.headline)
-                        Text(store.nick(post.author)).font(.caption).foregroundStyle(.secondary)
+                        Text(authors).font(.caption).foregroundStyle(.secondary)
                     }
                     .multilineTextAlignment(.leading)
                     .lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
+            if post.moment != nil {
+                Image(systemName: "sun.max.fill").font(.caption).foregroundStyle(.secondary)
+                    .accessibilityLabel("Moment dnia")
+            }
+            if playable {
+                Button { play() } label: {
+                    Image(systemName: "livephoto").font(.body)
+                        .frame(width: 34, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Odtwórz moment")
+            }
             if let published = post.published, !typeSize.isAccessibilitySize {
                 AgeText(date: published, short: true)
                     .lineLimit(1).font(.caption).foregroundStyle(.secondary)
@@ -462,6 +480,11 @@ struct PostContent: View {
                     Divider()
                     Button(role: .destructive) { deleting = true } label: { Label("Usuń post", systemImage: "trash") }
                 } else {
+                    if let answer, answer.author == store.viewer {
+                        Button(role: .destructive) { store.remove(answer.id) } label: {
+                            Label("Usuń moje zdjęcie", systemImage: "trash")
+                        }
+                    }
                     Button(role: .destructive) { reporting = true } label: { Label("Zgłoś post", systemImage: "flag") }
                 }
             } label: {
@@ -475,9 +498,18 @@ struct PostContent: View {
     }
 
     @ViewBuilder private func mainImage(fill: Bool, navigates: Bool = true) -> some View {
-        let photo = Photo(url: store.photo(post), fill: fill, preview: store.preview(post), onReady: { url, bitmap in
-            shareImage = (url, Image(decorative: bitmap, scale: 1))
-        })
+        let photo = VStack(spacing: 2) {
+            picture(post, fill: fill)
+            // A shared moment: the friend's photo stands under the first one.
+            if let answer {
+                picture(answer, fill: true)
+                    .overlay(alignment: .topLeading) {
+                        Text(store.nick(answer.author)).font(.caption.weight(.semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(.black.opacity(0.5), in: Capsule()).padding(10)
+                    }
+            }
+        }
         .contentShape(Rectangle())
         // Like on Instagram: two fingers zoom the picture inside its card and the same fingers move it around;
         // letting go springs it back. One finger is left to the feed, so the page still turns from the photo.
@@ -496,6 +528,9 @@ struct PostContent: View {
         if detail {
             // In the post opened from the comments the picture only zooms with two fingers; a tap does not open it.
             zoomable.aspectRatio(4/5, contentMode: .fit)
+                // The empty tap lets a scroll that starts on the picture through; without it the hold would keep it.
+                .onTapGesture {}
+                .onLongPressGesture(minimumDuration: 0.28, maximumDistance: 12) { hold() }
                 .accessibilityElement(children: .contain)
         } else if !navigates {
             zoomable
@@ -505,10 +540,98 @@ struct PostContent: View {
             NavigationLink(value: Route.post(post.id)) {
                 zoomable.contentShape(Rectangle())
             }
+            .buttonStyle(TapOrHold(hold: hold))
             .accessibilityLabel("Otwórz zdjęcie i dyskusję")
             .accessibilityValue(fill ? post.caption : "")
             .accessibilityIdentifier("photo-\(post.id)")
         }
+    }
+
+    private var authors: String {
+        guard let answer else { return store.nick(post.author) }
+        return store.nick(post.author) + " + " + store.nick(answer.author)
+    }
+
+    /// The posts of the card whose frames the viewer may see.
+    private var films: [Post] {
+        ([post] + (answer.map { [$0] } ?? [])).filter { store.library.canViewFilm(of: $0.id) }
+    }
+    private var playable: Bool { !films.isEmpty }
+
+    /// One photo, and over it the moment around it while it plays.
+    private func picture(_ item: Post, fill: Bool) -> some View {
+        Photo(url: store.photo(item), fill: fill, preview: store.preview(item), onReady: { url, bitmap in
+            if item.id == post.id { shareImage = (url, Image(decorative: bitmap, scale: 1)) }
+        })
+        .overlay {
+            if playing, films.contains(where: { $0.id == item.id }) {
+                MomentPlayer(frames: store.film(item), main: store.photo(item), fill: fill) {
+                    // The first one ends it for both.
+                    if item.id == films.first?.id { withAnimation(.easeOut(duration: 0.2)) { playing = false } }
+                }
+            }
+        }
+    }
+
+    private func play() {
+        guard playable, !playing else { return }
+        hintSeen = true
+        playing = true
+    }
+
+    /// A held picture comes alive for friends. Anybody else is told, for a moment, what it takes.
+    private func hold() {
+        if playable { play(); return }
+        guard !locked else { return }
+        withAnimation(.snappy) { locked = true }
+        Task {
+            try? await Task.sleep(for: .seconds(3.5))
+            withAnimation(.snappy) { locked = false }
+        }
+    }
+
+    /// Short notes in the middle of the picture: how to see the moment, why it cannot be seen, and a shared moment that
+    /// waits for its other half.
+    private var momentNotes: some View {
+        VStack(spacing: 10) {
+            if locked {
+                VStack(spacing: 10) {
+                    Label("Zostańcie znajomymi, żeby zobaczyć moment", systemImage: "lock.fill")
+                        .font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
+                    if store.relation(to: post.author) == .stranger, store.acceptsInvites(post.author) {
+                        Button("Zaproś") {
+                            store.setRelation(.sent, to: post.author)
+                            withAnimation(.snappy) { locked = false }
+                        }
+                        .buttonStyle(PrimaryButton())
+                    }
+                }
+                .noteBackground()
+            } else if answer == nil, let partner = post.partner, let deadline = post.jointDeadline {
+                TimelineView(.periodic(from: .now, by: 5)) { context in
+                    if context.date < deadline {
+                        if partner == store.viewer {
+                            VStack(spacing: 10) {
+                                Text("Wspólny moment").font(.headline)
+                                Text("Zostało \(Text(timerInterval: context.date...deadline))")
+                                    .font(.subheadline).monospacedDigit()
+                                Button("Dodaj swoje zdjęcie") { store.answerJoint(post) }
+                                    .buttonStyle(PrimaryButton())
+                            }
+                            .noteBackground()
+                        } else if mine {
+                            Label("Czeka na zdjęcie: \(store.nick(partner))", systemImage: "person.2.fill")
+                                .font(.footnote.weight(.semibold)).noteBackground().allowsHitTesting(false)
+                        }
+                    }
+                }
+            } else if !hintSeen, playable, !playing {
+                Label("Przytrzymaj zdjęcie, a ożyje", systemImage: "hand.tap.fill")
+                    .font(.footnote.weight(.semibold)).noteBackground().allowsHitTesting(false)
+            }
+        }
+        .padding(.horizontal, 24)
+        .environment(\.colorScheme, .dark)
     }
 
     private var actions: some View {
@@ -577,6 +700,86 @@ struct PostContent: View {
         } else {
             NavigationLink(value: Route.post(post.id)) { content.lineLimit(3) }
                 .accessibilityIdentifier("caption-\(post.id)")
+        }
+    }
+}
+
+private extension View {
+    /// A dark, plain plate: readable on any picture, and nothing for the feed to work out while it moves.
+    func noteBackground() -> some View {
+        self.foregroundStyle(.white)
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .background(.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .transition(.opacity)
+    }
+}
+
+/// A tap opens the post, a hold plays the moment. The tap stands first, so that the hold does not take the finger
+/// away from the feed that should scroll.
+private struct TapOrHold: PrimitiveButtonStyle {
+    let hold: () -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .onTapGesture { configuration.trigger() }
+            .onLongPressGesture(minimumDuration: 0.28, maximumDistance: 12) { hold() }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { configuration.trigger() }
+    }
+}
+
+/// The moment around the shutter, played over the photo: −2, −1, the photo, +1, +2, back, and to the photo again.
+private struct MomentPlayer: View {
+    let frames: [URL]
+    let main: URL?
+    let fill: Bool
+    let end: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var images: [CGImage] = []
+    @State private var index = 0
+
+    var body: some View {
+        ZStack {
+            if images.isEmpty {
+                ProgressView().tint(.white).padding(14).background(.black.opacity(0.4), in: Circle())
+            } else {
+                // The picture under the frame does not show through while two frames change over.
+                Color.clear.overlay {
+                    Image(decorative: images[index], scale: 1).resizable()
+                        .aspectRatio(contentMode: fill ? .fill : .fit)
+                }
+                .clipped()
+                HStack(spacing: 5) {
+                    ForEach(images.indices, id: \.self) { place in
+                        Capsule().fill(.white.opacity(place == index ? 1 : 0.4))
+                            .frame(width: place == index ? 18 : 7, height: 7)
+                    }
+                }
+                .padding(8).background(.black.opacity(0.4), in: Capsule())
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .sensoryFeedback(.impact(weight: .light), trigger: images.count)
+        .task {
+            guard frames.count == 4, let main else { end(); return }
+            let order = [frames[0], frames[1], main, frames[2], frames[3]]
+            do {
+                let loaded = try await withThrowingTaskGroup(of: (Int, CGImage).self) { group in
+                    for (place, url) in order.enumerated() {
+                        group.addTask { (place, try await MediaLoader.image(url, maxSide: 1100)) }
+                    }
+                    var result: [Int: CGImage] = [:]
+                    for try await (place, image) in group { result[place] = image }
+                    return result
+                }
+                images = order.indices.compactMap { loaded[$0] }
+                for place in [0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2] {
+                    index = place
+                    try await Task.sleep(for: .milliseconds(reduceMotion ? 600 : 190))
+                }
+            } catch {}
+            end()
         }
     }
 }

@@ -67,7 +67,7 @@ struct FriendsView: View {
     /// Photos from other people, matching the search when there is one. Newest first.
     private var discoverable: [Post] {
         let term = query
-        return store.posts.filter { post in
+        return store.feedPosts.filter { post in
             post.author != store.viewer && (term.isEmpty ||
                 post.caption.localizedCaseInsensitiveContains(term) ||
                 store.name(post.author).localizedCaseInsensitiveContains(term) ||
@@ -668,6 +668,13 @@ private struct PhotoGrid<Content: View>: View {
                 cell(post, Photo(url: store.preview(post), maxSide: 720))
                     .aspectRatio(4 / 5, contentMode: .fit)
                     .background(Color.surface)
+                    .overlay(alignment: .topTrailing) {
+                        if store.library.answer(to: post) != nil || store.library.root(of: post.id) != post.id {
+                            Image(systemName: "person.2.fill").font(.caption2).foregroundStyle(.white)
+                                .padding(6).shadow(color: .black.opacity(0.6), radius: 3)
+                                .accessibilityLabel("Wspólny moment")
+                        }
+                    }
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
         }

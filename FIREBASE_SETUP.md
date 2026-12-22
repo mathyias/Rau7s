@@ -255,10 +255,33 @@ service cloud.firestore {
     match /posts/{id} {
       function validFields() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['author', 'caption', 'published', 'revision', 'likedBy', 'thumb'])
-          && (!('thumb' in d) || d.thumb is bool)
+        return (!('thumb' in d) || d.thumb is bool)
           && d.caption is string && d.caption.size() <= 5000 && uuid(d.revision);
       }
+      function friends(a, b) {
+        return get(edge(a, b)).data.status == 'friend' && get(edge(b, a)).data.status == 'friend';
+      }
+      // A shared moment: the author names one friend, and only that friend can answer, within twenty minutes (the app
+      // gives fifteen, the rest is for the upload).
+      function validPartner() {
+        let d = request.resource.data;
+        return !('partner' in d) || (!('joint' in d) && d.partner is string && d.partner != d.author
+          && friends(d.author, d.partner));
+      }
+      function validJoint() {
+        let d = request.resource.data;
+        return !('joint' in d) || (uuid(d.joint) && d.joint != id
+          && get(post(d.joint)).data.get('partner', '') == d.author
+          && request.time < get(post(d.joint)).data.published + duration.value(20, 'm'));
+      }
+      // The moment of the day carries the date of the day it is published on.
+      function validMoment() {
+        let d = request.resource.data;
+        return !('moment' in d) || d.moment
+          == request.time.year() * 10000 + request.time.month() * 100 + request.time.day();
+      }
+      // The server adds the number of comments and a few of them to a post, so an edit looks at what changes, not at
+      // everything the post has.
       function edit() {
         return self(resource.data.author)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'revision', 'thumb'])
@@ -272,7 +295,10 @@ service cloud.firestore {
           && ((!(uid in old) && new == old.concat([uid])) || new == old.removeAll([uid]));
       }
       allow read: if signedIn();
-      allow create: if signedIn() && uuid(id) && validFields() && exists(profile(request.auth.uid))
+      allow create: if signedIn() && uuid(id) && validFields()
+        && request.resource.data.keys().hasOnly(['author', 'caption', 'published', 'revision', 'likedBy', 'thumb',
+          'partner', 'joint', 'moment'])
+        && validPartner() && validJoint() && validMoment() && exists(profile(request.auth.uid))
         && self(request.resource.data.author) && request.resource.data.likedBy == []
         && request.resource.data.published == request.time;
       allow update: if signedIn() && (edit() || react());

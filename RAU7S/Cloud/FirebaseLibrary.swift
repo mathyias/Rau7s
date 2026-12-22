@@ -81,6 +81,9 @@ final class FirebaseLibrary {
                             published: (data["published"] as? Timestamp)?.dateValue(),
                             revision: revision, likedBy: Set(liked))
             post.hasThumb = data["thumb"] as? Bool ?? false
+            post.partner = (data["partner"] as? String).map { Person(rawValue: $0) }
+            post.joint = data["joint"] as? String
+            post.moment = data["moment"] as? Int
             post.commentTotal = data["commentCount"] as? Int
             post.previewComments = (data["commentPreview"] as? [[String: Any]])?.compactMap { item in
                 guard let id = UUID(uuidString: item["id"] as? String ?? ""), let author = item["author"] as? String,
