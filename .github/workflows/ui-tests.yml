@@ -11,6 +11,10 @@ on:
         type: choice
         options: [screens, tests]
         default: screens
+      key:
+        description: "screens: base64 of the public key (PEM) the pictures are encrypted for"
+        type: string
+        default: ""
 
 concurrency:
   group: ui-tests
@@ -57,6 +61,7 @@ jobs:
       - name: Pictures of every screen
         if: inputs.mode != 'tests'
         env:
+          TOUR_KEY: ${{ inputs.key }}
           TOUR_EMAIL: ${{ secrets.UITEST_EMAIL }}
           TOUR_PASSWORD: ${{ secrets.UITEST_PASSWORD }}
         run: ./tools/screens.sh
@@ -74,7 +79,7 @@ jobs:
         continue-on-error: true
         run: xcrun xcresulttool export attachments --path build/Feed-*.xcresult --output-path screenshots
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
+        if: always() && inputs.mode == 'tests'
         continue-on-error: true
         with:
           name: feed-ios27
