@@ -159,9 +159,9 @@ struct FeedView: View {
         .toolbarBackground(.visible, for: .tabBar)
         .background(Color.canvas.ignoresSafeArea())
         .fullScreenCover(isPresented: $store.cameraPresented) {
-            CameraView { main, film, caption, partner in
+            CameraView { main, live, caption, partner in
                 // Publishing continues in the background: the camera closes at once and the feed stays usable.
-                store.startPublish(main: main, film: film, caption: caption, partner: partner)
+                store.startPublish(main: main, live: live, caption: caption, partner: partner)
                 friendsOnly = false
                 homePath = []
                 selected = .feed
@@ -654,7 +654,9 @@ private struct Timeline: View {
 private struct FirstCapture: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var offset = 0
+    @State private var playing = false
+
+    private func sample(_ index: Int) -> URL? { Bundle.main.url(forResource: "ridge\(index)", withExtension: "jpg") }
 
     var body: some View {
         GeometryReader { proxy in
@@ -662,41 +664,25 @@ private struct FirstCapture: View {
             let layout = wide ? AnyLayout(HStackLayout(spacing: 28)) : AnyLayout(VStackLayout(spacing: 20))
             ScrollView {
                 layout {
-                    Photo(url: Bundle.main.url(forResource: "ridge\(offset + 2)", withExtension: "jpg"))
-                        .id(offset)
+                    Photo(url: sample(2))
+                        .overlay {
+                            if playing {
+                                MomentPlayer(frames: [0, 1, 3, 4].compactMap(sample), main: sample(2), fill: true) { playing = false }
+                            }
+                        }
+                        .onTapGesture { playing = true }
+                        .onLongPressGesture(minimumDuration: 0.28) { playing = true }
+                        .accessibilityLabel("Odtwórz moment")
+                        .accessibilityAddTraits(.isButton)
                         .frame(height: max(160, min(470, proxy.size.height - (wide ? 48 : 300))))
                         .overlay(alignment: .bottomLeading) {
-                            Text("Przykładowe ujęcie").font(.caption.weight(.medium))
+                            Label("Przytrzymaj zdjęcie, a ożyje", systemImage: "livephoto").font(.caption.weight(.medium))
                                 .padding(10).glassPanel(radius: 12).padding(14)
                         }
                         .clipShape(RoundedRectangle(cornerRadius: 24))
                     VStack(spacing: 16) {
-                        HStack(spacing: 6) {
-                            ForEach(-2...2, id: \.self) { i in
-                                Button { offset = i } label: {
-                                    VStack(spacing: 5) {
-                                        Photo(url: Bundle.main.url(forResource: "ridge\(i + 2)", withExtension: "jpg"), maxSide: 200)
-                                            .aspectRatio(1, contentMode: .fit)
-                                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                            .overlay {
-                                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                                    .strokeBorder(i == offset ? Color.ink : .clear, lineWidth: 2)
-                                            }
-                                            .opacity(i == offset ? 1 : 0.6)
-                                        Text(i > 0 ? "+\(i)" : i == 0 ? "0" : "\(i)")
-                                            .font(.caption.monospacedDigit().weight(.semibold))
-                                            .foregroundStyle(i == offset ? Color.ink : Color.textSecondary)
-                                    }
-                                    .frame(minHeight: 44)
-                                    .contentShape(Rectangle())
-                                }
-                                .accessibilityLabel("Klatka \(i)")
-                                .accessibilityAddTraits(i == offset ? .isSelected : [])
-                            }
-                        }
-                        .buttonStyle(.plain)
                         Text("Twoje pierwsze ujęcie").font(.title2.bold())
-                        Text("Naciśnij migawkę raz. Zdjęcie zobaczą wszyscy, a cztery sąsiednie klatki możesz pokazać znajomym.")
+                        Text("Naciśnij migawkę raz. Zdjęcie zobaczą wszyscy, a chwilę sprzed i po nim tylko znajomi.")
                             .foregroundStyle(.secondary).font(.subheadline)
                         Button { store.openCamera() } label: {
                             Label("Zrób zdjęcie", systemImage: "camera.fill").frame(maxWidth: .infinity)

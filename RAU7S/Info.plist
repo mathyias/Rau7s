@@ -36,7 +36,7 @@
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
     <key>NSCameraUsageDescription</key>
-    <string>Aparat zapisuje zdjęcie oraz klatki z chwili przed i po naciśnięciu migawki. Klatki RAULS są przeznaczone tylko dla Ciebie i znajomych.</string>
+    <string>Aparat zapisuje zdjęcie oraz krótkie nagranie bez dźwięku z chwili przed i po naciśnięciu migawki. Nagranie widzisz tylko Ty i znajomi.</string>
     <key>UILaunchScreen</key>
     <dict>
         <key>UIColorName</key>

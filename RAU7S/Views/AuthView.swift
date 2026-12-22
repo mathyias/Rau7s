@@ -43,7 +43,7 @@ struct AuthView: View {
                     VStack(alignment: welcome ? .center : .leading, spacing: 16) {
                         Wordmark().frame(width: wide || welcome ? 212 : 148, height: wide || welcome ? 53 : 37)
                         if welcome {
-                            Text("Jedno zdjęcie. Pięć klatek.")
+                            Text("Jedno zdjęcie. Cała chwila.")
                                 .font(.subheadline.weight(.medium)).foregroundStyle(Color.textSecondary)
                         }
                     }

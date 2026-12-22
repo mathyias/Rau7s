@@ -220,7 +220,7 @@ private struct AccountSettings: View {
                 Button("Usuń konto", role: .destructive) { deleting = true }
                     .disabled(deletingNow)
             } footer: {
-                Text("Usunięcie konta kasuje Twoje zdjęcia z klatkami RAULS, komentarze, znajomych i wiadomości. Tego nie można cofnąć.")
+                Text("Usunięcie konta kasuje Twoje zdjęcia i nagrania live, komentarze, znajomych i wiadomości. Tego nie można cofnąć.")
             }
             .listRowBackground(Color.surface)
         }
@@ -236,7 +236,7 @@ private struct AccountSettings: View {
             }
             Button("Anuluj", role: .cancel) {}
         } message: {
-            Text("Zdjęcia, klatki RAULS, komentarze, znajomi i wiadomości zostaną skasowane.")
+            Text("Zdjęcia, nagrania live, komentarze, znajomi i wiadomości zostaną skasowane.")
         }
         .alert("Konto", isPresented: Binding(
             get: { message != nil }, set: { if !$0 { message = nil } }
@@ -339,12 +339,12 @@ private struct PrivacySettings: View {
             .listRowBackground(Color.surface)
             Section {
                 SettingsRow(icon: "photo", title: "Zdjęcie główne", detail: "Widzą je wszyscy.", color: .blue)
-                SettingsRow(icon: "person.2", title: "Klatki RAULS",
+                SettingsRow(icon: "livephoto", title: "Nagranie live",
                             detail: "Tylko znajomi, po obustronnej akceptacji zaproszenia.", color: .purple)
                 SettingsRow(icon: "person.fill.xmark", title: "Usunięcie znajomego",
-                            detail: "Od razu odbiera mu dostęp do klatek.", color: .orange)
+                            detail: "Od razu odbiera mu dostęp do nagrań live.", color: .orange)
             } header: { Text("Kto co widzi") } footer: {
-                Text("Zestawu klatek RAULS nie można wyłączyć ani usunąć po zrobieniu zdjęcia.")
+                Text("Nagrania live nie można wyłączyć ani usunąć osobno od zdjęcia.")
             }
             .listRowBackground(Color.surface)
         }
@@ -425,27 +425,27 @@ private struct HelpCenter: View {
     }
 
     private let sections: [(LocalizedStringKey, [Question])] = [
-        ("Zdjęcia i klatki RAULS", [
-            Question(title: "Czym są klatki RAULS?",
-                     answer: "Aparat zapisuje surowe klatki z chwili tuż przed i tuż po zdjęciu: −2, −1, zdjęcie główne, +1 i +2. Klatki nie są edytowane ani wybierane. Pokazują, co działo się wokół jednego momentu."),
+        ("Zdjęcia live", [
+            Question(title: "Czym są zdjęcia live?",
+                     answer: "Aparat nagrywa półtorej sekundy przed zdjęciem i półtorej po nim, bez dźwięku. Nagrania nie da się edytować. Pokazuje, co naprawdę działo się wokół zdjęcia. Starsze posty mają zamiast nagrania pięć klatek."),
             Question(title: "Jak obejrzeć moment?",
-                     answer: "Przytrzymaj zdjęcie w feedzie albo stuknij ikonę kółek przy autorze. Klatki odtworzą się po kolei. Działa przy Twoich zdjęciach i zdjęciach znajomych."),
+                     answer: "Przytrzymaj zdjęcie w feedzie albo stuknij ikonę kółek przy autorze. Zdjęcie ożyje na około trzy sekundy. Działa przy Twoich zdjęciach i zdjęciach znajomych."),
             Question(title: "Co to jest Moment dnia?",
                      answer: "Raz dziennie wszyscy dostają sygnał w tej samej chwili, każdego dnia o innej porze. Zdjęcie opublikowane w ciągu dwóch godzin trafia do Momentu dnia, który widzisz po stuknięciu słońca nad feedem."),
             Question(title: "Co to jest Wspólny moment?",
-                     answer: "Przy publikacji wybierz znajomego. Dostanie powiadomienie i ma 15 minut na swoje zdjęcie. Oba pokażą się w jednym poście. Klatki każdego zdjęcia widzą tylko znajomi jego autora."),
-            Question(title: "Kto widzi klatki?",
-                     answer: "Tylko Ty i znajomi, którzy zaakceptowali zaproszenie. Pozostali widzą wyłącznie zdjęcie główne. Gdy usuniesz znajomego, od razu traci dostęp do klatek."),
+                     answer: "Przy publikacji wybierz znajomego. Dostanie powiadomienie i ma 15 minut na swoje zdjęcie. Oba pokażą się w jednym poście. Nagranie live każdego zdjęcia widzą tylko znajomi jego autora."),
+            Question(title: "Kto widzi nagranie live?",
+                     answer: "Tylko Ty i znajomi, którzy zaakceptowali zaproszenie. Pozostali widzą wyłącznie zdjęcie główne. Gdy usuniesz znajomego, od razu traci dostęp do nagrań."),
             Question(title: "Czy mogę dodać zdjęcie z galerii?",
-                     answer: "Nie. Każde zdjęcie powstaje w aparacie RAULS, bo tylko wtedy ma klatki sprzed i po."),
-            Question(title: "Czy mogę usunąć klatki albo ich nie publikować?",
-                     answer: "Nie. Klatki są częścią zdjęcia. Możesz usunąć cały post razem z klatkami."),
+                     answer: "Nie. Każde zdjęcie powstaje w aparacie RAULS, bo tylko wtedy ma chwilę sprzed i po."),
+            Question(title: "Czy mogę usunąć nagranie live albo go nie publikować?",
+                     answer: "Nie. Nagranie jest częścią zdjęcia. Możesz usunąć cały post razem z nagraniem."),
             Question(title: "Jak publikuje się w tle?",
                      answer: "Po stuknięciu „Opublikuj” aparat się zamyka, a wysyłka trwa dalej. Postęp widać obok zakładek feedu i w aktywności na żywo na ekranie blokady.")
         ]),
         ("Znajomi i wiadomości", [
             Question(title: "Jak dodać znajomego?",
-                     answer: "Wejdź w Odkrywaj, wyszukaj osobę i stuknij „Zaproś”. Gdy zaakceptuje, zobaczycie nawzajem klatki RAULS."),
+                     answer: "Wejdź w Odkrywaj, wyszukaj osobę i stuknij „Zaproś”. Gdy zaakceptuje, zobaczycie nawzajem swoje zdjęcia live."),
             Question(title: "Jak oznaczyć znajomego?",
                      answer: "Wpisz @ w opisie, komentarzu albo opisie profilu i wybierz osobę z podpowiedzi. Oznaczenie jest podświetlone, a stuknięcie otwiera profil."),
             Question(title: "Dlaczego nie mogę napisać do tej osoby?",
@@ -465,7 +465,7 @@ private struct HelpCenter: View {
             Question(title: "Jak zmienić hasło?",
                      answer: "Ustawienia → Konto → Zmień hasło. Wyślemy link na Twój e-mail."),
             Question(title: "Jak usunąć konto?",
-                     answer: "Ustawienia → Konto → Usuń konto. Zdjęcia, klatki, komentarze, znajomi i wiadomości zostaną skasowane. Tego nie można cofnąć."),
+                     answer: "Ustawienia → Konto → Usuń konto. Zdjęcia, nagrania live, komentarze, znajomi i wiadomości zostaną skasowane. Tego nie można cofnąć."),
             Question(title: "Powiadomienia nie przychodzą.",
                      answer: "Sprawdź Ustawienia → Powiadomienia w RAULS oraz ustawienia iPhone'a: Ustawienia → RAULS → Powiadomienia. Upewnij się też, że tryb skupienia ich nie wycisza.")
         ])
@@ -576,7 +576,7 @@ private struct AboutView: View {
             Section {
                 VStack(spacing: 10) {
                     Wordmark().frame(width: 120, height: 30).foregroundStyle(Color.textPrimary)
-                    Text("Zdjęcia z klatkami sprzed i po.")
+                    Text("Zdjęcia z chwilą sprzed i po.")
                         .font(.subheadline).foregroundStyle(Color.textSecondary)
                 }
                 .frame(maxWidth: .infinity)

@@ -2,7 +2,7 @@
 
 ![Logo RAU7S](RAU7S/Assets.xcassets/Wordmark.imageset/Wordmark.png)
 
-Aplikacja społecznościowa na iPhone’a i iPada. Feed przewija się **poziomo**. Przesunięcie palcem w prawo pokazuje następny post, w lewo poprzedni. Jedno naciśnięcie migawki rejestruje zdjęcie główne i cztery sąsiednie klatki RAULS.
+Aplikacja społecznościowa na iPhone’a i iPada. Feed przewija się **poziomo**. Przesunięcie palcem w prawo pokazuje następny post, w lewo poprzedni. Jedno naciśnięcie migawki rejestruje zdjęcie główne i nagranie live: ok. 1,5 s przed nim i 1,5 s po nim, bez dźwięku.
 
 **[Połączenie z Firebase krok po kroku](FIREBASE_SETUP.md)** · **[Konfiguracja TestFlight](docs/TestFlight.md)**
 
@@ -70,9 +70,9 @@ Aplikacja nie ma trybu offline ani kont przykładowych. Bez pliku klienta Fireba
 
 ## Aparat i zasoby
 
-`AVCaptureVideoDataOutput` dostarcza klatki z jednego strumienia. Aparat wybiera ostatni dostępny kadr w chwili naciśnięcia, dwie wcześniejsze i dwie późniejsze klatki w odstępach około 0,2 s. Klatki mają wspólny kadr 4∶5. Przy pionowym wejściu 1080p typowa rozdzielczość wynosi 1080 × 1350. Przerwa w strumieniu unieważnia niekompletne ujęcie.
+`AVCaptureVideoDataOutput` dostarcza klatki z jednego strumienia, ok. 30 na sekundę. Aparat trzyma w pamięci ostatnie 1,5 s jako małe kopie 720 × 900. Naciśnięcie migawki zapisuje najbliższy kadr jako zdjęcie (przy pionowym wejściu 1080p typowo 1080 × 1350) i nagrywa jeszcze 1,5 s. Zdjęcie i nagranie mają ten sam kadr 4∶5. Przerwa w strumieniu unieważnia niekompletne ujęcie.
 
-Na dysku pozostaje pięć nieedytowanych plików JPEG po systemowym przetwarzaniu obrazu z aparatu. To klatki wideo, bez danych RAW/DNG z matrycy. Wyłącznie cztery klatki **−2, −1, +1, +2** są dostępne w kliszy. Oryginał środkowy jest źródłem do edycji przez autora. Zapis następuje po wybraniu **Opublikuj**. Powtórzenie ujęcia usuwa robocze klatki z pamięci.
+Nagranie to plik MP4 (H.264, bez dźwięku, ok. 1 MB). Filtry dotyczą tylko zdjęcia, nagranie pozostaje surowe. Zapis następuje po wybraniu **Opublikuj**. Powtórzenie ujęcia usuwa je z pamięci. Posty sprzed tej zmiany mają zamiast nagrania pięć plików JPEG i nadal się odtwarzają.
 
 Symulator używa przykładowych klatek z [Samples](RAU7S/Samples) zamiast aparatu. Aplikacja nie wymaga uprawnień do mikrofonu ani biblioteki zdjęć. W [katalogu zasobów](RAU7S/Assets.xcassets) znajdują się znak i ikona 1024 × 1024. Opcjonalne odtworzenie ich z obrysów przez `python3 tools/draw_brand.py` wymaga Pillow.
 
@@ -87,7 +87,7 @@ Wykonaj [scenariusz dwóch kont](FIREBASE_SETUP.md#7-sprawdzenie). Poniższe kro
 
 [Tests](Tests) zawiera testy kolejności i przerwań przechwytywania oraz trwałości, widoczności i rozdzielenia plików. Uruchamia je `./tools/test.sh`. [Workflow iOS Simulator](.github/workflows/build.yml) uruchamia testy i kompilację na macOS przy pull requestach, pushach na gałęzie robocze i ręcznie. Testy UI mają osobny workflow [iOS UI tests](.github/workflows/ui-tests.yml), uruchamiany tylko ręcznie. W czystej kopii bez pliku Firebase uruchom `./tools/ui-test.sh`, aby sprawdzić w symulatorze iOS 27 poziome przewijanie, boczny pasek, dostęp do klatek oraz układ dwukolumnowy. Test używa dwóch symulatorów. Wybiera iPhone Duo, jeśli jest dostępny, oraz iPada do sprawdzenia szerokiego okna. Test nie steruje zawiasem Duo. Osobna specyfikacja `project-ui.yml` dodaje tylko cel testowy.
 
-Każdy post ma klatki RAULS. Nie można ich wyłączyć ani usunąć osobno od posta. W pełnoekranowym podglądzie znajomego klatka 0 to zdjęcie po edycji. Niezmieniony oryginał środka sekwencji jest dostępny wyłącznie dla autora.
+Każdy nowy post ma nagranie live. Nie można go wyłączyć ani usunąć osobno od posta. Starsze posty mają klatki RAULS: w pełnoekranowym podglądzie znajomego klatka 0 to zdjęcie po edycji. Niezmieniony oryginał środka sekwencji jest dostępny wyłącznie dla autora.
 
 ## TestFlight
 

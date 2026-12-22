@@ -5,8 +5,9 @@ import CoreImage
 enum CameraPhase {
     case starting
     case unavailable(String)
-    case preview(CGImage, ready: Bool, capturing: Bool)
-    case review([CGImage])
+    /// The picture is there only when no live session draws it: in the simulator and while a take is being saved.
+    case preview(CGImage?, ready: Bool, capturing: Bool)
+    case review(CapturedShot)
 }
 
 @MainActor
@@ -53,7 +54,8 @@ final class CameraController: ObservableObject {
 }
 
 // Configuration, capture, sampling and session teardown all run on the same queue.
-// Only standalone CGImages leave it. Holding CMSampleBuffers would starve the camera.
+// Only copies leave it: a CGImage of the photo and small pixel buffers of the recording. Holding CMSampleBuffers
+// would starve the camera.
 private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     private let queue = DispatchQueue(label: "pl.rauls.capture", qos: .userInitiated)
     private let context = CIContext(options: [.cacheIntermediates: false])
@@ -65,7 +67,11 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var callback: (@MainActor @Sendable (CameraPhase) -> Void)?
     private var sessionCallback: (@MainActor @Sendable (AVCaptureSession?) -> Void)?
     private var lastPreview: (ready: Bool, capturing: Bool)?
-    private var buffer = ShutterBuffer<CGImage>()
+    private var buffer = LiveBuffer<CVPixelBuffer>()
+    /// Set by the shutter: the next frame is the photo.
+    private var wantsPhoto = false
+    private var photo: CGImage?
+    private var pool: CVPixelBufferPool?
     private var latestTimestamp: Double?
     private var simulatorFrames: [CGImage] = []
     private var runID = UUID()
@@ -106,9 +112,9 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
     func press() {
         queue.async {
             if self.simulatorFrames.count == 5 {
-                self.finish(.review(self.simulatorFrames))
-            } else {
-                _ = self.buffer.press()
+                self.developExample()
+            } else if self.buffer.press() {
+                self.wantsPhoto = true
             }
         }
     }
@@ -130,7 +136,9 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         session?.stopRunning()
         session = nil
         latestTimestamp = nil
-        buffer = ShutterBuffer()
+        buffer = LiveBuffer()
+        wantsPhoto = false
+        photo = nil
         simulatorFrames.removeAll()
     }
 
@@ -141,12 +149,32 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
 
     private func finish(_ event: CameraPhase) {
         show(event)
+        close()
+    }
+
+    private func close() {
         callback = nil
         let id = runID
         // Leave the delegate callback before waiting on stopRunning().
         queue.async {
             guard self.runID == id else { return }
             self.cleanUp()
+        }
+    }
+
+    /// The take is complete: the camera is let go, the photo stays on screen while the recording is written.
+    private func develop(_ photo: CGImage, _ take: LiveTake) {
+        guard let report = callback else { return }
+        show(.preview(photo, ready: false, capturing: true))
+        close()
+        Task {
+            let event: CameraPhase
+            do {
+                event = .review(CapturedShot(photo: photo, live: try await LiveEncoder.encode(take)))
+            } catch {
+                event = .unavailable(String(localized: "Nie udało się zapisać ujęcia. Zrób zdjęcie ponownie."))
+            }
+            await report(event)
         }
     }
 
@@ -203,7 +231,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
     }
 
     private func rotate(to angle: CGFloat, for id: UUID) {
-        // Once the shutter fires, keep the same orientation until all five frames arrive.
+        // Once the shutter fires, keep the same orientation until the take is complete.
         guard runID == id, callback != nil, !buffer.capturing,
               let connection = output?.connection(with: .video),
               connection.videoRotationAngle != angle else { return }
@@ -216,7 +244,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         // and the rolling history before enabling another shutter press.
         let clock = session?.synchronizationClock ?? CMClockGetHostTimeClock()
         rotatedAt = CMClockGetTime(clock).seconds
-        buffer = ShutterBuffer()
+        buffer = LiveBuffer()
         lastPreview = nil
         show(.starting)
     }
@@ -241,31 +269,77 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
             guard time > rotatedAt else { return }
             self.rotatedAt = nil
         }
-        if let latestTimestamp, time >= latestTimestamp, time - latestTimestamp < 0.08 { return }
-        guard let pixels = CMSampleBufferGetImageBuffer(sampleBuffer),
-              let frame = portrait(CIImage(cvPixelBuffer: pixels)) else { return }
-
+        // About thirty frames a second; a camera that runs faster has some left out.
+        if let latestTimestamp, time >= latestTimestamp, time - latestTimestamp < 0.025 { return }
+        guard let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        let image = CIImage(cvPixelBuffer: pixels)
+        guard let frame = small(image) else { return }
         latestTimestamp = time
+        if wantsPhoto {
+            wantsPhoto = false
+            photo = portrait(image)
+        }
         let wasCapturing = buffer.capturing
-        if let frames = buffer.append(frame, at: time) {
-            finish(.review(frames))
+        if let samples = buffer.append(frame, at: time) {
+            if let photo { develop(photo, LiveTake(samples: samples)) }
+            else { finish(.unavailable(String(localized: "Przerwano ujęcie. Zrób zdjęcie ponownie."))) }
         } else if wasCapturing && !buffer.capturing {
             finish(.unavailable(String(localized: "Przerwano ujęcie. Zrób zdjęcie ponownie.")))
         } else if lastPreview?.ready != buffer.ready || lastPreview?.capturing != buffer.capturing {
             // The live picture comes from the preview layer. SwiftUI only hears about state changes.
             lastPreview = (buffer.ready, buffer.capturing)
-            show(.preview(frame, ready: buffer.ready, capturing: buffer.capturing))
+            show(.preview(nil, ready: buffer.ready, capturing: buffer.capturing))
         }
     }
 
-    private func portrait(_ image: CIImage) -> CGImage? {
-        // Same optical framing for the live preview, main image and all five originals.
-        let bounds = image.extent
+    /// The same framing for the photo and for the recording, so that one runs into the other without a jump.
+    private func framing(_ bounds: CGRect) -> CGRect? {
         let unit = floor(min(bounds.width / 4, bounds.height / 5))
         guard unit > 0 else { return nil }
-        let crop = CGRect(x: floor(bounds.midX - 2 * unit), y: floor(bounds.midY - 2.5 * unit),
-                          width: 4 * unit, height: 5 * unit)
+        return CGRect(x: floor(bounds.midX - 2 * unit), y: floor(bounds.midY - 2.5 * unit),
+                      width: 4 * unit, height: 5 * unit)
+    }
+
+    private func portrait(_ image: CIImage) -> CGImage? {
+        guard let crop = framing(image.extent) else { return nil }
         return context.createCGImage(image, from: crop)
+    }
+
+    /// A copy in the size of the recording. About a megabyte each, so three seconds of them fit in memory easily.
+    private func small(_ image: CIImage) -> CVPixelBuffer? {
+        guard let crop = framing(image.extent) else { return nil }
+        if self.pool == nil {
+            let attributes: [String: Any] = [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+                kCVPixelBufferWidthKey as String: LiveEncoder.width,
+                kCVPixelBufferHeightKey as String: LiveEncoder.height,
+                kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](),
+            ]
+            CVPixelBufferPoolCreate(nil, nil, attributes as CFDictionary, &self.pool)
+        }
+        guard let source = self.pool else { return nil }
+        var made: CVPixelBuffer?
+        CVPixelBufferPoolCreatePixelBuffer(nil, source, &made)
+        guard let copy = made else { return nil }
+        CVBufferSetAttachment(copy, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
+        CVBufferSetAttachment(copy, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)
+        CVBufferSetAttachment(copy, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
+        let scaled = image.cropped(to: crop)
+            .transformed(by: CGAffineTransform(translationX: -crop.minX, y: -crop.minY))
+            .transformed(by: CGAffineTransform(scaleX: CGFloat(LiveEncoder.width) / crop.width,
+                                               y: CGFloat(LiveEncoder.height) / crop.height))
+        context.render(scaled, to: copy,
+                       bounds: CGRect(x: 0, y: 0, width: LiveEncoder.width, height: LiveEncoder.height),
+                       colorSpace: CGColorSpace(name: CGColorSpace.itur_709))
+        return copy
+    }
+
+    /// The simulator has no camera: its take is made of five sample pictures, a while each.
+    private func developExample() {
+        let copies = simulatorFrames.compactMap { small(CIImage(cgImage: $0)) }
+        guard copies.count == 5 else { return }
+        let samples = (0..<45).map { LiveBuffer<CVPixelBuffer>.Sample(frame: copies[$0 / 9], time: Double($0) / 15) }
+        develop(simulatorFrames[2], LiveTake(samples: samples))
     }
 
     #if targetEnvironment(simulator)
