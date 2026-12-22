@@ -214,7 +214,7 @@ struct FriendsView: View {
                 pills
             }
         }
-        .padding(.horizontal, margin).padding(.top, 8).padding(.bottom, 6)
+        .padding(.horizontal, margin).padding(.top, 16).padding(.bottom, 6)
     }
 
     private func empty(_ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
@@ -247,8 +247,10 @@ private struct SectionTitle: View {
     let title: String
 
     var body: some View {
-        Text(LocalizedStringKey(title)).font(.headline)
+        Text(LocalizedStringKey(title)).font(.title3.weight(.bold))
             .accessibilityAddTraits(.isHeader)
+            // Closer to what it names than to what stands above it.
+            .padding(.bottom, -14)
     }
 }
 
@@ -351,7 +353,7 @@ struct ProfileView: View {
                 // Unfolded: two flat segments with a hairline between them. The person on the left; the pictures,
                 // saved posts and RAULS frames on the right.
                 TwoSegments(leftWidth: min(360, proxy.size.width * 0.34)) {
-                    ScrollView { header(compact: false).padding(.horizontal, 22).padding(.top, 30).padding(.bottom, 24) }
+                    ScrollView { header(compact: false).padding(.horizontal, 22).padding(.top, 12).padding(.bottom, 24) }
                         .scrollBounceBehavior(.basedOnSize)
                 } right: {
                     ScrollView { gallery(posts).padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 20) }
@@ -363,7 +365,7 @@ struct ProfileView: View {
                         gallery(posts).frame(maxWidth: .infinity)
                     }
                     .frame(maxWidth: 680)
-                    .padding(16)
+                    .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 16)
                     .frame(maxWidth: .infinity)
                 }
             }
@@ -608,8 +610,8 @@ struct ProfileView: View {
             Text(LocalizedStringKey(label)).font(.caption).foregroundStyle(Color.textSecondary)
         }
         .frame(maxWidth: .infinity, minHeight: 58)
-        .background(Color.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.hairline) }
+        // See-through, so the tile takes the colour of the profile instead of standing on it as a dark block.
+        .background(Color.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
@@ -647,6 +649,7 @@ private struct Mosaic: View {
                         }
                         HStack(spacing: 12) {
                             Label("\(post.likeCount)", systemImage: post.liked(by: store.viewer) ? "heart.fill" : "heart")
+                                .foregroundStyle(post.liked(by: store.viewer) ? Color.liked : .white)
                             Label("\(post.commentsCount)", systemImage: "bubble.left")
                             Spacer(minLength: 0)
                         }
