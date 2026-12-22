@@ -20,7 +20,7 @@
   // iPhone Duo: no Dynamic Island. The system keeps the clock and network on the trailing edge, above the tab rail.
   const status = '<div class="sb"><b>9:41</b><span>5G</span><span class="bat"></span></div>';
   const img = (set, i) => `img/${set}${i}.jpg`;
-  const labelsOf = () => ['−2', '−1', t('mock.main'), '+1', '+2'];
+  const labelsOf = () => ['−1,5 s', '−0,7 s', t('mock.main'), '+0,7 s', '+1,5 s'];
   const film = (set) => `<div class="film">${[0, 1, 2, 3, 4].map((i) => `<div class="f${i === 2 ? ' on' : ''}"><img src="${img(set, i)}" alt=""><i>${labelsOf()[i]}</i></div>`).join('')}</div>`;
   const side = `<div class="side"><div class="round">${ico.heart}</div><div class="count">128</div><div class="round">${ico.chat}</div><div class="count">12</div><div class="round">${ico.save}</div><div class="round">${ico.share}</div></div>`;
 

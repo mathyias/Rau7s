@@ -94,7 +94,7 @@
   if (stack && ls) {
     const t = (key) => (window.RAULS_I18N?.T[document.documentElement.lang] ?? window.RAULS_I18N?.T.en ?? {})[key] ?? key;
     const build = () => {
-      const names = ['−2', '−1', t('mock.main'), '+1', '+2'];
+      const names = ['−1,5 s', '−0,7 s', t('mock.main'), '+0,7 s', '+1,5 s'];
       stack.replaceChildren(...names.map((n, i) => {
         const f = document.createElement('figure');
         f.style.setProperty('--i', i);
