@@ -60,6 +60,8 @@ jobs:
       - run: command -v xcodegen >/dev/null || brew install xcodegen
       - name: Pictures of every screen
         if: inputs.mode != 'tests'
+        # Below the limit of the job, so that the log with the pictures taken so far is kept.
+        timeout-minutes: 40
         env:
           TOUR_KEY: ${{ inputs.key }}
           TOUR_EMAIL: ${{ secrets.UITEST_EMAIL }}
