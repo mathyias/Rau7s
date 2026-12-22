@@ -19,7 +19,7 @@ struct SongTests {
         precondition(song.line(at: 11) == nil && song.line(at: 12)?.text == "dwa")
         precondition(song.lines(from: 5).map(\.text) == ["raz", "dwa"])
         precondition(song.clamped(-3) == 0 && song.clamped(99) == 25 && song.clamped(.nan) == 5)
-        precondition(song.matches("tytul") && song.matches("DWA") && song.matches(" ") && !song.matches("xyz"))
+        precondition(song.matches("TYTUŁ") && song.matches("DWA") && song.matches(" ") && !song.matches("xyz"))
         print("Song tests passed")
     }
 }
