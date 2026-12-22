@@ -623,7 +623,6 @@ struct ChatView: View {
     }
 }
 
-/// Folded, the chat is a page with the name in the bar; unfolded, the right segment has its own header.
 /// A row of the list of people: a line only between two of them, from the name to the end of the row.
 private struct PersonLine: ViewModifier {
     let first: Bool
@@ -641,6 +640,7 @@ private struct PersonLine: ViewModifier {
     }
 }
 
+/// Folded, the chat is a page with the name in the bar; unfolded, the right segment has its own header.
 private struct ChatChrome<Items: View>: ViewModifier {
     let embedded: Bool
     let person: Person
