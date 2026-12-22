@@ -218,7 +218,7 @@ struct AuthView: View {
         }
     }
 
-    private func entry<Content: View>(_ title: String, @ViewBuilder field: () -> Content) -> some View {
+    private func entry<Content: View>(_ title: LocalizedStringKey, @ViewBuilder field: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.subheadline.weight(.medium))
             field()

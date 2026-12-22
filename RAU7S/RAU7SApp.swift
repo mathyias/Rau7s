@@ -44,6 +44,9 @@ struct RAU7SApp: App {
                     LaunchMark().transition(.opacity.combined(with: .scale(scale: 1.05)))
                 }
             }
+            #if DEBUG
+            .task { await ScreenTour.signIn(session) }
+            #endif
             .task {
                 // Run once per cold launch. Auth callbacks never reset this clock.
                 do {
@@ -71,8 +74,17 @@ struct RAU7SApp: App {
 
 private struct SignedInView: View {
     @ObservedObject var store: SocialStore
-    var body: some View {
+
+    @ViewBuilder private var content: some View {
+        #if DEBUG
+        if let name = ScreenTour.screen, TourPage.covers(name) { TourPage(name: name) } else { FeedView() }
+        #else
         FeedView()
+        #endif
+    }
+
+    var body: some View {
+        content
             .id(store.viewer)
             .environmentObject(store)
     }

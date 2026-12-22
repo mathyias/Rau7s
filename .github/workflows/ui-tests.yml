@@ -5,6 +5,16 @@ name: iOS UI tests
 # because compiling the test target has hung the single macOS runner on CI.
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "screens: a picture of every screen; tests: the UI tests"
+        type: choice
+        options: [screens, tests]
+        default: screens
+      key:
+        description: "screens: base64 of the public key (PEM) the pictures are encrypted for"
+        type: string
+        default: ""
 
 concurrency:
   group: ui-tests
@@ -48,7 +58,15 @@ jobs:
             echo "GOOGLE_SERVICE_INFO_PLIST not available; building without Firebase client file." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
       - run: command -v xcodegen >/dev/null || brew install xcodegen
+      - name: Pictures of every screen
+        if: inputs.mode != 'tests'
+        env:
+          TOUR_KEY: ${{ inputs.key }}
+          TOUR_EMAIL: ${{ secrets.UITEST_EMAIL }}
+          TOUR_PASSWORD: ${{ secrets.UITEST_PASSWORD }}
+        run: ./tools/screens.sh
       - name: Verify horizontal paging and safe areas on iOS 27
+        if: inputs.mode == 'tests'
         timeout-minutes: 30
         # Signs in to the real Firebase project with a dedicated test account. Without the
         # secrets (fork pull requests) the script skips the UI tests.
@@ -57,11 +75,11 @@ jobs:
           TEST_RUNNER_UITEST_PASSWORD: ${{ secrets.UITEST_PASSWORD }}
         run: ./tools/ui-test.sh
       - name: Export simulator screenshots
-        if: always()
+        if: always() && inputs.mode == 'tests'
         continue-on-error: true
         run: xcrun xcresulttool export attachments --path build/Feed-*.xcresult --output-path screenshots
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
+        if: always() && inputs.mode == 'tests'
         continue-on-error: true
         with:
           name: feed-ios27

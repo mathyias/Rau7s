@@ -196,7 +196,7 @@ private struct AccountSettings: View {
                                   bio: store.bio(me), avatarPostID: store.avatarPostID(me))
                 } label: {
                     SettingsRow(icon: "person.crop.circle", title: "Edytuj profil i zdjęcie",
-                                detail: "Zdjęcie profilowe wybierasz ze swoich postów.", color: .blue)
+                                detail: "Zdjęcie, nazwa i opis", color: .blue)
                 }
                 SettingsRow(icon: "textformat", title: "Nazwa", detail: nameDetail,
                             value: store.name(store.viewer), color: .indigo)
@@ -377,9 +377,19 @@ private struct PrivacySettings: View {
 
 private struct NotificationSettings: View {
     @ObservedObject private var push = PushCenter.shared
+    @AppStorage(PushCenter.momentKey) private var moments = true
 
     var body: some View {
         List {
+            if push.allowed {
+                Section {
+                    Toggle(isOn: $moments) {
+                        SettingsRow(icon: "sun.max", title: "Moment dnia", detail: "Raz dziennie, o innej porze.", color: .orange)
+                    }
+                }
+                .listRowBackground(Color.surface)
+                .onChange(of: moments) { _, _ in Task { await push.scheduleMoments() } }
+            }
             Section {
                 if push.allowed {
                     SettingsRow(icon: "bell.badge", title: "Powiadomienia", value: String(localized: "Włączone"), color: .red)
@@ -418,6 +428,12 @@ private struct HelpCenter: View {
         ("Zdjęcia i klatki RAULS", [
             Question(title: "Czym są klatki RAULS?",
                      answer: "Aparat zapisuje surowe klatki z chwili tuż przed i tuż po zdjęciu: −2, −1, zdjęcie główne, +1 i +2. Klatki nie są edytowane ani wybierane. Pokazują, co działo się wokół jednego momentu."),
+            Question(title: "Jak obejrzeć moment?",
+                     answer: "Przytrzymaj zdjęcie w feedzie albo stuknij ikonę kółek przy autorze. Klatki odtworzą się po kolei. Działa przy Twoich zdjęciach i zdjęciach znajomych."),
+            Question(title: "Co to jest Moment dnia?",
+                     answer: "Raz dziennie wszyscy dostają sygnał w tej samej chwili, każdego dnia o innej porze. Zdjęcie opublikowane w ciągu dwóch godzin trafia do Momentu dnia, który widzisz po stuknięciu słońca nad feedem."),
+            Question(title: "Co to jest Wspólny moment?",
+                     answer: "Przy publikacji wybierz znajomego. Dostanie powiadomienie i ma 15 minut na swoje zdjęcie. Oba pokażą się w jednym poście. Klatki każdego zdjęcia widzą tylko znajomi jego autora."),
             Question(title: "Kto widzi klatki?",
                      answer: "Tylko Ty i znajomi, którzy zaakceptowali zaproszenie. Pozostali widzą wyłącznie zdjęcie główne. Gdy usuniesz znajomego, od razu traci dostęp do klatek."),
             Question(title: "Czy mogę dodać zdjęcie z galerii?",

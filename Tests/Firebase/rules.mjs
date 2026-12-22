@@ -189,6 +189,40 @@ try {
   await assertSucceeds(deleteDoc(stampDoc(bob, 'bob_m1')));
 
   await assertFails(updateDoc(post(bob), { caption: 'Changed' }));
+  // The Cloud Functions add the comment count and preview to the post; the caption can still be edited afterwards.
+  await env.withSecurityRulesDisabled((admin) =>
+    updateDoc(doc(admin.firestore(), 'posts', id), { commentCount: 1, commentPreview: [{ id: comment }] }));
+  await assertSucceeds(updateDoc(post(alice), { caption: 'Nowy opis' }));
+  await assertFails(updateDoc(post(alice), { caption: 'x', commentCount: 5 }));
+  await assertFails(updateDoc(post(alice), { partner: 'bob' }));
+
+  // A shared moment: a friend is named, only that friend answers, and only for a short while.
+  const newPost = (who, key, extra) => setDoc(doc(who.db, 'posts', key), {
+    author: who.uid, caption: '', revision, likedBy: [], published: serverTimestamp(), ...extra });
+  const shared = randomUUID().toUpperCase();
+  await assertFails(newPost(alice, shared, { partner: 'bob' })); // not friends any more
+  await assertSucceeds(pair(alice, 'sent', 'incoming'));
+  await assertFails(newPost(alice, shared, { partner: 'bob' })); // only invited
+  await assertSucceeds(pair(bob, 'friend', 'friend'));
+  await assertFails(newPost(alice, shared, { partner: 'alice' }));
+  await assertFails(newPost(alice, shared, { partner: 'charlie' }));
+  await assertSucceeds(newPost(alice, shared, { partner: 'bob' }));
+  await assertFails(newPost(charlie, randomUUID().toUpperCase(), { joint: shared }));
+  await assertFails(newPost(bob, randomUUID().toUpperCase(), { joint: id })); // nobody was asked there
+  await assertFails(newPost(bob, randomUUID().toUpperCase(), { joint: randomUUID().toUpperCase() }));
+  await assertFails(newPost(bob, randomUUID().toUpperCase(), { joint: shared, partner: 'alice' }));
+  await assertSucceeds(newPost(bob, randomUUID().toUpperCase(), { joint: shared }));
+  await env.withSecurityRulesDisabled((admin) =>
+    updateDoc(doc(admin.firestore(), 'posts', shared), { published: Timestamp.fromMillis(Date.now() - 21 * 60000) }));
+  await assertFails(newPost(bob, randomUUID().toUpperCase(), { joint: shared })); // too late
+  await assertSucceeds(pair(bob, null, null));
+  // The moment of the day: today's date only.
+  const now = new Date();
+  const today = now.getUTCFullYear() * 10000 + (now.getUTCMonth() + 1) * 100 + now.getUTCDate();
+  await assertSucceeds(newPost(alice, randomUUID().toUpperCase(), { moment: today }));
+  await assertFails(newPost(alice, randomUUID().toUpperCase(), { moment: today - 1 }));
+  await assertFails(newPost(alice, randomUUID().toUpperCase(), { moment: String(today) }));
+  await assertFails(newPost(alice, randomUUID().toUpperCase(), { anything: 1 }));
   await assertFails(updateDoc(post(bob), { likedBy: ['charlie'] }));
   await assertSucceeds(updateDoc(post(bob), { likedBy: arrayUnion('bob') }));
   await assertFails(updateDoc(post(charlie), { likedBy: arrayRemove('bob') }));

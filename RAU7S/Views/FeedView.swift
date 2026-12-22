@@ -129,7 +129,7 @@ struct FeedView: View {
                 MessagesView().navigationDestination(for: Route.self, destination: destination)
             }
             .tabItem { Label("Wiadomości", systemImage: "bubble.left") }
-            .badge(store.messaging.unreadCount)
+            .badge(store.unreadMessages)
             .tag(SectionTab.messages)
 
             NavigationStack(path: $profilePath) {
@@ -143,6 +143,7 @@ struct FeedView: View {
                     Label("Profil", systemImage: "person")
                 }
             }
+            .badge(store.notifications.unreadCount)
             .tag(SectionTab.profile)
         }
         // The profile item shows the picture of the account when it has one.
@@ -158,9 +159,9 @@ struct FeedView: View {
         .toolbarBackground(.visible, for: .tabBar)
         .background(Color.canvas.ignoresSafeArea())
         .fullScreenCover(isPresented: $store.cameraPresented) {
-            CameraView { main, film, caption in
+            CameraView { main, film, caption, partner in
                 // Publishing continues in the background: the camera closes at once and the feed stays usable.
-                store.startPublish(main: main, film: film, caption: caption)
+                store.startPublish(main: main, film: film, caption: caption, partner: partner)
                 friendsOnly = false
                 homePath = []
                 selected = .feed
@@ -168,11 +169,11 @@ struct FeedView: View {
         }
         .onChange(of: store.lastPublished) { _, id in
             guard let id else { return }
+            // The new post waits at the start of the feed. Whoever is in the middle of something else by now (writing a
+            // message, reading comments) is left where they are.
             friendsOnly = false
-            homePath = []
             activeID = id
             timelineID = UUID()
-            selected = .feed
         }
 
         .modifier(SocialError())
@@ -202,6 +203,9 @@ struct FeedView: View {
             }
             return .handled
         })
+        #if DEBUG
+        .task { await tour() }
+        #endif
         .task {
             await push.start()
             guard !pushAsked, push.status == .notDetermined else { return }
@@ -220,10 +224,49 @@ struct FeedView: View {
         .onChange(of: push.target, initial: true) { _, target in
             guard let target else { return }
             push.target = nil
-            open(target)
+            Task {
+                // A tap can start the app: the page of a post closes itself when the post is not there, so it waits
+                // for the posts, and for one that has only just been published.
+                for _ in 0..<150 where store.loading { try? await Task.sleep(for: .milliseconds(100)) }
+                if let id = target.post {
+                    for _ in 0..<30 where store.library.post(id) == nil { try? await Task.sleep(for: .milliseconds(100)) }
+                }
+                open(target)
+            }
         }
-        .onChange(of: store.messaging.unreadCount, initial: true) { _, count in push.setBadge(count) }
+        .onChange(of: store.unreadMessages, initial: true) { _, count in push.setBadge(count) }
     }
+
+    #if DEBUG
+    private func tour() async {
+        guard let screen = ScreenTour.screen else { return }
+        for _ in 0..<60 where store.loading { try? await Task.sleep(for: .milliseconds(250)) }
+        let busiest = store.posts.max { $0.commentsCount < $1.commentsCount }
+        let friend = store.people.first { store.relation(to: $0) == .friend }
+            ?? store.posts.first { $0.author != store.viewer }?.author
+        switch screen {
+        case "post": if let busiest { homePath = [.post(busiest.id)] }
+        case "comments": if let busiest { homePath = [.comments(busiest.id)] }
+        case "discover": selected = .discover
+        case "tags":
+            store.pendingSearch = Tags.markerString
+            selected = .discover
+        case "messages": selected = .messages
+        case "newmessage":
+            selected = .messages
+            messagesPath = [.newMessage]
+        case "chat":
+            selected = .messages
+            if let person = store.messaging.conversations.first?.other ?? friend { messagesPath = [.chat(person)] }
+        case "profile", "frames": selected = .profile
+        case "person":
+            selected = .discover
+            if let friend { discoverPath = [.profile(friend)] }
+        case "camera": store.openCamera()
+        default: break
+        }
+    }
+    #endif
 
     /// A tapped notification opens the matching place on top of the tab it belongs to.
     private func open(_ target: PushTarget) {
@@ -241,7 +284,9 @@ struct FeedView: View {
             guard let post = target.post else { return }
             selected = .feed
             homePath = [.comments(post)]
-        case "like", "mention", "stamp":
+        case "moment":
+            if !store.cameraPresented { store.openCamera() }
+        case "like", "mention", "stamp", "joint", "joined":
             guard let post = target.post else { return }
             selected = .feed
             homePath = [.post(post)]
@@ -287,8 +332,12 @@ private struct Timeline: View {
     /// How far the scroll view is pulled past its end, not how far the finger moves: the rubber band gives about a third.
     private let pullThreshold: CGFloat = 32
 
+    /// Today's moment of the day instead of the whole feed.
+    @State private var momentOnly = false
+
     private var visible: [Post] {
-        friendsOnly ? store.posts.filter { store.relation(to: $0.author) == .friend } : store.posts
+        if momentOnly { return store.momentPosts }
+        return friendsOnly ? store.feedPosts.filter { store.relation(to: $0.author) == .friend } : store.feedPosts
     }
 
     var body: some View {
@@ -346,7 +395,8 @@ private struct Timeline: View {
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 0) {
                                 ForEach(posts.reversed()) { post in
-                                    PostContent(post: post, detail: false, cardWidth: split ? cardWidth : nil)
+                                    PostContent(post: post, detail: false, cardWidth: split ? cardWidth : nil,
+                                                answer: store.library.answer(to: post))
                                         .equatable()
                                         .environment(\.flushBottom, side)
                                         .environment(\.feedMotion, motion)
@@ -414,6 +464,10 @@ private struct Timeline: View {
             shown = Timeline.batch
             pageID = visible.first?.id
         }
+        .onChange(of: momentOnly) { _, _ in
+            shown = Timeline.batch
+            pageID = visible.first?.id
+        }
         .onChange(of: scene) { _, new in if new == .active { rebuild += 1 } }
         .onChange(of: pageID) { _, id in
             prefetch(around: id)
@@ -467,6 +521,7 @@ private struct Timeline: View {
             HStack(spacing: 6) {
                 scopeButton("Dla Ciebie", friends: false)
                 scopeButton("Znajomi", friends: true)
+                momentButton
                 Spacer(minLength: 4)
                 HeaderIsland(store: store, notice: notice)
             }
@@ -542,11 +597,11 @@ private struct Timeline: View {
     }
 
     private func scopeButton(_ title: String, friends: Bool) -> some View {
-        let on = friendsOnly == friends
+        let on = !momentOnly && friendsOnly == friends
         return Button {
-            withAnimation(reduceMotion ? nil : .snappy) { friendsOnly = friends }
+            withAnimation(reduceMotion ? nil : .snappy) { momentOnly = false; friendsOnly = friends }
         } label: {
-            Text(title).font(.subheadline.weight(.semibold))
+            Text(LocalizedStringKey(title)).font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 14).frame(minHeight: 34)
                 .foregroundStyle(on ? Color.canvas : Color.textPrimary)
                 .glassChip(selected: on)
@@ -555,8 +610,34 @@ private struct Timeline: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
+    /// The moment of the day has its own pill from the signal on, for as long as there is something to see or to add.
+    @ViewBuilder private var momentButton: some View {
+        if momentOnly || DailyMoment.end(ifOnAt: Date()) != nil || !store.momentPosts.isEmpty {
+            Button {
+                withAnimation(reduceMotion ? nil : .snappy) { momentOnly.toggle() }
+            } label: {
+                Image(systemName: "sun.max.fill").font(.subheadline.weight(.semibold))
+                    .frame(width: 40, height: 34)
+                    .foregroundStyle(momentOnly ? Color.canvas : Color.textPrimary)
+                    .glassChip(selected: momentOnly)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Moment dnia")
+            .accessibilityAddTraits(momentOnly ? .isSelected : [])
+        }
+    }
+
     @ViewBuilder private var empty: some View {
-        if friendsOnly {
+        if momentOnly {
+            ContentUnavailableView {
+                Label("Moment dnia", systemImage: "sun.max")
+            } description: {
+                Text("Raz dziennie wszyscy dostają sygnał w tej samej chwili. Zrób zdjęcie i zobacz, co robią znajomi.")
+            } actions: {
+                Button("Zrób zdjęcie") { store.openCamera() }
+            }
+            .buttonStyle(PrimaryButton())
+        } else if friendsOnly {
             ContentUnavailableView {
                 Label("Brak postów znajomych", systemImage: "person.2")
             } actions: {

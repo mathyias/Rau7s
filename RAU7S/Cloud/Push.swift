@@ -30,6 +30,8 @@ final class PushCenter: ObservableObject {
     @Published var target: PushTarget?
     @Published private(set) var status = UNAuthorizationStatus.notDetermined
     weak var messagingDelegate: MessagingDelegate?
+    /// The person whose conversation is on screen: their messages need no banner over it.
+    var openChat: String?
     private var token: String?
 
     var allowed: Bool {
@@ -45,10 +47,33 @@ final class PushCenter: ObservableObject {
         guard FirebaseApp.app() != nil else { return }
         FirebaseMessaging.Messaging.messaging().delegate = messagingDelegate
         await refresh()
+        await scheduleMoments()
         guard allowed else { return }
         UIApplication.shared.registerForRemoteNotifications()
         if let known = token { await save(token: known) }
         else if let fetched = try? await FirebaseMessaging.Messaging.messaging().token() { await save(token: fetched) }
+    }
+
+    static let momentKey = "momentReminders"
+    var momentsWanted: Bool { UserDefaults.standard.object(forKey: Self.momentKey) as? Bool ?? true }
+
+    /// The phone reminds of the moment of the day by itself: the next three weeks are put in, anew on every launch.
+    func scheduleMoments() async {
+        let center = UNUserNotificationCenter.current()
+        let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("moment-") }
+        center.removePendingNotificationRequests(withIdentifiers: old)
+        guard allowed, momentsWanted, Auth.auth().currentUser != nil else { return }
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Moment dnia")
+        content.body = String(localized: "Pokaż znajomym, co robisz właśnie teraz. Masz dwie godziny.")
+        content.sound = .default
+        content.userInfo = ["type": "moment"]
+        let now = Date()
+        for date in DailyMoment.upcoming(after: now, count: 21) {
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, date.timeIntervalSince(now)), repeats: false)
+            try? await center.add(UNNotificationRequest(identifier: "moment-\(DailyMoment.key(for: date))",
+                                                        content: content, trigger: trigger))
+        }
     }
 
     /// Shows the system permission prompt, then registers.
@@ -76,6 +101,9 @@ final class PushCenter: ObservableObject {
     /// Before signing out: this device must stop receiving the account's notifications.
     func forget() async {
         guard FirebaseApp.app() != nil else { return }
+        let center = UNUserNotificationCenter.current()
+        let moments = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("moment-") }
+        center.removePendingNotificationRequests(withIdentifiers: moments)
         var current = token
         if current == nil { current = try? await FirebaseMessaging.Messaging.messaging().token() }
         if let uid = Auth.auth().currentUser?.uid, let current {
@@ -113,7 +141,10 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound, .badge]
+        let target = PushTarget(notification.request.content.userInfo)
+        let reading = await MainActor.run { PushCenter.shared.openChat }
+        if target.type == "message", let from = target.from, from == reading { return [] }
+        return [.banner, .list, .sound, .badge]
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,

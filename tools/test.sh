@@ -15,3 +15,5 @@ swiftc -swift-version 5 -warnings-as-errors RAU7S/Model/Library.swift RAU7S/Mode
 "$temp/stamps"
 swiftc -swift-version 5 -warnings-as-errors RAU7S/Model/Library.swift RAU7S/Model/Handle.swift RAU7S/Model/CommentOrder.swift Tests/CommentOrderTests.swift -o "$temp/order"
 "$temp/order"
+swiftc -swift-version 5 -warnings-as-errors RAU7S/Model/Library.swift RAU7S/Model/Handle.swift RAU7S/Model/DailyMoment.swift Tests/DailyMomentTests.swift -o "$temp/moment"
+"$temp/moment"

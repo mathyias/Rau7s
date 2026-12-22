@@ -75,8 +75,10 @@ extension FirebaseLibrary {
 
     /// All files go up at the same time, weighted by size into one progress value. The post document
     /// is written last, so nobody sees a post whose files are still on their way.
+    @discardableResult
     func publish(main: Data, film: [Data], thumb: Data?, caption: String,
-                 progress: @escaping @Sendable (Double) -> Void) async throws {
+                 partner: Person? = nil, joint: Post? = nil,
+                 progress: @escaping @Sendable (Double) -> Void) async throws -> String {
         guard film.count == 5 else { throw LibraryError.incomplete }
         try checkCaption(caption)
         let id = UUID().uuidString
@@ -101,10 +103,24 @@ extension FirebaseLibrary {
                 "likedBy": [String](), "published": FieldValue.serverTimestamp()
             ]
             if thumb != nil { fields["thumb"] = true }
-            try await posts.document(id).setData(fields)
             var post = Post(id: id, author: viewer, caption: caption, published: Date(), revision: revision)
+            // An answer that comes too late, or to a moment that is over, is still a photo worth keeping: it goes out as
+            // an ordinary post.
+            if let joint, let deadline = joint.jointDeadline, deadline.addingTimeInterval(4 * 60) > Date() {
+                fields["joint"] = joint.id
+                post.joint = joint.id
+            } else if let partner {
+                fields["partner"] = partner.id
+                post.partner = partner
+            }
+            if DailyMoment.end(ifOnAt: Date()) != nil {
+                fields["moment"] = DailyMoment.key(for: Date())
+                post.moment = DailyMoment.key(for: Date())
+            }
+            try await posts.document(id).setData(fields)
             post.hasThumb = thumb != nil
             confirmPublished(post)
+            return id
         } catch {
             for job in jobs { try? await job.ref.delete() }
             throw error

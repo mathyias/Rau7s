@@ -24,7 +24,8 @@ final class Notifications: ObservableObject {
 
     init(me: Person) { self.me = me }
 
-    var unreadCount: Int { items.filter { !$0.read }.count }
+    /// Messages have a count of their own on the messages tab, so they are not counted twice.
+    var unreadCount: Int { items.filter { !$0.read && $0.type != "message" && $0.type != "request" }.count }
 
     private var collection: CollectionReference {
         db.collection("users").document(me.id).collection("notifications")
@@ -72,7 +73,23 @@ final class Notifications: ObservableObject {
 struct NotificationsView: View {
     @EnvironmentObject private var store: SocialStore
 
-    private var items: [AppNotification] { store.notifications.items }
+    /// Conversations have a tab and a count of their own, so they are not repeated here.
+    private var items: [AppNotification] {
+        store.notifications.items.filter { item in
+            item.type != "message" && item.type != "request" && !(item.from.map { store.isBlocked($0) } ?? false)
+        }
+    }
+
+    private var groups: [(day: Date, items: [AppNotification])] {
+        let days = Dictionary(grouping: items) { Calendar.current.startOfDay(for: $0.created ?? Date()) }
+        return days.keys.sorted(by: >).map { (day: $0, items: days[$0] ?? []) }
+    }
+
+    private func dayTitle(_ day: Date) -> String {
+        if Calendar.current.isDateInToday(day) { return String(localized: "Dzisiaj") }
+        if Calendar.current.isDateInYesterday(day) { return String(localized: "Wczoraj") }
+        return day.formatted(.dateTime.day().month(.wide))
+    }
 
     /// People who asked to be friends and wait for my answer, and people I asked who have not answered yet.
     private var incoming: [Person] { store.people.filter { store.relation(to: $0) == .incoming && !store.isBlocked($0) } }
@@ -88,19 +105,21 @@ struct NotificationsView: View {
                     Text("Oczekujące na potwierdzenie").font(.footnote.weight(.semibold)).textCase(nil)
                 }
             }
-            ForEach(items) { item in
-                if let route = route(item) {
-                    NavigationLink(value: route) { row(item) }
+            ForEach(groups, id: \.day) { group in
+                Section {
+                    ForEach(group.items) { item in
+                        Group {
+                            if let route = route(item) { NavigationLink(value: route) { row(item) } } else { row(item) }
+                        }
                         .listRowBackground(Color.clear)
                         .listRowSeparatorTint(Color.hairline)
-                } else {
-                    row(item)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparatorTint(Color.hairline)
+                    }
+                    .onDelete { offsets in
+                        for index in offsets { store.notifications.remove(group.items[index].id) }
+                    }
+                } header: {
+                    Text(dayTitle(group.day)).font(.footnote.weight(.semibold)).textCase(nil)
                 }
-            }
-            .onDelete { offsets in
-                for index in offsets { store.notifications.remove(items[index].id) }
             }
         }
         .listStyle(.plain)
@@ -108,7 +127,7 @@ struct NotificationsView: View {
         .overlay {
             if items.isEmpty && incoming.isEmpty && sent.isEmpty {
                 ContentUnavailableView("Brak powiadomień", systemImage: "bell",
-                                       description: Text("Polubienia, komentarze, zaproszenia i wiadomości pojawią się tutaj."))
+                                       description: Text("Polubienia, komentarze i zaproszenia pojawią się tutaj."))
             }
         }
         .background(NightBackdrop())
@@ -118,7 +137,7 @@ struct NotificationsView: View {
 
     /// A friend request that has not been settled: mine to answer, or waiting for the other person.
     private func pending(_ person: Person, incoming: Bool) -> some View {
-        HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             NavigationLink(value: Route.profile(person)) {
                 HStack(spacing: 12) {
                     Avatar(person: person, size: 44)
@@ -129,18 +148,20 @@ struct NotificationsView: View {
                     }
                 }
             }
-            Spacer(minLength: 0)
-            if incoming {
-                Button("Akceptuj") { store.setRelation(.friend, to: person) }
-                    .buttonStyle(PrimaryButton())
-                Button { store.setRelation(.stranger, to: person) } label: { Image(systemName: "xmark") }
-                    .buttonStyle(SoftButton())
-                    .accessibilityLabel("Odrzuć")
-            } else {
-                Button("Cofnij") { store.setRelation(.stranger, to: person) }
-                    .buttonStyle(SoftButton())
-                    .accessibilityLabel("Cofnij zaproszenie")
+            // Under the person, in line with the name: beside it they left the name no room on the folded screen.
+            HStack(spacing: 8) {
+                if incoming {
+                    Button("Akceptuj") { store.setRelation(.friend, to: person) }
+                        .buttonStyle(PrimaryButton())
+                    Button("Odrzuć") { store.setRelation(.stranger, to: person) }
+                        .buttonStyle(SoftButton())
+                } else {
+                    Button("Cofnij") { store.setRelation(.stranger, to: person) }
+                        .buttonStyle(SoftButton())
+                        .accessibilityLabel("Cofnij zaproszenie")
+                }
             }
+            .padding(.leading, 56)
         }
         .listRowBackground(Color.clear)
         .listRowSeparatorTint(Color.hairline)
@@ -153,7 +174,7 @@ struct NotificationsView: View {
         case "message", "request": return .chat(from)
         case "comment", "reply": return item.post.map { Route.comments($0) } ?? Route.profile(from)
         case "mention": return item.post.map { Route.post($0) } ?? Route.profile(from)
-        case "like", "stamp": return item.post.map { Route.post($0) } ?? Route.profile(from)
+        case "like", "stamp", "joint", "joined": return item.post.map { Route.post($0) } ?? Route.profile(from)
         default: return .profile(from)
         }
     }
@@ -169,7 +190,9 @@ struct NotificationsView: View {
         case "reply": return String(localized: "Odpowiedź od \(who)")
         case "like": return String(localized: "Polubienie od \(who)")
         case "stamp": return String(localized: "Reakcja na klatkę od \(who)")
-        case "mention": return String(localized: "\(who) oznaczył(a) Cię")
+        case "joint": return String(localized: "Wspólny moment: \(who) czeka na Twoje zdjęcie")
+        case "joined": return String(localized: "\(who) dodaje zdjęcie do wspólnego momentu")
+        case "mention": return String(localized: "Oznaczenie od \(who)")
         default: return who
         }
     }
@@ -190,6 +213,12 @@ struct NotificationsView: View {
                 }
             }
             Spacer(minLength: 0)
+            if let id = item.post, let post = store.library.post(id) {
+                Photo(url: store.preview(post), maxSide: 160)
+                    .frame(width: 46, height: 46)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .accessibilityHidden(true)
+            }
             if !item.read {
                 Circle().fill(Color.brand).frame(width: 9, height: 9).accessibilityLabel("Nowe")
             }

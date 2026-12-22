@@ -77,6 +77,15 @@ enum MediaLoader {
         return bytes
     }
 
+    /// A picture ready to draw.
+    static func image(_ url: URL, maxSide: CGFloat) async throws -> CGImage {
+        let bytes = try await data(url)
+        guard let image = await Task.detached(priority: .userInitiated, operation: {
+            ImageDecoder.read(bytes, maxSide: maxSide)
+        }).value else { throw LibraryError.incomplete }
+        return image
+    }
+
     /// Warm the cache for pages the viewer is about to reach. Only a few downloads run at once, so the
     /// photo on screen is never queued behind a pile of prefetches. Failures are ignored.
     static func prefetch(_ urls: [URL]) {
@@ -351,7 +360,7 @@ struct PhotoShareButton: View {
 struct SocialError: ViewModifier {
     @EnvironmentObject private var store: SocialStore
     func body(content: Content) -> some View {
-        content.alert("Biblioteka", isPresented: Binding(
+        content.alert("Coś poszło nie tak", isPresented: Binding(
             get: { store.problem != nil }, set: { if !$0 { store.problem = nil } }
         )) {
             Button("OK", role: .cancel) {}
@@ -706,17 +715,19 @@ struct SevenMark: View {
 /// "1 godzinę temu", "2 godziny temu"...
 struct AgeText: View {
     let date: Date
+    /// "5 min temu" instead of "5 minut temu", where there is little room.
+    var short = false
 
     var body: some View {
         TimelineView(.everyMinute) { context in
-            Text(Self.label(date, now: context.date))
+            Text(Self.label(date, now: context.date, short: short))
         }
     }
 
-    static func label(_ date: Date, now: Date) -> String {
+    static func label(_ date: Date, now: Date, short: Bool = false) -> String {
         if now.timeIntervalSince(date) < 60 { return String(localized: "teraz") }
         let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .full
+        formatter.unitsStyle = short ? .short : .full
         formatter.dateTimeStyle = .numeric
         return formatter.localizedString(for: date, relativeTo: now)
     }

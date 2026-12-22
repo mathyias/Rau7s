@@ -69,7 +69,11 @@ struct PhotoEditor: View {
     private let frames: [CGImage]
     private let published: CGImage?
     private let cancel: () -> Void
-    private let commit: @MainActor (PhotoAdjustments, String) async throws -> Void
+    private let commit: @MainActor (PhotoAdjustments, String, Person?) async throws -> Void
+
+    @EnvironmentObject private var store: SocialStore
+    /// The friend asked to add their photo of the same moment.
+    @State private var partner: Person?
 
     @State private var adjustments: PhotoAdjustments
     @State private var caption: String
@@ -80,15 +84,15 @@ struct PhotoEditor: View {
     @State private var writing = false
 
     init(frames: [CGImage], retake: @escaping () -> Void,
-         publish: @escaping @MainActor (Data, [Data], String) async throws -> Void) {
+         publish: @escaping @MainActor (Data, [Data], String, Person?) async throws -> Void) {
         self.frames = frames
         published = nil
         cancel = retake
         _caption = State(initialValue: "")
         _adjustments = State(initialValue: PhotoAdjustments())
-        commit = { settings, text in
+        commit = { settings, text, partner in
             let images = try await PhotoProcessor.shared.encode(frames, settings: settings)
-            try await publish(images.main, images.film, text)
+            try await publish(images.main, images.film, text, partner)
         }
     }
 
@@ -99,7 +103,7 @@ struct PhotoEditor: View {
         self.cancel = cancel
         _caption = State(initialValue: caption)
         _adjustments = State(initialValue: PhotoAdjustments(look: .published))
-        commit = { settings, text in
+        commit = { settings, text, _ in
             let image = try await PhotoProcessor.shared.replacement(for: shot, settings: settings)
             try await save(image, text)
         }
@@ -248,7 +252,7 @@ struct PhotoEditor: View {
         .padding(.horizontal, 16)
     }
 
-    private func level(_ title: String, _ icon: String,
+    private func level(_ title: LocalizedStringKey, _ icon: String,
                        _ path: WritableKeyPath<PhotoAdjustments, Int>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Label(title, systemImage: icon).font(.subheadline)
@@ -281,6 +285,7 @@ struct PhotoEditor: View {
             MentionSuggestions(text: $caption)
             TagSuggestions(text: $caption)
             if !writing {
+                if !isEditing { sharedMoment }
                 HStack(spacing: 8) {
                     ForEach([-2, -1, 1, 2], id: \.self) { offset in
                         Image(decorative: frames[2 + offset], scale: 1)
@@ -301,13 +306,51 @@ struct PhotoEditor: View {
         .padding(.horizontal, 16)
     }
 
+    /// A shared moment: one friend is asked to add a photo of the same moment, and the two become one post.
+    @ViewBuilder private var sharedMoment: some View {
+        if let target = store.jointTarget {
+            Label("Twoje zdjęcie dołączy do posta: \(store.nick(target.author))", systemImage: "person.2.fill")
+                .font(.footnote.weight(.semibold))
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else if !store.friends.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Menu {
+                    ForEach(store.friends, id: \.self) { person in
+                        Button(store.name(person)) { partner = person }
+                    }
+                    if partner != nil {
+                        Divider()
+                        Button("Bez wspólnego momentu") { partner = nil }
+                    }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "person.2.fill")
+                        Text("Wspólny moment").fontWeight(.semibold)
+                        Spacer(minLength: 8)
+                        Text(partner.map { store.name($0) } ?? String(localized: "Wybierz")).lineLimit(1)
+                            .foregroundStyle(.white.opacity(partner == nil ? 0.6 : 1))
+                        Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.6))
+                    }
+                    .font(.subheadline)
+                    .padding(.horizontal, 14).frame(minHeight: 44)
+                    .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                if partner != nil {
+                    Text("Ta osoba dostanie powiadomienie i ma 15 minut na swoje zdjęcie. Pokażemy oba w jednym poście.")
+                        .font(.footnote).foregroundStyle(.white.opacity(0.65))
+                }
+            }
+        }
+    }
+
     private func save() {
         guard !isSaving else { return }
         writing = false
         isSaving = true
         Task {
             do {
-                try await commit(adjustments, caption.trimmingCharacters(in: .whitespacesAndNewlines))
+                try await commit(adjustments, caption.trimmingCharacters(in: .whitespacesAndNewlines), partner)
             } catch {
                 isSaving = false
                 self.error = error.localizedDescription

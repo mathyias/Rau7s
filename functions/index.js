@@ -15,27 +15,33 @@ const region = 'europe-west1';
 // Push texts by device language (the app stores it on users/{uid}/devices/{token}). Polish is the fallback,
 // because the devices registered before the language was stored belong to Polish-speaking accounts.
 const TEXT = {
-  pl: { someone: 'Ktoś', request: 'Prośba o rozmowę od {who}', invite: 'Nowe zaproszenie', inviteBody: '{who} zaprasza Cię do znajomych',
+  pl: { joint: 'Wspólny moment', jointBody: '{who} czeka na Twoje zdjęcie. Masz 15 minut.', joinedBody: '{who} dodaje zdjęcie do wspólnego momentu',
+    someone: 'Ktoś', request: 'Prośba o rozmowę od {who}', invite: 'Nowe zaproszenie', inviteBody: '{who} zaprasza Cię do znajomych',
     accepted: 'Zaproszenie przyjęte', acceptedBody: '{who} jest już Twoim znajomym', reply: '{who} odpowiedział(a)',
     comment: '{who} skomentował(a)', mention: '{who} oznaczył(a) Cię', like: 'Nowe polubienie', likeBody: '{who} polubił(a) Twoje zdjęcie',
     stamp: 'Reakcja na klatkę', stampBody: '{who} zareagował(a) na Twoją klatkę' },
-  en: { someone: 'Someone', request: 'Chat request from {who}', invite: 'New invitation', inviteBody: '{who} invited you to be friends',
+  en: { joint: 'Shared moment', jointBody: '{who} is waiting for your photo. You have 15 minutes.', joinedBody: '{who} added a photo to your shared moment',
+    someone: 'Someone', request: 'Chat request from {who}', invite: 'New invitation', inviteBody: '{who} invited you to be friends',
     accepted: 'Invitation accepted', acceptedBody: '{who} is now your friend', reply: '{who} replied',
     comment: '{who} commented', mention: '{who} tagged you', like: 'New like', likeBody: '{who} liked your photo',
     stamp: 'Frame reaction', stampBody: '{who} reacted to your frame' },
-  de: { someone: 'Jemand', request: 'Chat-Anfrage von {who}', invite: 'Neue Einladung', inviteBody: '{who} lädt dich zur Freundschaft ein',
+  de: { joint: 'Gemeinsamer Moment', jointBody: '{who} wartet auf dein Foto. Du hast 15 Minuten.', joinedBody: '{who} hat ein Foto zu eurem Moment hinzugefügt',
+    someone: 'Jemand', request: 'Chat-Anfrage von {who}', invite: 'Neue Einladung', inviteBody: '{who} lädt dich zur Freundschaft ein',
     accepted: 'Einladung angenommen', acceptedBody: '{who} ist jetzt dein Freund', reply: '{who} hat geantwortet',
     comment: '{who} hat kommentiert', mention: '{who} hat dich markiert', like: 'Neues Like', likeBody: '{who} gefällt dein Foto',
     stamp: 'Reaktion auf ein Bild', stampBody: '{who} hat auf dein Bild reagiert' },
-  fr: { someone: "Quelqu'un", request: 'Demande de conversation de {who}', invite: 'Nouvelle invitation', inviteBody: "{who} t'invite à devenir ami",
+  fr: { joint: 'Moment partagé', jointBody: '{who} attend ta photo. Tu as 15 minutes.', joinedBody: '{who} a ajouté une photo à votre moment',
+    someone: "Quelqu'un", request: 'Demande de conversation de {who}', invite: 'Nouvelle invitation', inviteBody: "{who} t'invite à devenir ami",
     accepted: 'Invitation acceptée', acceptedBody: '{who} est maintenant ton ami', reply: '{who} a répondu',
     comment: '{who} a commenté', mention: "{who} t'a identifié(e)", like: "Nouveau J'aime", likeBody: '{who} a aimé ta photo',
     stamp: 'Réaction à une image', stampBody: '{who} a réagi à ton image' },
-  es: { someone: 'Alguien', request: 'Solicitud de conversación de {who}', invite: 'Nueva invitación', inviteBody: '{who} te invita a ser amigos',
+  es: { joint: 'Momento compartido', jointBody: '{who} espera tu foto. Tienes 15 minutos.', joinedBody: '{who} añadió una foto a vuestro momento',
+    someone: 'Alguien', request: 'Solicitud de conversación de {who}', invite: 'Nueva invitación', inviteBody: '{who} te invita a ser amigos',
     accepted: 'Invitación aceptada', acceptedBody: '{who} ya es tu amigo', reply: '{who} respondió',
     comment: '{who} comentó', mention: '{who} te etiquetó', like: 'Nuevo me gusta', likeBody: 'A {who} le gustó tu foto',
     stamp: 'Reacción a un fotograma', stampBody: '{who} reaccionó a tu fotograma' },
-  it: { someone: 'Qualcuno', request: 'Richiesta di conversazione da {who}', invite: 'Nuovo invito', inviteBody: '{who} ti invita a diventare amici',
+  it: { joint: 'Momento condiviso', jointBody: '{who} aspetta la tua foto. Hai 15 minuti.', joinedBody: '{who} ha aggiunto una foto al vostro momento',
+    someone: 'Qualcuno', request: 'Richiesta di conversazione da {who}', invite: 'Nuovo invito', inviteBody: '{who} ti invita a diventare amici',
     accepted: 'Invito accettato', acceptedBody: '{who} ora è tuo amico', reply: '{who} ha risposto',
     comment: '{who} ha commentato', mention: '{who} ti ha taggato', like: 'Nuovo mi piace', likeBody: '{who} ha messo mi piace alla tua foto',
     stamp: 'Reazione a un fotogramma', stampBody: '{who} ha reagito al tuo fotogramma' },
@@ -79,7 +85,9 @@ const clip = (text, n = 120) => (text.length > n ? `${text.slice(0, n - 1)}…` 
 
 // @handle mentions in a caption or comment: resolves the handles to people (at most 5 per text).
 async function mentioned(text) {
-  const names = [...new Set((text.match(/@[A-Za-z0-9._]{1,30}/g) ?? []).map((m) => m.slice(1).toLowerCase()))].slice(0, 5);
+  // A full stop that ends the sentence is not part of the name ("Dzięki @ola.").
+  const names = [...new Set((text.match(/@[A-Za-z0-9._]{1,30}/g) ?? [])
+    .map((m) => m.slice(1).toLowerCase().replace(/\.+$/, '')).filter(Boolean))].slice(0, 5);
   const found = await Promise.all(names.map((name) => db.doc(`handles/${name}`).get()));
   return found.filter((d) => d.exists).map((d) => d.get('uid'));
 }
@@ -155,6 +163,25 @@ exports.onPostMention = onDocumentCreated({ document: 'posts/{post}', region }, 
       type: 'mention', from: post.author, post: event.params.post, text: clip(post.caption),
     }, (t) => ({ title: t('mention', who), body: clip(post.caption) }));
   }
+});
+
+// A shared moment: the friend who is asked hears of it at once, because there are only fifteen minutes to answer, and
+// the one who asked hears of the answer.
+exports.onJointPost = onDocumentCreated({ document: 'posts/{post}', region }, async (event) => {
+  const post = event.data.data();
+  if (!post.partner && !post.joint) return;
+  const who = await handleOf(post.author);
+  if (post.partner) {
+    await notify(post.partner, `joint_${event.params.post}`, {
+      type: 'joint', from: post.author, post: event.params.post, text: '',
+    }, (t) => ({ title: t('joint'), body: t('jointBody', who) }));
+    return;
+  }
+  const root = (await db.doc(`posts/${post.joint}`).get()).data();
+  if (!root || root.partner !== post.author) return;
+  await notify(root.author, `joined_${event.params.post}`, {
+    type: 'joined', from: post.author, post: post.joint, text: '',
+  }, (t) => ({ title: t('joint'), body: t('joinedBody', who) }));
 });
 
 // New likes: one notification per person and post.
@@ -240,7 +267,10 @@ exports.deleteAccount = onCall({ region }, async (request) => {
   // Posts with their comments, and the photo files.
   const posts = await db.collection('posts').where('author', '==', uid).get();
   for (const post of posts.docs) await db.recursiveDelete(post.ref);
-  await getStorage().bucket().deleteFiles({ prefix: `media/${uid}/` }).catch(() => {});
+  // Best effort, but never silent: files left behind have to be visible in the logs.
+  for (const prefix of [`media/${uid}/`, `avatars/${uid}/`]) {
+    await getStorage().bucket().deleteFiles({ prefix }).catch((error) => console.error('file cleanup failed', prefix, error.message));
+  }
 
   // Comments left under other people's posts (needs the collection group index on "author").
   try {

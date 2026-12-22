@@ -15,7 +15,9 @@ final class SocialStore: ObservableObject {
     /// The photo being published in the background, if any.
     @Published private(set) var upload: UploadState?
     @Published private(set) var lastPublished: String?
-    private var pendingUpload: (main: Data, film: [Data], caption: String)?
+    private var pendingUpload: (main: Data, film: [Data], caption: String, partner: Person?, joint: Post?)?
+    /// The shared moment the camera has been opened for, when it is an answer to a friend.
+    @Published private(set) var jointTarget: Post?
     private let liveUpload = LiveUpload()
     private var cloud: FirebaseLibrary
     let messaging: Messaging
@@ -41,6 +43,15 @@ final class SocialStore: ObservableObject {
     @Published var notice: String?
 
     var posts: [Post] { library.posts.filter { !hiddenPosts.contains($0.id) } }
+
+    /// The posts of the feed and of Discover, where a shared moment is one post.
+    var feedPosts: [Post] { library.feed.filter { !hiddenPosts.contains($0.id) } }
+    /// Today's moment as friends and the viewer caught it.
+    var momentPosts: [Post] {
+        let today = DailyMoment.key(for: Date())
+        return feedPosts.filter { $0.moment == today && ($0.author == viewer || relation(to: $0.author) == .friend) }
+    }
+    var friends: [Person] { people.filter { $0 != viewer && relation(to: $0) == .friend } }
 
     private var hiddenKey: String { "hidden-posts-" + cloud.viewer.id }
 
@@ -75,6 +86,7 @@ final class SocialStore: ObservableObject {
     var viewer: Person { library.viewer }
     var people: [Person] { cloud.people.filter { !library.isBlocked($0) } }
     var blockedPeople: [Person] { library.blockedPeople }
+    var unreadMessages: Int { messaging.unreadCount { isBlocked($0) } }
     func isBlocked(_ person: Person) -> Bool { library.isBlocked(person) }
     func receive(_ state: Library) { if state.viewer == cloud.viewer { library = state } }
 
@@ -220,7 +232,14 @@ final class SocialStore: ObservableObject {
         }
     }
 
+    /// The camera for the other half of a friend's shared moment.
+    func answerJoint(_ post: Post) {
+        openCamera()
+        if cameraPresented { jointTarget = post }
+    }
+
     func openCamera() {
+        jointTarget = nil
         if let upload, upload.failure == nil, !upload.finished {
             problem = String(localized: "Poczekaj, aż zakończy się publikowanie poprzedniego zdjęcia.")
             return
@@ -230,8 +249,9 @@ final class SocialStore: ObservableObject {
 
     /// Returns at once: the files go up in the background while the person keeps browsing. Progress shows
     /// in the app and in the Dynamic Island; a failure keeps the photo in memory so it can be retried.
-    func startPublish(main: Data, film: [Data], caption: String) {
-        pendingUpload = (main, film, caption)
+    func startPublish(main: Data, film: [Data], caption: String, partner: Person? = nil) {
+        pendingUpload = (main, film, caption, jointTarget == nil ? partner : nil, jointTarget)
+        jointTarget = nil
         runUpload()
     }
 
@@ -249,15 +269,18 @@ final class SocialStore: ObservableObject {
         let grant = BackgroundGrant()
         grant.begin()
         let cloud = self.cloud
+        // The post being answered can be gone by now; the photo then goes out as an ordinary one.
+        let answered = job.joint.flatMap { library.post($0.id) }
         Task {
             defer { grant.end() }
             let thumb = await PhotoProcessor.shared.thumbnail(from: job.main)
             do {
-                try await cloud.publish(main: job.main, film: job.film, thumb: thumb, caption: job.caption) { value in
+                let id = try await cloud.publish(main: job.main, film: job.film, thumb: thumb, caption: job.caption,
+                                                 partner: job.partner, joint: answered) { value in
                     Task { @MainActor [weak self] in self?.report(value) }
                 }
                 pendingUpload = nil
-                lastPublished = posts.first?.id
+                lastPublished = answered?.id ?? id
                 upload = UploadState(progress: 1, finished: true)
                 liveUpload.finish(success: true)
                 try? await Task.sleep(for: .seconds(2.5))

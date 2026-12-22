@@ -3,8 +3,9 @@ import AVFoundation
 
 @MainActor
 struct CameraView: View {
-    let onPublish: @MainActor (_ main: Data, _ film: [Data], _ caption: String) async throws -> Void
+    let onPublish: @MainActor (_ main: Data, _ film: [Data], _ caption: String, _ partner: Person?) async throws -> Void
 
+    @EnvironmentObject private var store: SocialStore
     @StateObject private var camera = CameraController()
     @AppStorage("showCameraGrid") private var showsGrid = false
     @Environment(\.dismiss) private var dismiss
@@ -13,8 +14,8 @@ struct CameraView: View {
     var body: some View {
         Group {
             if case .review(let frames) = camera.phase {
-                PhotoEditor(frames: frames, retake: { camera.restart() }) { main, originals, caption in
-                    try await onPublish(main, originals, caption)
+                PhotoEditor(frames: frames, retake: { camera.restart() }) { main, originals, caption, partner in
+                    try await onPublish(main, originals, caption, partner)
                     dismiss()
                 }
             } else {
@@ -72,6 +73,7 @@ struct CameraView: View {
             ZStack {
                 viewfinder.ignoresSafeArea()
                 VStack(spacing: 0) {
+                    occasion.padding(.top, 8)
                     Spacer(minLength: 0)
                     // Centred in the free area; on Duo the system column is already outside this reader.
                     shutter
@@ -80,6 +82,23 @@ struct CameraView: View {
                 }
             }
         }
+    }
+
+    /// What the photo is for, when it is for something: a friend's shared moment, or the moment of the day.
+    @ViewBuilder private var occasion: some View {
+        if let target = store.jointTarget {
+            occasionLabel(Text("Wspólny moment: \(store.nick(target.author))"), "person.2.fill")
+        } else if let end = DailyMoment.end(ifOnAt: Date()) {
+            occasionLabel(Text("Moment dnia, do \(end.formatted(date: .omitted, time: .shortened))"), "sun.max.fill")
+        }
+    }
+
+    private func occasionLabel(_ text: Text, _ icon: String) -> some View {
+        Label { text } icon: { Image(systemName: icon) }
+            .font(.subheadline.weight(.semibold)).lineLimit(1)
+            .padding(.horizontal, 14).frame(minHeight: 36)
+            .liquidGlass(Capsule())
+            .padding(.horizontal, 16)
     }
 
     private func unavailable(_ message: String) -> some View {
