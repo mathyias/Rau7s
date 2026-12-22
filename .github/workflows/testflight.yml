@@ -29,7 +29,12 @@ jobs:
     runs-on: xcode-27
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
-    timeout-minutes: 75
+    timeout-minutes: 45
+    outputs:
+      bundle: ${{ steps.upload.outputs.bundle }}
+      marketing: ${{ steps.upload.outputs.marketing }}
+      number: ${{ steps.upload.outputs.number }}
+      profiles: ${{ steps.upload.outputs.profiles }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -69,6 +74,7 @@ jobs:
       - run: ./tools/test.sh
 
       - name: Sign with the fixed Distribution certificate, export IPA and upload to TestFlight
+        id: upload
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -77,3 +83,23 @@ jobs:
           DISTRIBUTION_CERT_PASSWORD: ${{ secrets.DISTRIBUTION_CERT_PASSWORD }}
           DISTRIBUTION_PROFILE: ${{ secrets.DISTRIBUTION_PROFILE }}
         run: python3 -u tools/testflight.py
+
+  # Apple checks an upload for 10 to 25 minutes. A Linux machine waits for it, so that the Mac is free for the next job.
+  confirm:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Wait until Apple has processed the build
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          BUILD_BUNDLE: ${{ needs.publish.outputs.bundle }}
+          BUILD_MARKETING: ${{ needs.publish.outputs.marketing }}
+          BUILD_NUMBER: ${{ needs.publish.outputs.number }}
+          BUILD_PROFILES: ${{ needs.publish.outputs.profiles }}
+        run: python3 -u tools/testflight.py confirm

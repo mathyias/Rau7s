@@ -1,4 +1,7 @@
-"""Publish RAU7S on a disposable GitHub-hosted macOS runner. Uses only stdlib + system tools."""
+"""Publish RAU7S on a disposable GitHub-hosted macOS runner. Uses only stdlib + system tools.
+
+Without arguments it builds, signs and uploads. Apple then checks the build for 10 to 25 minutes, and there are few
+Macs with Xcode 27, so none waits for that: `testflight.py confirm` does it on a Linux machine, in a job of its own."""
 
 import base64
 import hashlib
@@ -109,7 +112,7 @@ class Connect:
         })
 
     def wait_for_processing(self, app_id, marketing, number):
-        deadline = time.monotonic() + 30 * 60
+        deadline = time.monotonic() + 60 * 60
         while time.monotonic() < deadline:
             builds = self.builds(app_id, **{"filter[version]": number,
                                            "filter[preReleaseVersion.version]": marketing})
@@ -118,37 +121,7 @@ class Connect:
                 if state in ("VALID", "INVALID", "FAILED"):
                     return state, builds[0]["id"]
             time.sleep(20)
-        raise TimeoutError("TestFlight has not confirmed processing within 30 minutes")
-
-
-    def add_to_group(self, app_id, build_id, name):
-        """Hand a processed build to a TestFlight group (its testers see it without a manual step).
-
-        Right after processing App Store Connect can still answer 404 for the new build, so retry for
-        several minutes, alternating between the two endpoints that create the same link."""
-        groups = self.request("GET", "betaGroups", query={"filter[app]": app_id, "limit": "200"})
-        ids = [g["id"] for g in groups if g["attributes"]["name"] == name]
-        if len(ids) != 1:
-            raise RuntimeError(f"Expected one TestFlight group named {name}, found {len(ids)}")
-        group = ids[0]
-        last = None
-        for attempt in range(20):
-            try:
-                if attempt % 2 == 0:
-                    self.request("POST", f"betaGroups/{group}/relationships/builds",
-                                 data=[{"type": "builds", "id": build_id}])
-                else:
-                    self.request("POST", f"builds/{build_id}/relationships/betaGroups",
-                                 data=[{"type": "betaGroups", "id": group}])
-                return
-            except RuntimeError as err:
-                if ": 409 " in str(err):  # already assigned
-                    return
-                if ": 404 " not in str(err) and ": 422 " not in str(err):
-                    raise
-                last = err
-                time.sleep(30)
-        raise last
+        raise TimeoutError("TestFlight has not confirmed processing within an hour")
 
 
 def next_build(builds):
@@ -304,7 +277,7 @@ def export_ipa(work, bundle_id, build, team, profile_name, fingerprint, granted,
     run(*PROJECT, "-archivePath", archive, "archive", f"CURRENT_PROJECT_VERSION={build}",
         f"RAU7S_TEAM={team}", "RAU7S_SIGN_STYLE=Manual", "RAU7S_SIGN_IDENTITY=Apple Distribution",
         f"RAU7S_PROFILE={profile_name}", f"RAU7S_LIVE_PROFILE={live_profile}",
-        f"RAU7S_ENTITLEMENTS={entitlements if granted else ''}", capture=False)
+        f"RAU7S_ENTITLEMENTS={entitlements if granted else ''}", "COMPILER_INDEX_STORE_ENABLE=NO", capture=False)
     options = work / "ExportOptions.plist"
     options.write_bytes(plistlib.dumps({
         "method": "app-store-connect", "teamID": team, "destination": "export",
@@ -350,7 +323,6 @@ def publish(work):
     p12, p12_password, certificate = load_identity(work)
     # Temporary profiles created by this invocation are the only thing cleaned up afterwards.
     owned = []
-    in_flight = False
     try:
         raw_profile = profile_bytes(api, bundle_id, certificate, owned)
         raw_live = profile_bytes(api, live_bundle_id, certificate, owned, use_fixed=False)
@@ -359,40 +331,49 @@ def publish(work):
             team, name, granted = install_profile(work, raw_profile, certificate, bundle, stack)
             _, live_name, _ = install_profile(work, raw_live, certificate, live, stack)
             ipa, marketing = export_ipa(work, bundle, number, team, name, fingerprint, granted, live, live_name)
-        in_flight = True
+    except BaseException:
+        remove(api, owned)
+        raise
+    try:
         run("xcrun", "altool", "--upload-app", "--type", "ios", "-f", ipa,
             "--apiKey", api.key_id, "--apiIssuer", api.issuer, capture=False,
             cwd=work, env={**os.environ, "API_PRIVATE_KEYS_DIR": str(api.key.parent)})
-        print(f"Waiting for TestFlight to process {marketing} ({number})")
-        state, build_id = api.wait_for_processing(app_id, marketing, number)
-        in_flight = False
-        if state != "VALID":
-            raise RuntimeError(f"TestFlight processing status: {state}")
-        print(f"TestFlight accepted {marketing} ({number})")
-        group = os.environ.get("TESTFLIGHT_GROUP", "First").strip()
-        if group:
-            # A distribution hiccup must not fail an upload that Apple already accepted.
-            try:
-                api.add_to_group(app_id, build_id, group)
-                print(f"Added the build to TestFlight group {group}")
-            except Exception as err:
-                print(f"::warning::Could not add the build to TestFlight group {group}: {err}")
-    finally:
+    except BaseException:
         # Never remove a profile while Apple may still be checking the upload.
-        if in_flight and owned:
+        if owned:
             print("::warning::Check processing in App Store Connect before removing " + ", ".join(owned))
-        else:
-            for path in reversed(owned):
-                try:
-                    api.request("DELETE", path)
-                    print("Removed", path)
-                except Exception as error:
-                    print(f"::warning::Check {path} in Apple Developer. Cleanup failed: {error}")
+        raise
+    print(f"Uploaded {marketing} ({number})")
+    # Apple may still check the profiles with the upload, so the confirming job removes them.
+    with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+        output.write(f"bundle={bundle}\nmarketing={marketing}\nnumber={number}\nprofiles={' '.join(owned)}\n")
+
+
+def remove(api, paths):
+    for path in reversed(paths):
+        try:
+            api.request("DELETE", path)
+            print("Removed", path)
+        except Exception as error:
+            print(f"::warning::Check {path} in Apple Developer. Cleanup failed: {error}")
+
+
+def confirm(work):
+    """Wait until Apple has processed the upload. The internal testers get every build by themselves, so nothing is
+    assigned to a group here: Apple refuses that for a group with automatic distribution."""
+    api = Connect(work)
+    marketing, number = os.environ["BUILD_MARKETING"], os.environ["BUILD_NUMBER"]
+    app_id = api.lookup("apps", "bundleId", os.environ["BUILD_BUNDLE"])
+    state, _ = api.wait_for_processing(app_id, marketing, number)
+    remove(api, os.environ.get("BUILD_PROFILES", "").split())
+    if state != "VALID":
+        raise RuntimeError(f"TestFlight processing status: {state}")
+    print(f"TestFlight accepted {marketing} ({number})")
 
 
 if __name__ == "__main__":
     try:
         with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as folder:
-            publish(Path(folder))
+            (confirm if sys.argv[1:] == ["confirm"] else publish)(Path(folder))
     except Exception as error:
         sys.exit(f"TestFlight: {error}")

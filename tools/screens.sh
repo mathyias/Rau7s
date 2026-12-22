@@ -41,7 +41,8 @@ print(rows[0]["udid"] if rows else "")' "$1"
 xcodegen generate
 step build
 limit 900 xcodebuild -project RAU7S.xcodeproj -scheme RAU7S -configuration Debug \
-  -destination 'generic/platform=iOS Simulator' -derivedDataPath "$PWD/build" build | grep -E "error:|BUILD" || true
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath "$PWD/build" \
+  ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO build | grep -E "error:|BUILD" || true
 app="build/Build/Products/Debug-iphonesimulator/RAU7S.app"
 test -x "$app/RAU7S"
 step built

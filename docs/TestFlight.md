@@ -43,10 +43,10 @@ Skrypt nie tworzy certyfikatów. Dekoduje stały `.p12` z sekretów, importuje g
 
 ## Bezpieczne sprzątanie
 
-Stały certyfikat nigdy nie jest usuwany ani unieważniany. Po zakończeniu przetwarzania przez Apple (`VALID`, `INVALID` lub `FAILED`) skrypt usuwa wyłącznie tymczasowy profil utworzony przez dany przebieg (nie dotyczy stałego profilu z sekretu). Sprzątanie następuje również przy błędzie przed rozpoczęciem wysyłki.
+Stały certyfikat nigdy nie jest usuwany ani unieważniany. Build ma dwa zadania. `publish` na Macu buduje, podpisuje i wysyła, po czym zwalnia maszynę. `confirm` na Linuksie czeka do godziny, aż Apple przetworzy build (`VALID`, `INVALID` lub `FAILED`), i usuwa wyłącznie tymczasowe profile utworzone przez dany przebieg (nie dotyczy stałego profilu z sekretu). Przy błędzie przed wysyłką profile usuwa od razu `publish`.
 
-Jeśli stan wysyłki jest nieznany lub przetwarzanie trwa ponad 30 minut, skrypt pozostawia zasoby po stronie Apple. Po anulowaniu zadania lub ostrzeżeniu o sprzątaniu sprawdź stan buildu i identyfikatory z wpisów `Created` w logu Actions. Kiedy Apple zakończy przetwarzanie albo potwierdzisz brak wysyłki, usuń wyłącznie pozostały tymczasowy profil „RAU7S CI …” w **Certificates, Identifiers & Profiles**. Przed ponowną publikacją sprawdź, czy przesłany numer buildu jest już widoczny w TestFlight.
+Jeśli stan wysyłki jest nieznany, wysyłka się nie uda albo przetwarzanie trwa ponad godzinę, profile zostają po stronie Apple. Sprawdź wtedy stan buildu, a kiedy Apple zakończy przetwarzanie albo potwierdzisz brak wysyłki, usuń pozostałe profile „RAU7S CI …” w **Certificates, Identifiers & Profiles**. Przed ponowną publikacją sprawdź, czy przesłany numer buildu jest już widoczny w TestFlight.
 
 ## Dystrybucja do testerów
 
-Po przetworzeniu builda `tools/testflight.py` dodaje go do grupy TestFlight o nazwie z zmiennej `TESTFLIGHT_GROUP` (domyślnie `First`), więc testerzy tej grupy widzą go bez ręcznego kroku w App Store Connect. Puste `TESTFLIGHT_GROUP` wyłącza ten krok. Gdy grupy nie da się znaleźć albo Apple odrzuci dodanie, workflow tylko ostrzega (`::warning::`) i nie kończy się błędem, bo sam build jest już przyjęty.
+Wewnętrzna grupa testerów ma automatyczną dystrybucję, więc dostaje każdy przetworzony build sama. Skrypt nie dodaje buildów do grup, bo dla takiej grupy Apple odrzuca to z błędem 422.
