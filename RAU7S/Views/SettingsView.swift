@@ -181,10 +181,10 @@ private struct AccountSettings: View {
     private var email: String { Auth.auth().currentUser?.email ?? "" }
 
     private var nameDetail: LocalizedStringKey {
-        if let unlock = store.nameUnlocks {
-            return "Zmiana możliwa od \(unlock.formatted(date: .long, time: .omitted))."
+        if let unlock = store.handleUnlocks {
+            return "Nazwę użytkownika zmienisz od \(unlock.formatted(date: .long, time: .omitted))."
         }
-        return "Nazwę możesz zmienić raz na 30 dni."
+        return "Nazwę zmienisz w każdej chwili, nazwę użytkownika raz na 30 dni."
     }
 
     var body: some View {
@@ -445,7 +445,7 @@ private struct HelpCenter: View {
         ]),
         ("Konto", [
             Question(title: "Jak zmienić nazwę lub zdjęcie profilowe?",
-                     answer: "Ustawienia → Edytuj profil. Nazwę profilu zmienisz raz na 30 dni. Zdjęcie profilowe wybierasz ze swoich postów."),
+                     answer: "Ustawienia → Edytuj profil. Nazwę profilu zmienisz w każdej chwili, a nazwę użytkownika raz na 30 dni. Zdjęcie profilowe wybierasz z galerii albo ze swoich postów i możesz je przyciąć."),
             Question(title: "Jak zmienić hasło?",
                      answer: "Ustawienia → Konto → Zmień hasło. Wyślemy link na Twój e-mail."),
             Question(title: "Jak usunąć konto?",

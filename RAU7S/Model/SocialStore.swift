@@ -112,8 +112,8 @@ final class SocialStore: ObservableObject {
         person != viewer && !library.isBlocked(person) && library.profile(person).allowsMessages(fromFriend: relation(to: person) == .friend)
     }
     var messagesPolicy: String { library.profile(viewer).messages }
-    /// The date the viewer's name can change again, or nil when it can change now.
-    var nameUnlocks: Date? { library.profile(viewer).nameUnlocks() }
+    /// The date the viewer's nickname can change again, or nil when it can change now.
+    var handleUnlocks: Date? { library.profile(viewer).handleUnlocks() }
     func avatar(_ person: Person) -> URL? {
         if let file = library.profile(person).avatarFile { return cloud.avatarURL(person, file: file) }
         guard let id = avatarPostID(person), let post = library.post(id), post.author == person else { return nil }

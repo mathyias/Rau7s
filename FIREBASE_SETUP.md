@@ -70,7 +70,7 @@ Plik klienta trafia do paczki aplikacji. Zabezpieczenia zapewniają uwierzytelni
 
 | Ścieżka | Zawartość i zasady |
 |---|---|
-| `users/{uid}` | Nazwa (zmiana raz na 30 dni, `nameChanged` ustawia serwer), unikatowy identyfikator, bio, opcjonalne ID własnego zdjęcia albo plik zdjęcia profilowego wybranego z galerii (`avatarFile`, w Storage pod `avatars/{uid}/`) oraz ustawienia: `invites` (`everyone`/`nobody`) i `messages` (`everyone`/`friends`/`nobody`). Odczyt po zalogowaniu. |
+| `users/{uid}` | Nazwa (zmienia się swobodnie), unikatowy identyfikator `handle` (zmiana raz na 30 dni, `handleChanged` ustawia serwer), bio, opcjonalne ID własnego zdjęcia albo plik zdjęcia profilowego wybranego z galerii (`avatarFile`, w Storage pod `avatars/{uid}/`) oraz ustawienia: `invites` (`everyone`/`nobody`) i `messages` (`everyone`/`friends`/`nobody`). Odczyt po zalogowaniu. |
 | `handles/{handle}` | Rezerwacja identyfikatora razem z profilem w jednym zapisie atomowym. |
 | `users/{uid}/edges/{other}` | Dwa kierunki zaproszenia. Akceptuje wyłącznie odbiorca. Pole `status` to `sent`, `incoming` lub `friend`. Dokument nie ma przełączników dostępu. |
 | `users/{uid}/blocks/{other}` | Lista zablokowanych osób, widoczna tylko dla właściciela. Blokada zatrzymuje zaproszenia i wiadomości w obu kierunkach. |
@@ -141,7 +141,7 @@ service cloud.firestore {
     match /users/{uid} {
       function validProfile() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['name', 'handle', 'bio', 'avatarPostID', 'avatarFile', 'nameChanged', 'invites', 'messages'])
+        return d.keys().hasOnly(['name', 'handle', 'bio', 'avatarPostID', 'avatarFile', 'nameChanged', 'handleChanged', 'invites', 'messages'])
           && d.name is string && d.name.size() > 0 && d.name.size() <= 50
           && d.handle is string && d.handle.matches('^[a-z0-9._]{1,30}$')
           && !(d.handle in ['.', '..']) && !d.handle.matches('^__.*__$')
@@ -153,19 +153,21 @@ service cloud.firestore {
           && (!('invites' in d) || d.invites in ['everyone', 'nobody'])
           && (!('messages' in d) || d.messages in ['everyone', 'friends', 'nobody']);
       }
-      // The name can change once every 30 days. A change stamps the server time; any
-      // other edit must leave the stamp exactly as it was.
-      function nameRule() {
+      // The name changes freely; the nickname (handle) once every 30 days. A change stamps the server time; any
+      // other edit must leave the stamp exactly as it was. The old nameChanged stamp stays as it is.
+      function handleRule() {
         let d = request.resource.data;
         let o = resource.data;
-        return d.name == o.name
-          ? d.get('nameChanged', null) == o.get('nameChanged', null)
-          : (d.get('nameChanged', null) == request.time
-              && (!('nameChanged' in o) || request.time >= o.nameChanged + duration.value(30, 'd')));
+        return d.get('nameChanged', null) == o.get('nameChanged', null)
+          && (d.handle == o.handle
+            ? d.get('handleChanged', null) == o.get('handleChanged', null)
+            : (d.get('handleChanged', null) == request.time
+                && (!('handleChanged' in o) || request.time >= o.handleChanged + duration.value(30, 'd'))));
       }
       allow read: if signedIn();
-      allow create: if self(uid) && validProfile() && !('nameChanged' in request.resource.data);
-      allow update: if self(uid) && validProfile() && nameRule()
+      allow create: if self(uid) && validProfile()
+        && !('nameChanged' in request.resource.data) && !('handleChanged' in request.resource.data);
+      allow update: if self(uid) && validProfile() && handleRule()
         && (request.resource.data.handle == resource.data.handle ||
             !existsAfter(handleIndex(resource.data.handle)));
 

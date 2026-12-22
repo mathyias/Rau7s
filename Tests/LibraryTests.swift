@@ -81,13 +81,13 @@ struct LibraryTests {
     private static func settings() {
         let now = Date()
         var profile = ProfileData(name: "Ania", handle: "a.nia", bio: "", avatarPostID: nil)
-        check(profile.nameUnlocks(now: now) == nil)
+        check(profile.handleUnlocks(now: now) == nil)
         check(profile.acceptsInvites)
-        profile.nameChanged = now.addingTimeInterval(-10 * 24 * 3600)
-        let unlock = profile.nameUnlocks(now: now)
+        profile.handleChanged = now.addingTimeInterval(-10 * 24 * 3600)
+        let unlock = profile.handleUnlocks(now: now)
         check(unlock != nil && abs(unlock!.timeIntervalSince(now) - 20 * 24 * 3600) < 1)
-        profile.nameChanged = now.addingTimeInterval(-31 * 24 * 3600)
-        check(profile.nameUnlocks(now: now) == nil)
+        profile.handleChanged = now.addingTimeInterval(-31 * 24 * 3600)
+        check(profile.handleUnlocks(now: now) == nil)
         profile.invites = "nobody"
         check(!profile.acceptsInvites)
     }

@@ -439,7 +439,7 @@ struct ProfileView: View {
                 .accessibilityElement(children: .contain)
             } else {
                 PhotoGrid(posts: shown) { post, thumbnail in
-                    NavigationLink(value: Route.post(post.id)) { thumbnail }
+                    NavigationLink(value: Route.card(post.id)) { thumbnail }
                         .accessibilityLabel(post.caption.isEmpty ? "Otwórz zdjęcie" : post.caption)
                 }
             }
@@ -608,7 +608,7 @@ private struct Mosaic: View {
     }
 
     private func card(_ post: Post) -> some View {
-        NavigationLink(value: Route.post(post.id)) {
+        NavigationLink(value: Route.card(post.id)) {
             Color.surface
                 .aspectRatio(4 / 5, contentMode: .fit)
                 .overlay { Photo(url: store.preview(post), maxSide: 720) }
@@ -674,24 +674,22 @@ struct ProfileEditor: View {
     @State var avatarPostID: String?
     @State private var error: String?
     @State private var saving = false
-    /// A picture from the gallery: the one chosen now (small JPEG and its look), or the one the profile already has.
+    /// The picture chosen now, already cropped (a square JPEG of 640 px and its look), or the one the profile has.
     @State private var pickerItem: PhotosPickerItem?
     @State private var pickedData: Data?
     @State private var pickedImage: UIImage?
     @State private var hasFile = false
     @State private var loadingPicture = false
+    @State private var choosing = false
+    @State private var choosingGallery = false
+    @State private var choosingPost = false
+    @State private var postChoice: String?
+    @State private var cropping: CropItem?
 
     private var posts: [Post] { store.posts.filter { $0.author == store.viewer } }
 
-    /// A square-ish JPEG of at most 640 px a side: a profile picture is never shown larger than that.
-    private nonisolated static func avatarJPEG(from data: Data) -> Data? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
-                                        kCGImageSourceCreateThumbnailWithTransform: true,
-                                        kCGImageSourceThumbnailMaxPixelSize: 640]
-        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        return UIImage(cgImage: image).jpegData(compressionQuality: 0.85)
-    }
+    /// True when there is a picture to crop or to take away.
+    private var hasPicture: Bool { pickedImage != nil || hasFile || avatarPostID != nil }
 
     init(name: String, handle: String, bio: String, avatarPostID: String?) {
         _name = State(initialValue: name)
@@ -700,23 +698,52 @@ struct ProfileEditor: View {
         _avatarPostID = State(initialValue: avatarPostID)
     }
 
-    private func pick(_ item: PhotosPickerItem?) {
-        guard let item else { return }
+    /// Opens the cropping of a picture that has been read: from the gallery, from a post or the current one.
+    private func startCropping(_ load: @escaping () async -> Data?) {
         loadingPicture = true
         error = nil
         Task {
-            defer { loadingPicture = false; pickerItem = nil }
-            guard let raw = try? await item.loadTransferable(type: Data.self),
-                  let jpeg = await Task.detached(operation: { Self.avatarJPEG(from: raw) }).value,
-                  let image = UIImage(data: jpeg) else {
+            defer { loadingPicture = false }
+            guard let raw = await load(),
+                  let image = await Task.detached(operation: { AvatarImage.image(from: raw, maxSide: 2000) }).value else {
                 error = String(localized: "Nie udało się wczytać tego zdjęcia.")
                 return
             }
-            pickedData = jpeg
-            pickedImage = image
-            avatarPostID = nil
-            hasFile = false
+            cropping = CropItem(image: image)
         }
+    }
+
+    private func gallery(_ item: PhotosPickerItem?) {
+        guard let item else { return }
+        pickerItem = nil
+        startCropping { try? await item.loadTransferable(type: Data.self) }
+    }
+
+    private func fromPost(_ id: String?) {
+        guard let id, let post = posts.first(where: { $0.id == id }), let url = store.photo(post) else { return }
+        postChoice = nil
+        startCropping { try? await MediaLoader.data(url) }
+    }
+
+    private func cropCurrent() {
+        if let pickedData { startCropping { pickedData }; return }
+        guard let url = store.avatar(store.viewer) else { return }
+        startCropping { try? await MediaLoader.data(url) }
+    }
+
+    private func removePicture() {
+        avatarPostID = nil
+        pickedData = nil
+        pickedImage = nil
+        hasFile = false
+    }
+
+    private func cropped(_ image: UIImage) {
+        guard let jpeg = image.jpegData(compressionQuality: 0.85) else { return }
+        pickedData = jpeg
+        pickedImage = UIImage(data: jpeg)
+        avatarPostID = nil
+        hasFile = false
     }
 
     var body: some View {
@@ -727,13 +754,6 @@ struct ProfileEditor: View {
                     field("Nazwa profilu") {
                         TextField("Imię i nazwisko", text: $name)
                             .textInputAutocapitalization(.words)
-                            .disabled(store.nameUnlocks != nil)
-                            .opacity(store.nameUnlocks != nil ? 0.55 : 1)
-                    }
-                    if let unlock = store.nameUnlocks {
-                        Label("Nazwę zmienisz raz na 30 dni. Następna zmiana: \(unlock.formatted(date: .long, time: .omitted)).",
-                              systemImage: "lock")
-                            .font(.caption).foregroundStyle(Color.textSecondary)
                     }
                     Rectangle().fill(Color.hairline).frame(height: 1)
                     field("Nazwa użytkownika") {
@@ -742,7 +762,14 @@ struct ProfileEditor: View {
                             TextField("nazwa", text: $handle)
                                 .autocorrectionDisabled()
                                 .textInputAutocapitalization(.never)
+                                .disabled(store.handleUnlocks != nil)
+                                .opacity(store.handleUnlocks != nil ? 0.55 : 1)
                         }
+                    }
+                    if let unlock = store.handleUnlocks {
+                        Label("Nazwę użytkownika zmienisz raz na 30 dni. Następna zmiana: \(unlock.formatted(date: .long, time: .omitted)).",
+                              systemImage: "lock")
+                            .font(.caption).foregroundStyle(Color.textSecondary)
                     }
                 }
                 card {
@@ -758,7 +785,7 @@ struct ProfileEditor: View {
                     }
                     MentionSuggestions(text: $bio).padding(.horizontal, -14)
                 }
-                Text("Nazwa profilu może mieć 50 znaków. W nazwie użytkownika użyj do 30 znaków: liter a–z, cyfr, kropek i podkreśleń.")
+                Text("Nazwę profilu możesz zmieniać w każdej chwili (do 50 znaków). Nazwę użytkownika zmienisz raz na 30 dni: użyj do 30 znaków, liter a–z, cyfr, kropek i podkreśleń.")
                     .font(.footnote).foregroundStyle(Color.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -804,74 +831,73 @@ struct ProfileEditor: View {
         }
     }
 
-    /// The picture comes from the gallery or from one of the person's own posts (a post of RAULS keeps its frames to
-    /// itself; the profile picture is only the main photo).
+    /// One button for the picture: it asks where it comes from (the gallery or the person's own posts), and what is
+    /// chosen is cropped in the circle before it is kept. The posts of RAULS keep their frames to themselves; the
+    /// profile picture is only a main photo.
     private var avatarHeader: some View {
         VStack(spacing: 14) {
-            Group {
-                if let pickedImage {
-                    Image(uiImage: pickedImage).resizable().scaledToFill()
-                        .frame(width: 112, height: 112).clipShape(Circle())
-                } else if hasFile, let url = store.avatar(store.viewer) {
-                    Photo(url: url, maxSide: 320)
-                        .frame(width: 112, height: 112)
-                        .clipShape(Circle())
-                } else if let selected = posts.first(where: { $0.id == avatarPostID }) {
-                    Photo(url: store.preview(selected), maxSide: 320)
-                        .frame(width: 112, height: 112)
-                        .clipShape(Circle())
-                } else {
-                    Image(systemName: "person.fill")
-                        .font(.system(size: 44))
-                        .foregroundStyle(Color.textSecondary)
-                        .frame(width: 112, height: 112)
-                        .background(Color.surface, in: Circle())
+            Button { choosing = true } label: {
+                Group {
+                    if let pickedImage {
+                        Image(uiImage: pickedImage).resizable().scaledToFill()
+                            .frame(width: 112, height: 112).clipShape(Circle())
+                    } else if hasFile, let url = store.avatar(store.viewer) {
+                        Photo(url: url, maxSide: 320)
+                            .frame(width: 112, height: 112)
+                            .clipShape(Circle())
+                    } else if let selected = posts.first(where: { $0.id == avatarPostID }) {
+                        Photo(url: store.preview(selected), maxSide: 320)
+                            .frame(width: 112, height: 112)
+                            .clipShape(Circle())
+                    } else {
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 44))
+                            .foregroundStyle(Color.textSecondary)
+                            .frame(width: 112, height: 112)
+                            .background(Color.surface, in: Circle())
+                    }
                 }
-            }
-            .overlay { Circle().strokeBorder(Color.ink.opacity(0.18), lineWidth: 2) }
-            .overlay { if loadingPicture { ProgressView() } }
-            .shadow(color: .black.opacity(0.35), radius: 14, y: 5)
-            HStack(spacing: 10) {
-                PhotosPicker(selection: $pickerItem, matching: .images, photoLibrary: .shared()) {
-                    Label("Z galerii", systemImage: "photo.on.rectangle")
+                .overlay { Circle().strokeBorder(Color.ink.opacity(0.18), lineWidth: 2) }
+                .overlay { if loadingPicture { ProgressView().padding(14).background(.black.opacity(0.4), in: Circle()) } }
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "camera.fill")
                         .font(.footnote.weight(.semibold))
-                        .padding(.horizontal, 14).frame(minHeight: 36)
-                        .background(Color.surface, in: Capsule())
+                        .foregroundStyle(.white)
+                        .frame(width: 32, height: 32)
+                        .background(Color.brand, in: Circle())
+                        .overlay { Circle().strokeBorder(Color.canvas, lineWidth: 3) }
                 }
-                .buttonStyle(.plain)
-                .onChange(of: pickerItem) { _, item in pick(item) }
-                if !posts.isEmpty {
-                    NavigationLink {
-                        AvatarPicker(posts: posts, selection: $avatarPostID)
-                    } label: {
-                        Label("Z moich postów", systemImage: "square.grid.2x2")
-                            .font(.footnote.weight(.semibold))
-                            .padding(.horizontal, 14).frame(minHeight: 36)
-                            .background(Color.surface, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-                if avatarPostID != nil || pickedData != nil || hasFile {
-                    Button {
-                        avatarPostID = nil
-                        pickedData = nil
-                        pickedImage = nil
-                        hasFile = false
-                    } label: {
-                        Text("Usuń").font(.footnote.weight(.semibold)).foregroundStyle(.red)
-                            .padding(.horizontal, 14).frame(minHeight: 36)
-                            .background(Color.surface, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
+                .shadow(color: .black.opacity(0.35), radius: 14, y: 5)
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(hasPicture ? LocalizedStringKey("Zmień zdjęcie") : LocalizedStringKey("Dodaj zdjęcie"))
+            Button { choosing = true } label: {
+                Text(hasPicture ? LocalizedStringKey("Zmień zdjęcie") : LocalizedStringKey("Dodaj zdjęcie"))
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.brand)
+                    .padding(.horizontal, 14).frame(minHeight: 36)
+                    .background(Color.surface, in: Capsule())
+            }
+            .buttonStyle(.plain)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 6)
         .onAppear { hasFile = store.avatarFile(store.viewer) != nil && avatarPostID == nil }
-        .onChange(of: avatarPostID) { _, new in
-            // A post chosen from the list takes the place of a picture from the gallery.
-            if new != nil { pickedData = nil; pickedImage = nil; hasFile = false }
+        .confirmationDialog("Zdjęcie profilowe", isPresented: $choosing, titleVisibility: .visible) {
+            Button("Z galerii") { choosingGallery = true }
+            if !posts.isEmpty { Button("Z moich postów") { choosingPost = true } }
+            if hasPicture { Button("Przytnij obecne") { cropCurrent() } }
+            if hasPicture { Button("Usuń zdjęcie", role: .destructive) { removePicture() } }
+            Button("Anuluj", role: .cancel) {}
+        }
+        .photosPicker(isPresented: $choosingGallery, selection: $pickerItem, matching: .images, photoLibrary: .shared())
+        .onChange(of: pickerItem) { _, item in gallery(item) }
+        .sheet(isPresented: $choosingPost) {
+            NavigationStack { AvatarPicker(posts: posts, selection: $postChoice) }
+        }
+        .onChange(of: postChoice) { _, id in fromPost(id) }
+        .fullScreenCover(item: $cropping) { item in
+            AvatarCropView(image: item.image) { cropped($0) }
         }
     }
 
@@ -926,5 +952,6 @@ private struct AvatarPicker: View {
         }
         .background(NightBackdrop())
         .centeredTitle("Wybierz zdjęcie")
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Anuluj") { dismiss() } } }
     }
 }

@@ -49,7 +49,7 @@ final class FirebaseLibrary {
                 profiles[Person(rawValue: row.documentID)] = ProfileData(
                     name: name, handle: handle, bio: data["bio"] as? String ?? "",
                     avatarPostID: avatar.isEmpty ? nil : avatar,
-                    nameChanged: (data["nameChanged"] as? Timestamp)?.dateValue(),
+                    handleChanged: (data["handleChanged"] as? Timestamp)?.dateValue(),
                     invites: data["invites"] as? String ?? "everyone",
                     messages: data["messages"] as? String ?? "everyone",
                     avatarFile: (data["avatarFile"] as? String).flatMap { $0.isEmpty ? nil : $0 }
@@ -261,9 +261,19 @@ final class FirebaseLibrary {
         guard (1...50).contains(title.count), !title.contains(where: { $0.isNewline }) else { throw LibraryError.name }
         guard validCloudHandle(username) else { throw LibraryError.handle }
         guard bio.count <= 160 else { throw LibraryError.bio }
+        let profile = db.collection("users").document(uid)
+        // A new nickname stamps the server time; the rules refuse a second change within 30 days. The name changes freely.
+        let existing = try await profile.getDocument(source: .server)
+        let handleChanges = username != previous
+        // Creating the profile (no previous nickname) is not a change and stamps nothing.
+        let stamps = handleChanges && previous != nil
+        if stamps, let last = (existing.data()?["handleChanged"] as? Timestamp)?.dateValue(),
+           last.addingTimeInterval(ProfileData.handleCooldown) > Date() {
+            throw LibraryError.handleLocked(last.addingTimeInterval(ProfileData.handleCooldown))
+        }
         let batch = db.batch()
         let index = db.collection("handles")
-        if username != previous {
+        if handleChanges {
             let reservation = index.document(username)
             let document = try await reservation.getDocument(source: .server)
             guard !document.exists else { throw LibraryError.duplicate }
@@ -271,7 +281,6 @@ final class FirebaseLibrary {
             batch.setData(["uid": uid], forDocument: reservation)
             if let previous { batch.deleteDocument(index.document(previous)) }
         }
-        let profile = db.collection("users").document(uid)
         // A picture from the gallery goes up first; the profile only points at it once it is there. A picture
         // chosen from a post, or none, replaces the one from the gallery.
         var file = avatarPostID == nil ? keepFile : nil
@@ -288,16 +297,8 @@ final class FirebaseLibrary {
         }
         var fields: [String: Any] = ["name": title, "handle": username, "bio": bio,
                                      "avatarPostID": file == nil ? (avatarPostID ?? "") : "", "avatarFile": file ?? ""]
-        // A new name stamps the server time; the rules refuse a second change within 30 days.
-        let existing = try await profile.getDocument(source: .server)
-        if let oldName = existing.data()?["name"] as? String, oldName != title {
-            if let last = (existing.data()?["nameChanged"] as? Timestamp)?.dateValue(),
-               last.addingTimeInterval(ProfileData.nameCooldown) > Date() {
-                throw LibraryError.nameLocked(last.addingTimeInterval(ProfileData.nameCooldown))
-            }
-            fields["nameChanged"] = FieldValue.serverTimestamp()
-        }
-        // merge keeps settings stored on the document (nameChanged, invites).
+        if stamps { fields["handleChanged"] = FieldValue.serverTimestamp() }
+        // merge keeps settings stored on the document (handleChanged, invites).
         batch.setData(fields, forDocument: profile, merge: true)
         do { try await batch.commit() } catch {
             try? await uploaded?.delete()
