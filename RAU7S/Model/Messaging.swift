@@ -22,6 +22,12 @@ struct MessageThread: Identifiable, Equatable {
         guard let hidden else { return false }
         return (updated ?? .distantFuture) <= hidden
     }
+
+    /// True while the person has deleted it and nothing newer has come: it belongs in no list, not even the hidden one.
+    var isDeleted: Bool {
+        guard let cleared else { return false }
+        return (updated ?? .distantFuture) <= cleared
+    }
 }
 
 struct ChatMessage: Identifiable, Equatable {
@@ -58,7 +64,7 @@ final class Messaging: ObservableObject {
 
     /// Conversations the person has hidden (a new message from the other side brings one back to the list).
     var hiddenConversations: [MessageThread] {
-        threads.filter { $0.isHidden }
+        threads.filter { $0.isHidden && !$0.isDeleted }
     }
 
     /// Requests from people who are not friends, waiting for me.
@@ -66,7 +72,10 @@ final class Messaging: ObservableObject {
         threads.filter { $0.status == "request" && $0.starter != me && !$0.isHidden }
     }
 
-    var unreadCount: Int { threads.filter { !$0.isHidden && isUnread($0) }.count }
+    /// Conversations with something new in them. People who are blocked are in no list, so they count for nothing.
+    func unreadCount(blocked: (Person) -> Bool) -> Int {
+        threads.filter { !$0.isHidden && isUnread($0) && !blocked($0.other) }.count
+    }
 
     func isUnread(_ thread: MessageThread) -> Bool {
         guard thread.lastFrom != nil, thread.lastFrom != me, let updated = thread.updated else { return false }

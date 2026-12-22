@@ -28,12 +28,14 @@ struct MessagesView: View {
 
     private var showRequests: Bool { filter == .requests }
     private var messaging: Messaging { store.messaging }
+    private var requests: [MessageThread] { messaging.requests.filter { !store.isBlocked($0.other) } }
+    private var hidden: [MessageThread] { messaging.hiddenConversations.filter { !store.isBlocked($0.other) } }
     private var rows: [MessageThread] {
         let base: [MessageThread]
         switch filter {
         case .chats: base = messaging.conversations
-        case .requests: base = messaging.requests
-        case .hidden: base = messaging.hiddenConversations
+        case .requests: base = requests
+        case .hidden: base = hidden
         }
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return base.filter { !store.isBlocked($0.other) }.filter {
@@ -193,8 +195,8 @@ struct MessagesView: View {
     private var tabs: some View {
         HStack(spacing: 6) {
             tab("Rozmowy", selected: filter == .chats, badge: 0) { filter = .chats }
-            tab("Prośby", selected: filter == .requests, badge: messaging.requests.count) { filter = .requests }
-            if !messaging.hiddenConversations.isEmpty || filter == .hidden {
+            tab("Prośby", selected: filter == .requests, badge: requests.count) { filter = .requests }
+            if !hidden.isEmpty || filter == .hidden {
                 tab("Ukryte", selected: filter == .hidden, badge: 0) { filter = .hidden }
             }
             Spacer(minLength: 0)
@@ -422,8 +424,9 @@ struct ChatView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    if thread == nil || items.isEmpty {
-                        Text(friend ? LocalizedStringKey("Zacznij rozmowę.") : LocalizedStringKey("Ta osoba nie jest Twoim znajomym. Wiadomość trafi do jej próśb i zobaczy ją dopiero po akceptacji."))
+                    // Not while the messages are still on their way: "start the conversation" would flash over an old one.
+                    if thread == nil || (items.isEmpty && thread.map { messaging.messages[$0.id] != nil } == true) {
+                        Text(friend ? LocalizedStringKey("Zacznij rozmowę.") : thread?.status == "open" ? LocalizedStringKey("Zacznij rozmowę.") : LocalizedStringKey("Ta osoba nie jest Twoim znajomym. Wiadomość trafi do jej próśb i zobaczy ją dopiero po akceptacji."))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)

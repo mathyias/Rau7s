@@ -84,8 +84,9 @@ struct Viewer: View {
                         }
                         .padding(.horizontal, 16)
                         // Changing access must immediately discard the old image and zoom.
-                        ZoomPhoto(url: source)
+                        ZoomPhoto(url: source, swipe: showFrames && frames.count == 4 ? { step(by: $0) } : nil)
                             .id(source)
+                            .sensoryFeedback(.selection, trigger: selected)
                             .accessibilityLabel(isFrame ? LocalizedStringKey("Oryginalna klatka") : LocalizedStringKey("Opublikowane zdjęcie"))
                         if showFrames && frames.count == 4 {
                             if isFrame, let slot = FrameSlot(index: selected) {
@@ -129,6 +130,14 @@ struct Viewer: View {
         }
     }
 
+    /// Through the moment in the order it happened: −2, −1, the photo, +1, +2.
+    private func step(by delta: Int) {
+        let order = [0, 1, -1, 2, 3]
+        let place = (order.firstIndex(of: selected) ?? 2) + delta
+        guard order.indices.contains(place) else { return }
+        selected = order[place]
+    }
+
     private var closeButton: some View {
         Button { dismiss() } label: {
             Image(systemName: "xmark").frame(width: 44, height: 44)
@@ -140,6 +149,8 @@ struct Viewer: View {
 
 private struct ZoomPhoto: View {
     let url: URL?
+    /// A swipe across a picture that is not enlarged: 1 goes on in time, -1 goes back.
+    var swipe: ((Int) -> Void)?
     @State private var scale: CGFloat = 1
     @State private var position: CGSize = .zero
     @GestureState private var pinch: CGFloat = 1
@@ -163,7 +174,14 @@ private struct ZoomPhoto: View {
                     })
                 .simultaneousGesture(DragGesture()
                     .updating($pan) { value, state, _ in state = value.translation }
-                    .onEnded { value in position = bounded(value.translation, at: scale, in: size) })
+                    .onEnded { value in
+                        let move = value.translation
+                        if scale == 1, let swipe, abs(move.width) > 50, abs(move.width) > abs(move.height) * 1.5 {
+                            swipe(move.width < 0 ? 1 : -1)
+                        } else {
+                            position = bounded(move, at: scale, in: size)
+                        }
+                    })
                 .onTapGesture(count: 2) {
                     withAnimation(.snappy) {
                         scale = scale > 1 ? 1 : 2.5

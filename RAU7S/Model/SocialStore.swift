@@ -75,6 +75,7 @@ final class SocialStore: ObservableObject {
     var viewer: Person { library.viewer }
     var people: [Person] { cloud.people.filter { !library.isBlocked($0) } }
     var blockedPeople: [Person] { library.blockedPeople }
+    var unreadMessages: Int { messaging.unreadCount { isBlocked($0) } }
     func isBlocked(_ person: Person) -> Bool { library.isBlocked(person) }
     func receive(_ state: Library) { if state.viewer == cloud.viewer { library = state } }
 

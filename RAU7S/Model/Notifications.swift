@@ -73,7 +73,23 @@ final class Notifications: ObservableObject {
 struct NotificationsView: View {
     @EnvironmentObject private var store: SocialStore
 
-    private var items: [AppNotification] { store.notifications.items }
+    /// Conversations have a tab and a count of their own, so they are not repeated here.
+    private var items: [AppNotification] {
+        store.notifications.items.filter { item in
+            item.type != "message" && item.type != "request" && !(item.from.map { store.isBlocked($0) } ?? false)
+        }
+    }
+
+    private var groups: [(day: Date, items: [AppNotification])] {
+        let days = Dictionary(grouping: items) { Calendar.current.startOfDay(for: $0.created ?? Date()) }
+        return days.keys.sorted(by: >).map { (day: $0, items: days[$0] ?? []) }
+    }
+
+    private func dayTitle(_ day: Date) -> String {
+        if Calendar.current.isDateInToday(day) { return String(localized: "Dzisiaj") }
+        if Calendar.current.isDateInYesterday(day) { return String(localized: "Wczoraj") }
+        return day.formatted(.dateTime.day().month(.wide))
+    }
 
     /// People who asked to be friends and wait for my answer, and people I asked who have not answered yet.
     private var incoming: [Person] { store.people.filter { store.relation(to: $0) == .incoming && !store.isBlocked($0) } }
@@ -89,19 +105,21 @@ struct NotificationsView: View {
                     Text("Oczekujące na potwierdzenie").font(.footnote.weight(.semibold)).textCase(nil)
                 }
             }
-            ForEach(items) { item in
-                if let route = route(item) {
-                    NavigationLink(value: route) { row(item) }
+            ForEach(groups, id: \.day) { group in
+                Section {
+                    ForEach(group.items) { item in
+                        Group {
+                            if let route = route(item) { NavigationLink(value: route) { row(item) } } else { row(item) }
+                        }
                         .listRowBackground(Color.clear)
                         .listRowSeparatorTint(Color.hairline)
-                } else {
-                    row(item)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparatorTint(Color.hairline)
+                    }
+                    .onDelete { offsets in
+                        for index in offsets { store.notifications.remove(group.items[index].id) }
+                    }
+                } header: {
+                    Text(dayTitle(group.day)).font(.footnote.weight(.semibold)).textCase(nil)
                 }
-            }
-            .onDelete { offsets in
-                for index in offsets { store.notifications.remove(items[index].id) }
             }
         }
         .listStyle(.plain)
@@ -109,7 +127,7 @@ struct NotificationsView: View {
         .overlay {
             if items.isEmpty && incoming.isEmpty && sent.isEmpty {
                 ContentUnavailableView("Brak powiadomień", systemImage: "bell",
-                                       description: Text("Polubienia, komentarze, zaproszenia i wiadomości pojawią się tutaj."))
+                                       description: Text("Polubienia, komentarze i zaproszenia pojawią się tutaj."))
             }
         }
         .background(NightBackdrop())
@@ -193,6 +211,12 @@ struct NotificationsView: View {
                 }
             }
             Spacer(minLength: 0)
+            if let id = item.post, let post = store.library.post(id) {
+                Photo(url: store.preview(post), maxSide: 160)
+                    .frame(width: 46, height: 46)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .accessibilityHidden(true)
+            }
             if !item.read {
                 Circle().fill(Color.brand).frame(width: 9, height: 9).accessibilityLabel("Nowe")
             }

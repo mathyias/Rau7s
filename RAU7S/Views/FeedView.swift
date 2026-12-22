@@ -129,7 +129,7 @@ struct FeedView: View {
                 MessagesView().navigationDestination(for: Route.self, destination: destination)
             }
             .tabItem { Label("Wiadomości", systemImage: "bubble.left") }
-            .badge(store.messaging.unreadCount)
+            .badge(store.unreadMessages)
             .tag(SectionTab.messages)
 
             NavigationStack(path: $profilePath) {
@@ -226,7 +226,7 @@ struct FeedView: View {
             push.target = nil
             open(target)
         }
-        .onChange(of: store.messaging.unreadCount, initial: true) { _, count in push.setBadge(count) }
+        .onChange(of: store.unreadMessages, initial: true) { _, count in push.setBadge(count) }
     }
 
     #if DEBUG
