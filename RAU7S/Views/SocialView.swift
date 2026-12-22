@@ -467,17 +467,10 @@ struct ProfileView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 40)
         } else {
-            LazyVStack(alignment: .leading, spacing: 18) {
+            LazyVStack(alignment: .leading, spacing: 14) {
                 ForEach(rows, id: \.0.id) { post, frames in
-                    VStack(alignment: .leading, spacing: 8) {
-                        if !post.caption.isEmpty {
-                            Text(post.caption).font(.subheadline).lineLimit(2)
-                                .foregroundStyle(Color.textSecondary)
-                        }
-                        FrameStrip(frames: frames, selected: nil, published: store.photo(post)) { index in
-                            frameViewer = FrameRoute(post: post.id, frame: index)
-                        }
-                        .aspectRatio(5.2, contentMode: .fit)
+                    FilmCard(post: post, frames: frames, main: store.photo(post)) { index in
+                        frameViewer = FrameRoute(post: post.id, frame: index)
                     }
                 }
             }
@@ -953,5 +946,93 @@ private struct AvatarPicker: View {
         .background(NightBackdrop())
         .centeredTitle("Wybierz zdjęcie")
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Anuluj") { dismiss() } } }
+    }
+}
+
+/// The frames of one post as a strip of film: the four neighbours raw, the published photo in the middle, between two
+/// rows of perforations; under it the day and the caption. A tap on a frame opens it.
+private struct FilmCard: View {
+    @EnvironmentObject private var store: SocialStore
+    let post: Post
+    /// −2, −1, +1, +2.
+    let frames: [URL]
+    let main: URL?
+    let open: (Int) -> Void
+
+    private let labels = ["−2", "−1", "0", "+1", "+2"]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                if let day = post.published {
+                    Text(day.formatted(date: .abbreviated, time: .omitted))
+                        .font(.footnote.weight(.semibold))
+                }
+                Spacer(minLength: 8)
+                Text("−2 … +2").font(.caption.monospacedDigit()).foregroundStyle(Color.textSecondary)
+            }
+            film
+            if !post.caption.isEmpty {
+                MentionText(post.caption, linked: false)
+                    .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(2)
+            }
+        }
+        .padding(12)
+        .background(Color.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.hairline) }
+        .accessibilityElement(children: .contain)
+    }
+
+    private var film: some View {
+        GeometryReader { proxy in
+            let gap: CGFloat = 4
+            let inner = proxy.size.width - 16
+            let unit = (inner - gap * 4) / 5.3
+            VStack(spacing: 5) {
+                perforations(width: proxy.size.width)
+                HStack(spacing: gap) {
+                    ForEach(0..<5, id: \.self) { slot in
+                        let isMain = slot == 2
+                        let index = isMain ? -1 : (slot < 2 ? slot : slot - 1)
+                        Button { open(index) } label: {
+                            Photo(url: isMain ? main : frames[index], maxSide: 360)
+                                .frame(width: isMain ? unit * 1.3 : unit, height: unit * 1.45)
+                                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                                .overlay {
+                                    if isMain { RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Color.brand, lineWidth: 2) }
+                                }
+                                .overlay(alignment: .bottomLeading) {
+                                    Text(labels[slot])
+                                        .font(.system(size: 9, weight: .semibold).monospacedDigit())
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 4).padding(.vertical, 2)
+                                        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 3))
+                                        .padding(3)
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Klatka \(labels[slot])")
+                    }
+                }
+                perforations(width: proxy.size.width)
+            }
+            .padding(.vertical, 7).padding(.horizontal, 8)
+            .frame(width: proxy.size.width)
+            .background(Color(white: 0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .frame(maxWidth: .infinity)
+        .aspectRatio(3.5, contentMode: .fit)
+    }
+
+    /// A row of holes along the edge of the film.
+    private func perforations(width: CGFloat) -> some View {
+        let count = max(1, Int((width - 16) / 13))
+        return HStack(spacing: 7) {
+            ForEach(0..<count, id: \.self) { _ in
+                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                    .fill(Color(white: 0.28)).frame(width: 6, height: 4)
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 }

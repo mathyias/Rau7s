@@ -12,6 +12,16 @@ struct MessageThread: Identifiable, Equatable {
     var status: String
     var starter: Person
     var seen: Date?
+    /// When the person hid or deleted the conversation. A newer message brings it back to the list.
+    var hidden: Date?
+    /// Messages up to this moment are gone for this person (the conversation was deleted).
+    var cleared: Date?
+
+    /// True while the person has hidden it and nothing newer has come.
+    var isHidden: Bool {
+        guard let hidden else { return false }
+        return (updated ?? .distantFuture) <= hidden
+    }
 }
 
 struct ChatMessage: Identifiable, Equatable {
@@ -43,15 +53,20 @@ final class Messaging: ObservableObject {
 
     /// Conversations that are not waiting for my decision.
     var conversations: [MessageThread] {
-        threads.filter { !($0.status == "request" && $0.starter != me) }
+        threads.filter { !($0.status == "request" && $0.starter != me) && !$0.isHidden }
+    }
+
+    /// Conversations the person has hidden (a new message from the other side brings one back to the list).
+    var hiddenConversations: [MessageThread] {
+        threads.filter { $0.isHidden }
     }
 
     /// Requests from people who are not friends, waiting for me.
     var requests: [MessageThread] {
-        threads.filter { $0.status == "request" && $0.starter != me }
+        threads.filter { $0.status == "request" && $0.starter != me && !$0.isHidden }
     }
 
-    var unreadCount: Int { threads.filter(isUnread).count }
+    var unreadCount: Int { threads.filter { !$0.isHidden && isUnread($0) }.count }
 
     func isUnread(_ thread: MessageThread) -> Bool {
         guard thread.lastFrom != nil, thread.lastFrom != me, let updated = thread.updated else { return false }
@@ -88,13 +103,16 @@ final class Messaging: ObservableObject {
               let otherID = members.first(where: { $0 != me.id }),
               let starter = data["starter"] as? String else { return nil }
         let seen = (data["seen"] as? [String: Any])?[me.id] as? Timestamp
+        let hidden = (data["hidden"] as? [String: Any])?[me.id] as? Timestamp
+        let cleared = (data["cleared"] as? [String: Any])?[me.id] as? Timestamp
         return MessageThread(
             id: row.documentID, other: Person(rawValue: otherID),
             last: data["last"] as? String ?? "",
             lastFrom: (data["lastFrom"] as? String).map { Person(rawValue: $0) },
             updated: (data["updated"] as? Timestamp)?.dateValue(),
             status: data["status"] as? String ?? "open",
-            starter: Person(rawValue: starter), seen: seen?.dateValue()
+            starter: Person(rawValue: starter), seen: seen?.dateValue(),
+            hidden: hidden?.dateValue(), cleared: cleared?.dateValue()
         )
     }
 
@@ -107,11 +125,14 @@ final class Messaging: ObservableObject {
         chatListeners[id] = query.addSnapshotListener { [weak self] snapshot, _ in
             Task { @MainActor in
                 guard let self, let snapshot, self.chatViews[id] != nil else { return }
+                // What was deleted stays gone: messages up to the moment of the deletion are not shown.
+                let cleared = self.threads.first { $0.id == id }?.cleared
                 self.messages[id] = snapshot.documents.compactMap { row -> ChatMessage? in
                     let data = row.data(with: .estimate)
                     guard let from = data["from"] as? String, let text = data["text"] as? String else { return nil }
-                    return ChatMessage(id: row.documentID, from: Person(rawValue: from), text: text,
-                                       created: (data["created"] as? Timestamp)?.dateValue())
+                    let created = (data["created"] as? Timestamp)?.dateValue()
+                    if let cleared, let created, created <= cleared { return nil }
+                    return ChatMessage(id: row.documentID, from: Person(rawValue: from), text: text, created: created)
                 }
             }
         }
@@ -151,6 +172,23 @@ final class Messaging: ObservableObject {
 
     func respond(_ id: String, accept: Bool) async throws {
         try await db.collection("threads").document(id).updateData(["status": accept ? "open" : "declined"])
+    }
+
+    /// Hides the conversation from the list; it comes back when a new message arrives, or by hand.
+    func hide(_ id: String) async throws {
+        try await db.collection("threads").document(id).updateData(["hidden.\(me.id)": FieldValue.serverTimestamp()])
+    }
+
+    func unhide(_ id: String) async throws {
+        try await db.collection("threads").document(id).updateData(["hidden.\(me.id)": FieldValue.delete()])
+    }
+
+    /// Deletes the conversation for this person: it leaves the list, and what was written so far is not shown again.
+    /// The other person keeps their copy.
+    func delete(_ id: String) async throws {
+        try await db.collection("threads").document(id).updateData([
+            "hidden.\(me.id)": FieldValue.serverTimestamp(), "cleared.\(me.id)": FieldValue.serverTimestamp()
+        ])
     }
 
     func markSeen(_ id: String) {
