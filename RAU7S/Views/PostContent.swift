@@ -639,7 +639,8 @@ struct PostContent: View {
                         }
                     }
                 }
-            } else if !hintSeen, playable, !playing {
+            } else if !hintSeen, playable, !playing, post.id == store.posts.first(where: { store.library.canViewFilm(of: $0.id) })?.id {
+                // Said once, on the newest of them, not over every picture.
                 Label("Przytrzymaj zdjęcie, a ożyje", systemImage: "hand.tap.fill")
                     .font(.footnote.weight(.semibold)).noteBackground().allowsHitTesting(false)
             }

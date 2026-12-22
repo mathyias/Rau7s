@@ -344,12 +344,11 @@ struct NewMessageView: View {
                 if let pick {
                     Button { pick(person) } label: { row(person) }
                         .buttonStyle(.plain)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparatorTint(Color.hairline)
+                        .modifier(PersonLine(first: person == candidates.first, last: person == candidates.last))
                 } else {
                     NavigationLink(value: Route.chat(person)) { row(person) }
-                        .listRowBackground(Color.clear)
-                        .listRowSeparatorTint(Color.hairline)
+                        .navigationLinkIndicatorVisibility(.hidden)
+                        .modifier(PersonLine(first: person == candidates.first, last: person == candidates.last))
                 }
             }
             .listStyle(.plain)
@@ -625,6 +624,23 @@ struct ChatView: View {
 }
 
 /// Folded, the chat is a page with the name in the bar; unfolded, the right segment has its own header.
+/// A row of the list of people: a line only between two of them, from the name to the end of the row.
+private struct PersonLine: ViewModifier {
+    let first: Bool
+    let last: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+            .listRowSeparatorTint(Color.hairline)
+            .listRowSeparator(first ? .hidden : .automatic, edges: .top)
+            .listRowSeparator(last ? .hidden : .automatic, edges: .bottom)
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 56 }
+            .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
+    }
+}
+
 private struct ChatChrome<Items: View>: ViewModifier {
     let embedded: Bool
     let person: Person
