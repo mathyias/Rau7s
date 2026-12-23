@@ -23,6 +23,9 @@ struct PostContent: View {
     var answer: Post?
     /// True while the frames around the shutter are being played on the card.
     @State private var playing = false
+    /// Every play is a player of its own: started again while the last one still fades out, it would otherwise get that
+    /// finished one back, and nothing would move.
+    @State private var run = 0
     /// The moment plays because a finger holds the photo, and stops with it.
     @State private var holding = false
     @State private var holdStartedSong = false
@@ -580,9 +583,9 @@ struct PostContent: View {
                 // One bar is enough for both, below the name on its picture.
                 let bar: MomentBar.Place? = item.id == films.first?.id ? .top(item.id == post.id ? 66 : 48) : nil
                 if let live = store.live(item) {
-                    LivePlayer(source: .remote(live), fill: fill, film: item.film != nil, bar: bar, end: done)
+                    LivePlayer(source: .remote(live), fill: fill, film: item.film != nil, bar: bar, end: done).id(run)
                 } else {
-                    MomentPlayer(frames: store.film(item), main: store.photo(item), fill: fill, bar: bar, end: done)
+                    MomentPlayer(frames: store.film(item), main: store.photo(item), fill: fill, bar: bar, end: done).id(run)
                 }
             }
         }
@@ -591,6 +594,7 @@ struct PostContent: View {
     private func play() {
         guard playable, !playing else { return }
         hintSeen = true
+        run += 1
         playing = true
         // The moment around a film is looked at without its sound.
         if post.film == nil, let song, let music = post.music { MusicPlayer.shared.play(song, from: music.start, for: post.id) }

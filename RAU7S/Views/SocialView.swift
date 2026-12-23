@@ -987,6 +987,14 @@ private struct LiveTile: View {
     @EnvironmentObject private var store: SocialStore
     let post: Post
     @State private var playing = false
+    /// As in the feed: every play has a player of its own.
+    @State private var run = 0
+
+    private func play() {
+        guard !playing else { return }
+        run += 1
+        playing = true
+    }
 
     var body: some View {
         Color.surface
@@ -995,9 +1003,9 @@ private struct LiveTile: View {
             .overlay {
                 if playing {
                     if let url = store.live(post) {
-                        LivePlayer(source: .remote(url), film: post.film != nil) { playing = false }
+                        LivePlayer(source: .remote(url), film: post.film != nil) { playing = false }.id(run)
                     } else {
-                        MomentPlayer(frames: store.film(post), main: store.photo(post), fill: true) { playing = false }
+                        MomentPlayer(frames: store.film(post), main: store.photo(post), fill: true) { playing = false }.id(run)
                     }
                 }
             }
@@ -1014,12 +1022,12 @@ private struct LiveTile: View {
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.hairline) }
             .contentShape(Rectangle())
-            .onTapGesture { playing = true }
-            .holdToPlay { playing = true } ended: { withAnimation(.easeOut(duration: 0.2)) { playing = false } }
+            .onTapGesture { play() }
+            .holdToPlay { play() } ended: { withAnimation(.easeOut(duration: 0.2)) { playing = false } }
             .accessibilityElement()
             .accessibilityLabel(post.caption.isEmpty ? String(localized: "Odtwórz moment") : post.caption)
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { playing = true }
+            .accessibilityAction { play() }
     }
 }
 
