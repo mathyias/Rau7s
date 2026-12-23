@@ -215,7 +215,7 @@ extension CommentOrder {
     }
 }
 
-/// The two chips that choose how comments are ordered; the choice is remembered and the same everywhere.
+/// The two words that choose how comments are ordered; the choice is remembered and the same everywhere.
 struct CommentOrderChips: View {
     @Binding var raw: String
 
@@ -225,10 +225,9 @@ struct CommentOrderChips: View {
                 let on = raw == item.rawValue
                 Button { raw = item.rawValue } label: {
                     Text(item.title).font(.caption.weight(.semibold))
-                        .foregroundStyle(on ? Color.canvas : Color.textPrimary)
-                        .padding(.horizontal, 10).frame(minHeight: 28)
-                        // Plain: these stand on every card of the feed, and real glass on each of them slowed the swipe.
-                        .background(on ? Color.textPrimary : Color.ink.opacity(0.09), in: Capsule())
+                        .foregroundStyle(on ? Color.textPrimary : Color.textSecondary)
+                        .padding(.horizontal, 8).frame(minHeight: 32)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])

@@ -82,20 +82,18 @@ struct FriendsView: View {
         let margin = FeedLayout.margin(forWidth: proxy.size.width)
         VStack(spacing: 0) {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 26) {
-                    if scope == .tags {
-                        tagsContent
-                    }
+                LazyVStack(alignment: .leading, spacing: 20) {
+                    if scope == .tags { tagsContent(width: proxy.size.width, margin: margin) }
+                    if scope == .all, query.isEmpty { newcomers }
                     if scope != .people, scope != .tags {
                         if !posts.isEmpty {
-                            if scope == .all && query.isEmpty { SectionTitle(title: "Dla Ciebie") }
-                            else if !query.isEmpty { SectionTitle(title: "Posty") }
-                            Mosaic(posts: posts)
+                            if !query.isEmpty { SectionTitle(title: "Posty") }
+                            Mosaic(posts: posts, width: proxy.size.width).padding(.horizontal, -margin)
                         } else if scope == .posts {
                             empty("Brak postów", query.isEmpty ? "Gdy inni dodadzą zdjęcia, znajdziesz je tutaj." : "Nic nie pasuje do „\(query)”.")
                         }
                     }
-                    if scope != .posts, scope != .tags {
+                    if scope == .people || (scope == .all && (!query.isEmpty || posts.isEmpty)) {
                         if matches.isEmpty {
                             if scope == .people || posts.isEmpty {
                                 empty("Brak osób", query.isEmpty ? "Gdy inne osoby dołączą do RAULS, znajdziesz je tutaj." : "Nikt nie pasuje do „\(query)”.")
@@ -115,16 +113,15 @@ struct FriendsView: View {
                         }
                     }
                 }
-                .frame(maxWidth: 940, alignment: .leading)
                 .padding(.horizontal, margin)
-                .padding(.top, 8).padding(.bottom, 20)
+                .padding(.top, 6).padding(.bottom, 20)
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
             .softHeader { searchBar(margin: margin) }
         }
         }
-        .background(NightBackdrop())
+        .background(Color.canvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .tint(Color.brand)
         .task(id: tagKey) {
@@ -152,9 +149,40 @@ struct FriendsView: View {
         store.pendingSearch = nil
     }
 
+    /// People to meet, in one row above the pictures: those who invited first.
+    @ViewBuilder private var newcomers: some View {
+        let waiting = store.people.filter { store.relation(to: $0) == .incoming }
+        let others = store.people.filter { $0 != store.viewer && store.relation(to: $0) == .stranger && !store.isBlocked($0) }
+        let row = Array((waiting + others).prefix(20))
+        if !row.isEmpty {
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 16) {
+                    ForEach(row, id: \.self) { person in
+                        NavigationLink(value: Route.profile(person)) {
+                            VStack(spacing: 6) {
+                                Avatar(person: person, size: 62)
+                                    .padding(3)
+                                    .overlay {
+                                        // A ring for whoever waits for an answer.
+                                        if waiting.contains(person) { Circle().strokeBorder(Color.brand, lineWidth: 2) }
+                                    }
+                                Text(store.nick(person)).font(.caption).lineLimit(1).frame(width: 74)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .frame(height: 92)
+            }
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
+        }
+    }
+
     /// The tag search: the list of tags from the most used down, and the page of one tag after a tap.
     @ViewBuilder
-    private var tagsContent: some View {
+    private func tagsContent(width: CGFloat, margin: CGFloat) -> some View {
         if let tag = openedTag {
             let posts = taggedPosts(tag)
             Button { openedTag = nil } label: {
@@ -165,7 +193,7 @@ struct FriendsView: View {
             if posts.isEmpty {
                 empty("Brak postów", "Nikt jeszcze nie użył tego znacznika.")
             } else {
-                Mosaic(posts: posts)
+                Mosaic(posts: posts, width: width).padding(.horizontal, -margin)
             }
         } else if tagList.isEmpty {
             empty("Brak znaczników", query.isEmpty
@@ -184,24 +212,14 @@ struct FriendsView: View {
     /// Wide: the scope pills on the left and a small glass search field on the right, on one line. On a narrow
     /// screen the field takes its own line above the pills.
     private func searchBar(margin: CGFloat) -> some View {
-        let pills = HStack(spacing: 6) {
-            ForEach(DiscoverScope.allCases) { item in
-                let on = scope == item
-                Button { scope = item } label: {
-                    if item == .tags {
-                        // The same dot as the tag button of the comments: the letters of the name, and the 7 when chosen.
-                        TagDot(lit: on, size: 34)
-                    } else {
-                        Text(LocalizedStringKey(item.rawValue)).font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 14).frame(minHeight: 34)
-                            .foregroundStyle(on ? Color.canvas : Color.textPrimary)
-                            .glassChip(selected: on)
-                    }
-                }
+        let pills = HStack(spacing: 8) {
+            GlassTabs(items: DiscoverScope.allCases.filter { $0 != .tags }.map { .init(value: $0, title: $0.rawValue) },
+                      selected: scope == .tags ? nil : scope) { scope = $0 }
+            // The same dot as the tag button of the comments: the letters of the name, and the 7 when chosen.
+            Button { scope = .tags } label: { TagDot(lit: scope == .tags, size: 40) }
                 .buttonStyle(.plain)
-                .accessibilityLabel(LocalizedStringKey(item.rawValue))
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
+                .accessibilityLabel(LocalizedStringKey(DiscoverScope.tags.rawValue))
+                .accessibilityAddTraits(scope == .tags ? .isSelected : [])
         }
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) {
@@ -326,7 +344,6 @@ private enum ProfileTab: Hashable { case gallery, saved, frames }
 struct ProfileView: View {
     @EnvironmentObject private var store: SocialStore
     @State private var tab = ProfileTab.gallery
-    @State private var tint: Color?
     let person: Person
 
     private var isOwn: Bool { person == store.viewer }
@@ -346,25 +363,23 @@ struct ProfileView: View {
                 // Unfolded: two flat segments with a hairline between them. The person on the left; the pictures,
                 // saved posts and RAULS frames on the right.
                 TwoSegments(leftWidth: min(360, proxy.size.width * 0.34)) {
-                    ScrollView { header(compact: false).padding(.horizontal, 22).padding(.top, 12).padding(.bottom, 24) }
+                    ScrollView { header.padding(.horizontal, 22).padding(.top, 16).padding(.bottom, 24) }
                         .scrollBounceBehavior(.basedOnSize)
                 } right: {
-                    ScrollView { gallery(posts).padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 20) }
+                    ScrollView { gallery(posts).padding(.top, 10).padding(.bottom, 20) }
                 }
             } else {
                 ScrollView {
-                    VStack(spacing: 16) {
-                        header(compact: true).frame(maxWidth: .infinity)
-                        gallery(posts).frame(maxWidth: .infinity)
+                    VStack(spacing: 18) {
+                        header.padding(.horizontal, 16)
+                        gallery(posts)
                     }
-                    .frame(maxWidth: 680)
-                    .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 16)
-                    .frame(maxWidth: .infinity)
+                    .padding(.top, 8).padding(.bottom, 16)
                 }
             }
         }
-        .background(NightBackdrop(tint: tint))
-        .centeredTitle(isOwn ? LocalizedStringKey("Twój profil") : LocalizedStringKey("Profil"))
+        .background(Color.canvas.ignoresSafeArea())
+        .centeredTitle(verbatim: store.nick(person))
         .tint(Color.brand)
         .toolbar {
             if isOwn {
@@ -419,7 +434,7 @@ struct ProfileView: View {
         let canSeeFrames = isOwn || store.relation(to: person) == .friend
         let current: ProfileTab = (tab == .frames && !canSeeFrames) || (tab == .saved && !isOwn) ? .gallery : tab
         let shown = current == .saved ? store.posts.filter { $0.saved(by: store.viewer) } : posts
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 12) {
             if isOwn || canSeeFrames { tabBar(current, canSeeFrames: canSeeFrames) }
             if current == .frames {
                 framesList(posts)
@@ -467,74 +482,56 @@ struct ProfileView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 40)
         } else {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 2)], spacing: 2) {
                 ForEach(moving) { LiveTile(post: $0) }
             }
         }
     }
 
-    /// The person: the picture, the name, the description and the counts. `compact` is the folded screen, where the
-    /// picture and the name stand side by side so that the pictures of the profile begin high on the page.
-    private func header(compact: Bool) -> some View {
+    /// The person: the name large on the left and the picture beside it, the description, and the counts as one quiet line,
+    /// so that the pictures begin high on the page.
+    private var header: some View {
         let authored = store.posts.filter { $0.author == person }
         let friends = store.people.filter { store.relation(to: $0) == .friend }.count
         let received = authored.reduce(0) { $0 + $1.likeCount }
         let bio = store.bio(person)
-        let picture = Avatar(person: person, size: compact ? 76 : 104)
-            .overlay { Circle().strokeBorder(Color.ink.opacity(0.18), lineWidth: 2) }
-            .shadow(color: .black.opacity(0.35), radius: compact ? 10 : 16, y: compact ? 4 : 6)
-            .background {
-                // The profile takes its colour from the profile picture.
-                Photo(url: store.avatar(person), maxSide: 160, onReady: { _, bitmap in
-                    if let wash = Tint.wash(from: bitmap) { tint = wash }
-                })
-                .frame(width: 1, height: 1).opacity(0).accessibilityHidden(true)
-            }
-        let names = VStack(alignment: compact ? .leading : .center, spacing: 4) {
-            Text(store.name(person)).font(compact ? .title3.weight(.bold) : .title2.weight(.bold)).lineLimit(2)
-            Text(store.nick(person)).font(.subheadline).foregroundStyle(Color.textSecondary).lineLimit(1)
-        }
-        let counts = HStack(spacing: 8) {
-            metric("Posty", authored.count)
-            if isOwn { metric("Znajomi", friends) }
-            metric("Polubienia", received)
-        }
-        return VStack(spacing: compact ? 12 : 16) {
-            if compact {
-                HStack(spacing: 16) {
-                    picture
-                    names
-                    Spacer(minLength: 0)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(store.name(person)).font(.title.weight(.bold)).lineLimit(2).minimumScaleFactor(0.8)
+                    Text(store.nick(person)).font(.subheadline).foregroundStyle(Color.textSecondary).lineLimit(1)
                 }
-            } else {
-                picture
-                names
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Avatar(person: person, size: 80)
             }
             if !bio.isEmpty {
-                MentionText(bio)
-                    .font(.subheadline)
-                    .multilineTextAlignment(compact ? .leading : .center)
-                    .foregroundStyle(Color.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: compact ? .leading : .center)
-                    .padding(.horizontal, compact ? 0 : 6)
+                MentionText(bio).font(.subheadline).lineSpacing(2).foregroundStyle(Color.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
             } else if isOwn {
                 NavigationLink { editor } label: {
-                    Label("Dodaj opis profilu", systemImage: "plus")
-                        .font(.footnote.weight(.semibold))
-                        .padding(.horizontal, 14).frame(minHeight: 34)
-                        .background(Color.surface, in: Capsule())
+                    Text("Dodaj opis profilu").font(.subheadline).foregroundStyle(Color.textSecondary)
+                        .frame(minHeight: 30).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
-            counts
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 18) { counts(authored.count, friends, received) }
+                VStack(alignment: .leading, spacing: 4) { counts(authored.count, friends, received) }
+            }
             if !isOwn {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) { otherActions }.fixedSize(horizontal: true, vertical: false)
-                    VStack(spacing: 10) { otherActions }
+                    VStack(alignment: .leading, spacing: 10) { otherActions }
                 }
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func counts(_ posts: Int, _ friends: Int, _ likes: Int) -> some View {
+        metric("Posty", posts)
+        if isOwn { metric("Znajomi", friends) }
+        metric("Polubienia", likes)
     }
 
     private var editor: some View {
@@ -552,93 +549,95 @@ struct ProfileView: View {
         }
     }
 
-    /// Icon tabs of equal width with a thin underline: no boxes, nothing competing with the photos.
     private func tabBar(_ current: ProfileTab, canSeeFrames: Bool) -> some View {
-        HStack(spacing: 4) {
-            tabButton("Galeria", "square.grid.2x2", .gallery, current)
-            if isOwn { tabButton("Zapisane", "bookmark", .saved, current) }
-            if canSeeFrames { tabButton("RAULS", "play.square.stack", .frames, current) }
-        }
-        .padding(4)
-        .liquidGlass(Capsule())
+        var items: [GlassTabs<ProfileTab>.Item] = [.init(value: .gallery, title: "Galeria")]
+        if isOwn { items.append(.init(value: .saved, title: "Zapisane")) }
+        if canSeeFrames { items.append(.init(value: .frames, title: "RAULS")) }
+        return GlassTabs(items: items, selected: current, stretched: true) { tab = $0 }
+            .padding(.horizontal, 16)
     }
 
-    private func tabButton(_ title: String, _ icon: String, _ value: ProfileTab, _ current: ProfileTab) -> some View {
-        Button { withAnimation(.snappy) { tab = value } } label: {
-            Label(LocalizedStringKey(title), systemImage: icon)
-                .labelStyle(.titleAndIcon)
-                .font(.subheadline.weight(current == value ? .semibold : .regular))
-                .foregroundStyle(current == value ? Color.textPrimary : Color.textSecondary)
-                .frame(maxWidth: .infinity, minHeight: 40)
-                .background {
-                    if current == value { Capsule().fill(Color.ink.opacity(0.16)) }
-                }
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(current == value ? .isSelected : [])
-    }
-
-    /// A count as a tile: the number large, the word under it.
     private func metric(_ label: String, _ count: Int) -> some View {
-        VStack(spacing: 2) {
-            Text(count, format: .number.notation(.compactName)).font(.title3.weight(.bold).monospacedDigit())
-            Text(LocalizedStringKey(label)).font(.caption).foregroundStyle(Color.textSecondary)
+        HStack(spacing: 5) {
+            Text(count, format: .number.notation(.compactName)).fontWeight(.semibold).monospacedDigit()
+            Text(LocalizedStringKey(label)).foregroundStyle(Color.textSecondary)
         }
-        .frame(maxWidth: .infinity, minHeight: 58)
-        // See-through, so the tile takes the colour of the profile instead of standing on it as a dark block.
-        .background(Color.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .font(.subheadline).lineLimit(1)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// Posts as small post cards: author on top, caption and counts at the bottom, like the cards in the feed.
+/// The wall of Discover: pictures from edge to edge, and now and then one four times as large, on the left and on the
+/// right by turns. A film opens on the whole screen, a photo as a post.
 private struct Mosaic: View {
     @EnvironmentObject private var store: SocialStore
     let posts: [Post]
+    let width: CGFloat
+    private let gap: CGFloat = 2
+
+    private struct Block: Identifiable {
+        let id: Int
+        let large: Post?
+        let small: [Post]
+    }
+
+    private var columns: Int { max(3, Int((width / 190).rounded())) }
+
+    /// By turns a large picture with two columns of small ones beside it, and a plain row.
+    private var blocks: [Block] {
+        var result: [Block] = []
+        var rest = posts[...]
+        while !rest.isEmpty {
+            let beside = (columns - 2) * 2
+            if result.count % 2 == 0, rest.count > beside {
+                let large = rest.removeFirst()
+                result.append(Block(id: result.count, large: large, small: Array(rest.prefix(beside))))
+                rest = rest.dropFirst(beside)
+            } else {
+                result.append(Block(id: result.count, large: nil, small: Array(rest.prefix(columns))))
+                rest = rest.dropFirst(columns)
+            }
+        }
+        return result
+    }
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
-            ForEach(posts) { post in card(post) }
+        let side = max(1, (width - gap * CGFloat(columns - 1)) / CGFloat(columns))
+        let height = side * 1.25
+        LazyVStack(alignment: .leading, spacing: gap) {
+            ForEach(blocks) { block in
+                if let large = block.large {
+                    let big = tile(large, side * 2 + gap, height * 2 + gap)
+                    let others = VStack(alignment: .leading, spacing: gap) {
+                        row(block.small.prefix(columns - 2), side, height)
+                        row(block.small.dropFirst(columns - 2), side, height)
+                    }
+                    HStack(alignment: .top, spacing: gap) {
+                        if block.id % 4 == 0 { big; others } else { others; big }
+                    }
+                } else {
+                    row(block.small[...], side, height)
+                }
+            }
+        }
+        .frame(width: width)
+    }
+
+    private func row(_ posts: ArraySlice<Post>, _ width: CGFloat, _ height: CGFloat) -> some View {
+        HStack(spacing: gap) {
+            ForEach(posts) { tile($0, width, height) }
         }
     }
 
-    private func card(_ post: Post) -> some View {
-        NavigationLink(value: Route.card(post.id)) {
-            Color.surface
-                .aspectRatio(4 / 5, contentMode: .fit)
-                .overlay { Photo(url: store.preview(post), maxSide: 720) }
-                .overlay(alignment: .top) {
-                    HStack(spacing: 6) {
-                        Avatar(person: post.author, size: 24)
-                        Text(store.nick(post.author))
-                            .font(.caption.weight(.semibold)).lineLimit(1)
-                        Spacer(minLength: 0)
-                        if let film = post.film { FilmMark(length: film.length) }
-                    }
-                    .padding(8)
-                    .background(LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom))
+    private func tile(_ post: Post, _ width: CGFloat, _ height: CGFloat) -> some View {
+        NavigationLink(value: post.film == nil ? Route.card(post.id) : Route.films(post.id)) {
+            Photo(url: store.preview(post), maxSide: 720)
+                .frame(width: width, height: height)
+                .clipped()
+                .overlay(alignment: .topTrailing) {
+                    if let film = post.film { FilmMark(length: film.length).padding(6) }
                 }
-                .overlay(alignment: .bottom) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        if !post.caption.isEmpty {
-                            Text(post.caption).font(.caption).lineLimit(2).multilineTextAlignment(.leading)
-                        }
-                        HStack(spacing: 12) {
-                            Label("\(post.likeCount)", systemImage: post.liked(by: store.viewer) ? "heart.fill" : "heart")
-                                .foregroundStyle(post.liked(by: store.viewer) ? Color.liked : .white)
-                            Label("\(post.commentsCount)", systemImage: "bubble.left")
-                            Spacer(minLength: 0)
-                        }
-                        .font(.caption2.weight(.semibold).monospacedDigit())
-                    }
-                    .foregroundStyle(.white)
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.hairline) }
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(post.caption.isEmpty ? "Post \(store.nick(post.author))" : "\(store.nick(post.author)): \(post.caption)")
@@ -651,7 +650,7 @@ private struct PhotoGrid<Content: View>: View {
     let cell: (Post, Photo) -> Content
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 3)], spacing: 3) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 2)], spacing: 2) {
             ForEach(posts) { post in
                 cell(post, Photo(url: store.preview(post), maxSide: 720))
                     .aspectRatio(4 / 5, contentMode: .fit)
@@ -666,7 +665,7 @@ private struct PhotoGrid<Content: View>: View {
                                 .accessibilityLabel("Wspólny moment")
                         }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .clipped()
             }
         }
         .buttonStyle(.plain)
@@ -804,7 +803,7 @@ struct ProfileEditor: View {
         .disabled(saving)
         .navigationBarBackButtonHidden(saving)
         .scrollDismissesKeyboard(.interactively)
-        .background(NightBackdrop())
+        .background(Color.canvas.ignoresSafeArea())
         .centeredTitle("Edytuj profil")
         .tint(Color.brand)
         .toolbar {
@@ -958,7 +957,7 @@ private struct AvatarPicker: View {
             .frame(maxWidth: 760)
             .padding(16)
         }
-        .background(NightBackdrop())
+        .background(Color.canvas.ignoresSafeArea())
         .centeredTitle("Wybierz zdjęcie")
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Anuluj") { dismiss() } } }
     }
@@ -1019,8 +1018,7 @@ private struct LiveTile: View {
                 .shadow(color: .black.opacity(0.6), radius: 3)
                 .opacity(playing ? 0 : 1)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.hairline) }
+            .clipped()
             .contentShape(Rectangle())
             .onTapGesture { play() }
             .holdToPlay { play() } ended: { withAnimation(.easeOut(duration: 0.2)) { playing = false } }

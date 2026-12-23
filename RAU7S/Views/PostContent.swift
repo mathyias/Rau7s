@@ -1,26 +1,46 @@
 import SwiftUI
 
-/// A page is drawn again only when its post, its mode or its width changed: the feed keeps every page it has shown,
-/// and without this each of them was worked out again whenever the feed moved on by a page.
+/// How a post is shown.
+enum PostStyle { case feed, detail, film }
+
+/// A post is drawn again only when it, its look or its size changed: the feed keeps every post it has shown, and
+/// without this each of them was worked out again whenever anything moved.
 extension PostContent: Equatable {
     static func == (a: PostContent, b: PostContent) -> Bool {
-        a.post == b.post && a.detail == b.detail && a.cardWidth == b.cardWidth && a.answer == b.answer
+        a.post == b.post && a.style == b.style && a.media == b.media && a.answer == b.answer && a.rounded == b.rounded
+            && a.talk == b.talk && a.key == b.key && a.insets == b.insets && a.fills == b.fills
     }
 }
 
+/// One post. In the feed and on its own page it lies flat on the background: who posted it, the picture from edge to
+/// edge, what can be done with it, the words and the beginning of the conversation. A film can also fill the screen.
 struct PostContent: View {
     @EnvironmentObject private var store: SocialStore
     /// True while this page has the listener for the talk of its post running.
     @State private var listening = false
     @Environment(\.feedMotion) private var motion
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.flushBottom) private var flushBottom
     let post: Post
-    let detail: Bool
-    /// The width of the post card on a page of the unfolded feed; the narrow feed uses the width of the page.
-    var cardWidth: CGFloat?
+    let style: PostStyle
+    /// The height of the picture (of the whole page for a film that fills the screen).
+    let media: CGFloat
     /// The friend's photo, when the post is a shared moment that has been answered.
     var answer: Post?
+    /// The page the post is on, see FeedFocus.
+    var key = ""
+    /// Beside something else, on the unfolded screen, the picture has soft corners; from edge to edge it has none.
+    var rounded = false
+    /// The beginning of the conversation under the post; left out where the whole of it stands beside it.
+    var talk = true
+    /// What the system keeps for itself around a film that fills the screen.
+    var insets = EdgeInsets()
+    /// False shows the whole film with black around it, on a screen of another shape.
+    var fills = true
+    /// Told when most of the picture comes into view or leaves it.
+    var seen: ((Bool) -> Void)?
+    /// Where the conversation stands beside the feed, the speech bubble goes there instead of opening a page.
+    var onTalk: (() -> Void)?
+    private var detail: Bool { style == .detail }
     /// True while the frames around the shutter are being played on the card.
     @State private var playing = false
     /// Every play is a player of its own: started again while the last one still fades out, it would otherwise get that
@@ -46,20 +66,7 @@ struct PostContent: View {
 
     var body: some View {
         Group {
-            if detail {
-                // The same card as in the feed, the whole height of its pane: the person above, the icons beside it,
-                // the caption on it.
-                let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
-                photoCard
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipShape(shape)
-                    .overlay { shape.strokeBorder(Color.hairline).allowsHitTesting(false) }
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-            } else {
-                GeometryReader { proxy in
-                    page(size: proxy.size)
-                }
-            }
+            if style == .film { filmPage } else { flat }
         }
         .buttonStyle(.plain)
         // The talk of a post is listened to as soon as the feed is still. Every listener that answers makes the whole
@@ -112,236 +119,168 @@ struct PostContent: View {
         } message: { Text("Usuniesz też komentarze i polubienia. Tej operacji nie można cofnąć.") }
     }
 
-    @Environment(\.horizontalSizeClass) private var horizontalClass
-
-    @ViewBuilder private func page(size: CGSize) -> some View {
-        if let cardWidth {
-            // Unfolded: a card of its own width, centred on a narrow page, so the posts lie close together.
-            postCard(width: min(cardWidth, size.width), size: size)
-        } else {
-            let layout = FeedLayout(size: size, regular: horizontalClass == .regular,
-                                    accessibility: typeSize.isAccessibilitySize)
-            if layout.scrollDetails {
-                VStack(spacing: 0) {
-                    byline
-                    hero(fill: false).layoutPriority(-1)
-                    ScrollView {
-                        discussionPreview()
-                    }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .frame(height: max(0, size.height - 70) * 0.54)
-                }
-                .modifier(PagePanel(enabled: true, inset: layout.inset))
-                .frame(width: size.width, height: size.height)
-            } else {
-                // A margin on the left, so the card does not stand against the edge of the screen, and a thin one on
-                // the right, towards the system menu; the posts then lie 8 pt apart, as on the unfolded screen.
-                postCard(width: max(0, size.width - 8), size: size, leading: 6)
-            }
-        }
-    }
-
-    /// A post as one capsule: the picture takes three quarters of its height, and joined to it, on a background of its
-    /// own, a preview of the talk about it takes the last quarter. The same on the narrow and on the unfolded screen.
-    private func postCard(width: CGFloat, size: CGSize, leading: CGFloat? = nil) -> some View {
-        let top: CGFloat = 4
-        let bottom: CGFloat = flushBottom ? 0 : 8
-        let room = max(0, size.height - top - bottom)
-        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
-        return VStack(spacing: 0) {
-            photoCard
-                .frame(height: room * 0.75)
-                .clipped()
-            commentPreview(height: room * 0.25)
-                .frame(height: room * 0.25)
+    private var flat: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            byline
+            mainImage
+                .frame(maxWidth: .infinity)
+                .frame(height: media)
                 .background(Color.surface)
+                .overlay(alignment: .bottom) { sounds }
+                .overlay { momentNotes }
+                .clipShape(RoundedRectangle(cornerRadius: rounded ? 18 : 0, style: .continuous))
+                .modifier(InView(report: seen))
+                .padding(.horizontal, rounded ? 16 : 0)
+            actions
+            VStack(alignment: .leading, spacing: 7) {
+                likedByRow(on: Color.canvas)
+                if !post.caption.isEmpty { caption }
+                if style == .feed, talk { conversation }
+            }
+            .padding(.horizontal, 16)
         }
-        .frame(width: width)
-        .clipShape(shape)
-        .overlay { shape.strokeBorder(Color.hairline).allowsHitTesting(false) }
-        .padding(.top, top).padding(.bottom, bottom)
-        .padding(.leading, leading ?? 0)
-        .frame(width: size.width, height: size.height, alignment: leading == nil ? .center : .leading)
+        .padding(.bottom, detail ? 6 : 22)
     }
 
-    /// The picture with who posted it above, the icons beside it and, at the bottom, the caption on the picture; a long
-    /// one opens over the whole picture, where it scrolls. The capsule around it does the rounding.
-    private var photoCard: some View {
-        mainImage(fill: true)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.surface)
-            .overlay(alignment: .top) {
-                byline
-                    .padding(.bottom, 30)
-                    .background(LinearGradient(colors: [.black.opacity(0.72), .clear],
-                                               startPoint: .top, endPoint: .bottom))
-                    .environment(\.colorScheme, .dark)
+    /// On the picture itself lies only what belongs to it: its song or sound, and the sign that it moves.
+    private var sounds: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
+                if post.music?.words == true { RunningWords(owner: post.id).padding(.leading, 2) }
+                if let song, let music = post.music {
+                    MusicChip(song: song, start: music.start, owner: post.id, film: post.film != nil)
+                }
             }
+            Spacer(minLength: 0)
+            if song == nil, post.film?.sound == true { FilmSoundButton() }
+            if playable {
+                Button { play() } label: {
+                    RaulsBadge(height: 9).frame(height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Odtwórz moment")
+            }
+        }
+        .padding(.horizontal, 12).padding(.bottom, 4)
+        .opacity(playing ? 0 : 1)
+        .allowsHitTesting(!playing)
+        .environment(\.colorScheme, .dark)
+    }
+
+    /// A film on the whole screen: who and what at the foot, the actions beside it, in reach of the thumb.
+    private var filmPage: some View {
+        mainImage
+            .frame(maxWidth: .infinity)
+            .frame(height: media)
+            .background(.black)
             .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 8) {
-                    if post.music?.words == true {
-                        RunningWords(owner: post.id).padding(.leading, 16)
+                VStack(alignment: .leading, spacing: 10) {
+                    if post.music?.words == true { RunningWords(owner: post.id) }
+                    HStack(spacing: 10) {
+                        NavigationLink(value: Route.profile(post.author)) {
+                            HStack(spacing: 10) {
+                                Avatar(person: post.author, size: 38)
+                                Text(store.nick(post.author)).font(.subheadline.weight(.bold)).lineLimit(1)
+                            }
+                        }
+                        if !mine, store.relation(to: post.author) == .stranger, store.acceptsInvites(post.author) {
+                            Button { store.setRelation(.sent, to: post.author) } label: {
+                                Text("Zaproś").font(.footnote.weight(.semibold))
+                                    .padding(.horizontal, 12).frame(height: 30)
+                                    .overlay { Capsule().strokeBorder(.white.opacity(0.7)) }
+                                    .contentShape(Capsule())
+                            }
+                            .accessibilityLabel("Zaproś do znajomych")
+                        }
                     }
-                    if let song, let music = post.music {
-                        MusicChip(song: song, start: music.start, owner: post.id, film: post.film != nil).padding(.leading, 14)
-                    } else if post.film?.sound == true {
-                        FilmSoundButton().padding(.leading, 11)
+                    if !post.caption.isEmpty {
+                        Button { withAnimation(.snappy) { captionOpen.toggle() } } label: {
+                            MentionText(post.caption, linked: false).font(.subheadline)
+                                .lineLimit(captionOpen ? 12 : 2).multilineTextAlignment(.leading)
+                        }
                     }
-                    likedByRow
-                    if !post.caption.isEmpty { captionOnPhoto }
+                    HStack(spacing: 4) {
+                        if let song, let music = post.music {
+                            MusicChip(song: song, start: music.start, owner: post.id, film: true)
+                        } else if post.film?.sound == true {
+                            FilmSoundButton().padding(.leading, -5)
+                        }
+                        if playable {
+                            Button { play() } label: { RaulsBadge(height: 9).frame(height: 44).contentShape(Rectangle()) }
+                                .accessibilityLabel("Odtwórz moment")
+                        }
+                    }
                 }
-                .padding(.top, 48).padding(.bottom, 14).padding(.trailing, 64)
+                .foregroundStyle(.white)
+                .padding(.leading, 16 + insets.leading).padding(.trailing, 76 + insets.trailing)
+                .padding(.top, 90).padding(.bottom, 10 + max(8, insets.bottom))
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    if post.likeCount > 0 || !post.caption.isEmpty || song != nil || post.film != nil {
-                        LinearGradient(colors: [.clear, .black.opacity(0.74)], startPoint: .top, endPoint: .bottom)
-                    }
-                }
+                .background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
                 .environment(\.colorScheme, .dark)
             }
             .overlay(alignment: .bottomTrailing) {
-                rail.padding(.trailing, 8).padding(.bottom, 14)
+                rail.padding(.trailing, 10 + insets.trailing).padding(.bottom, 16 + max(8, insets.bottom))
             }
             .overlay { momentNotes }
-            .overlay {
-                if captionOpen { openCaption.transition(.opacity) }
-            }
+            .clipped()
+            .modifier(InView(report: seen))
     }
 
     /// The song of the post, when this version of the app has it.
     private var song: Song? { post.music.flatMap { SongBook.song($0.song) } }
 
-    private var longCaption: Bool { post.caption.count > 60 || post.caption.contains("\n") }
-
-    /// Two lines of the caption in white on the picture, and "więcej" when there is more.
-    private var captionOnPhoto: some View {
-        VStack(alignment: .leading, spacing: 3) {
+    /// The words of the post; a long text opens where it stands.
+    private var caption: some View {
+        let long = !detail && (post.caption.count > 110 || post.caption.filter(\.isNewline).count > 1)
+        return VStack(alignment: .leading, spacing: 2) {
             MentionText(post.caption)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.white)
-                .lineLimit(2)
+                .font(.subheadline).lineSpacing(2)
+                .foregroundStyle(Color.textPrimary)
+                .lineLimit(long && !captionOpen ? 2 : nil)
                 .multilineTextAlignment(.leading)
-                .shadow(color: .black.opacity(0.45), radius: 2)
-            if longCaption {
-                Button {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { captionOpen = true }
-                } label: {
-                    Text("więcej").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.78))
-                        .frame(minHeight: 28, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+            if long {
+                Button { captionOpen.toggle() } label: {
+                    Text(captionOpen ? LocalizedStringKey("mniej") : LocalizedStringKey("więcej"))
+                        .font(.subheadline).foregroundStyle(Color.textSecondary)
+                        .frame(minHeight: 26, alignment: .leading)
                         .contentShape(Rectangle())
                 }
-                .accessibilityLabel("Pokaż cały opis")
+                .accessibilityLabel(captionOpen ? LocalizedStringKey("Zwiń opis") : LocalizedStringKey("Pokaż cały opis"))
             }
         }
-        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The whole caption over the whole picture, with a scroll bar when it is long.
-    private var openCaption: some View {
-        ZStack(alignment: .bottomTrailing) {
-            Rectangle().fill(.black.opacity(0.76)).background(.ultraThinMaterial)
-            ScrollView {
-                MentionText(post.caption)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 20).padding(.top, 84).padding(.bottom, 76)
-            }
-            .scrollIndicators(.visible)
-            Button {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { captionOpen = false }
-            } label: {
-                Text("mniej").font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                    .padding(.horizontal, 16).frame(minHeight: 40)
-                    .liquidGlass(Capsule(), interactive: true)
-            }
-            .padding(.trailing, 14).padding(.bottom, 14)
-            .accessibilityLabel("Zwiń opis")
-        }
-        .environment(\.colorScheme, .dark)
-    }
-
-    /// The last quarter of the card, on a background of its own: who wrote what, with the likes each comment has, in the
-    /// order chosen (the newest or the most liked), and at the foot a field in the style of the comment box, which is
-    /// the way into all of them. On a short card fewer comments are shown rather than cutting one off.
-    private func commentPreview(height: CGFloat) -> some View {
-        Group {
-            if typeSize > .large {
-                ViewThatFits(in: .vertical) {
-                    previewContent(rows: 2)
-                    previewContent(rows: 1)
-                    previewContent(rows: 0)
-                }
-            } else {
-                // At the usual text sizes the height of a row is known, so the three layouts need not be tried out on
-                // every page that comes into the feed.
-                previewContent(rows: min(2, max(0, Int((height - 87) / 30))))
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .accessibilityIdentifier("comments-\(post.id)")
-    }
-
-    private func previewContent(rows: Int) -> some View {
+    /// Two comments under the post, in the order chosen on its page, and the way to all of them.
+    private var conversation: some View {
         let order = CommentOrder(rawValue: orderRaw) ?? .newest
-        let shown = Array(order.sorted(post.previewSource).prefix(rows))
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
+        let shown = Array(order.sorted(post.previewSource).prefix(2))
+        return VStack(alignment: .leading, spacing: 3) {
+            ForEach(shown) { previewRow($0) }
+            if post.commentsCount == 0 || post.commentsCount > shown.count {
                 NavigationLink(value: Route.comments(post.id)) {
-                    HStack(spacing: 6) {
-                        Text("Komentarze").font(.subheadline.weight(.semibold))
-                        Text(post.commentsCount, format: .number)
-                            .font(.subheadline.monospacedDigit()).foregroundStyle(Color.textSecondary)
-                    }
-                    .contentShape(Rectangle())
-                }
-                Spacer(minLength: 0)
-                // Nothing to put in order while there is one comment or none.
-                if post.commentsCount > 1 { CommentOrderChips(raw: $orderRaw) }
-            }
-            .frame(minHeight: 28)
-            ForEach(shown) { item in previewRow(item) }
-            if post.commentsCount == 0 && rows > 0 {
-                Text("Jeszcze nikt nie skomentował")
-                    .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
-            }
-            Spacer(minLength: 2)
-            NavigationLink(value: Route.comments(post.id)) {
-                HStack(spacing: 10) {
-                    Avatar(person: store.viewer, size: 26)
                     Text(post.commentsCount == 0
                          ? LocalizedStringKey("Dodaj komentarz")
                          : LocalizedStringKey("Zobacz wszystkie komentarze (\(post.commentsCount))"))
-                        .font(.subheadline)
-                        .foregroundStyle(Color.textSecondary)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color.textSecondary)
+                        .font(.subheadline).foregroundStyle(Color.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
-                .padding(.horizontal, 10)
-                .frame(height: 34)
-                .background(Color.ink.opacity(0.07), in: Capsule())
-                .contentShape(Capsule())
             }
         }
-        .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 8)
+        .accessibilityIdentifier("comments-\(post.id)")
     }
 
     /// One comment of the preview: the picture of the person, the nickname and the text, and the heart with the likes.
     private func previewRow(_ item: Comment) -> some View {
         HStack(alignment: .center, spacing: 4) {
             NavigationLink(value: Route.comments(post.id)) {
-                // On one line, so that two comments fit on the card.
                 HStack(spacing: 7) {
-                    Avatar(person: item.author, size: 22)
                     Text(store.nick(item.author))
-                        .font(.footnote.weight(.semibold)).foregroundStyle(Color.textPrimary).lineLimit(1)
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Color.textPrimary).lineLimit(1)
                         .layoutPriority(1)
                     MentionText(item.text, linked: false)
-                        .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
+                        .font(.subheadline).foregroundStyle(Color.textPrimary).lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
@@ -351,10 +290,6 @@ struct PostContent: View {
     }
 
     private var rail: some View {
-        railColumn
-    }
-
-    private var railColumn: some View {
         VStack(spacing: 14) {
             Button { store.toggleLike(post.id) } label: {
                 railIcon(liked ? "heart.fill" : "heart", count: post.likeCount,
@@ -388,6 +323,7 @@ struct PostContent: View {
                     .lightGlass(Circle())
                     .accessibilityLabel("Udostępnij zdjęcie główne")
             }
+            options { Image(systemName: "ellipsis").font(.system(size: 20, weight: .medium)).foregroundStyle(.white) }
         }
         .foregroundStyle(.white)
         .buttonStyle(RailPress())
@@ -412,19 +348,18 @@ struct PostContent: View {
         .contentShape(Rectangle())
     }
 
-    @ViewBuilder private var likedByRow: some View {
+    @ViewBuilder private func likedByRow(on ground: Color) -> some View {
         let likers = Array((post.likedBy ?? []).sorted { $0.rawValue < $1.rawValue }.prefix(3))
         if post.likeCount > 0 {
             HStack(spacing: 8) {
                 HStack(spacing: -8) {
                     ForEach(likers, id: \.self) { person in
-                        Avatar(person: person, size: 22)
-                            .overlay { Circle().strokeBorder(Color.black, lineWidth: 1.5) }
+                        Avatar(person: person, size: 20)
+                            .overlay { Circle().strokeBorder(ground, lineWidth: 1.5) }
                     }
                 }
-                Text(likedText(likers)).font(.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                Text(likedText(likers)).font(.subheadline.weight(.medium)).foregroundStyle(Color.textPrimary).lineLimit(1)
             }
-            .padding(.horizontal, 16)
         }
     }
 
@@ -434,80 +369,57 @@ struct PostContent: View {
         return others > 0 ? String(localized: "Lubi to \(store.nick(first)) i jeszcze \(others)") : String(localized: "Lubi to \(store.nick(first))")
     }
 
-    private func hero(fill: Bool, navigates: Bool = true) -> some View {
-        mainImage(fill: fill, navigates: navigates)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 19, style: .continuous)
-                    .strokeBorder(Color.hairline).allowsHitTesting(false)
-            }
-    }
-
-    private func discussionPreview() -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            actions
-            if !post.caption.isEmpty { caption }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     private var byline: some View {
         HStack(spacing: 6) {
             NavigationLink(value: Route.profile(post.author)) {
                 HStack(spacing: 10) {
-                    Avatar(person: post.author, size: 38)
+                    Avatar(person: post.author, size: 36)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(store.name(post.author)).font(.headline)
-                        Text(authors).font(.caption).foregroundStyle(.white.opacity(0.85))
+                        Text(authors).font(.subheadline.weight(.semibold)).foregroundStyle(Color.textPrimary)
+                        HStack(spacing: 5) {
+                            if let published = post.published { AgeText(date: published, short: true) }
+                            if post.moment != nil {
+                                Image(systemName: "sun.max.fill").imageScale(.small)
+                                    .accessibilityLabel("Moment dnia")
+                            }
+                        }
+                        .font(.caption).foregroundStyle(Color.textSecondary)
                     }
                     .multilineTextAlignment(.leading)
                     .lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
-            if post.moment != nil {
-                Image(systemName: "sun.max.fill").font(.caption).foregroundStyle(.secondary)
-                    .accessibilityLabel("Moment dnia")
-            }
-            if playable {
-                Button { play() } label: {
-                    RaulsBadge(height: 8).frame(height: 44).contentShape(Rectangle())
-                }
-                .accessibilityLabel("Odtwórz moment")
-            }
-            if let published = post.published, !typeSize.isAccessibilitySize {
-                AgeText(date: published, short: true)
-                    .lineLimit(1).font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.85))
-            }
-            Menu {
-                if mine {
-                    Button { editing = true } label: { Label("Edytuj post", systemImage: "pencil") }
-                    Divider()
-                    Button(role: .destructive) { deleting = true } label: { Label("Usuń post", systemImage: "trash") }
-                } else {
-                    if let answer, answer.author == store.viewer {
-                        Button(role: .destructive) { store.remove(answer.id) } label: {
-                            Label("Usuń moje zdjęcie", systemImage: "trash")
-                        }
-                    }
-                    Button(role: .destructive) { reporting = true } label: { Label("Zgłoś post", systemImage: "flag") }
-                }
-            } label: {
-                Image(systemName: "ellipsis").font(.body.weight(.semibold))
-                    .frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .accessibilityLabel("Opcje posta")
+            options { Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Color.textSecondary) }
         }
-        .shadow(color: .black.opacity(0.4), radius: 2)
         .padding(.leading, 16).padding(.trailing, 5)
-        .padding(.vertical, 9)
+        .padding(.vertical, 8)
     }
 
-    @ViewBuilder private func mainImage(fill: Bool, navigates: Bool = true) -> some View {
+    /// Edit and delete for the author, report for everybody else.
+    private func options<Sign: View>(@ViewBuilder _ sign: @escaping () -> Sign) -> some View {
+        Menu {
+            if mine {
+                Button { editing = true } label: { Label("Edytuj post", systemImage: "pencil") }
+                Divider()
+                Button(role: .destructive) { deleting = true } label: { Label("Usuń post", systemImage: "trash") }
+            } else {
+                if let answer, answer.author == store.viewer {
+                    Button(role: .destructive) { store.remove(answer.id) } label: {
+                        Label("Usuń moje zdjęcie", systemImage: "trash")
+                    }
+                }
+                Button(role: .destructive) { reporting = true } label: { Label("Zgłoś post", systemImage: "flag") }
+            }
+        } label: {
+            sign().frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel("Opcje posta")
+    }
+
+    @ViewBuilder private var mainImage: some View {
         let photo = VStack(spacing: 2) {
-            picture(post, fill: fill)
+            picture(post, fill: fills)
             // A shared moment: the friend's photo stands under the first one.
             if let answer {
                 picture(answer, fill: true)
@@ -519,38 +431,33 @@ struct PostContent: View {
             }
         }
         .contentShape(Rectangle())
-        // Like on Instagram: two fingers zoom the picture inside its card and the same fingers move it around;
-        // letting go springs it back. One finger is left to the feed, so the page still turns from the photo.
-        // Only on the post opened from the comments: a feed card has no zoom, which saves it a recogniser and the
-        // scaled layer while the pages go by.
-        let zoomable = ZStack {
-            if navigates && !detail {
-                photo
-            } else {
-                photo
-                    .scaleEffect(pinch)
-                    .offset(pan)
-            }
-        }
-        .background { if !navigates || detail { PinchZoomLayer(scale: $pinch, offset: $pan) } }
         if detail {
-            // In the post opened from the comments the picture only zooms with two fingers; a tap does not open it.
-            zoomable.aspectRatio(4/5, contentMode: .fit)
+            // On the page of the post two fingers zoom the picture and move it around; letting go springs it back. The
+            // feed has no zoom, which saves it a recogniser and a scaled layer while the posts go by. A tap opens nothing.
+            photo
+                .scaleEffect(pinch)
+                .offset(pan)
+                .background { PinchZoomLayer(scale: $pinch, offset: $pan) }
                 // The empty tap lets a scroll that starts on the picture through; without it the hold would keep it.
                 .onTapGesture {}
                 .holdToPlay(began: hold, ended: release)
                 .accessibilityElement(children: .contain)
-        } else if !navigates {
-            zoomable
+        } else if style == .film {
+            photo
+                .onTapGesture { FilmStage.shared.loud.toggle() }
+                .holdToPlay(began: hold, ended: release)
                 .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("photo-\(post.id)")
         } else {
-            NavigationLink(value: Route.post(post.id)) {
-                zoomable.contentShape(Rectangle())
+            Group {
+                if let onTalk, post.film == nil {
+                    Button(action: onTalk) { photo }
+                } else {
+                    NavigationLink(value: post.film == nil ? Route.post(post.id) : Route.films(post.id)) { photo }
+                }
             }
             .buttonStyle(TapOrHold(hold: hold, release: release))
-            .accessibilityLabel("Otwórz zdjęcie i dyskusję")
-            .accessibilityValue(fill ? post.caption : "")
+            .accessibilityLabel(post.film == nil ? LocalizedStringKey("Otwórz zdjęcie i dyskusję") : LocalizedStringKey("Otwórz film na całym ekranie"))
+            .accessibilityValue(post.caption)
             .accessibilityIdentifier("photo-\(post.id)")
         }
     }
@@ -573,15 +480,15 @@ struct PostContent: View {
         })
         .overlay {
             if let film = item.film, let url = store.filmFile(item) {
-                FilmPlayer(post: item, film: film, url: url, fill: fill, card: post.id, alone: detail, held: playing)
+                FilmPlayer(post: item, film: film, url: url, fill: fill, card: post.id, key: key + post.id, alone: detail, held: playing)
             }
         }
         .overlay {
             if playing, films.contains(where: { $0.id == item.id }) {
                 // The first one ends it for both.
                 let done: () -> Void = { if item.id == films.first?.id { withAnimation(.easeOut(duration: 0.2)) { playing = false } } }
-                // One bar is enough for both, below the name on its picture.
-                let bar: MomentBar.Place? = item.id == films.first?.id ? .top(item.id == post.id ? 66 : 48) : nil
+                // One bar is enough for both.
+                let bar: MomentBar.Place? = item.id == films.first?.id ? (style == .film ? .top(insets.top + 56) : .bottom) : nil
                 if let live = store.live(item) {
                     LivePlayer(source: .remote(live), fill: fill, film: middle(item), bar: bar, end: done).id(run)
                 } else {
@@ -702,14 +609,8 @@ struct PostContent: View {
     }
 
     private var actions: some View {
-        GeometryReader { proxy in
-            actionList(compact: proxy.size.width < 310 || typeSize.isAccessibilitySize)
-        }
-        .frame(height: 52)
-    }
-
-    private func actionList(compact: Bool) -> some View {
-        HStack(spacing: compact ? 2 : 9) {
+        let compact = typeSize.isAccessibilitySize
+        return HStack(spacing: compact ? 2 : 10) {
             Button {
                 store.toggleLike(post.id)
             } label: {
@@ -726,11 +627,14 @@ struct PostContent: View {
             .accessibilityValue("\(post.likeCount)")
             .accessibilityIdentifier("like-\(post.id)")
             if !detail {
-                NavigationLink(value: Route.comments(post.id)) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "bubble.left")
-                        if !compact { count(post.commentsCount) }
-                    }.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                let bubble = HStack(spacing: 6) {
+                    Image(systemName: "bubble.left")
+                    if !compact { count(post.commentsCount) }
+                }
+                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                Group {
+                    if let onTalk { Button(action: onTalk) { bubble } }
+                    else { NavigationLink(value: Route.comments(post.id)) { bubble } }
                 }
                 .accessibilityLabel("Komentarze, \(post.commentsCount)")
             }
@@ -750,29 +654,18 @@ struct PostContent: View {
             }
             .accessibilityLabel(saved ? LocalizedStringKey("Usuń z zapisanych") : LocalizedStringKey("Zapisz post"))
         }
-        .font(.system(size: 21, weight: .regular))
-        .padding(.leading, 16).padding(.trailing, 4)
-        .padding(.vertical, 4)
+        .font(.system(size: 22, weight: .regular))
+        .foregroundStyle(Color.textPrimary)
+        .sensoryFeedback(.impact(weight: .light), trigger: liked) { _, now in now }
+        .padding(.leading, 16).padding(.trailing, 6)
+        .padding(.top, 3)
     }
 
     private func count(_ value: Int) -> some View {
         Text(value, format: .number.notation(.compactName))
-            .font(.subheadline.weight(.medium))
+            .opacity(value > 0 ? 1 : 0)
+            .font(.subheadline.weight(.semibold))
             .monospacedDigit().contentTransition(.numericText()).lineLimit(1)
-    }
-
-    @ViewBuilder private var caption: some View {
-        let content = MentionText(post.caption)
-            .font(.body.weight(.medium)).lineSpacing(2)
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16).padding(.bottom, 4)
-        if detail {
-            content.textSelection(.enabled)
-        } else {
-            NavigationLink(value: Route.post(post.id)) { content.lineLimit(3) }
-                .accessibilityIdentifier("caption-\(post.id)")
-        }
     }
 }
 
@@ -860,24 +753,6 @@ struct MomentPlayer: View {
             } catch {}
             // Let go before the end: whoever holds the photo again must not be stopped by this one.
             if !Task.isCancelled { end() }
-        }
-    }
-}
-
-/// Large-text and very short pages keep the inset glass panel; the normal page is full-bleed.
-private struct PagePanel: ViewModifier {
-    let enabled: Bool
-    let inset: CGFloat
-
-    func body(content: Content) -> some View {
-        if enabled {
-            content
-                .glassPanel(radius: 24)
-                .padding(.horizontal, inset)
-                .padding(.top, 6)
-                .frame(maxWidth: 590)
-        } else {
-            content.clipped()
         }
     }
 }

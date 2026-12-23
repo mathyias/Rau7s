@@ -130,7 +130,7 @@ struct NotificationsView: View {
                                        description: Text("Polubienia, komentarze i zaproszenia pojawią się tutaj."))
             }
         }
-        .background(NightBackdrop())
+        .background(Color.canvas.ignoresSafeArea())
         .centeredTitle("Powiadomienia")
         .onAppear { store.notifications.markAllRead() }
     }

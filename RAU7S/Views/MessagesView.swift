@@ -129,7 +129,7 @@ struct MessagesView: View {
             }
             .onChange(of: proxy.size.width >= 630, initial: true) { _, new in wide = new }
         }
-        .background(NightBackdrop())
+        .background(Color.canvas.ignoresSafeArea())
         // Unfolded, the list on the left already says "Wiadomości"; the new message is the glass button of the bar.
         .centeredTitle(verbatim: wide ? "" : String(localized: "Wiadomości"))
         .toolbar {
@@ -199,37 +199,12 @@ struct MessagesView: View {
     }
 
     private var tabs: some View {
-        HStack(spacing: 6) {
-            tab("Rozmowy", selected: filter == .chats, badge: 0) { filter = .chats }
-            tab("Prośby", selected: filter == .requests, badge: requests.count) { filter = .requests }
-            if !hidden.isEmpty || filter == .hidden {
-                tab("Ukryte", selected: filter == .hidden, badge: 0) { filter = .hidden }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 8).padding(.bottom, 6)
-    }
-
-    /// The same pills as "Dla Ciebie / Znajomi" and the filters in Odkrywaj.
-    private func tab(_ title: String, selected: Bool, badge: Int, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Text(LocalizedStringKey(title)).font(.subheadline.weight(.semibold))
-                if badge > 0 {
-                    Text("\(badge)")
-                        .font(.caption2.weight(.bold)).foregroundStyle(.white)
-                        .padding(.horizontal, 6).padding(.vertical, 1)
-                        .background(Color.brand, in: Capsule())
-                }
-            }
-            .padding(.horizontal, 14).frame(minHeight: 34)
-            .foregroundStyle(selected ? Color.canvas : Color.textPrimary)
-            .glassChip(selected: selected)
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        var items: [GlassTabs<Filter>.Item] = [.init(value: .chats, title: "Rozmowy"),
+                                               .init(value: .requests, title: "Prośby", badge: requests.count)]
+        if !hidden.isEmpty || filter == .hidden { items.append(.init(value: .hidden, title: "Ukryte")) }
+        return GlassTabs(items: items, selected: filter, stretched: true) { filter = $0 }
+            .padding(.horizontal, 16)
+            .padding(.top, 8).padding(.bottom, 8)
     }
 
     @ViewBuilder private func empty(compact: Bool) -> some View {
@@ -370,7 +345,7 @@ struct NewMessageView: View {
                     .padding(.horizontal, 16).padding(.vertical, 10)
             }
         }
-        .background { if !embedded { NightBackdrop() } }
+        .background { if !embedded { Color.canvas.ignoresSafeArea() } }
         .modifier(NewMessageTitle(embedded: embedded))
     }
 }
@@ -464,7 +439,7 @@ struct ChatView: View {
             }
             .onAppear { if let id = items.last?.id { proxy.scrollTo(id, anchor: .bottom) } }
         }
-        .background { if !embedded { NightBackdrop() } }
+        .background { if !embedded { Color.canvas.ignoresSafeArea() } }
         .softFooter { bottomBar }
         .safeAreaInset(edge: .top, spacing: 0) { if embedded { header } }
         .modifier(ChatChrome(embedded: embedded, person: person, name: store.name(person), menu: chatMenu))

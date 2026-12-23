@@ -5,14 +5,12 @@ import UIKit
 /// A coloured tile with an icon, like the rows of the system settings.
 private struct SettingsTile: View {
     let icon: String
-    let color: Color
 
     var body: some View {
         Image(systemName: icon)
             .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.textPrimary)
             .frame(width: 30, height: 30)
-            .background(color.gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .accessibilityHidden(true)
     }
 }
@@ -23,11 +21,10 @@ private struct SettingsRow: View {
     let title: LocalizedStringKey
     var detail: LocalizedStringKey? = nil
     var value: String? = nil
-    var color: Color = .gray
 
     var body: some View {
         HStack(spacing: 12) {
-            SettingsTile(icon: icon, color: color)
+            SettingsTile(icon: icon)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                 if let detail {
@@ -51,7 +48,7 @@ private extension View {
             // On a wide screen a list does not run edge to edge: it keeps a readable width in the middle.
             .frame(maxWidth: maxWidth)
             .frame(maxWidth: .infinity)
-            .background(NightBackdrop())
+            .background(Color.canvas.ignoresSafeArea())
             .centeredTitle(title)
             .tint(Color.brand)
     }
@@ -81,25 +78,25 @@ struct SettingsView: View {
     @ViewBuilder private var areas: some View {
         Section {
             NavigationLink { AccountSettings() } label: {
-                SettingsRow(icon: "person.crop.circle", title: "Konto", detail: "Dane, hasło, usunięcie konta", color: .blue)
+                SettingsRow(icon: "person.crop.circle", title: "Konto", detail: "Dane, hasło, usunięcie konta")
             }
             NavigationLink { PrivacySettings() } label: {
-                SettingsRow(icon: "lock.shield", title: "Prywatność", detail: "Zaproszenia, wiadomości, zablokowani", color: .green)
+                SettingsRow(icon: "lock.shield", title: "Prywatność", detail: "Zaproszenia, wiadomości, zablokowani")
             }
             NavigationLink { NotificationSettings() } label: {
-                SettingsRow(icon: "bell.badge", title: "Powiadomienia", color: .red)
+                SettingsRow(icon: "bell.badge", title: "Powiadomienia")
             }
             NavigationLink { AppearanceSettings() } label: {
-                SettingsRow(icon: "circle.lefthalf.filled", title: "Wygląd", detail: "Jasny, ciemny lub automatyczny", color: .indigo)
+                SettingsRow(icon: "circle.lefthalf.filled", title: "Wygląd", detail: "Jasny, ciemny lub automatyczny")
             }
         }
         .listRowBackground(Color.surface)
         Section {
             NavigationLink { HelpCenter() } label: {
-                SettingsRow(icon: "questionmark.circle", title: "Centrum pomocy", detail: "Pytania i odpowiedzi", color: .orange)
+                SettingsRow(icon: "questionmark.circle", title: "Centrum pomocy", detail: "Pytania i odpowiedzi")
             }
             NavigationLink { AboutView() } label: {
-                SettingsRow(icon: "info.circle", title: "O aplikacji", value: appVersion, color: .gray)
+                SettingsRow(icon: "info.circle", title: "O aplikacji", value: appVersion)
             }
         }
         .listRowBackground(Color.surface)
@@ -196,12 +193,12 @@ private struct AccountSettings: View {
                                   bio: store.bio(me), avatarPostID: store.avatarPostID(me))
                 } label: {
                     SettingsRow(icon: "person.crop.circle", title: "Edytuj profil i zdjęcie",
-                                detail: "Zdjęcie, nazwa i opis", color: .blue)
+                                detail: "Zdjęcie, nazwa i opis")
                 }
                 SettingsRow(icon: "textformat", title: "Nazwa", detail: nameDetail,
-                            value: store.name(store.viewer), color: .indigo)
-                SettingsRow(icon: "at", title: "Uchwyt", value: store.nick(store.viewer), color: .purple)
-                if !email.isEmpty { SettingsRow(icon: "envelope", title: "E-mail", value: email, color: .teal) }
+                            value: store.name(store.viewer))
+                SettingsRow(icon: "at", title: "Uchwyt", value: store.nick(store.viewer))
+                if !email.isEmpty { SettingsRow(icon: "envelope", title: "E-mail", value: email) }
             } header: { Text("Dane") }
             .listRowBackground(Color.surface)
             Section {
@@ -209,7 +206,7 @@ private struct AccountSettings: View {
                     Task { await resetPassword() }
                 } label: {
                     HStack {
-                        SettingsRow(icon: "key", title: "Zmień hasło", detail: "Wyślemy link na Twój e-mail.", color: .orange)
+                        SettingsRow(icon: "key", title: "Zmień hasło", detail: "Wyślemy link na Twój e-mail.")
                         if sendingReset { RaulsLoader() }
                     }
                 }
@@ -270,7 +267,7 @@ private struct AppearanceSettings: View {
                         appearance = item.rawValue
                     } label: {
                         HStack(spacing: 12) {
-                            SettingsTile(icon: item.symbol, color: item == .light ? .orange : item == .dark ? .indigo : .gray)
+                            SettingsTile(icon: item.symbol)
                             Text(item.title).foregroundStyle(Color.textPrimary)
                             Spacer()
                             if appearance == item.rawValue {
@@ -312,7 +309,7 @@ private struct PrivacySettings: View {
                     Text("Wszyscy").tag(true)
                     Text("Nikt").tag(false)
                 } label: {
-                    SettingsRow(icon: "person.badge.plus", title: "Kto może Cię zapraszać", color: .green)
+                    SettingsRow(icon: "person.badge.plus", title: "Kto może Cię zapraszać")
                 }
                 .disabled(saving)
                 Picker(selection: Binding(
@@ -323,7 +320,7 @@ private struct PrivacySettings: View {
                     Text("Nikt").tag("nobody")
                 } label: {
                     SettingsRow(icon: "bubble.left", title: "Kto może do Ciebie pisać",
-                                detail: "Wiadomości od osób spoza znajomych trafiają do próśb.", color: .teal)
+                                detail: "Wiadomości od osób spoza znajomych trafiają do próśb.")
                 }
                 .disabled(saving)
             } header: { Text("Kontakt") }
@@ -333,16 +330,16 @@ private struct PrivacySettings: View {
                     BlockedView()
                 } label: {
                     SettingsRow(icon: "nosign", title: "Zablokowani",
-                                value: store.blockedPeople.isEmpty ? nil : "\(store.blockedPeople.count)", color: .red)
+                                value: store.blockedPeople.isEmpty ? nil : "\(store.blockedPeople.count)")
                 }
             } header: { Text("Blokowanie") }
             .listRowBackground(Color.surface)
             Section {
-                SettingsRow(icon: "photo", title: "Zdjęcie główne", detail: "Widzą je wszyscy.", color: .blue)
+                SettingsRow(icon: "photo", title: "Zdjęcie główne", detail: "Widzą je wszyscy.")
                 SettingsRow(icon: "play.square.stack", title: "Nagranie RAULS",
-                            detail: "Tylko znajomi, po obustronnej akceptacji zaproszenia.", color: .purple)
+                            detail: "Tylko znajomi, po obustronnej akceptacji zaproszenia.")
                 SettingsRow(icon: "person.fill.xmark", title: "Usunięcie znajomego",
-                            detail: "Od razu odbiera mu dostęp do nagrań RAULS.", color: .orange)
+                            detail: "Od razu odbiera mu dostęp do nagrań RAULS.")
             } header: { Text("Kto co widzi") } footer: {
                 Text("Nagrania RAULS nie można wyłączyć ani usunąć osobno od zdjęcia.")
             }
@@ -384,7 +381,7 @@ private struct NotificationSettings: View {
             if push.allowed {
                 Section {
                     Toggle(isOn: $moments) {
-                        SettingsRow(icon: "sun.max", title: "Moment dnia", detail: "Raz dziennie, o innej porze.", color: .orange)
+                        SettingsRow(icon: "sun.max", title: "Moment dnia", detail: "Raz dziennie, o innej porze.")
                     }
                 }
                 .listRowBackground(Color.surface)
@@ -392,18 +389,18 @@ private struct NotificationSettings: View {
             }
             Section {
                 if push.allowed {
-                    SettingsRow(icon: "bell.badge", title: "Powiadomienia", value: String(localized: "Włączone"), color: .red)
+                    SettingsRow(icon: "bell.badge", title: "Powiadomienia", value: String(localized: "Włączone"))
                 } else if push.status == .denied {
                     Button {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                     } label: {
                         SettingsRow(icon: "bell.slash", title: "Powiadomienia",
-                                    detail: "Wyłączone w ustawieniach iPhone'a. Stuknij, aby je otworzyć.", color: .red)
+                                    detail: "Wyłączone w ustawieniach iPhone'a. Stuknij, aby je otworzyć.")
                     }
                 } else {
                     Button { Task { await push.enable() } } label: {
                         SettingsRow(icon: "bell", title: "Włącz powiadomienia",
-                                    detail: "Wiadomości, zaproszenia, komentarze i polubienia.", color: .red)
+                                    detail: "Wiadomości, zaproszenia, komentarze i polubienia.")
                     }
                 }
             } footer: {
@@ -492,7 +489,7 @@ private struct HelpCenter: View {
                 NavigationLink {
                     SupportForm()
                 } label: {
-                    SettingsRow(icon: "envelope.fill", title: "Napisz do wsparcia", value: nil, color: Color.brand)
+                    SettingsRow(icon: "envelope.fill", title: "Napisz do wsparcia", value: nil)
                 }
             } footer: {
                 Text("Nie znalazłeś odpowiedzi? Zespół odpowie na Twój e-mail.")
@@ -584,7 +581,7 @@ private struct AboutView: View {
                 .listRowBackground(Color.clear)
             }
             Section {
-                SettingsRow(icon: "app.badge", title: "Wersja", value: appVersion, color: .gray)
+                SettingsRow(icon: "app.badge", title: "Wersja", value: appVersion)
             }
             .listRowBackground(Color.surface)
             // What the licence of the songs asks for: who made them, the licence, and what was changed.
@@ -633,7 +630,7 @@ struct BlockedView: View {
                                        description: Text("Zablokowane osoby nie mogą Cię zapraszać ani pisać, a ich posty nie pokazują się w feedzie."))
             }
         }
-        .background(NightBackdrop())
+        .background(Color.canvas.ignoresSafeArea())
         .centeredTitle("Zablokowani")
     }
 }

@@ -4,8 +4,10 @@ import UIKit
 enum Route: Hashable {
     case profile(Person)
     case post(String)
-    /// A post as the card of the feed, on a page of its own: opened from a grid of pictures.
+    /// A post as it stands in the feed, with the others of the same person under it: opened from a grid of pictures.
     case card(String)
+    /// Films on the whole screen, beginning with this one.
+    case films(String)
     case comments(String)
     case chat(Person)
     case newMessage
@@ -154,8 +156,6 @@ struct FeedView: View {
             profileIcon = ProfileTabIcon(data: data)
         }
         .tint(Color.ink)
-        .toolbarBackground(Color.surface, for: .tabBar)
-        .toolbarBackground(.visible, for: .tabBar)
         .background(Color.canvas.ignoresSafeArea())
         .fullScreenCover(isPresented: $store.cameraPresented) {
             CameraView { photo in
@@ -252,6 +252,8 @@ struct FeedView: View {
             if let post = store.posts.first, let song = SongBook.all.first {
                 MusicPlayer.shared.play(song, from: song.start, for: post.id)
             }
+        case "films": if let post = store.posts.first { homePath = [.films(post.id)] }
+        case "card": if let post = store.posts.first { homePath = [.card(post.id)] }
         case "post", "locked": if let busiest { homePath = [.post(busiest.id)] }
         case "comments": if let busiest { homePath = [.comments(busiest.id)] }
         case "discover": selected = .discover
@@ -307,6 +309,7 @@ struct FeedView: View {
         case .profile(let person): ProfileView(person: person)
         case .post(let id): PostDetail(id: id, jumpToComments: false)
         case .card(let id): PostCardPage(id: id)
+        case .films(let id): FilmsView(start: id)
         case .comments(let id): PostDetail(id: id, jumpToComments: true)
         case .chat(let person): ChatView(person: person)
         case .newMessage: NewMessageView()
@@ -323,22 +326,26 @@ private struct Timeline: View {
     @Environment(\.scenePhase) private var scene
     @Environment(\.horizontalSizeClass) private var horizontalClass
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// Where the feed stands. A plain object: a swipe changes it all the time and must not draw the feed again.
-    @State private var scroll = FeedScroll()
+    /// Where the feed rests. Not watched here: a scroll changes it all the time and must not draw the feed again.
+    @State private var focus = FeedFocus()
     /// The first post of the feed as it was last fetched. Posts published since wait until the feed is refreshed (or
     /// has only just been opened), so that nothing moves under the eyes of whoever is looking at it.
     @State private var head: String?
     @State private var opened = Date()
-    /// How many of the newest posts are in the feed, and whether the next batch is on its way.
+    /// How many of the newest posts are in the feed.
     @State private var shown = Timeline.batch
     @State private var loadingMore = false
     @State private var refreshing = false
     @State private var fetchingQuietly = false
     @State private var notice: String?
-    @State private var staging: Task<Void, Never>?
-
+    /// Counted up to take the feed back to its newest post.
+    @State private var rises = 0
+    /// Counted up to put the cursor in the comment field beside the feed.
+    @State private var writes = 0
     /// Today's moment of the day instead of the whole feed.
     @State private var momentOnly = false
+
+    static let batch = 10
 
     private var visible: [Post] {
         if momentOnly { return store.momentPosts }
@@ -353,178 +360,134 @@ private struct Timeline: View {
     }
 
     var body: some View {
-        // Like Instagram, the feed shows a batch of posts and loads the next one when you come to its end, with a
-        // short turn of the loader in between. Fewer pages at a time are kept and drawn, and the pictures of a
-        // batch are not all asked for at once.
-        let posts = Array(listed.prefix(shown))
+        let all = listed
+        let posts = Array(all.prefix(shown))
         let ids = posts.map(\.id)
-        GeometryReader { viewport in
-            let side = prefersTrailingControls(viewport.safeAreaInsets, size: viewport.size)
-            VStack(spacing: 0) {
-                // On the split page the card sits `inset` in from the edge; the pills line up with it.
-                let probe = FeedLayout(size: CGSize(width: viewport.size.width, height: max(0, viewport.size.height - 64)),
-                                       regular: horizontalClass == .regular, accessibility: typeSize.isAccessibilitySize)
-                header(side: side, topInset: viewport.safeAreaInsets.top, lead: probe.split ? probe.inset : 0)
-                if let error = store.syncError {
-                    ContentUnavailableView {
-                        Label("Nie udało się pobrać postów", systemImage: "icloud.slash")
-                    } description: {
-                        Text(error)
-                    } actions: {
-                        Button("Połącz ponownie") { store.reconnect() }
-                    }
-                } else if store.loading {
-                    FeedSkeleton()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if posts.isEmpty {
-                    empty
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    GeometryReader { proxy in
-                        // The outer stack already put the entire page inside
-                        // the safe content column. Duo propagates its status strip
-                        // inset to nested readers too. Do not subtract it again.
-                        let width = proxy.size.width
-                        // On Duo the page runs on to the bottom edge of the system menu (17 pt below the content box).
-                        let height = max(0, proxy.size.height + (side ? 17 : -12))
-                        // On the unfolded screen a post is a card of its own width (a picture three quarters high, a
-                        // preview of the talk under it) and the posts lie close together, feed-like, scrolling freely.
-                        let split = probe.split
-                        let room = max(0, width - 2 * probe.inset)
-                        let pictureHeight = max(0, height - 20) * 0.75
-                        let cardWidth = split ? min(room, max(300, pictureHeight * 0.84)) : width
-                        let pageGap: CGFloat = 8
-                        let pageWidth = split ? cardWidth + pageGap : width
-                        // The pictures run on across the whole width, under the system menu, whose own glass shows
-                        // what slides beneath.
-                        let viewportWidth = width
-                        // The newest post rests at the right, just before the system menu, and cannot be pulled further
-                        // than that (it only gives a little, as any scroll view does); older ones lie to its left.
-                        let lead = split ? max(0, probe.inset - pageGap / 2) : 0
-                        let tail = split ? lead : 0
-                        ScrollView(.horizontal) {
-                            LazyHStack(spacing: 0) {
-                                ForEach(posts.reversed()) { post in
-                                    PostContent(post: post, detail: false, cardWidth: split ? cardWidth : nil,
-                                                answer: store.library.answer(to: post))
-                                        .equatable()
-                                        .environment(\.flushBottom, side)
-                                        .environment(\.feedMotion, scroll.motion)
-                                        .frame(width: pageWidth, height: height)
-                                        .id(post.id)
-                                }
-                            }
-                            .background { ScrollFinder(scroll: scroll, pageWidth: pageWidth) }
-                        }
-                        .scrollIndicators(.hidden)
-                        // Folded or unfolded: built anew at the real width, at the same post (FeedScroll.attach).
-                        .id(Int(width))
-                        // Newest is at the right edge. Keep visual coordinates
-                        // and accessibility hit testing in the same direction.
-                        .defaultScrollAnchor(.trailing)
-                        .contentMargins(.leading, lead, for: .scrollContent)
-                        .contentMargins(.trailing, tail, for: .scrollContent)
-                        // Pictures are drawn past the edge of the scroll view, under the system strip.
-                        .scrollClipDisabled()
-                        .frame(width: viewportWidth, height: height)
-                        .modifier(TrailingPull(motion: scroll.motion, pull: scroll.pull) { refresh() })
-                        .frame(width: width, height: height, alignment: .leading)
-                        .overlay(alignment: .leading) {
-                            // The end of what is loaded: the dot turns for a moment while the next batch comes.
-                            if loadingMore, scroll.index >= shown - 2 {
-                                RaulsLoader(size: 46, glass: true)
-                                    .padding(.leading, max(12, probe.split ? probe.inset : 12))
-                                    .transition(.opacity)
-                            }
-                        }
-                        .animation(.easeOut(duration: 0.2), value: loadingMore)
-                        .overlay(alignment: .trailing) {
-                            // The dot lies in the middle of the gap that opens after the newest post; while the feed
-                            // loads it waits at the edge.
-                            PullHint(pull: scroll.pull, tail: tail, refreshing: refreshing)
-                        }
-                    }
+        GeometryReader { proxy in
+            let side = prefersTrailingControls(proxy.safeAreaInsets, size: proxy.size)
+            let layout = FeedLayout(size: proxy.size, regular: horizontalClass == .regular, accessibility: typeSize.isAccessibilitySize)
+            let wide = layout.split && !posts.isEmpty
+            HStack(spacing: 0) {
+                page(posts, more: all.count > posts.count, side: side, wide: wide, size: proxy.size, topInset: proxy.safeAreaInsets.top)
+                    .frame(maxWidth: .infinity)
+                    // Writing a comment beside the feed must not push the feed about.
+                    .ignoresSafeArea(wide ? .keyboard : [], edges: .bottom)
+                if wide {
+                    // Unfolded: the conversation about the post the feed rests on stands beside it.
+                    Rectangle().fill(Color.hairline).frame(width: 1).ignoresSafeArea(.container, edges: .vertical)
+                    ConversationPane(focus: focus, writes: writes).frame(width: layout.panel)
                 }
             }
         }
         .overlay(alignment: .bottomTrailing) { sideLogo }
-        .background(NightBackdrop())
+        .background(Color.canvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: friendsOnly) { _, _ in startOver() }
         .onChange(of: momentOnly) { _, _ in startOver() }
         .onChange(of: scene) { _, new in if new == .active { opened = Date() } }
         .onAppear {
-            scroll.onPage = { pageChanged($0) }
-            stage()
+            focus.onChange = { prefetch(around: $0) }
+            focus.settle()
         }
-        .onDisappear {
-            MusicPlayer.shared.stop()
-            staging?.cancel()
-            FilmStage.shared.show(nil)
-        }
+        .onDisappear { focus.leave() }
         .onChange(of: homeTaps) { goHome() }
         .onChange(of: visible.first?.id, initial: true) { _, newest in
             guard let newest, newest != head else { return }
             // The posts kept on the phone come first and those from the server a moment later: right after the feed is
             // opened they are simply put in. Later on they wait for a refresh.
-            if head == nil || (scroll.index == 0 && !scroll.motion.moving && Date().timeIntervalSince(opened) < 8) {
+            if head == nil || (focus.index == 0 && !focus.motion.moving && Date().timeIntervalSince(opened) < 8) {
                 head = newest
-                scroll.show(0)
             }
         }
-        .onChange(of: ids, initial: true) { previous, current in
-            stage()
-            if previous == current || previous.isEmpty { prefetch(around: scroll.index); return }
-            // A post was deleted or is no longer to be seen: the one on screen stays there.
-            guard previous.first == current.first || !current.contains(previous[0]),
-                  previous.indices.contains(scroll.index) else { return }
-            if let place = current.firstIndex(of: previous[scroll.index]) {
-                if place != scroll.index { scroll.show(place) }
-            } else {
-                scroll.show(min(scroll.index, max(0, current.count - 1)))
-            }
+        .onChange(of: ids, initial: true) { _, current in
+            focus.order = current
+            focus.settle()
+            prefetch(around: focus.index)
         }
         #if DEBUG
         .task {
             guard ScreenTour.screen == "swipe" else { return }
             for _ in 0..<60 where store.loading { try? await Task.sleep(for: .milliseconds(250)) }
             try? await Task.sleep(for: .seconds(3))
-            await scroll.probe { goHome() }
+            await focus.probe()
         }
         #endif
     }
 
-    private func pageChanged(_ index: Int) {
-        // The song belongs to the post it was started on.
-        MusicPlayer.shared.stop()
-        FilmStage.shared.show(nil)
-        stage()
-        prefetch(around: index)
-        loadMoreIfNeeded(near: index)
+    @ViewBuilder private func page(_ posts: [Post], more: Bool, side: Bool, wide: Bool, size: CGSize, topInset: CGFloat) -> some View {
+        Group {
+            if let error = store.syncError {
+                ContentUnavailableView {
+                    Label("Nie udało się pobrać postów", systemImage: "icloud.slash")
+                } description: {
+                    Text(error)
+                } actions: {
+                    Button("Połącz ponownie") { store.reconnect() }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if store.loading {
+                FeedSkeleton()
+            } else if posts.isEmpty {
+                empty.frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                GeometryReader { proxy in
+                    ScrollViewReader { reader in
+                        ScrollView {
+                            LazyVStack(spacing: 0) {
+                                Color.clear.frame(height: refreshing ? 62 : 0).id("start")
+                                PostRows(posts: posts, focus: focus, width: proxy.size.width, room: size.height, wide: wide) { post in
+                                    focus.settle()
+                                    writes += 1
+                                    if focus.current != post { reader.scrollTo(post, anchor: .top) }
+                                }
+                                foot(more: more)
+                            }
+                            #if DEBUG
+                            .background { ScrollFinder(focus: focus) }
+                            #endif
+                        }
+                        .scrollIndicators(.hidden)
+                        .modifier(FeedTracking(focus: focus) { refresh() })
+                        .overlay(alignment: .top) { PullHint(pull: focus.pull, refreshing: refreshing) }
+                        .onChange(of: rises) {
+                            // From far away only the last posts are run through: building all of them on the way would stumble.
+                            if focus.index > 3, posts.count > 2 { reader.scrollTo(posts[2].id, anchor: .top) }
+                            withAnimation(reduceMotion ? nil : .snappy(duration: 0.4)) { reader.scrollTo("start", anchor: .top) }
+                        }
+                    }
+                }
+            }
+        }
+        .softHeader { header(side: side, topInset: topInset) }
     }
 
-    /// Once the feed has come to rest, the film of the post it rests on plays.
-    private func stage() {
-        staging?.cancel()
-        staging = Task {
-            repeat { try? await Task.sleep(for: .milliseconds(120)) } while scroll.motion.moving && !Task.isCancelled
-            let posts = listed
-            guard !Task.isCancelled, posts.indices.contains(scroll.index) else { return }
-            FilmStage.shared.show(posts[scroll.index].id)
+    /// Under the last post: the loader while the next ones come, or the sign that this was all.
+    private func foot(more: Bool) -> some View {
+        VStack(spacing: 12) {
+            if more {
+                RaulsLoader(size: 46, glass: true)
+                    .onAppear { loadMore() }
+            } else {
+                Wordmark().frame(width: 72, height: 18).foregroundStyle(Color.textSecondary)
+                Text("Jesteś na bieżąco").font(.subheadline.weight(.semibold))
+                Text("To wszystkie posty.").font(.footnote).foregroundStyle(Color.textSecondary)
+            }
         }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 40)
     }
 
     private func startOver() {
         shown = Timeline.batch
         head = visible.first?.id
-        scroll.show(0)
+        rises += 1
     }
 
-    /// The house tapped again: first the feed runs back to its newest post, and only then new ones are fetched, so that
-    /// nothing is put into it on the way.
+    /// The house tapped again: first the feed runs back to its newest post, and only then new ones are fetched.
     private func goHome() {
+        rises += 1
         Task {
-            await scroll.toNewest()
+            try? await Task.sleep(for: .milliseconds(450))
             refresh(showIcon: false)
         }
     }
@@ -535,7 +498,7 @@ private struct Timeline: View {
         GeometryReader { g in
             let inset = g.safeAreaInsets.trailing
             if prefersTrailingControls(g.safeAreaInsets, size: g.size) && inset >= 40 {
-                // Standing on a capsule of glass like the menu's, so it reads on any picture.
+                // Standing on a capsule of glass like the menu's.
                 Wordmark()
                     .frame(width: 72, height: 18)
                     .rotationEffect(.degrees(-90))
@@ -551,119 +514,84 @@ private struct Timeline: View {
     }
 
     /// On Duo the wordmark leaves the top (which is cramped) and stands above the system menu.
-    private func header(side: Bool, topInset: CGFloat, lead: CGFloat) -> some View {
-        VStack(spacing: 2) {
-            if !side {
-                HStack(spacing: 4) {
-                    Wordmark().frame(width: 72, height: 18)
-                    Spacer(minLength: 8)
-                }
+    private func header(side: Bool, topInset: CGFloat) -> some View {
+        HStack(spacing: 10) {
+            if !side { Wordmark().frame(width: 72, height: 18).padding(.trailing, 4) }
+            GlassTabs(items: [.init(value: false, title: "Dla Ciebie"), .init(value: true, title: "Znajomi")],
+                      selected: momentOnly ? nil : friendsOnly) { new in
+                momentOnly = false
+                friendsOnly = new
             }
-            HStack(spacing: 6) {
-                scopeButton("Dla Ciebie", friends: false)
-                scopeButton("Znajomi", friends: true)
-                momentButton
-                Spacer(minLength: 4)
-                HeaderIsland(store: store, notice: notice)
-            }
-            .padding(.bottom, 4)
+            momentButton
+            Spacer(minLength: 0)
+            HeaderIsland(store: store, notice: notice)
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
-        .padding(.horizontal, 12 + lead)
-        .padding(.top, topInset < 8 ? 18 : 4)
+        .padding(.horizontal, 14)
+        .padding(.top, topInset < 8 ? 14 : 2).padding(.bottom, 8)
     }
 
-    /// Pull the newest post to the left and let go: the newest posts are fetched from the server right away.
-    /// `showIcon` is false for the house tapped in the menu: the posts are fetched without the loader dot, and only
-    /// the short note says what came of it.
+    /// Pull the feed down and let go: the newest posts are fetched from the server right away. `showIcon` is false for
+    /// the house tapped in the menu: then only the short note says what came of it.
     private func refresh(showIcon: Bool = true) {
         guard !refreshing, !fetchingQuietly else { return }
-        if showIcon { refreshing = true } else { fetchingQuietly = true }
+        if showIcon { withAnimation(.snappy) { refreshing = true } } else { fetchingQuietly = true }
         Task {
             let ok = await store.refreshFeed()
-            refreshing = false
-            fetchingQuietly = false
-            let list = visible
-            let place = head.flatMap { head in list.firstIndex { $0.id == head } }
-            if ok, let newest = list.first?.id, newest != head {
-                // The new ones are put in beside the post on screen, and the feed runs over to them.
-                scroll.keepPlace(newer: place ?? 0)
-                head = newest
-                withAnimation(.snappy) { notice = String(localized: "Nowe posty") }
-                try? await Task.sleep(for: .milliseconds(60))
-                await scroll.toNewest()
-            } else {
-                withAnimation(.snappy) {
-                    notice = ok ? String(localized: "Zaktualizowano") : String(localized: "Brak połączenia")
-                }
+            let newest = visible.first?.id
+            let fresh = ok && newest != nil && newest != head
+            withAnimation(.snappy) {
+                refreshing = false
+                if fresh { head = newest }
+                notice = fresh ? String(localized: "Nowe posty") : ok ? String(localized: "Zaktualizowano") : String(localized: "Brak połączenia")
             }
+            fetchingQuietly = false
+            if fresh { rises += 1 }
+            focus.settle()
             try? await Task.sleep(for: .seconds(1.8))
             withAnimation(.snappy) { notice = nil }
         }
     }
 
-    /// Pictures a few pages either side of the open one are fetched ahead of the swipe.
-    static let batch = 10
-
-    /// Near the end of the posts that are in the feed, the next batch is added after a short turn of the loader.
-    private func loadMoreIfNeeded(near index: Int) {
-        guard !loadingMore, shown < listed.count, index >= shown - 3 else { return }
+    /// The feed shows a batch of posts and adds the next one at its end, with a short turn of the loader in between: fewer
+    /// posts are kept and drawn at a time, and their pictures are not all asked for at once.
+    private func loadMore() {
+        guard !loadingMore else { return }
         loadingMore = true
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(650))
-            // Older posts are added at the left, in front of the page being looked at, so the batch waits until the feed
-            // has come to rest.
-            var waited = 0
-            while scroll.motion.moving, waited < 40, !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(50))
-                waited += 1
-            }
-            if !scroll.motion.moving { scroll.keepPlace() }
+            try? await Task.sleep(for: .milliseconds(450))
             shown = min(listed.count, shown + Timeline.batch)
             loadingMore = false
         }
     }
 
+    /// Pictures a few posts either side of the one in view are fetched ahead of the scroll.
     private func prefetch(around index: Int) {
         let list = listed
         guard list.indices.contains(index) else { return }
-        let near = max(0, index - 1)...min(list.count - 1, index + 1)
-        let far = max(0, index - 4)...min(list.count - 1, index + 4)
+        let near = max(0, index - 1)...min(list.count - 1, index + 2)
+        let far = max(0, index - 3)...min(list.count - 1, index + 6)
         MediaLoader.prefetch(list[near].compactMap { store.photo($0) })
-        // The film the feed stops on is fetched by itself; the one after it is fetched ahead, and no more of them.
+        // The film the feed stops on is fetched by itself; the next one is fetched ahead, and no more of them.
         if list.indices.contains(index + 1), let film = store.filmFile(list[index + 1]) {
             Task {
                 try? await Task.sleep(for: .seconds(1))
-                if scroll.index == index, !scroll.motion.moving { MediaLoader.prefetch([film]) }
+                if focus.index == index, !focus.motion.moving { MediaLoader.prefetch([film]) }
             }
         }
         MediaLoader.prefetch(far.filter { !near.contains($0) }.compactMap { store.preview(list[$0]) })
     }
 
-    private func scopeButton(_ title: String, friends: Bool) -> some View {
-        let on = !momentOnly && friendsOnly == friends
-        return Button {
-            withAnimation(reduceMotion ? nil : .snappy) { momentOnly = false; friendsOnly = friends }
-        } label: {
-            Text(LocalizedStringKey(title)).font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14).frame(minHeight: 34)
-                .foregroundStyle(on ? Color.canvas : Color.textPrimary)
-                .glassChip(selected: on)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-
-    /// The moment of the day has its own pill from the signal on, for as long as there is something to see or to add.
+    /// The moment of the day has its own button from the signal on, for as long as there is something to see or to add.
     @ViewBuilder private var momentButton: some View {
         if momentOnly || DailyMoment.end(ifOnAt: Date()) != nil || !store.momentPosts.isEmpty {
             Button {
                 withAnimation(reduceMotion ? nil : .snappy) { momentOnly.toggle() }
             } label: {
                 Image(systemName: "sun.max.fill").font(.subheadline.weight(.semibold))
-                    .frame(width: 40, height: 34)
-                    .foregroundStyle(momentOnly ? Color.canvas : Color.textPrimary)
-                    .glassChip(selected: momentOnly)
+                    .frame(width: 40, height: 40)
+                    .foregroundStyle(momentOnly ? Color.brand : Color.textPrimary)
+                    .liquidGlass(Circle(), interactive: true)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Moment dnia")
@@ -691,6 +619,110 @@ private struct Timeline: View {
         } else {
             FirstCapture()
         }
+    }
+}
+
+/// Posts one under another, as the feed and the page of a post from a profile show them.
+struct PostRows: View {
+    @EnvironmentObject private var store: SocialStore
+    let posts: [Post]
+    let focus: FeedFocus
+    let width: CGFloat
+    /// The height of the screen the posts are read on.
+    let room: CGFloat
+    var wide = false
+    /// The speech bubble was tapped where the conversation stands beside the posts.
+    var onTalk: ((String) -> Void)?
+
+    var body: some View {
+        // Four to five, as the pictures are taken, but never so high that the person above and the picture do not fit on
+        // the screen together: the folded Duo is nearly as wide as it is high.
+        let picture = width - (wide ? 32 : 0)
+        let media = max(240, min(picture * 1.25, room - 118))
+        ForEach(posts) { post in
+            PostContent(post: post, style: .feed, media: media, answer: store.library.answer(to: post), key: focus.key,
+                        rounded: wide, talk: !wide, seen: { focus.see(post.id, $0) },
+                        onTalk: wide ? { onTalk?(post.id) } : nil)
+                .equatable()
+                .environment(\.feedMotion, focus.motion)
+                .id(post.id)
+        }
+    }
+}
+
+/// Beside the unfolded feed: the conversation about the post the feed rests on.
+private struct ConversationPane: View {
+    @EnvironmentObject private var store: SocialStore
+    @ObservedObject var focus: FeedFocus
+    let writes: Int
+
+    var body: some View {
+        ZStack {
+            if let id = focus.current, let post = store.library.post(id) {
+                DiscussionPanel(post: post, focusTick: writes) { EmptyView() }
+                    .id(id)
+                    .transition(.opacity)
+                    .task {
+                        store.showComments(id)
+                    }
+                    .onDisappear { store.hideComments(id) }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(.easeOut(duration: 0.2), value: focus.current)
+    }
+}
+
+/// Films one under another, each on the whole screen: the one that was tapped first, then all the others from the newest.
+struct FilmsView: View {
+    @EnvironmentObject private var store: SocialStore
+    @Environment(\.dismiss) private var dismiss
+    let start: String
+    @State private var focus = FeedFocus()
+    /// Kept as it was on opening, so that nothing moves while somebody watches.
+    @State private var ids: [String] = []
+
+    var body: some View {
+        GeometryReader { proxy in
+            let insets = proxy.safeAreaInsets
+            let size = CGSize(width: proxy.size.width + insets.leading + insets.trailing,
+                              height: proxy.size.height + insets.top + insets.bottom)
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(ids.compactMap { store.library.post($0) }) { post in
+                        PostContent(post: post, style: .film, media: size.height, answer: store.library.answer(to: post),
+                                    key: focus.key, insets: insets, fills: size.width < size.height * 0.86,
+                                    seen: { focus.see(post.id, $0) })
+                            .equatable()
+                            .environment(\.feedMotion, focus.motion)
+                            .id(post.id)
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .scrollTargetBehavior(.paging)
+            .modifier(FeedTracking(focus: focus))
+            .ignoresSafeArea()
+        }
+        .background(Color.black.ignoresSafeArea())
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .onAppear {
+            if ids.isEmpty {
+                ids = [start] + store.feedPosts.filter { $0.film != nil && $0.id != start }.map(\.id)
+                focus.order = ids
+                focus.onChange = { place in
+                    guard ids.indices.contains(place + 1), let next = store.library.post(ids[place + 1]) else { return }
+                    MediaLoader.prefetch([store.photo(next), store.filmFile(next)].compactMap { $0 })
+                }
+            }
+            focus.settle()
+        }
+        .onDisappear { focus.leave() }
+        .onChange(of: store.library.post(start) == nil) { _, gone in if gone { dismiss() } }
     }
 }
 
@@ -761,7 +793,7 @@ private struct HeaderIsland: View {
                     .font(.footnote.weight(.semibold))
                     .lineLimit(1)
                     .padding(.horizontal, 14)
-                    .frame(minHeight: 34)
+                    .frame(minHeight: 40)
                     .liquidGlass(Capsule())
                     .transition(.asymmetric(
                         insertion: .scale(scale: 0.3, anchor: .trailing).combined(with: .opacity),
@@ -818,7 +850,7 @@ private struct UploadPill: View {
             }
             .foregroundStyle(Color.textPrimary)
             .padding(.horizontal, compact ? 9 : 12)
-            .frame(minHeight: 34)
+            .frame(minHeight: 40)
             .liquidGlass(Capsule())
             .transition(.opacity.combined(with: .scale(scale: 0.9)))
             .animation(.easeOut(duration: 0.2), value: upload)
@@ -826,53 +858,5 @@ private struct UploadPill: View {
             .accessibilityLabel(upload.failure != nil ? LocalizedStringKey("Nie udało się opublikować")
                                 : upload.finished ? LocalizedStringKey("Opublikowano") : LocalizedStringKey("Publikowanie \(Int(upload.progress * 100)) procent"))
         }
-    }
-}
-
-
-/// Listens for the newest post being pulled past the right edge: past the threshold, letting go asks for a refresh.
-/// Needs the scroll phase reader of iOS 18; before that the feed simply has no pull.
-private struct TrailingPull: ViewModifier {
-    let motion: FeedMotion
-    let pull: FeedPull
-    let onRelease: () -> Void
-
-    func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) {
-            content
-                .onScrollPhaseChange { old, new in
-                    motion.moving = new != .idle
-                    // Whether it is far enough is asked at the moment the finger lets go.
-                    if old == .interacting, new != .interacting, pull.armed { onRelease() }
-                    // Only a finger pulls. A feed that runs back to its start by itself (the house tapped in the menu)
-                    // opens the same gap for a moment, and must not show the dot.
-                    pull.set(held: new == .interacting)
-                }
-        } else {
-            content
-        }
-    }
-}
-
-/// A dot of glass in the gap that opens on the right as the newest post is pulled to the left. The letters of the name
-/// come in it one at a time, round and round, while the pull is held and while the feed refreshes.
-private struct PullHint: View {
-    @ObservedObject var pull: FeedPull
-    let tail: CGFloat
-    let refreshing: Bool
-
-    var body: some View {
-        let open = pull.held ? pull.value : 0
-        ZStack {
-            // It shows once the gap is wide enough for it, and is whole by the time the pull reaches the threshold.
-            if refreshing || open > 8 {
-                RaulsLoader(size: 46, glass: true)
-                    .scaleEffect(refreshing ? 1 : 0.6 + 0.4 * min(1, open / FeedPull.threshold))
-                    .opacity(refreshing ? 1 : min(1, (open - 8) / 16))
-                    .padding(.trailing, refreshing ? 8 : max(0, tail + open / 2 - 23))
-            }
-        }
-        .accessibilityHidden(true)
-        .sensoryFeedback(.impact(weight: .medium), trigger: pull.held && pull.armed) { _, armed in armed }
     }
 }

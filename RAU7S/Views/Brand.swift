@@ -219,27 +219,31 @@ struct Skeleton: View {
     }
 }
 
-/// The feed while the first posts arrive: the shape of a post card, filled with moving bars.
+/// The feed while the first posts arrive: the outline of posts, filled with moving bars.
 struct FeedSkeleton: View {
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            Skeleton(corner: 26)
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 10) {
-                    Circle().fill(Color.ink.opacity(0.08)).frame(width: 44, height: 44)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Capsule().fill(Color.ink.opacity(0.1)).frame(width: 120, height: 12)
-                        Capsule().fill(Color.ink.opacity(0.07)).frame(width: 80, height: 10)
+        GeometryReader { proxy in
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(0..<2, id: \.self) { _ in
+                    HStack(spacing: 10) {
+                        Circle().fill(Color.ink.opacity(0.08)).frame(width: 36, height: 36)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Capsule().fill(Color.ink.opacity(0.1)).frame(width: 120, height: 11)
+                            Capsule().fill(Color.ink.opacity(0.06)).frame(width: 64, height: 9)
+                        }
                     }
-                    Spacer()
+                    .padding(.horizontal, 16)
+                    Skeleton().frame(height: max(240, min(proxy.size.width * 1.25, proxy.size.height - 118)))
+                    VStack(alignment: .leading, spacing: 9) {
+                        Capsule().fill(Color.ink.opacity(0.1)).frame(width: 220, height: 11)
+                        Capsule().fill(Color.ink.opacity(0.06)).frame(width: 150, height: 11)
+                    }
+                    .padding(.horizontal, 16).padding(.bottom, 18)
                 }
-                Spacer()
-                Capsule().fill(Color.ink.opacity(0.1)).frame(maxWidth: 240).frame(height: 14)
-                Capsule().fill(Color.ink.opacity(0.07)).frame(maxWidth: 170).frame(height: 14)
             }
-            .padding(18)
+            .padding(.top, 8)
         }
-        .padding(10)
+        .clipped()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Wczytywanie postów")
     }
@@ -384,8 +388,10 @@ struct SocialError: ViewModifier {
 extension Color {
     /// A given like, everywhere the same red.
     static let liked = Color(red: 0.85, green: 0.25, blue: 0.29)
-    /// The one accent: a plain blue for primary actions and links. Everything else stays neutral.
-    static let brand = Color(red: 0.0, green: 0.58, blue: 0.96)
+    /// The one accent, for primary actions, tags and what is new: ultramarine, a little lighter on black. Everything
+    /// else is black, white and the greys between them, so the colour on the screen comes from the pictures.
+    static let brand = adaptive(dark: UIColor(red: 0.36, green: 0.45, blue: 1, alpha: 1),
+                                light: UIColor(red: 0.18, green: 0.27, blue: 0.96, alpha: 1))
     /// A tagged person stands out in green, apart from a tag of ours, which is in the accent blue.
     static let mention = Color(red: 0.25, green: 0.78, blue: 0.55)
     /// Text and line tiers that follow the appearance: white on graphite, black on the light canvas.
@@ -400,63 +406,51 @@ extension Color {
     }
 }
 
-struct NightBackdrop: View {
-    /// A wash in the colours of the picture on screen. The feed passes one; every other screen stays plain.
-    var tint: Color? = nil
-    @Environment(\.colorScheme) private var scheme
+/// The one switch of the app: words in a capsule of glass, and under the chosen one a soft plate that glides to it.
+struct GlassTabs<Value: Hashable>: View {
+    struct Item: Identifiable {
+        let value: Value
+        let title: String
+        var badge = 0
+        var id: Value { value }
+    }
+
+    let items: [Item]
+    let selected: Value?
+    /// Every word takes an equal part of the width.
+    var stretched = false
+    let pick: (Value) -> Void
+    @Namespace private var plate
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Color.canvas
-            .overlay {
-                RadialGradient(colors: [scheme == .dark ? Color(red: 0.20, green: 0.22, blue: 0.19).opacity(0.5) : Color.brand.opacity(0.07), .clear],
-                               center: .topLeading, startRadius: 0, endRadius: 560)
+        HStack(spacing: 0) {
+            ForEach(items) { item in
+                let on = item.value == selected
+                Button { withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { pick(item.value) } } label: {
+                    HStack(spacing: 5) {
+                        Text(LocalizedStringKey(item.title)).lineLimit(1)
+                        if item.badge > 0 {
+                            Text("\(item.badge)").font(.caption2.weight(.bold).monospacedDigit()).foregroundStyle(.white)
+                                .padding(.horizontal, 6).padding(.vertical, 1)
+                                .background(Color.brand, in: Capsule())
+                        }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(on ? Color.textPrimary : Color.textSecondary)
+                    .padding(.horizontal, 14)
+                    .frame(maxWidth: stretched ? .infinity : nil, minHeight: 34)
+                    .background {
+                        if on { Capsule().fill(Color.ink.opacity(0.13)).matchedGeometryEffect(id: "plate", in: plate) }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
-            .overlay {
-                // The colour itself changes with the post, the fade shape never does.
-                Rectangle()
-                    .fill((tint ?? .clear).opacity(scheme == .dark ? 1 : 0.32))
-                    .mask(LinearGradient(colors: [.black.opacity(0.95), .black.opacity(0.55), .clear],
-                                         startPoint: .top, endPoint: .bottom))
-                    .animation(.easeInOut(duration: 0.6), value: tint)
-            }
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-    }
-}
-
-/// The main colour of a picture, darkened so white text stays readable on top of it.
-enum Tint {
-    static func wash(from image: CGImage) -> Color? {
-        let side = 8
-        var pixels = [UInt8](repeating: 0, count: side * side * 4)
-        let drew = pixels.withUnsafeMutableBytes { raw -> Bool in
-            guard let context = CGContext(data: raw.baseAddress, width: side, height: side, bitsPerComponent: 8,
-                                          bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
-                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
-            context.interpolationQuality = .high
-            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
-            return true
         }
-        guard drew else { return nil }
-        var r = 0.0, g = 0.0, b = 0.0
-        for index in 0..<(side * side) {
-            r += Double(pixels[index * 4])
-            g += Double(pixels[index * 4 + 1])
-            b += Double(pixels[index * 4 + 2])
-        }
-        let total = Double(side * side) * 255
-        r /= total; g /= total; b /= total
-        let high = max(r, g, b), low = min(r, g, b), delta = high - low
-        var hue = 0.0
-        if delta > 0 {
-            if high == r { hue = ((g - b) / delta).truncatingRemainder(dividingBy: 6) }
-            else if high == g { hue = (b - r) / delta + 2 }
-            else { hue = (r - g) / delta + 4 }
-            hue /= 6
-            if hue < 0 { hue += 1 }
-        }
-        let saturation = high == 0 ? 0 : delta / high
-        return Color(hue: hue, saturation: min(0.75, saturation * 1.25), brightness: 0.36)
+        .padding(3)
+        .liquidGlass(Capsule())
     }
 }
 
@@ -479,14 +473,6 @@ extension View {
         liquidGlass(RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 
-    /// A filter pill: the chosen one is solid ink, the others are glass.
-    @ViewBuilder func glassChip(selected: Bool) -> some View {
-        if selected {
-            background(Color.textPrimary, in: Capsule())
-        } else {
-            liquidGlass(Capsule(), interactive: true)
-        }
-    }
 }
 
 /// A glass look that costs next to nothing: a translucent dark fill with a soft light on top and a thin bright
@@ -659,16 +645,6 @@ func prefersTrailingControls(_ insets: EdgeInsets, size: CGSize) -> Bool {
     insets.trailing >= 40 || (size.width > size.height && size.width >= 360)
 }
 
-private struct FlushBottomKey: EnvironmentKey { static let defaultValue = false }
-
-extension EnvironmentValues {
-    /// True when the system menu stands in a trailing column: the page then ends exactly where the menu does.
-    var flushBottom: Bool {
-        get { self[FlushBottomKey.self] }
-        set { self[FlushBottomKey.self] = newValue }
-    }
-}
-
 /// The name of a page, as a pill of glass in the middle of the bar.
 private struct TitlePill: View {
     let text: Text
@@ -811,7 +787,7 @@ struct TwoSegments<Left: View, Right: View>: View {
             left
                 .frame(width: leftWidth)
                 .frame(maxHeight: .infinity, alignment: .top)
-                .background(Color.ink.opacity(0.045))
+                .background(Color.canvas)
             // As high as the shade of the left segment, which reaches under the bar.
             Rectangle().fill(Color.hairline).frame(width: 1)
                 .ignoresSafeArea(.container, edges: .top)
