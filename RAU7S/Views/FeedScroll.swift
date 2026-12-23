@@ -127,21 +127,25 @@ final class FeedScroll {
             let clock = ProbeClock()
             let from = view.contentOffset.x
             let reach = min(pageWidth * 7, from + view.adjustedContentInset.left)
-            var last: CGFloat?
-            var nudges = 0, worst: CGFloat = 0, slow = 0, frames = 0, longest = 0.0
-            await clock.run(seconds: 5) { time, gap in
-                if let last, abs(view.contentOffset.x - last) > 1 {
-                    nudges += 1
-                    worst = max(worst, abs(view.contentOffset.x - last))
+            // Twice over the same posts: the first time they are built on the way, the second time they are there already.
+            for pass in ["first", "second"] {
+                view.contentOffset.x = from
+                try? await Task.sleep(for: .seconds(1))
+                var last: CGFloat?
+                var nudges = 0, slow = 0, frames = 0, worst: CGFloat = 0, longest = 0.0
+                await clock.run(seconds: 4) { time, gap in
+                    if let last, abs(view.contentOffset.x - last) > 1 {
+                        nudges += 1
+                        worst = max(worst, abs(view.contentOffset.x - last))
+                    }
+                    frames += 1
+                    if gap > 0.034 { slow += 1 }
+                    longest = max(longest, gap)
+                    view.contentOffset.x = ((from - reach * CGFloat(time / 4)) * 3).rounded() / 3
+                    last = view.contentOffset.x
                 }
-                frames += 1
-                if gap > 0.034 { slow += 1 }
-                longest = max(longest, gap)
-                let next = ((from - reach * CGFloat(time / 5)) * 3).rounded() / 3
-                view.contentOffset.x = next
-                last = view.contentOffset.x
+                lines.append("\(pass) swipe: frames \(frames) slow \(slow) longest \(Int(longest * 1000)) ms, moved by others \(nudges) times, at most \(Int(worst)) pt, page \(index)")
             }
-            lines.append("swipe: frames \(frames) slow \(slow) longest \(Int(longest * 1000)) ms, moved by others \(nudges) times, at most \(Int(worst)) pt, page \(index)")
             var back = 0, previous = view.contentOffset.x
             home()
             await clock.run(seconds: 4) { _, _ in

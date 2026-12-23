@@ -91,6 +91,8 @@ struct PhotoEditor: View {
                     } else {
                         bottomTools(room: proxy.size.height)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                            // The strip with the clock ends high above the tools: down here the whole width is theirs.
+                            .ignoresSafeArea(.container, edges: .horizontal)
                             .opacity(busy ? 0 : 1)
                             .allowsHitTesting(!busy)
                             .animation(.easeOut(duration: 0.15), value: busy)
@@ -428,10 +430,7 @@ struct PhotoEditor: View {
             HStack(spacing: 8) {
                 ForEach(Brush.allCases) { item in
                     Button { brush = item } label: {
-                        Group {
-                            if wide { Label(item.title, systemImage: item.symbol) } else { Image(systemName: item.symbol) }
-                        }
-                            .font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                        Image(systemName: item.symbol).font(.body.weight(.semibold))
                             .foregroundStyle(brush == item ? .black : .white)
                             .frame(maxWidth: .infinity).frame(height: 38)
                             .background(.white.opacity(brush == item ? 1 : 0.12), in: Capsule())
@@ -620,7 +619,7 @@ private struct Plate: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         content
-            .background(.black.opacity(0.68), in: shape)
+            .background(.black.opacity(0.88), in: shape)
             .clipShape(shape)
             .overlay { shape.strokeBorder(.white.opacity(0.12), lineWidth: 0.8).allowsHitTesting(false) }
     }

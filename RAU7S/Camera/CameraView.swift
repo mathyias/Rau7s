@@ -108,6 +108,7 @@ struct CameraView: View {
                 .frame(width: wide ? 132 : nil)
                 .padding(.bottom, wide ? 0 : 14)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: wide ? .trailing : .bottom)
+                .ignoresSafeArea(.container, edges: wide ? [] : .horizontal)
         }
         .background { viewfinder.ignoresSafeArea() }
     }

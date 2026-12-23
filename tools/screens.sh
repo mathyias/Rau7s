@@ -59,7 +59,7 @@ shoot() { # device, prefix, screen, language, wait
   sleep "$5"
   local name="$2-$3-$4"
   if [[ "$3" == swipe ]]; then # what the feed measured about itself (FeedScroll.probe): numbers only
-    sleep 9
+    sleep 14
     sed "s/^/PROBE $2: /" "$(limit 30 xcrun simctl get_app_container "$1" pl.rauls data)/Documents/probe.txt" || true
     echo
   fi
