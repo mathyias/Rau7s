@@ -7,6 +7,8 @@ struct StudioCanvas: View {
     let image: CGImage
     @Binding var art: Artwork
     @Binding var selected: UUID?
+    /// True while a finger draws or moves something.
+    @Binding var busy: Bool
     /// The pen in use, or nil when nothing is being drawn.
     let pen: (brush: Brush, ink: Int, width: CGFloat)?
     let editable: Bool
@@ -41,6 +43,7 @@ struct StudioCanvas: View {
             .coordinateSpace(.named("studio"))
             .simultaneousGesture(shape, including: editable && pen == nil && selected != nil ? .all : .subviews)
         }
+        .onChange(of: drawing || dragging != nil) { _, now in busy = now }
         .aspectRatio(CGFloat(image.width) / CGFloat(image.height), contentMode: .fit)
         .sensoryFeedback(.impact(weight: .medium), trigger: overBin) { _, over in over }
         .accessibilityElement(children: .contain)

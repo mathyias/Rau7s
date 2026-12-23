@@ -23,6 +23,9 @@ struct PostContent: View {
     var answer: Post?
     /// True while the frames around the shutter are being played on the card.
     @State private var playing = false
+    /// The moment plays because a finger holds the photo, and stops with it.
+    @State private var holding = false
+    @State private var holdStartedSong = false
     @State private var locked = false
     @AppStorage("momentHintSeen") private var hintSeen = false
     @State private var shareImage: (url: URL, image: Image)?
@@ -516,7 +519,7 @@ struct PostContent: View {
             zoomable.aspectRatio(4/5, contentMode: .fit)
                 // The empty tap lets a scroll that starts on the picture through; without it the hold would keep it.
                 .onTapGesture {}
-                .onLongPressGesture(minimumDuration: 0.28, maximumDistance: 12) { hold() }
+                .holdToPlay(began: hold, ended: release)
                 .accessibilityElement(children: .contain)
         } else if !navigates {
             zoomable
@@ -526,7 +529,7 @@ struct PostContent: View {
             NavigationLink(value: Route.post(post.id)) {
                 zoomable.contentShape(Rectangle())
             }
-            .buttonStyle(TapOrHold(hold: hold))
+            .buttonStyle(TapOrHold(hold: hold, release: release))
             .accessibilityLabel("Otwórz zdjęcie i dyskusję")
             .accessibilityValue(fill ? post.caption : "")
             .accessibilityIdentifier("photo-\(post.id)")
@@ -571,13 +574,27 @@ struct PostContent: View {
 
     /// A held picture comes alive for friends. Anybody else is told, for a moment, what it takes.
     private func hold() {
-        if playable { play(); return }
+        if playable {
+            guard !playing else { return }
+            holding = true
+            holdStartedSong = song != nil && MusicPlayer.shared.owner != post.id
+            play()
+            return
+        }
         guard !locked else { return }
         withAnimation(.snappy) { locked = true }
         Task {
             try? await Task.sleep(for: .seconds(3.5))
             withAnimation(.snappy) { locked = false }
         }
+    }
+
+    /// The finger is lifted: the moment stops there and then, and so does the song that it started.
+    private func release() {
+        guard holding else { return }
+        holding = false
+        withAnimation(.easeOut(duration: 0.2)) { playing = false }
+        if holdStartedSong { MusicPlayer.shared.stop(for: post.id) }
     }
 
     /// What a stranger sees after holding a photo: a way in, not a refusal.
@@ -731,11 +748,12 @@ private extension View {
 /// away from the feed that should scroll.
 private struct TapOrHold: PrimitiveButtonStyle {
     let hold: () -> Void
+    let release: () -> Void
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .onTapGesture { configuration.trigger() }
-            .onLongPressGesture(minimumDuration: 0.28, maximumDistance: 12) { hold() }
+            .holdToPlay(began: hold, ended: release)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { configuration.trigger() }
     }
@@ -789,7 +807,8 @@ struct MomentPlayer: View {
                     try await Task.sleep(for: .milliseconds(reduceMotion ? 600 : 190))
                 }
             } catch {}
-            end()
+            // Let go before the end: whoever holds the photo again must not be stopped by this one.
+            if !Task.isCancelled { end() }
         }
     }
 }

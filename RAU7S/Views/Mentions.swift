@@ -121,7 +121,7 @@ struct MentionSuggestions: View {
 }
 
 /// The dot of the feed's loader as the sign of tags: the letters of the name come one after another, R, A, U, 7, S.
-/// Lit, it rests on the 7, in the accent colour with a white 7. The tag button and the tag pill of Discover are this.
+/// Lit, it jumps, runs through the name in a flash and goes on faster, white on the accent colour. The tag button and the tag pill of Discover are this.
 struct TagDot: View {
     var lit: Bool
     var size: CGFloat = 36
@@ -129,13 +129,29 @@ struct TagDot: View {
     @State private var step = 3
 
     var body: some View {
-        LetterDot(index: lit ? 3 : step, size: size,
+        LetterDot(index: step, size: size,
                   tint: lit ? Color.brand : nil, interactive: true,
                   ink: lit ? Color.white : Color.textPrimary, letterScale: size / 36 * 0.78)
+            .keyframeAnimator(initialValue: 1.0, trigger: lit) { view, scale in
+                view.scaleEffect(reduceMotion ? 1 : scale)
+            } keyframes: { _ in
+                KeyframeTrack {
+                    SpringKeyframe(0.8, duration: 0.1)
+                    SpringKeyframe(1.22, duration: 0.2, spring: .bouncy)
+                    SpringKeyframe(1.0, duration: 0.3, spring: .bouncy)
+                }
+            }
             .task(id: lit) {
-                guard !reduceMotion, !lit else { step = 3; return }
+                guard !reduceMotion else { step = 3; return }
+                if lit {
+                    for _ in 0..<5 {
+                        try? await Task.sleep(for: .milliseconds(95))
+                        guard !Task.isCancelled else { return }
+                        step = (step + 1) % 5
+                    }
+                }
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: .milliseconds(1100))
+                    try? await Task.sleep(for: .milliseconds(lit ? 620 : 1100))
                     guard !Task.isCancelled else { return }
                     step = (step + 1) % 5
                 }
@@ -144,7 +160,7 @@ struct TagDot: View {
 }
 
 /// The tag button: a tap starts a tag (an invisible mark goes into the text); while the word of the tag is being
-/// typed the dot rests on the 7, lit, and a space ends the tag and sets it going again.
+/// typed the dot is lit and lively, and a space ends the tag and calms it down.
 struct TagButton: View {
     @Binding var text: String
 

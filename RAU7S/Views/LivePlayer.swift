@@ -63,7 +63,8 @@ struct LivePlayer: View {
         } catch {}
         player?.pause()
         player = nil
-        end()
+        // Let go before the end: whoever holds the photo again must not be stopped by this one.
+        if !Task.isCancelled { end() }
     }
 }
 

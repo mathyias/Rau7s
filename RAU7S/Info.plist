@@ -35,6 +35,8 @@
     <true/>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
+    <key>CADisableMinimumFrameDurationOnPhone</key>
+    <true/>
     <key>NSCameraUsageDescription</key>
     <string>Aparat zapisuje zdjęcie oraz krótkie nagranie bez dźwięku z chwili przed i po naciśnięciu migawki. Nagranie widzisz tylko Ty i znajomi.</string>
     <key>UILaunchScreen</key>

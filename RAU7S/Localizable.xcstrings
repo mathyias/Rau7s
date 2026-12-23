@@ -17545,40 +17545,6 @@
         }
       }
     },
-    "Wybierz, co dodać do zdjęcia": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose what to add to the photo"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wähle, was auf das Foto soll"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisissez quoi ajouter à la photo"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige qué añadir a la foto"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scegli cosa aggiungere alla foto"
-          }
-        }
-      }
-    },
     "Jasność": {
       "localizations": {
         "en": {

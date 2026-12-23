@@ -993,7 +993,7 @@ private struct LiveTile: View {
             .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.hairline) }
             .contentShape(Rectangle())
             .onTapGesture { playing = true }
-            .onLongPressGesture(minimumDuration: 0.28) { playing = true }
+            .holdToPlay { playing = true } ended: { withAnimation(.easeOut(duration: 0.2)) { playing = false } }
             .accessibilityElement()
             .accessibilityLabel(post.caption.isEmpty ? String(localized: "Odtwórz moment") : post.caption)
             .accessibilityAddTraits(.isButton)
