@@ -323,16 +323,9 @@ private struct RelationshipControls: View {
 
 private enum ProfileTab: Hashable { case gallery, saved, frames }
 
-private struct FrameRoute: Identifiable {
-    let post: String
-    let frame: Int
-    var id: String { "\(post)#\(frame)" }
-}
-
 struct ProfileView: View {
     @EnvironmentObject private var store: SocialStore
     @State private var tab = ProfileTab.gallery
-    @State private var frameViewer: FrameRoute?
     @State private var tint: Color?
     let person: Person
 
@@ -456,23 +449,17 @@ struct ProfileView: View {
                 }
             }
         }
-        .fullScreenCover(item: $frameViewer) { route in
-            Viewer(id: route.post, initialFrame: route.frame, showFrames: true)
-        }
     }
 
-    /// The moments around the photos: recordings that play where they stand, and under them the frames of older posts.
+    /// The moments around the photos, playing where they stand. Older posts have single frames instead of a recording;
+    /// they move in the same way.
     @ViewBuilder private func framesList(_ posts: [Post]) -> some View {
-        let moving = posts.filter { store.live($0) != nil }
-        let rows = posts.compactMap { post -> (Post, [URL])? in
-            let frames = store.film(post)
-            return frames.count == 4 ? (post, frames) : nil
-        }
-        if moving.isEmpty && rows.isEmpty {
+        let moving = posts.filter { store.live($0) != nil || store.film($0).count == 4 }
+        if moving.isEmpty {
             VStack(spacing: 10) {
-                Image(systemName: "livephoto").font(.system(size: 30, weight: .light))
+                Wordmark().frame(width: 96, height: 24)
                     .foregroundStyle(Color.textSecondary)
-                Text("Brak zdjęć live").font(.headline)
+                Text("Brak momentów RAULS").font(.headline)
                 Text("Każde nowe zdjęcie z aparatu pojawi się tu z chwilą sprzed i po nim.")
                     .font(.subheadline).foregroundStyle(Color.textSecondary)
                     .multilineTextAlignment(.center)
@@ -480,19 +467,8 @@ struct ProfileView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 40)
         } else {
-            VStack(alignment: .leading, spacing: 18) {
-                if !moving.isEmpty {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
-                        ForEach(moving) { LiveTile(post: $0) }
-                    }
-                }
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    ForEach(rows, id: \.0.id) { post, frames in
-                        FilmCard(post: post, frames: frames, main: store.photo(post)) { index in
-                            frameViewer = FrameRoute(post: post.id, frame: index)
-                        }
-                    }
-                }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
+                ForEach(moving) { LiveTile(post: $0) }
             }
         }
     }
@@ -581,7 +557,7 @@ struct ProfileView: View {
         HStack(spacing: 4) {
             tabButton("Galeria", "square.grid.2x2", .gallery, current)
             if isOwn { tabButton("Zapisane", "bookmark", .saved, current) }
-            if canSeeFrames { tabButton("RAULS", "livephoto", .frames, current) }
+            if canSeeFrames { tabButton("RAULS", "play.square.stack", .frames, current) }
         }
         .padding(4)
         .liquidGlass(Capsule())
@@ -830,7 +806,7 @@ struct ProfileEditor: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 if saving {
-                    ProgressView().accessibilityLabel("Zapisywanie profilu")
+                    RaulsLoader().accessibilityLabel("Zapisywanie profilu")
                 } else {
                     Button("Zapisz", action: save)
                 }
@@ -886,7 +862,7 @@ struct ProfileEditor: View {
                     }
                 }
                 .overlay { Circle().strokeBorder(Color.ink.opacity(0.18), lineWidth: 2) }
-                .overlay { if loadingPicture { ProgressView().padding(14).background(.black.opacity(0.4), in: Circle()) } }
+                .overlay { if loadingPicture { RaulsLoader(size: 46, ink: .white, glass: true) } }
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: "camera.fill")
                         .font(.footnote.weight(.semibold))
@@ -995,11 +971,17 @@ private struct LiveTile: View {
             .aspectRatio(4 / 5, contentMode: .fit)
             .overlay { Photo(url: store.preview(post), maxSide: 720) }
             .overlay {
-                if playing, let url = store.live(post) { LivePlayer(source: .remote(url)) { playing = false } }
+                if playing {
+                    if let url = store.live(post) {
+                        LivePlayer(source: .remote(url)) { playing = false }
+                    } else {
+                        MomentPlayer(frames: store.film(post), main: store.photo(post), fill: true) { playing = false }
+                    }
+                }
             }
             .overlay(alignment: .bottomLeading) {
-                HStack(spacing: 5) {
-                    Image(systemName: "livephoto")
+                HStack(spacing: 7) {
+                    Wordmark().frame(width: 34, height: 9)
                     if let day = post.published { Text(day.formatted(date: .abbreviated, time: .omitted)) }
                 }
                 .font(.caption2.weight(.semibold)).foregroundStyle(.white)
@@ -1019,59 +1001,3 @@ private struct LiveTile: View {
     }
 }
 
-/// The frames of one older post as a contact sheet: five pictures side by side, the two before the shutter, the published
-/// photo and the two after, close together and edge to edge, and over them the day and the caption. A tap on a frame
-/// opens it.
-private struct FilmCard: View {
-    @EnvironmentObject private var store: SocialStore
-    let post: Post
-    /// −2, −1, +1, +2.
-    let frames: [URL]
-    let main: URL?
-    let open: (Int) -> Void
-
-    private let labels = ["−2", "−1", "0", "+1", "+2"]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let day = post.published {
-                Text(day.formatted(date: .abbreviated, time: .omitted))
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.textSecondary)
-            }
-            HStack(spacing: 3) {
-                ForEach(0..<5, id: \.self) { slot in tile(slot) }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.hairline) }
-            if !post.caption.isEmpty {
-                MentionText(post.caption, linked: false)
-                    .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(2)
-            }
-        }
-        .accessibilityElement(children: .contain)
-    }
-
-    /// One frame: the neighbours as they were taken, the middle one marked as the published photo.
-    private func tile(_ slot: Int) -> some View {
-        let isMain = slot == 2
-        let index = isMain ? -1 : (slot < 2 ? slot : slot - 1)
-        return Button { open(index) } label: {
-            Color.surface
-                .aspectRatio(3 / 4, contentMode: .fit)
-                .overlay { Photo(url: isMain ? main : frames[index], maxSide: 300) }
-                .clipped()
-                .overlay(alignment: .bottom) {
-                    Text(labels[slot])
-                        .font(.system(size: 10, weight: .bold).monospacedDigit())
-                        .foregroundStyle(isMain ? Color.white : Color.white.opacity(0.92))
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(isMain ? Color.brand : Color.black.opacity(0.55), in: Capsule())
-                        .padding(.bottom, 5)
-                }
-        }
-        .buttonStyle(.plain)
-        .frame(maxWidth: .infinity)
-        .accessibilityLabel("Klatka \(labels[slot])")
-    }
-}

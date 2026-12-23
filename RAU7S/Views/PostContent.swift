@@ -1,16 +1,5 @@
 import SwiftUI
 
-private enum ImageSelection: Identifiable {
-    case photo
-    case frame(Int)
-    var id: Int {
-        switch self {
-        case .photo: -1
-        case .frame(let index): index
-        }
-    }
-}
-
 /// A page is drawn again only when its post, its mode or its width changed: the feed keeps every page it has shown,
 /// and without this each of them was worked out again whenever the feed moved on by a page.
 extension PostContent: Equatable {
@@ -36,7 +25,6 @@ struct PostContent: View {
     @State private var playing = false
     @State private var locked = false
     @AppStorage("momentHintSeen") private var hintSeen = false
-    @State private var selection: ImageSelection?
     @State private var shareImage: (url: URL, image: Image)?
     @State private var editing = false
     @State private var deleting = false
@@ -71,13 +59,16 @@ struct PostContent: View {
         // The talk of a post is listened to as soon as the feed is still. Every listener that answers makes the whole
         // library publish again and the whole feed draw again, so one started in the middle of a swipe, by a page
         // that is only passing by, costs a stutter; the page the feed stops on gets its listener at once.
+        #if DEBUG
+        .onAppear { if ScreenTour.screen == "locked" { locked = true } }
+        #endif
         .task(id: post.id) {
             while motion.moving, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(80)) }
             guard !Task.isCancelled, !listening else { return }
             listening = true
             store.showComments(post.id)
             // The recording of a post that is being looked at is fetched ahead, so a held photo moves at once.
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .milliseconds(150))
             if !Task.isCancelled, !motion.moving { MediaLoader.prefetch(films.compactMap { store.live($0) }) }
         }
         .onDisappear {
@@ -85,10 +76,8 @@ struct PostContent: View {
                 listening = false
                 store.hideComments(post.id)
             }
+            MusicPlayer.shared.stop(for: post.id)
             shareImage = nil
-        }
-        .fullScreenCover(item: $selection) { item in
-            Viewer(id: post.id, initialFrame: item.id)
         }
         .fullScreenCover(isPresented: $editing) {
             EditCaptionView(caption: post.caption) { text in
@@ -103,7 +92,7 @@ struct PostContent: View {
         } message: {
             Text("Zgłoszenie jest anonimowe. Ukryjemy ten post w Twoim feedzie.")
         }
-        .confirmationDialog("Usunąć zdjęcie razem z jego nagraniem live?", isPresented: $deleting, titleVisibility: .visible) {
+        .confirmationDialog("Usunąć zdjęcie razem z jego nagraniem RAULS?", isPresented: $deleting, titleVisibility: .visible) {
             Button("Usuń post", role: .destructive) { store.remove(post.id) }
             Button("Anuluj", role: .cancel) {}
         } message: { Text("Usuniesz też komentarze i polubienia. Tej operacji nie można cofnąć.") }
@@ -149,7 +138,7 @@ struct PostContent: View {
             photoCard
                 .frame(height: room * 0.75)
                 .clipped()
-            commentPreview
+            commentPreview(height: room * 0.25)
                 .frame(height: room * 0.25)
                 .background(Color.surface)
         }
@@ -176,13 +165,19 @@ struct PostContent: View {
             }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 8) {
+                    if post.music?.words == true {
+                        RunningWords(owner: post.id).padding(.leading, 16)
+                    }
+                    if let song, let music = post.music {
+                        MusicChip(song: song, start: music.start, owner: post.id).padding(.leading, 14)
+                    }
                     likedByRow
                     if !post.caption.isEmpty { captionOnPhoto }
                 }
                 .padding(.top, 48).padding(.bottom, 14).padding(.trailing, 64)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background {
-                    if post.likeCount > 0 || !post.caption.isEmpty {
+                    if post.likeCount > 0 || !post.caption.isEmpty || song != nil {
                         LinearGradient(colors: [.clear, .black.opacity(0.74)], startPoint: .top, endPoint: .bottom)
                     }
                 }
@@ -196,6 +191,9 @@ struct PostContent: View {
                 if captionOpen { openCaption.transition(.opacity) }
             }
     }
+
+    /// The song of the post, when this version of the app has it.
+    private var song: Song? { post.music.flatMap { SongBook.song($0.song) } }
 
     private var longCaption: Bool { post.caption.count > 60 || post.caption.contains("\n") }
 
@@ -251,11 +249,19 @@ struct PostContent: View {
     /// The last quarter of the card, on a background of its own: who wrote what, with the likes each comment has, in the
     /// order chosen (the newest or the most liked), and at the foot a field in the style of the comment box, which is
     /// the way into all of them. On a short card fewer comments are shown rather than cutting one off.
-    private var commentPreview: some View {
-        ViewThatFits(in: .vertical) {
-            previewContent(rows: 2)
-            previewContent(rows: 1)
-            previewContent(rows: 0)
+    private func commentPreview(height: CGFloat) -> some View {
+        Group {
+            if typeSize > .large {
+                ViewThatFits(in: .vertical) {
+                    previewContent(rows: 2)
+                    previewContent(rows: 1)
+                    previewContent(rows: 0)
+                }
+            } else {
+                // At the usual text sizes the height of a row is known, so the three layouts need not be tried out on
+                // every page that comes into the feed.
+                previewContent(rows: min(2, max(0, Int((height - 87) / 30))))
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityIdentifier("comments-\(post.id)")
@@ -417,36 +423,6 @@ struct PostContent: View {
             }
     }
 
-    private var conversation: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Divider()
-            ForEach(post.topLevelComments.suffix(3)) { item in
-                HStack(alignment: .top, spacing: 10) {
-                    NavigationLink(value: Route.profile(item.author)) {
-                        Avatar(person: item.author, size: 32)
-                    }
-                    .accessibilityLabel(store.nick(item.author))
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(store.nick(item.author)).font(.caption.weight(.semibold))
-                        MentionText(item.text, linked: false).font(.subheadline).lineLimit(3)
-                    }
-                }
-            }
-            NavigationLink(value: Route.comments(post.id)) {
-                HStack {
-                    Text(post.commentsCount == 0 ? LocalizedStringKey("Dodaj komentarz") : LocalizedStringKey("Komentarze (\(post.commentsCount))"))
-                    Spacer()
-                    Image(systemName: "arrow.up.right")
-                }
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(Color.textSecondary)
-                .padding(.horizontal, 14).frame(minHeight: 46)
-                .glassPanel(radius: 15)
-            }
-        }
-        .padding(16)
-    }
-
     private func discussionPreview() -> some View {
         VStack(alignment: .leading, spacing: 0) {
             actions
@@ -475,8 +451,7 @@ struct PostContent: View {
             }
             if playable {
                 Button { play() } label: {
-                    Image(systemName: "livephoto").font(.body)
-                        .frame(width: 34, height: 44).contentShape(Rectangle())
+                    RaulsBadge(height: 8).frame(height: 44).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Odtwórz moment")
             }
@@ -591,6 +566,7 @@ struct PostContent: View {
         guard playable, !playing else { return }
         hintSeen = true
         playing = true
+        if let song, let music = post.music { MusicPlayer.shared.play(song, from: music.start, for: post.id) }
     }
 
     /// A held picture comes alive for friends. Anybody else is told, for a moment, what it takes.
@@ -604,23 +580,45 @@ struct PostContent: View {
         }
     }
 
-    /// Short notes in the middle of the picture: how to see the moment, why it cannot be seen, and a shared moment that
+    /// What a stranger sees after holding a photo: a way in, not a refusal.
+    @ViewBuilder private var invitation: some View {
+        let relation = store.relation(to: post.author)
+        HStack(spacing: 12) {
+            Avatar(person: post.author, size: 30)
+            switch relation {
+            case .sent:
+                Text("Zaproszenie wysłane").font(.subheadline.weight(.semibold))
+            case .incoming:
+                Text("\(store.nick(post.author)) już Cię zaprasza").font(.subheadline.weight(.semibold)).lineLimit(1)
+                inviteButton("Przyjmij", to: .friend)
+            default:
+                Text("Ten kadr się rusza").font(.subheadline.weight(.semibold))
+                if store.acceptsInvites(post.author) { inviteButton("Zaproś", to: .sent) }
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.leading, 8).padding(.trailing, relation == .sent ? 16 : 8).padding(.vertical, 8)
+        .background(.black.opacity(0.62), in: Capsule())
+        .transition(.scale(scale: 0.9).combined(with: .opacity))
+    }
+
+    private func inviteButton(_ title: LocalizedStringKey, to relation: Relation) -> some View {
+        Button {
+            withAnimation(.snappy) { store.setRelation(relation, to: post.author) }
+        } label: {
+            Text(title).font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 14).frame(height: 34)
+                .background(Color.brand, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Short notes in the middle of the picture: how to see the moment, the way in for a stranger, and a shared moment that
     /// waits for its other half.
     private var momentNotes: some View {
         VStack(spacing: 10) {
             if locked {
-                VStack(spacing: 10) {
-                    Label("Zostańcie znajomymi, żeby zobaczyć moment", systemImage: "lock.fill")
-                        .font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
-                    if store.relation(to: post.author) == .stranger, store.acceptsInvites(post.author) {
-                        Button("Zaproś") {
-                            store.setRelation(.sent, to: post.author)
-                            withAnimation(.snappy) { locked = false }
-                        }
-                        .buttonStyle(PrimaryButton())
-                    }
-                }
-                .noteBackground()
+                invitation
             } else if answer == nil, let partner = post.partner, let deadline = post.jointDeadline {
                 TimelineView(.periodic(from: .now, by: 5)) { context in
                     if context.date < deadline {
@@ -756,21 +754,18 @@ struct MomentPlayer: View {
     var body: some View {
         ZStack {
             if images.isEmpty {
-                ProgressView().tint(.white).padding(14).background(.black.opacity(0.4), in: Circle())
+                PatientLoader()
             } else {
-                // The picture under the frame does not show through while two frames change over.
-                Color.clear.overlay {
-                    Image(decorative: images[index], scale: 1).resizable()
-                        .aspectRatio(contentMode: fill ? .fill : .fit)
-                }
-                .clipped()
-                HStack(spacing: 5) {
-                    ForEach(images.indices, id: \.self) { place in
-                        Capsule().fill(.white.opacity(place == index ? 1 : 0.4))
-                            .frame(width: place == index ? 18 : 7, height: 7)
+                // One frame melts into the next, so that five of them look like a movement and not like slides.
+                ForEach(images.indices, id: \.self) { place in
+                    Color.clear.overlay {
+                        Image(decorative: images[place], scale: 1).resizable()
+                            .aspectRatio(contentMode: fill ? .fill : .fit)
                     }
+                    .clipped()
+                    .opacity(place <= index ? 1 : 0)
                 }
-                .padding(8).background(.black.opacity(0.4), in: Capsule())
+                .animation(.easeInOut(duration: 0.16), value: index)
             }
         }
         .allowsHitTesting(false)

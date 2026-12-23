@@ -1,0 +1,273 @@
+import SwiftUI
+
+/// The photo with everything on it. Stickers are dragged with one finger and turned and resized with two; one dropped
+/// on the bin goes away. While the pen is out, a finger draws.
+@MainActor
+struct StudioCanvas: View {
+    let image: CGImage
+    @Binding var art: Artwork
+    @Binding var selected: UUID?
+    /// The pen in use, or nil when nothing is being drawn.
+    let pen: (brush: Brush, ink: Int, width: CGFloat)?
+    let editable: Bool
+    /// A tap on words that are already chosen opens them for writing.
+    let edit: (Sticker) -> Void
+
+    @State private var dragging: UUID?
+    @State private var dragStart = CGPoint.zero
+    @State private var overBin = false
+    @State private var pinchStart: CGFloat?
+    @State private var turnStart: Angle?
+    @State private var drawing = false
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            ZStack {
+                Image(decorative: image, scale: 1).resizable()
+                    .contentShape(Rectangle())
+                    .onTapGesture { selected = nil }
+                StrokesLayer(strokes: art.strokes)
+                ForEach(art.stickers) { sticker in
+                    face(sticker, size: size)
+                }
+                .allowsHitTesting(editable && pen == nil)
+                if let pen, editable {
+                    Color.clear.contentShape(Rectangle()).gesture(draw(pen, size: size))
+                }
+                if dragging != nil { bin }
+            }
+            .frame(width: size.width, height: size.height)
+            .coordinateSpace(.named("studio"))
+            .simultaneousGesture(shape, including: editable && pen == nil && selected != nil ? .all : .subviews)
+        }
+        .aspectRatio(CGFloat(image.width) / CGFloat(image.height), contentMode: .fit)
+        .sensoryFeedback(.impact(weight: .medium), trigger: overBin) { _, over in over }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Publiczne zdjęcie główne")
+    }
+
+    private func face(_ sticker: Sticker, size: CGSize) -> some View {
+        let gone = overBin && dragging == sticker.id
+        return StickerFace(sticker: sticker, unit: size.width)
+            .padding(8)
+            .overlay {
+                if selected == sticker.id, editable, dragging == nil {
+                    RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.85), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
+                }
+            }
+            .contentShape(Rectangle())
+            .scaleEffect(gone ? 0.4 : 1)
+            .opacity(gone ? 0.6 : 1)
+            .animation(.snappy(duration: 0.18), value: gone)
+            .rotationEffect(sticker.angle)
+            .position(x: sticker.center.x * size.width, y: sticker.center.y * size.height)
+            .onTapGesture {
+                if selected == sticker.id { edit(sticker) } else { choose(sticker.id) }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 3, coordinateSpace: .named("studio"))
+                    .onChanged { value in
+                        if dragging != sticker.id {
+                            dragging = sticker.id
+                            dragStart = sticker.center
+                            choose(sticker.id)
+                        }
+                        change(sticker.id) {
+                            $0.center = CGPoint(x: min(1, max(0, dragStart.x + value.translation.width / size.width)),
+                                                y: min(1, max(0, dragStart.y + value.translation.height / size.height)))
+                        }
+                        let bin = CGPoint(x: size.width / 2, y: size.height - 40)
+                        overBin = hypot(value.location.x - bin.x, value.location.y - bin.y) < 44
+                    }
+                    .onEnded { _ in
+                        if overBin {
+                            art.stickers.removeAll { $0.id == sticker.id }
+                            selected = nil
+                        }
+                        dragging = nil
+                        overBin = false
+                    }
+            )
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(named: Text("Usuń")) { art.stickers.removeAll { $0.id == sticker.id } }
+    }
+
+    private var bin: some View {
+        Image(systemName: "trash.fill")
+            .font(.title3).foregroundStyle(.white)
+            .frame(width: 52, height: 52)
+            .background(overBin ? Color.red : Color.black.opacity(0.55), in: Circle())
+            .scaleEffect(overBin ? 1.18 : 1)
+            .animation(.snappy(duration: 0.18), value: overBin)
+            .padding(.bottom, 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .allowsHitTesting(false)
+    }
+
+    /// Two fingers anywhere on the photo turn and resize the chosen sticker, so a small one is easy to work with too.
+    private var shape: some Gesture {
+        SimultaneousGesture(MagnifyGesture(), RotateGesture())
+            .onChanged { value in
+                guard let id = selected, let sticker = art.stickers.first(where: { $0.id == id }) else { return }
+                if let pinch = value.first {
+                    let start = pinchStart ?? sticker.scale
+                    pinchStart = start
+                    change(id) { $0.scale = min(4, max(0.35, start * pinch.magnification)) }
+                }
+                if let turn = value.second {
+                    let start = turnStart ?? sticker.angle
+                    turnStart = start
+                    change(id) { $0.angle = start + turn.rotation }
+                }
+            }
+            .onEnded { _ in pinchStart = nil; turnStart = nil }
+    }
+
+    private func draw(_ pen: (brush: Brush, ink: Int, width: CGFloat), size: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named("studio"))
+            .onChanged { value in
+                let point = CGPoint(x: value.location.x / size.width, y: value.location.y / size.height)
+                guard drawing, !art.strokes.isEmpty else {
+                    drawing = true
+                    art.strokes.append(PenStroke(brush: pen.brush, ink: pen.ink, width: pen.width, points: [point]))
+                    return
+                }
+                let last = art.strokes[art.strokes.count - 1].points.last ?? point
+                if hypot(point.x - last.x, point.y - last.y) > 0.004 {
+                    art.strokes[art.strokes.count - 1].points.append(point)
+                }
+            }
+            .onEnded { _ in drawing = false }
+    }
+
+    /// The one that is touched comes to the front.
+    private func choose(_ id: UUID) {
+        selected = id
+        guard let index = art.stickers.firstIndex(where: { $0.id == id }), index != art.stickers.count - 1 else { return }
+        art.stickers.append(art.stickers.remove(at: index))
+    }
+
+    private func change(_ id: UUID, _ edit: (inout Sticker) -> Void) {
+        guard let index = art.stickers.firstIndex(where: { $0.id == id }) else { return }
+        edit(&art.stickers[index])
+    }
+}
+
+/// A row of inks to choose from.
+struct InkRow: View {
+    @Binding var ink: Int
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                ForEach(Ink.colors.indices, id: \.self) { index in
+                    Button { ink = index } label: {
+                        Circle().fill(Ink.color(index))
+                            .overlay { Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1) }
+                            .frame(width: 28, height: 28)
+                            .padding(4)
+                            .overlay { Circle().strokeBorder(.white, lineWidth: ink == index ? 2 : 0) }
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Kolor \(index + 1)")
+                    .accessibilityAddTraits(ink == index ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+        .scrollIndicators(.hidden)
+    }
+}
+
+/// Writing on the photo: the words large in the middle, just as they will look, and the letters, colours and the plate
+/// right above the keyboard.
+struct TextComposer: View {
+    @State var words: String
+    @State var lettering: Lettering
+    @State var ink: Int
+    @State var plate: Bool
+    let cancel: () -> Void
+    let done: (String, Lettering, Int, Bool) -> Void
+    @FocusState private var writing: Bool
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack {
+                Button("Anuluj", action: cancel)
+                Spacer()
+                Button { finish() } label: { Text("Gotowe").fontWeight(.semibold) }
+            }
+            .padding(.horizontal, 20).frame(minHeight: 44)
+            Spacer(minLength: 0)
+            TextField("Napisz coś…", text: $words, axis: .vertical)
+                .font(lettering.font(32))
+                .foregroundStyle(plate ? Ink.onPlate(ink) : Ink.color(ink))
+                .multilineTextAlignment(.center)
+                .lineLimit(1...5)
+                .focused($writing)
+                .tint(plate ? Ink.onPlate(ink) : .white)
+                .padding(.horizontal, 16).padding(.vertical, 8)
+                .background {
+                    if plate {
+                        // The field is as wide as the screen lets it be; the plate goes only as far as the words.
+                        Text(verbatim: words.isEmpty ? " " : words)
+                            .font(lettering.font(32)).multilineTextAlignment(.center).lineLimit(5)
+                            .foregroundStyle(.clear)
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .background(Ink.color(ink), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .strokeBorder(.white.opacity(0.18), lineWidth: 0.8)
+                            }
+                            .padding(.horizontal, 2)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .padding(.horizontal, 24)
+                .frame(maxWidth: 560)
+                .onChange(of: words) { _, new in if new.count > 160 { words = String(new.prefix(160)) } }
+            Spacer(minLength: 0)
+            VStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    Button { plate.toggle() } label: {
+                        Image(systemName: plate ? "a.square.fill" : "a.square").font(.title3)
+                            .frame(width: 40, height: 36)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Tło pod tekstem")
+                    .accessibilityAddTraits(plate ? .isSelected : [])
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 8) {
+                            ForEach(Lettering.allCases) { item in
+                                Button { lettering = item } label: {
+                                    Text(item.title).font(item.font(15))
+                                        .foregroundStyle(lettering == item ? .black : .white)
+                                        .padding(.horizontal, 13).frame(height: 34)
+                                        .background(.white.opacity(lettering == item ? 1 : 0.14), in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(lettering == item ? .isSelected : [])
+                            }
+                        }
+                    }
+                    .scrollIndicators(.hidden)
+                }
+                .padding(.horizontal, 16)
+                InkRow(ink: $ink)
+            }
+            .frame(maxWidth: 620)
+            .padding(.bottom, 10)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(white: 0.07).opacity(0.97).ignoresSafeArea().onTapGesture { finish() })
+        .foregroundStyle(.white).tint(.white)
+        .onAppear { writing = true }
+    }
+
+    private func finish() {
+        let text = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { cancel() } else { done(text, lettering, ink, plate) }
+    }
+}

@@ -1,0 +1,225 @@
+import SwiftUI
+
+/// What a person puts on the photo: things drawn with a finger, and stickers (words, emoji, our own). Everything is
+/// measured in parts of the photo, so it lies in the same place on the small preview and on the published picture.
+struct Artwork: Equatable {
+    var strokes: [PenStroke] = []
+    var stickers: [Sticker] = []
+    var isEmpty: Bool { strokes.isEmpty && stickers.isEmpty }
+}
+
+enum Brush: String, CaseIterable, Identifiable {
+    case pen, marker, neon
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .pen: "Pisak"
+        case .marker: "Marker"
+        case .neon: "Neon"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .pen: "pencil.tip"
+        case .marker: "highlighter"
+        case .neon: "lightbulb.max"
+        }
+    }
+}
+
+struct PenStroke: Equatable {
+    var brush: Brush
+    var ink: Int
+    /// The width as a part of the width of the photo.
+    var width: CGFloat
+    /// 0...1 across and down the photo.
+    var points: [CGPoint]
+}
+
+enum Ink {
+    static let colors: [Color] = [
+        .white, .black, Color(red: 0.0, green: 0.58, blue: 0.96), Color(red: 0.25, green: 0.78, blue: 0.55),
+        Color(red: 1.0, green: 0.84, blue: 0.04), Color(red: 1.0, green: 0.55, blue: 0.1), Color(red: 0.95, green: 0.23, blue: 0.25),
+        Color(red: 1.0, green: 0.42, blue: 0.68), Color(red: 0.62, green: 0.36, blue: 0.95), Color(red: 0.55, green: 0.36, blue: 0.24),
+    ]
+    static func color(_ index: Int) -> Color { colors[min(max(0, index), colors.count - 1)] }
+    /// What can be read on a plate of this colour.
+    static func onPlate(_ index: Int) -> Color { [0, 4].contains(index) ? .black : .white }
+}
+
+enum Lettering: String, CaseIterable, Identifiable {
+    case bold, round, serif, typewriter, hand
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .bold: "Mocny"
+        case .round: "Miękki"
+        case .serif: "Gazeta"
+        case .typewriter: "Maszyna"
+        case .hand: "Odręczny"
+        }
+    }
+
+    func font(_ size: CGFloat) -> Font {
+        switch self {
+        case .bold: .system(size: size, weight: .heavy)
+        case .round: .system(size: size, weight: .bold, design: .rounded)
+        case .serif: .system(size: size, weight: .semibold, design: .serif)
+        case .typewriter: .system(size: size, weight: .medium, design: .monospaced)
+        case .hand: .custom("Noteworthy-Bold", fixedSize: size)
+        }
+    }
+}
+
+struct Sticker: Identifiable, Equatable {
+    enum Content: Equatable {
+        case text(String, Lettering, ink: Int, plate: Bool)
+        case emoji(String)
+        case logo
+        case date(String)
+        case time(String)
+    }
+
+    var id = UUID()
+    var content: Content
+    var center = CGPoint(x: 0.5, y: 0.45)
+    var scale: CGFloat = 1
+    var angle: Angle = .zero
+}
+
+/// One sticker, on a photo `unit` points wide.
+struct StickerFace: View {
+    let sticker: Sticker
+    let unit: CGFloat
+
+    /// Words are broken into lines here and not by the space there is, so the sticker is exactly as big as what it
+    /// says and looks the same on every screen.
+    static func wrapped(_ words: String, at limit: Int = 16) -> String {
+        words.components(separatedBy: "\n").map { line in
+            var rows = [""]
+            for word in line.split(separator: " ", omittingEmptySubsequences: false).map(String.init) {
+                let last = rows[rows.count - 1]
+                if last.isEmpty { rows[rows.count - 1] = word }
+                else if last.count + 1 + word.count <= limit { rows[rows.count - 1] = last + " " + word }
+                else { rows.append(word) }
+            }
+            return rows.joined(separator: "\n")
+        }
+        .joined(separator: "\n")
+    }
+
+    var body: some View {
+        let s = unit * sticker.scale
+        switch sticker.content {
+        case .text(let words, let lettering, let ink, let plate):
+            Text(verbatim: Self.wrapped(words))
+                .font(lettering.font(s * 0.085))
+                .foregroundStyle(plate ? Ink.onPlate(ink) : Ink.color(ink))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, s * 0.036).padding(.vertical, s * 0.018)
+                .background {
+                    if plate { RoundedRectangle(cornerRadius: s * 0.03, style: .continuous).fill(Ink.color(ink)) }
+                }
+                .shadow(color: .black.opacity(plate ? 0 : 0.35), radius: s * 0.008, y: s * 0.003)
+                .fixedSize()
+        case .emoji(let sign):
+            Text(verbatim: sign).font(.system(size: s * 0.2)).fixedSize()
+        case .logo:
+            Wordmark()
+                .frame(width: s * 0.34, height: s * 0.085)
+                .foregroundStyle(.white)
+                .padding(.horizontal, s * 0.045).padding(.vertical, s * 0.035)
+                .background(.black, in: Capsule())
+        case .date(let day):
+            Text(verbatim: day)
+                .font(.system(size: s * 0.062, weight: .bold, design: .monospaced))
+                .foregroundStyle(Color(red: 1, green: 0.6, blue: 0.2))
+                .shadow(color: Color(red: 1, green: 0.35, blue: 0.05).opacity(0.8), radius: s * 0.012)
+                .fixedSize()
+        case .time(let clock):
+            Text(verbatim: clock)
+                .font(.system(size: s * 0.17, weight: .heavy, design: .rounded)).monospacedDigit()
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.35), radius: s * 0.01, y: s * 0.004)
+                .fixedSize()
+        }
+    }
+}
+
+struct StrokesLayer: View {
+    let strokes: [PenStroke]
+
+    var body: some View {
+        Canvas { context, size in
+            for stroke in strokes { Self.draw(stroke, in: context, size: size) }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private static func draw(_ stroke: PenStroke, in context: GraphicsContext, size: CGSize) {
+        let points = stroke.points.map { CGPoint(x: $0.x * size.width, y: $0.y * size.height) }
+        guard let first = points.first else { return }
+        let width = stroke.width * size.width
+        let color = Ink.color(stroke.ink)
+        // A dot is a line that goes nowhere; a line bends through the middles of its steps, so it has no corners.
+        var path = Path()
+        path.move(to: first)
+        if points.count < 3 {
+            path.addLine(to: points.count == 1 ? CGPoint(x: first.x + 0.1, y: first.y) : points[1])
+        } else {
+            for i in 1..<(points.count - 1) {
+                let middle = CGPoint(x: (points[i].x + points[i + 1].x) / 2, y: (points[i].y + points[i + 1].y) / 2)
+                path.addQuadCurve(to: middle, control: points[i])
+            }
+            path.addLine(to: points[points.count - 1])
+        }
+        func style(_ width: CGFloat) -> StrokeStyle { StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round) }
+        switch stroke.brush {
+        case .pen:
+            context.stroke(path, with: .color(color), style: style(width))
+        case .marker:
+            context.stroke(path, with: .color(color.opacity(0.5)), style: style(width * 2.6))
+        case .neon:
+            var glow = context
+            glow.addFilter(.shadow(color: color, radius: width * 1.3))
+            glow.addFilter(.shadow(color: color, radius: width * 0.5))
+            glow.stroke(path, with: .color(color), style: style(width * 1.15))
+            context.stroke(path, with: .color(.white.opacity(0.92)), style: style(width * 0.55))
+        }
+    }
+}
+
+/// The whole of it, as it goes onto the published photo.
+private struct ArtworkLayer: View {
+    let art: Artwork
+    let size: CGSize
+
+    var body: some View {
+        ZStack {
+            StrokesLayer(strokes: art.strokes)
+            ForEach(art.stickers) { sticker in
+                StickerFace(sticker: sticker, unit: size.width)
+                    .rotationEffect(sticker.angle)
+                    .position(x: sticker.center.x * size.width, y: sticker.center.y * size.height)
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .clipped()
+    }
+}
+
+extension Artwork {
+    /// A see-through picture in the size of the photo, to be laid over it.
+    @MainActor func rendered(over photo: CGImage) -> CGImage? {
+        guard !isEmpty else { return nil }
+        let width: CGFloat = 400
+        let size = CGSize(width: width, height: width * CGFloat(photo.height) / CGFloat(photo.width))
+        let renderer = ImageRenderer(content: ArtworkLayer(art: self, size: size))
+        renderer.scale = CGFloat(photo.width) / width
+        renderer.isOpaque = false
+        return renderer.cgImage
+    }
+}

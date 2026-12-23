@@ -211,7 +211,7 @@ struct CompleteProfileView: View {
                 if name.isEmpty, let known = Auth.auth().currentUser?.displayName { name = known }
             }
             .disabled(busy)
-            .overlay { if busy { ProgressView() } }
+            .overlay { if busy { RaulsLoader(size: 46, glass: true) } }
         }
     }
 }

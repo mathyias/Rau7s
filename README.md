@@ -2,7 +2,7 @@
 
 ![Logo RAU7S](RAU7S/Assets.xcassets/Wordmark.imageset/Wordmark.png)
 
-Aplikacja społecznościowa na iPhone’a i iPada. Feed przewija się **poziomo**. Przesunięcie palcem w prawo pokazuje następny post, w lewo poprzedni. Jedno naciśnięcie migawki rejestruje zdjęcie główne i nagranie live: ok. 1,5 s przed nim i 1,5 s po nim, bez dźwięku.
+Aplikacja społecznościowa na iPhone’a i iPada. Feed przewija się **poziomo**. Przesunięcie palcem w prawo pokazuje następny post, w lewo poprzedni. Jedno naciśnięcie migawki rejestruje zdjęcie główne i nagranie RAULS: ok. 1,5 s przed nim i 1,5 s po nim, bez dźwięku.
 
 **[Połączenie z Firebase krok po kroku](FIREBASE_SETUP.md)** · **[Konfiguracja TestFlight](docs/TestFlight.md)**
 
@@ -74,6 +74,8 @@ Aplikacja nie ma trybu offline ani kont przykładowych. Bez pliku klienta Fireba
 
 Nagranie to plik MP4 (H.264, bez dźwięku, ok. 1 MB). Filtry dotyczą tylko zdjęcia, nagranie pozostaje surowe. Zapis następuje po wybraniu **Opublikuj**. Powtórzenie ujęcia usuwa je z pamięci. Posty sprzed tej zmiany mają zamiast nagrania pięć plików JPEG i nadal się odtwarzają.
 
+Studio po zrobieniu zdjęcia ([PhotoEditor](RAU7S/Camera/PhotoEditor.swift)) ma filtry, suwaki, tekst, naklejki, rysowanie i muzykę. Zdjęcie wychodzi z nimi na stałe, nagranie RAULS zostaje surowe. Piosenki są w [Music](RAU7S/Music) razem z tekstem i czasami linijek; pobiera je `python3 tools/songs.py`. Autorem jest Josh Woodward, licencja CC BY 4.0 (podpis jest na karcie posta i w O aplikacji). Post zapisuje tylko identyfikator piosenki, początek 15-sekundowego fragmentu i to, czy pokazać tekst. Utworów z Apple Music umowa dewelopera nie pozwala łączyć ze zdjęciami (punkt 3.3.6 D).
+
 Symulator używa przykładowych klatek z [Samples](RAU7S/Samples) zamiast aparatu. Aplikacja nie wymaga uprawnień do mikrofonu ani biblioteki zdjęć. W [katalogu zasobów](RAU7S/Assets.xcassets) znajdują się znak i ikona 1024 × 1024. Opcjonalne odtworzenie ich z obrysów przez `python3 tools/draw_brand.py` wymaga Pillow.
 
 ## Sprawdzenie wydania
@@ -87,7 +89,7 @@ Wykonaj [scenariusz dwóch kont](FIREBASE_SETUP.md#7-sprawdzenie). Poniższe kro
 
 [Tests](Tests) zawiera testy kolejności i przerwań przechwytywania oraz trwałości, widoczności i rozdzielenia plików. Uruchamia je `./tools/test.sh`. [Workflow iOS Simulator](.github/workflows/build.yml) uruchamia testy i kompilację na macOS przy pull requestach, pushach na gałęzie robocze i ręcznie. Testy UI mają osobny workflow [iOS UI tests](.github/workflows/ui-tests.yml), uruchamiany tylko ręcznie. W czystej kopii bez pliku Firebase uruchom `./tools/ui-test.sh`, aby sprawdzić w symulatorze iOS 27 poziome przewijanie, boczny pasek, dostęp do klatek oraz układ dwukolumnowy. Test używa dwóch symulatorów. Wybiera iPhone Duo, jeśli jest dostępny, oraz iPada do sprawdzenia szerokiego okna. Test nie steruje zawiasem Duo. Osobna specyfikacja `project-ui.yml` dodaje tylko cel testowy.
 
-Każdy nowy post ma nagranie live. Nie można go wyłączyć ani usunąć osobno od posta. Starsze posty mają klatki RAULS: w pełnoekranowym podglądzie znajomego klatka 0 to zdjęcie po edycji. Niezmieniony oryginał środka sekwencji jest dostępny wyłącznie dla autora.
+Każdy nowy post ma nagranie RAULS. Nie można go wyłączyć ani usunąć osobno od posta. Starsze posty mają klatki RAULS: w pełnoekranowym podglądzie znajomego klatka 0 to zdjęcie po edycji. Niezmieniony oryginał środka sekwencji jest dostępny wyłącznie dla autora.
 
 ## TestFlight
 

@@ -82,7 +82,7 @@ posture() { # device, degrees, display
   step "hinge at $2: display $3 stays dark ($(size "$temp/posture.png") bytes)"
   return 1
 }
-screens="${TOUR_SCREENS:-feed post comments discover tags messages newmessage chat profile frames person notifications settings}"
+screens="${TOUR_SCREENS:-feed song post locked comments discover tags messages newmessage chat profile frames person notifications settings camera studio-look studio-adjust studio-text studio-stickers studio-draw studio-songs studio-music studio-caption}"
 device=$(choose_device "iPhone")
 [[ -n "$device" ]] || { echo "no iPhone simulator"; exit 1; }
 step "boot"
@@ -94,10 +94,11 @@ xcrun -sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=17.0 -O
 limit 180 xcrun simctl install "$device" "$app" || { echo "no install"; exit 1; }
 step "installed"
 limit 30 xcrun simctl ui "$device" appearance dark || true
-shoot "$device" "start" feed pl 25 # signs in, in whatever posture the simulator started
+shoot "$device" "start" feed pl 40 # signs in, in whatever posture the simulator started
 for turn in "folded 0 1" "open 180 3"; do
   read -r name degrees screen_id <<< "$turn"
   posture "$device" "$degrees" "$screen_id" || continue
+  [[ "$name" != folded ]] || shoot "$device" "$name-first" feed pl 25 # the first start on a screen takes longer
   for screen in $screens; do
     for language in $languages; do shoot "$device" "$name-dark" "$screen" "$language" 9; done
   done

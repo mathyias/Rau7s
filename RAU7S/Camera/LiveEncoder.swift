@@ -1,9 +1,10 @@
 import AVFoundation
 
-/// A finished take: the photo of the shutter, and the recording around it as an MP4 without sound.
+/// A finished take: the photo of the shutter, and the recording around it as an MP4 without sound. The recording is
+/// still being written while the photo is already on screen, so nobody waits for it.
 struct CapturedShot: Sendable {
     let photo: CGImage
-    let live: Data
+    let recording: Task<Data, Error>
 }
 
 /// The raw frames of a take on their way from the camera to the encoder; nobody writes to them any more.

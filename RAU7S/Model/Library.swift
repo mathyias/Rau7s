@@ -65,6 +65,13 @@ struct Comment: Codable, Identifiable, Equatable {
     func liked(by person: Person) -> Bool { likedBy?.contains(person) == true }
 }
 
+/// The song of a post: which one, where its fifteen seconds begin, and whether its words run over the photo.
+struct PostMusic: Codable, Equatable, Sendable {
+    var song: String
+    var start: Double
+    var words = true
+}
+
 struct Post: Identifiable, Codable, Equatable {
     let id: String
     let author: Person
@@ -79,6 +86,7 @@ struct Post: Identifiable, Codable, Equatable {
     var hasThumb = false
     /// The moment around the photo is a recording. Older posts have four single frames instead.
     var hasLive = false
+    var music: PostMusic?
     /// What the post document says about its talk, so that a card has something to show before its comments are
     /// loaded: how many there are, and a few of them (the newest and the most liked).
     var commentTotal: Int?

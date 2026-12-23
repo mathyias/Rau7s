@@ -1,21 +1,38 @@
 import SwiftUI
 import AVFoundation
 
+/// Everything that goes out with a new post.
+struct NewPhoto {
+    let main: Data
+    let live: Data
+    let caption: String
+    let partner: Person?
+    let music: PostMusic?
+}
+
 @MainActor
 struct CameraView: View {
-    let onPublish: @MainActor (_ main: Data, _ live: Data, _ caption: String, _ partner: Person?) async throws -> Void
+    let onPublish: @MainActor (NewPhoto) -> Void
 
     @EnvironmentObject private var store: SocialStore
     @StateObject private var camera = CameraController()
     @AppStorage("showCameraGrid") private var showsGrid = false
+    @AppStorage("cameraTimer") private var timer = 0
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scene
+    /// The seconds left before the self-timer takes the photo.
+    @State private var countdown: Int?
+    @State private var counting: Task<Void, Never>?
+    /// 0...1: how much of the moment after the shutter is recorded. It runs round the shutter.
+    @State private var recorded: CGFloat = 0
+    @State private var flash = false
+    @State private var pinchStart: CGFloat?
 
     var body: some View {
         Group {
             if case .review(let shot) = camera.phase {
-                PhotoEditor(shot: shot, retake: { camera.restart() }) { main, caption, partner in
-                    try await onPublish(main, shot.live, caption, partner)
+                PhotoEditor(shot: shot, retake: { camera.restart() }) { photo in
+                    onPublish(photo)
                     dismiss()
                 }
             } else {
@@ -36,6 +53,12 @@ struct CameraView: View {
                                 .accessibilityLabel("Zamknij aparat")
                         }
                         ToolbarItemGroup(placement: .topBarTrailing) {
+                            Button { timer = timer == 0 ? 3 : timer == 3 ? 10 : 0 } label: {
+                                Image(systemName: timer == 0 ? "timer" : timer == 3 ? "3.circle.fill" : "10.circle.fill")
+                                    .foregroundStyle(timer == 0 ? Color.white : Color.yellow)
+                            }
+                            .accessibilityLabel("Samowyzwalacz")
+                            .accessibilityValue(timer == 0 ? LocalizedStringKey("Wył.") : LocalizedStringKey("\(timer) s"))
                             Button { showsGrid.toggle() } label: {
                                 Image(systemName: "grid")
                                     .foregroundStyle(showsGrid ? Color.yellow : Color.white)
@@ -46,7 +69,7 @@ struct CameraView: View {
                                 Image(systemName: "arrow.triangle.2.circlepath.camera")
                             }
                             .accessibilityLabel("Zmień obiektyw")
-                            .disabled(isCapturing)
+                            .disabled(isCapturing || countdown != nil)
                             #endif
                         }
                     }
@@ -60,28 +83,69 @@ struct CameraView: View {
         .preferredColorScheme(.dark)
         .onChange(of: scene, initial: true) { _, scene in
             if scene == .active { camera.resume() }
-            else { camera.pause() }
+            else { stopCounting(); camera.pause() }
         }
-        .onDisappear { camera.pause() }
+        .onChange(of: isCapturing) { _, now in
+            guard now else { recorded = 0; return }
+            flash = true
+            withAnimation(.easeOut(duration: 0.3)) { flash = false }
+            withAnimation(.linear(duration: LiveBuffer<Int>.tail)) { recorded = 1 }
+        }
+        #if DEBUG
+        .onChange(of: canShoot, initial: true) { _, ready in
+            if ready, ScreenTour.screen?.hasPrefix("studio") == true { camera.shoot() }
+        }
+        #endif
+        .onDisappear { stopCounting(); camera.pause() }
     }
 
-    // The picture fills the whole screen. Tools are the system toolbar; the shutter is centred at the bottom
-    // of the free area (on Duo that is the area left of the system strip).
+    // What is in the frame is what the photo will show: the same 4:5 cut, with the controls beside it (unfolded) or
+    // under it (folded) and never on it.
     private var finder: some View {
         GeometryReader { proxy in
-            let side = prefersTrailingControls(proxy.safeAreaInsets, size: proxy.size)
-            ZStack {
-                viewfinder.ignoresSafeArea()
-                VStack(spacing: 0) {
-                    occasion.padding(.top, 8)
-                    Spacer(minLength: 0)
-                    // Centred in the free area; on Duo the system column is already outside this reader.
-                    shutter
-                        .frame(maxWidth: .infinity)
-                        .padding(.bottom, side ? 30 : 22)
-                }
+            let wide = proxy.size.width > proxy.size.height * 1.1
+            let room = wide ? CGSize(width: proxy.size.width - 32 - 190, height: proxy.size.height - 24)
+                            : CGSize(width: proxy.size.width - 16, height: proxy.size.height - 176)
+            let height = max(120, min(room.height, room.width * 1.25))
+            let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            layout {
+                viewfinder
+                    .frame(width: height * 0.8, height: height)
+                    .padding(wide ? .leading : .top, wide ? 16 : 4)
+                controls(wide: wide)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+    }
+
+    private func controls(wide: Bool) -> some View {
+        VStack(spacing: wide ? 26 : 14) {
+            #if !targetEnvironment(simulator)
+            zoomRow
+            #endif
+            shutter
+        }
+    }
+
+    private var zoomRow: some View {
+        HStack(spacing: 6) {
+            ForEach([1, 2, 3], id: \.self) { step in
+                let on = Int(camera.zoom) == step || (step == 3 && camera.zoom >= 3)
+                Button { withAnimation(.snappy) { camera.zoom(to: CGFloat(step)) } } label: {
+                    // The chosen one says exactly how close it is, also after a pinch.
+                    Text(verbatim: on ? "\(Double(camera.zoom).formatted(.number.precision(.fractionLength(0...1))))×" : "\(step)")
+                        .font(.footnote.weight(.bold)).monospacedDigit()
+                        .foregroundStyle(on ? Color.yellow : Color.white)
+                        .frame(width: on ? 44 : 36, height: on ? 44 : 36)
+                        .background(.white.opacity(on ? 0.2 : 0.12), in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Zbliżenie \(step)×")
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .frame(height: 44)
     }
 
     /// What the photo is for, when it is for something: a friend's shared moment, or the moment of the day.
@@ -98,7 +162,7 @@ struct CameraView: View {
             .font(.subheadline.weight(.semibold)).lineLimit(1)
             .padding(.horizontal, 14).frame(minHeight: 36)
             .liquidGlass(Capsule())
-            .padding(.horizontal, 16)
+            .padding(12)
     }
 
     private func unavailable(_ message: String) -> some View {
@@ -117,7 +181,8 @@ struct CameraView: View {
     }
 
     private var viewfinder: some View {
-        Color.black
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+        return Color(white: 0.06)
             .overlay {
                 if let session = camera.previewSession {
                     // Live picture straight from the capture session: smooth, no per-frame SwiftUI work.
@@ -125,32 +190,43 @@ struct CameraView: View {
                 } else if case .preview(let frame?, _, _) = camera.phase {
                     Image(decorative: frame, scale: 1)
                         .resizable()
-                        .scaledToFit()
+                        .scaledToFill()
                 } else {
-                    ProgressView().tint(.white)
+                    PatientLoader()
                 }
             }
             .overlay { if showsGrid { grid } }
+            .overlay { Color.black.opacity(flash ? 0.7 : 0).allowsHitTesting(false) }
             .overlay {
-                if case .starting = camera.phase, camera.previewSession != nil {
-                    ProgressView().tint(.white)
-                } else if isCapturing {
-                    ProgressView()
-                        .tint(.white)
-                        .frame(width: 56, height: 56)
-                        .liquidGlass(Circle())
-                        .accessibilityLabel("Zapisywanie ujęcia")
+                if let countdown {
+                    Text(countdown, format: .number)
+                        .font(.system(size: 120, weight: .bold, design: .rounded)).monospacedDigit()
+                        .contentTransition(.numericText(countsDown: true))
+                        .shadow(color: .black.opacity(0.5), radius: 12)
                 }
             }
-            .overlay(alignment: .topLeading) {
-                #if targetEnvironment(simulator)
-                Text("Symulator")
-                    .font(.caption.weight(.medium))
-                    .padding(.horizontal, 12).padding(.vertical, 7)
-                    .liquidGlass(Capsule())
+            .overlay(alignment: .top) { if !isCapturing { occasion } }
+            .overlay(alignment: .bottomLeading) {
+                // Lit while the moment after the shutter is still being recorded.
+                RaulsBadge(height: 11)
+                    .opacity(isCapturing ? 1 : 0.6)
+                    .scaleEffect(isCapturing ? 1.12 : 1, anchor: .bottomLeading)
+                    .animation(.snappy, value: isCapturing)
                     .padding(14)
-                #endif
+                    .accessibilityHidden(true)
             }
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(.white.opacity(0.14)).allowsHitTesting(false) }
+            .contentShape(shape)
+            .gesture(
+                MagnifyGesture()
+                    .onChanged { value in
+                        let start = pinchStart ?? camera.zoom
+                        pinchStart = start
+                        camera.zoom(to: start * value.magnification)
+                    }
+                    .onEnded { _ in pinchStart = nil }
+            )
     }
 
     private var grid: some View {
@@ -165,17 +241,39 @@ struct CameraView: View {
                     path.addLine(to: CGPoint(x: proxy.size.width, y: y))
                 }
             }
-            .stroke(.white.opacity(0.5), lineWidth: 0.6)
+            .stroke(.white.opacity(0.4), lineWidth: 0.6)
         }
         .allowsHitTesting(false)
     }
 
     private var shutter: some View {
-        Button { camera.shoot() } label: { Color.clear }
-        .buttonStyle(ShutterStyle(enabled: canShoot))
-        .accessibilityLabel("Zrób zdjęcie")
-        .disabled(!canShoot)
-        .sensoryFeedback(.impact(weight: .medium), trigger: isCapturing) { _, capturing in capturing }
+        Button(action: press) { Color.clear }
+            .buttonStyle(ShutterStyle(enabled: canShoot || isCapturing, counting: countdown != nil, recorded: recorded))
+            .accessibilityLabel(countdown == nil ? LocalizedStringKey("Zrób zdjęcie") : LocalizedStringKey("Zatrzymaj odliczanie"))
+            .disabled(!canShoot)
+            .sensoryFeedback(.impact(weight: .medium), trigger: isCapturing) { _, capturing in capturing }
+            .sensoryFeedback(.impact(weight: .light), trigger: countdown) { _, now in now != nil }
+    }
+
+    private func press() {
+        if counting != nil { stopCounting(); return }
+        guard timer > 0 else { camera.shoot(); return }
+        counting = Task {
+            for left in stride(from: timer, to: 0, by: -1) {
+                withAnimation(.snappy) { countdown = left }
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled { return }
+            }
+            countdown = nil
+            counting = nil
+            camera.shoot()
+        }
+    }
+
+    private func stopCounting() {
+        counting?.cancel()
+        counting = nil
+        countdown = nil
     }
 
     private var canShoot: Bool {
@@ -231,20 +329,28 @@ private final class PreviewView: UIView {
     }
 }
 
-/// A ring with a disc inside; the disc gives a little under the finger.
+/// A ring with a disc inside; the disc gives a little under the finger. While the moment after the shutter is recorded,
+/// the ring fills up, so it is clear that the phone should stay where it is for a breath longer.
 private struct ShutterStyle: ButtonStyle {
     let enabled: Bool
+    let counting: Bool
+    let recorded: CGFloat
 
     func makeBody(configuration: Configuration) -> some View {
         ZStack {
-            Circle().fill(.black.opacity(0.22))
-            Circle().strokeBorder(.white.opacity(enabled ? 0.95 : 0.4), lineWidth: 3.5)
-            Circle().fill(.white.opacity(enabled ? 1 : 0.3))
-                .padding(8)
-                .scaleEffect(configuration.isPressed ? 0.86 : 1)
+            Circle().strokeBorder(.white.opacity(recorded > 0 ? 0.3 : enabled ? 0.95 : 0.4), lineWidth: 4)
+            Circle().inset(by: 2)
+                .trim(from: 0, to: recorded)
+                .stroke(Color.brand, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            RoundedRectangle(cornerRadius: counting ? 8 : 34, style: .continuous)
+                .fill(.white.opacity(enabled ? 1 : 0.3))
+                .padding(counting ? 26 : 9)
+                .scaleEffect(configuration.isPressed || recorded > 0 ? 0.88 : 1)
         }
-        .frame(width: 80, height: 80)
-        .shadow(color: .black.opacity(0.3), radius: 8, y: 2)
+        .frame(width: 84, height: 84)
+        .contentShape(Circle())
         .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+        .animation(.snappy, value: counting)
     }
 }

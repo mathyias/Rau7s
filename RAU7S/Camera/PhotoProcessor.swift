@@ -28,20 +28,32 @@ enum FilmLook: String, CaseIterable {
     }
 }
 
-/// Own finishing touches, each in three steps (off, light, strong) so nobody has to fiddle with sliders.
-struct PhotoAdjustments: Equatable {
+/// Own finishing touches. 0 leaves the photo as it is; the first four go both ways (-1...1), the others only up (0...1).
+struct PhotoAdjustments: Equatable, Sendable {
     var look = FilmLook.original
-    var vignette = 0      // 0...2
-    var glow = 0          // 0...2
-    var grain = 0         // 0...2
-    var warmth = 0        // -1 cool, 0 neutral, 1 warm
+    var light = 0.0
+    var contrast = 0.0
+    var color = 0.0
+    var warmth = 0.0
+    var vignette = 0.0
+    var glow = 0.0
+    var grain = 0.0
 
     fileprivate func apply(to source: CIImage) -> CIImage {
         let extent = source.extent
         var image = source
         if let filter = look.filter { image = image.applyingFilter(filter) }
+        if light != 0 {
+            image = image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: light * 1.1])
+        }
+        if contrast != 0 || color != 0 {
+            image = image.applyingFilter("CIColorControls", parameters: [
+                kCIInputContrastKey: 1 + contrast * 0.28,
+                kCIInputSaturationKey: color < 0 ? 1 + color : 1 + color * 0.8,
+            ])
+        }
         if warmth != 0 {
-            let shift = CGFloat(warmth) * 0.07
+            let shift = CGFloat(warmth) * 0.14
             image = image.applyingFilter("CIColorMatrix", parameters: [
                 "inputRVector": CIVector(x: 1 + shift, y: 0, z: 0, w: 0),
                 "inputGVector": CIVector(x: 0, y: 1, z: 0, w: 0),
@@ -52,23 +64,22 @@ struct PhotoAdjustments: Equatable {
         if glow > 0 {
             image = image.applyingFilter("CIBloom", parameters: [
                 kCIInputRadiusKey: extent.height * 0.012,
-                kCIInputIntensityKey: glow == 1 ? 0.45 : 0.9,
+                kCIInputIntensityKey: glow * 0.95,
             ]).cropped(to: extent)
         }
         if vignette > 0 {
             image = image.applyingFilter("CIVignette", parameters: [
-                kCIInputIntensityKey: vignette == 1 ? 0.7 : 1.2,
+                kCIInputIntensityKey: vignette * 1.3,
                 kCIInputRadiusKey: 1.6,
             ])
         }
         if grain > 0, let noise = CIFilter(name: "CIRandomGenerator")?.outputImage {
-            let strength: CGFloat = grain == 1 ? 0.22 : 0.45
             let speckle = noise.cropped(to: extent).applyingFilter("CIColorMatrix", parameters: [
                 "inputRVector": CIVector(x: 1, y: 0, z: 0, w: 0),
                 "inputGVector": CIVector(x: 1, y: 0, z: 0, w: 0),
                 "inputBVector": CIVector(x: 1, y: 0, z: 0, w: 0),
                 "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0),
-                "inputBiasVector": CIVector(x: 0, y: 0, z: 0, w: strength),
+                "inputBiasVector": CIVector(x: 0, y: 0, z: 0, w: CGFloat(grain) * 0.48),
             ])
             image = speckle.applyingFilter("CISoftLightBlendMode",
                                            parameters: [kCIInputBackgroundImageKey: image])
@@ -111,7 +122,16 @@ actor PhotoProcessor {
         return data
     }
 
-    func encode(_ photo: CGImage, settings: PhotoAdjustments) throws -> Data {
-        try jpeg(settings.apply(to: CIImage(cgImage: photo)))
+    /// `overlay` is what was drawn and stuck on: it lies over the finished photo, untouched by the filters.
+    func encode(_ photo: CGImage, settings: PhotoAdjustments, overlay: CGImage?) throws -> Data {
+        var image = settings.apply(to: CIImage(cgImage: photo))
+        if let overlay {
+            let extent = image.extent
+            let layer = CIImage(cgImage: overlay)
+            image = layer.transformed(by: CGAffineTransform(scaleX: extent.width / layer.extent.width,
+                                                            y: extent.height / layer.extent.height))
+                .composited(over: image).cropped(to: extent)
+        }
+        return try jpeg(image)
     }
 }

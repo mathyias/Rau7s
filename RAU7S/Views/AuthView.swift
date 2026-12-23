@@ -235,7 +235,7 @@ struct AuthView: View {
     private func primaryButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
-                if isWorking { ProgressView().tint(.white) }
+                if isWorking { RaulsLoader(ink: .white) }
                 Text(title).font(.headline)
             }
             .padding(.horizontal, 14)

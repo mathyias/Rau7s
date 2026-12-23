@@ -579,40 +579,6 @@
         }
       }
     },
-    "Filtr": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filter"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filter"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filtre"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filtro"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filtro"
-          }
-        }
-      }
-    },
     "Dopracuj": {
       "localizations": {
         "en": {
@@ -647,74 +613,6 @@
         }
       }
     },
-    "Opis": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Caption"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Beschreibung"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Légende"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Descripción"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Didascalia"
-          }
-        }
-      }
-    },
-    "Powtórz": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retake"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiederholen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reprendre"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Repetir"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ripeti"
-          }
-        }
-      }
-    },
     "Wstecz": {
       "localizations": {
         "en": {
@@ -745,40 +643,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Indietro"
-          }
-        }
-      }
-    },
-    "Krok %lld z %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Step %lld of %lld"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schritt %lld von %lld"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Étape %lld sur %lld"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paso %lld de %lld"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Passo %lld di %lld"
           }
         }
       }
@@ -1055,108 +919,6 @@
         }
       }
     },
-    "Temperatura": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Temperature"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Temperatur"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Température"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Temperatura"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Temperatura"
-          }
-        }
-      }
-    },
-    "Chłodno": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cool"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kühl"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Froid"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frío"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Freddo"
-          }
-        }
-      }
-    },
-    "Neutralnie": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neutral"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neutral"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neutre"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neutro"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neutro"
-          }
-        }
-      }
-    },
     "Ciepło": {
       "localizations": {
         "en": {
@@ -1221,74 +983,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "No"
-          }
-        }
-      }
-    },
-    "Lekko": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Light"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leicht"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Léger"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suave"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leggero"
-          }
-        }
-      }
-    },
-    "Mocno": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Strong"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stark"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fort"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fuerte"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Forte"
           }
         }
       }
@@ -6461,40 +6155,6 @@
         }
       }
     },
-    "Zdjęcie niedostępne": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Photo unavailable"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto nicht verfügbar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Photo indisponible"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto no disponible"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto non disponibile"
-          }
-        }
-      }
-    },
     "Nie można otworzyć tego posta do edycji.": {
       "localizations": {
         "en": {
@@ -7073,40 +6733,6 @@
         }
       }
     },
-    "Komentarze (%lld)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comments (%lld)"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kommentare (%lld)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Commentaires (%lld)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comentarios (%lld)"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Commenti (%lld)"
-          }
-        }
-      }
-    },
     "Publiczne zdjęcie główne, klatka 0": {
       "localizations": {
         "en": {
@@ -7239,40 +6865,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opzioni del post"
-          }
-        }
-      }
-    },
-    "Powiększ zdjęcie": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zoom photo"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto vergrößern"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agrandir la photo"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ampliar foto"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ingrandisci foto"
           }
         }
       }
@@ -13125,108 +12717,6 @@
         }
       }
     },
-    "Klatka %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frame %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frame %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Image %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotograma %@"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotogramma %@"
-          }
-        }
-      }
-    },
-    "Oryginalna klatka": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Original frame"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Original-Frame"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Image originale"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotograma original"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotogramma originale"
-          }
-        }
-      }
-    },
-    "Opublikowane zdjęcie": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Published photo"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Veröffentlichtes Foto"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Photo publiée"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto publicada"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto pubblicata"
-          }
-        }
-      }
-    },
     "Nowe posty": {
       "localizations": {
         "en": {
@@ -16185,40 +15675,6 @@
         }
       }
     },
-    "Zostańcie znajomymi, żeby zobaczyć moment": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Become friends to see the moment"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Werdet Freunde, um den Moment zu sehen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Devenez amis pour voir le moment"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Haceos amigos para ver el momento"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diventate amici per vedere il momento"
-          }
-        }
-      }
-    },
     "Zostało %@": {
       "localizations": {
         "en": {
@@ -16423,40 +15879,6 @@
         }
       }
     },
-    "Przytrzymaj zdjęcie w feedzie albo stuknij ikonę kółek przy autorze. Klatki odtworzą się po kolei. Działa przy Twoich zdjęciach i zdjęciach znajomych.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hold a photo in the feed or tap the circles icon next to the author. The frames play one after another. It works for your photos and your friends’ photos."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Halte ein Foto im Feed gedrückt oder tippe auf das Kreissymbol neben dem Namen. Die Bilder laufen nacheinander ab. Das geht bei deinen Fotos und denen deiner Freunde."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maintiens une photo dans le fil ou touche l’icône de cercles près de l’auteur. Les images défilent l’une après l’autre. Cela marche pour tes photos et celles de tes amis."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mantén pulsada una foto en el feed o toca el icono de círculos junto al autor. Los fotogramas se reproducen uno tras otro. Funciona con tus fotos y las de tus amigos."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tieni premuta una foto nel feed o tocca l’icona dei cerchi accanto all’autore. I fotogrammi scorrono uno dopo l’altro. Funziona con le tue foto e con quelle degli amici."
-          }
-        }
-      }
-    },
     "Co to jest Moment dnia?": {
       "localizations": {
         "en": {
@@ -16593,40 +16015,6 @@
         }
       }
     },
-    "Live": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live"
-          }
-        }
-      }
-    },
     "Nie udało się zapisać ujęcia. Zrób zdjęcie ponownie.": {
       "localizations": {
         "en": {
@@ -16695,36 +16083,36 @@
         }
       }
     },
-    "Usunąć zdjęcie razem z jego nagraniem live?": {
+    "Usunąć zdjęcie razem z jego nagraniem RAULS?": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete the photo and its live recording?"
+            "value": "Delete the photo and its RAULS recording?"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Foto samt Live-Aufnahme löschen?"
+            "value": "Foto samt RAULS-Aufnahme löschen?"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprimer la photo et sa séquence live ?"
+            "value": "Supprimer la photo et sa séquence RAULS ?"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "¿Eliminar la foto y su grabación live?"
+            "value": "¿Eliminar la foto y su grabación RAULS?"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eliminare la foto e la sua registrazione live?"
+            "value": "Eliminare la foto e la sua registrazione RAULS?"
           }
         }
       }
@@ -16763,36 +16151,36 @@
         }
       }
     },
-    "Brak zdjęć live": {
+    "Brak momentów RAULS": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No live photos"
+            "value": "No RAULS moments"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keine Live-Fotos"
+            "value": "Keine RAULS-Momente"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucune photo live"
+            "value": "Aucun moment RAULS"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No hay fotos live"
+            "value": "No hay momentos RAULS"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nessuna foto live"
+            "value": "Nessun momento RAULS"
           }
         }
       }
@@ -16899,274 +16287,274 @@
         }
       }
     },
-    "Zmieniasz tylko opis. Zdjęcie i nagranie live zostają bez zmian.": {
+    "Zmieniasz tylko opis. Zdjęcie i nagranie RAULS zostają bez zmian.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You only change the caption. The photo and its live recording stay as they are."
+            "value": "You only change the caption. The photo and its RAULS recording stay as they are."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Du änderst nur die Beschreibung. Foto und Live-Aufnahme bleiben unverändert."
+            "value": "Du änderst nur die Beschreibung. Foto und RAULS-Aufnahme bleiben unverändert."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu ne modifies que la légende. La photo et sa séquence live restent inchangées."
+            "value": "Tu ne modifies que la légende. La photo et sa séquence RAULS restent inchangées."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solo cambias la descripción. La foto y su grabación live no cambian."
+            "value": "Solo cambias la descripción. La foto y su grabación RAULS no cambian."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modifichi solo la descrizione. La foto e la registrazione live restano invariate."
+            "value": "Modifichi solo la descrizione. La foto e la registrazione RAULS restano invariate."
           }
         }
       }
     },
-    "Usunięcie konta kasuje Twoje zdjęcia i nagrania live, komentarze, znajomych i wiadomości. Tego nie można cofnąć.": {
+    "Usunięcie konta kasuje Twoje zdjęcia i nagrania RAULS, komentarze, znajomych i wiadomości. Tego nie można cofnąć.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deleting your account erases your photos and live recordings, comments, friends and messages. This cannot be undone."
+            "value": "Deleting your account erases your photos and RAULS recordings, comments, friends and messages. This cannot be undone."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Löschen des Kontos entfernt deine Fotos und Live-Aufnahmen, Kommentare, Freunde und Nachrichten. Das lässt sich nicht rückgängig machen."
+            "value": "Das Löschen des Kontos entfernt deine Fotos und RAULS-Aufnahmen, Kommentare, Freunde und Nachrichten. Das lässt sich nicht rückgängig machen."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprimer ton compte efface tes photos et séquences live, commentaires, amis et messages. C’est irréversible."
+            "value": "Supprimer ton compte efface tes photos et séquences RAULS, commentaires, amis et messages. C’est irréversible."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Al eliminar la cuenta se borran tus fotos y grabaciones live, comentarios, amigos y mensajes. No se puede deshacer."
+            "value": "Al eliminar la cuenta se borran tus fotos y grabaciones RAULS, comentarios, amigos y mensajes. No se puede deshacer."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eliminando l’account cancelli foto e registrazioni live, commenti, amici e messaggi. Non si può annullare."
+            "value": "Eliminando l’account cancelli foto e registrazioni RAULS, commenti, amici e messaggi. Non si può annullare."
           }
         }
       }
     },
-    "Zdjęcia, nagrania live, komentarze, znajomi i wiadomości zostaną skasowane.": {
+    "Zdjęcia, nagrania RAULS, komentarze, znajomi i wiadomości zostaną skasowane.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Photos, live recordings, comments, friends and messages will be erased."
+            "value": "Photos, RAULS recordings, comments, friends and messages will be erased."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fotos, Live-Aufnahmen, Kommentare, Freunde und Nachrichten werden gelöscht."
+            "value": "Fotos, RAULS-Aufnahmen, Kommentare, Freunde und Nachrichten werden gelöscht."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les photos, séquences live, commentaires, amis et messages seront effacés."
+            "value": "Les photos, séquences RAULS, commentaires, amis et messages seront effacés."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se borrarán fotos, grabaciones live, comentarios, amigos y mensajes."
+            "value": "Se borrarán fotos, grabaciones RAULS, comentarios, amigos y mensajes."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Foto, registrazioni live, commenti, amici e messaggi verranno cancellati."
+            "value": "Foto, registrazioni RAULS, commenti, amici e messaggi verranno cancellati."
           }
         }
       }
     },
-    "Nagranie live": {
+    "Nagranie RAULS": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live recording"
+            "value": "RAULS recording"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live-Aufnahme"
+            "value": "RAULS-Aufnahme"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Séquence live"
+            "value": "Séquence RAULS"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Grabación live"
+            "value": "Grabación RAULS"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Registrazione live"
+            "value": "Registrazione RAULS"
           }
         }
       }
     },
-    "Od razu odbiera mu dostęp do nagrań live.": {
+    "Od razu odbiera mu dostęp do nagrań RAULS.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Takes away their access to live recordings at once."
+            "value": "Takes away their access to RAULS recordings at once."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entzieht sofort den Zugriff auf Live-Aufnahmen."
+            "value": "Entzieht sofort den Zugriff auf RAULS-Aufnahmen."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lui retire aussitôt l’accès aux séquences live."
+            "value": "Lui retire aussitôt l’accès aux séquences RAULS."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le quita al instante el acceso a las grabaciones live."
+            "value": "Le quita al instante el acceso a las grabaciones RAULS."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toglie subito l’accesso alle registrazioni live."
+            "value": "Toglie subito l’accesso alle registrazioni RAULS."
           }
         }
       }
     },
-    "Nagrania live nie można wyłączyć ani usunąć osobno od zdjęcia.": {
+    "Nagrania RAULS nie można wyłączyć ani usunąć osobno od zdjęcia.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The live recording cannot be turned off or deleted apart from the photo."
+            "value": "The RAULS recording cannot be turned off or deleted apart from the photo."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Live-Aufnahme lässt sich nicht abschalten oder getrennt vom Foto löschen."
+            "value": "Die RAULS-Aufnahme lässt sich nicht abschalten oder getrennt vom Foto löschen."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La séquence live ne peut être ni désactivée ni supprimée séparément de la photo."
+            "value": "La séquence RAULS ne peut être ni désactivée ni supprimée séparément de la photo."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La grabación live no se puede desactivar ni eliminar por separado de la foto."
+            "value": "La grabación RAULS no se puede desactivar ni eliminar por separado de la foto."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La registrazione live non si può disattivare né eliminare separatamente dalla foto."
+            "value": "La registrazione RAULS non si può disattivare né eliminare separatamente dalla foto."
           }
         }
       }
     },
-    "Zdjęcia live": {
+    "Momenty RAULS": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live photos"
+            "value": "RAULS moments"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live-Fotos"
+            "value": "RAULS-Momente"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Photos live"
+            "value": "Moments RAULS"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fotos live"
+            "value": "Momentos RAULS"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Foto live"
+            "value": "Momenti RAULS"
           }
         }
       }
     },
-    "Czym są zdjęcia live?": {
+    "Czym jest RAULS?": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "What are live photos?"
+            "value": "What is RAULS?"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Was sind Live-Fotos?"
+            "value": "Was ist RAULS?"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Que sont les photos live ?"
+            "value": "Qu’est-ce que RAULS ?"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "¿Qué son las fotos live?"
+            "value": "¿Qué es RAULS?"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cosa sono le foto live?"
+            "value": "Cos’è RAULS?"
           }
         }
       }
@@ -17239,70 +16627,70 @@
         }
       }
     },
-    "Przy publikacji wybierz znajomego. Dostanie powiadomienie i ma 15 minut na swoje zdjęcie. Oba pokażą się w jednym poście. Nagranie live każdego zdjęcia widzą tylko znajomi jego autora.": {
+    "Przy publikacji wybierz znajomego. Dostanie powiadomienie i ma 15 minut na swoje zdjęcie. Oba pokażą się w jednym poście. Nagranie RAULS każdego zdjęcia widzą tylko znajomi jego autora.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a friend when you publish. They get a notification and have 15 minutes to add their photo. Both appear in one post. The live recording of each photo is visible only to its author’s friends."
+            "value": "Choose a friend when you publish. They get a notification and have 15 minutes to add their photo. Both appear in one post. The RAULS recording of each photo is visible only to its author’s friends."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wähle beim Veröffentlichen einen Freund. Die Person wird benachrichtigt und hat 15 Minuten für ihr Foto. Beide erscheinen in einem Beitrag. Die Live-Aufnahme jedes Fotos sehen nur die Freunde seines Autors."
+            "value": "Wähle beim Veröffentlichen einen Freund. Die Person wird benachrichtigt und hat 15 Minuten für ihr Foto. Beide erscheinen in einem Beitrag. Die RAULS-Aufnahme jedes Fotos sehen nur die Freunde seines Autors."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisis un ami en publiant. Il reçoit une notification et a 15 minutes pour sa photo. Les deux apparaissent dans une seule publication. La séquence live de chaque photo n’est visible que par les amis de son auteur."
+            "value": "Choisis un ami en publiant. Il reçoit une notification et a 15 minutes pour sa photo. Les deux apparaissent dans une seule publication. La séquence RAULS de chaque photo n’est visible que par les amis de son auteur."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige a un amigo al publicar. Recibe un aviso y tiene 15 minutos para su foto. Las dos aparecen en una publicación. La grabación live de cada foto solo la ven los amigos de su autor."
+            "value": "Elige a un amigo al publicar. Recibe un aviso y tiene 15 minutos para su foto. Las dos aparecen en una publicación. La grabación RAULS de cada foto solo la ven los amigos de su autor."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scegli un amico quando pubblichi. Riceve una notifica e ha 15 minuti per la sua foto. Entrambe appaiono in un solo post. La registrazione live di ogni foto la vedono solo gli amici del suo autore."
+            "value": "Scegli un amico quando pubblichi. Riceve una notifica e ha 15 minuti per la sua foto. Entrambe appaiono in un solo post. La registrazione RAULS di ogni foto la vedono solo gli amici del suo autore."
           }
         }
       }
     },
-    "Kto widzi nagranie live?": {
+    "Kto widzi nagranie RAULS?": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Who sees the live recording?"
+            "value": "Who sees the RAULS recording?"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wer sieht die Live-Aufnahme?"
+            "value": "Wer sieht die RAULS-Aufnahme?"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Qui voit la séquence live ?"
+            "value": "Qui voit la séquence RAULS ?"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "¿Quién ve la grabación live?"
+            "value": "¿Quién ve la grabación RAULS?"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chi vede la registrazione live?"
+            "value": "Chi vede la registrazione RAULS?"
           }
         }
       }
@@ -17375,36 +16763,36 @@
         }
       }
     },
-    "Czy mogę usunąć nagranie live albo go nie publikować?": {
+    "Czy mogę usunąć nagranie RAULS albo go nie publikować?": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Can I delete the live recording or not publish it?"
+            "value": "Can I delete the RAULS recording or not publish it?"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kann ich die Live-Aufnahme löschen oder nicht veröffentlichen?"
+            "value": "Kann ich die RAULS-Aufnahme löschen oder nicht veröffentlichen?"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Puis-je supprimer la séquence live ou ne pas la publier ?"
+            "value": "Puis-je supprimer la séquence RAULS ou ne pas la publier ?"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "¿Puedo eliminar la grabación live o no publicarla?"
+            "value": "¿Puedo eliminar la grabación RAULS o no publicarla?"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Posso eliminare la registrazione live o non pubblicarla?"
+            "value": "Posso eliminare la registrazione RAULS o non pubblicarla?"
           }
         }
       }
@@ -17443,70 +16831,70 @@
         }
       }
     },
-    "Wejdź w Odkrywaj, wyszukaj osobę i stuknij „Zaproś”. Gdy zaakceptuje, zobaczycie nawzajem swoje zdjęcia live.": {
+    "Wejdź w Odkrywaj, wyszukaj osobę i stuknij „Zaproś”. Gdy zaakceptuje, zobaczycie nawzajem swoje momenty RAULS.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Discover, find the person and tap “Invite”. Once they accept, you see each other’s live photos."
+            "value": "Open Discover, find the person and tap “Invite”. Once they accept, you see each other’s RAULS photos."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffne Entdecken, suche die Person und tippe auf „Einladen“. Nimmt sie an, seht ihr gegenseitig eure Live-Fotos."
+            "value": "Öffne Entdecken, suche die Person und tippe auf „Einladen“. Nimmt sie an, seht ihr gegenseitig eure RAULS-Fotos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvre Découvrir, cherche la personne et touche « Inviter ». Quand elle accepte, vous voyez vos photos live respectives."
+            "value": "Ouvre Découvrir, cherche la personne et touche « Inviter ». Quand elle accepte, vous voyez vos photos RAULS respectives."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre Descubrir, busca a la persona y toca «Invitar». Cuando acepte, veréis vuestras fotos live."
+            "value": "Abre Descubrir, busca a la persona y toca «Invitar». Cuando acepte, veréis vuestras fotos RAULS."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apri Scopri, cerca la persona e tocca “Invita”. Quando accetta, vedrete le vostre foto live a vicenda."
+            "value": "Apri Scopri, cerca la persona e tocca “Invita”. Quando accetta, vedrete le vostre foto RAULS a vicenda."
           }
         }
       }
     },
-    "Ustawienia → Konto → Usuń konto. Zdjęcia, nagrania live, komentarze, znajomi i wiadomości zostaną skasowane. Tego nie można cofnąć.": {
+    "Ustawienia → Konto → Usuń konto. Zdjęcia, nagrania RAULS, komentarze, znajomi i wiadomości zostaną skasowane. Tego nie można cofnąć.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settings → Account → Delete account. Photos, live recordings, comments, friends and messages will be erased. This cannot be undone."
+            "value": "Settings → Account → Delete account. Photos, RAULS recordings, comments, friends and messages will be erased. This cannot be undone."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Einstellungen → Konto → Konto löschen. Fotos, Live-Aufnahmen, Kommentare, Freunde und Nachrichten werden gelöscht. Das lässt sich nicht rückgängig machen."
+            "value": "Einstellungen → Konto → Konto löschen. Fotos, RAULS-Aufnahmen, Kommentare, Freunde und Nachrichten werden gelöscht. Das lässt sich nicht rückgängig machen."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Réglages → Compte → Supprimer le compte. Photos, séquences live, commentaires, amis et messages seront effacés. C’est irréversible."
+            "value": "Réglages → Compte → Supprimer le compte. Photos, séquences RAULS, commentaires, amis et messages seront effacés. C’est irréversible."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajustes → Cuenta → Eliminar cuenta. Se borrarán fotos, grabaciones live, comentarios, amigos y mensajes. No se puede deshacer."
+            "value": "Ajustes → Cuenta → Eliminar cuenta. Se borrarán fotos, grabaciones RAULS, comentarios, amigos y mensajes. No se puede deshacer."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Impostazioni → Account → Elimina account. Foto, registrazioni live, commenti, amici e messaggi verranno cancellati. Non si può annullare."
+            "value": "Impostazioni → Account → Elimina account. Foto, registrazioni RAULS, commenti, amici e messaggi verranno cancellati. Non si può annullare."
           }
         }
       }
@@ -17541,6 +16929,1808 @@
           "stringUnit": {
             "state": "translated",
             "value": "Foto con il momento prima e dopo."
+          }
+        }
+      }
+    },
+    "Piosenki: Josh Woodward, licencja Creative Commons BY 4.0. W postach gra 15-sekundowy fragment, z wyrównaną głośnością.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Songs: Josh Woodward, Creative Commons BY 4.0 license. Posts play a 15-second excerpt with evened-out loudness."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Songs: Josh Woodward, Lizenz Creative Commons BY 4.0. In Beiträgen läuft ein 15-Sekunden-Ausschnitt mit angeglichener Lautstärke."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chansons : Josh Woodward, licence Creative Commons BY 4.0. Les publications jouent un extrait de 15 secondes au volume égalisé."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canciones: Josh Woodward, licencia Creative Commons BY 4.0. En las publicaciones suena un fragmento de 15 segundos con el volumen igualado."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canzoni: Josh Woodward, licenza Creative Commons BY 4.0. Nei post suona un estratto di 15 secondi con volume uniformato."
+          }
+        }
+      }
+    },
+    "Licencja CC BY 4.0": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC BY 4.0 license"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lizenz CC BY 4.0"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licence CC BY 4.0"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licencia CC BY 4.0"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licenza CC BY 4.0"
+          }
+        }
+      }
+    },
+    "Muzyka": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Music"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musik"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musique"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Música"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musica"
+          }
+        }
+      }
+    },
+    "Wczytywanie": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird geladen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chargement"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargando"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caricamento"
+          }
+        }
+      }
+    },
+    "Zaproszenie wysłane": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitation sent"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einladung gesendet"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitation envoyée"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitación enviada"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invito inviato"
+          }
+        }
+      }
+    },
+    "%@ już Cię zaprasza": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ has already invited you"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat dich schon eingeladen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ vous a déjà invité"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ya te ha invitado"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ti ha già invitato"
+          }
+        }
+      }
+    },
+    "Przyjmij": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accept"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annehmen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accepter"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aceptar"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accetta"
+          }
+        }
+      }
+    },
+    "Ten kadr się rusza": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This photo moves"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Bild bewegt sich"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette photo bouge"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta foto se mueve"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa foto si muove"
+          }
+        }
+      }
+    },
+    "Zatrzymaj muzykę": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop the music"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musik stoppen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêter la musique"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar la música"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ferma la musica"
+          }
+        }
+      }
+    },
+    "Odtwórz muzykę": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play the music"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musik abspielen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lire la musique"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproducir la música"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduci la musica"
+          }
+        }
+      }
+    },
+    "Filtry": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filters"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filtres"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filtros"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filtri"
+          }
+        }
+      }
+    },
+    "Tekst": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texte"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testo"
+          }
+        }
+      }
+    },
+    "Naklejki": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stickers"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sticker"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stickers"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stickers"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adesivi"
+          }
+        }
+      }
+    },
+    "Rysuj": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draw"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Malen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dessiner"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibujar"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disegna"
+          }
+        }
+      }
+    },
+    "Powtórz zdjęcie": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retake photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto neu aufnehmen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprendre la photo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repetir la foto"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rifai la foto"
+          }
+        }
+      }
+    },
+    "Zrobić zdjęcie od nowa?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retake the photo?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto neu aufnehmen?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprendre la photo ?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Repetir la foto?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rifare la foto?"
+          }
+        }
+      }
+    },
+    "Od nowa": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retake"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neu aufnehmen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprendre"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repetir"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rifai"
+          }
+        }
+      }
+    },
+    "To, co dodasz do tego zdjęcia, zniknie razem z nim.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything you added to this photo will go with it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles, was du hinzugefügt hast, geht mit dem Foto verloren."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout ce que vous avez ajouté disparaîtra avec la photo."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo lo que añadiste desaparecerá con la foto."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutto ciò che hai aggiunto sparirà con la foto."
+          }
+        }
+      }
+    },
+    "Wybierz, co dodać do zdjęcia": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose what to add to the photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle, was auf das Foto soll"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez quoi ajouter à la photo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige qué añadir a la foto"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli cosa aggiungere alla foto"
+          }
+        }
+      }
+    },
+    "Jasność": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brightness"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Helligkeit"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luminosité"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brillo"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luminosità"
+          }
+        }
+      }
+    },
+    "Kontrast": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contrast"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontrast"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contraste"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contraste"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contrasto"
+          }
+        }
+      }
+    },
+    "Kolory": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colors"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Farben"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couleurs"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colores"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colori"
+          }
+        }
+      }
+    },
+    "Data": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datum"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fecha"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data"
+          }
+        }
+      }
+    },
+    "Godzina": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uhrzeit"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heure"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hora"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ora"
+          }
+        }
+      }
+    },
+    "Usuń rysunek": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete drawing"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeichnung löschen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer le dessin"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrar el dibujo"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina disegno"
+          }
+        }
+      }
+    },
+    "Grubość": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thickness"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stärke"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Épaisseur"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grosor"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spessore"
+          }
+        }
+      }
+    },
+    "Kolor %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color %lld"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Farbe %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couleur %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color %lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colore %lld"
+          }
+        }
+      }
+    },
+    "Napisz coś…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write something…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schreib etwas …"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écrivez quelque chose…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe algo…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrivi qualcosa…"
+          }
+        }
+      }
+    },
+    "Tło pod tekstem": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background behind text"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hintergrund hinter dem Text"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fond derrière le texte"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fondo tras el texto"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sfondo dietro il testo"
+          }
+        }
+      }
+    },
+    "Tytuł, wykonawca albo słowa": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title, artist or lyrics"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titel, Interpret oder Text"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titre, artiste ou paroles"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Título, artista o letra"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titolo, artista o testo"
+          }
+        }
+      }
+    },
+    "Zamknij listę": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close the list"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liste schließen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermer la liste"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar la lista"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiudi l’elenco"
+          }
+        }
+      }
+    },
+    "Brak takiej piosenki": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No such song"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein solcher Song"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune chanson trouvée"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay ninguna canción así"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna canzone trovata"
+          }
+        }
+      }
+    },
+    "Wesołe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Happy"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fröhlich"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Joyeux"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alegre"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allegro"
+          }
+        }
+      }
+    },
+    "Mocne": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strong"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kraftvoll"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intense"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intenso"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forte"
+          }
+        }
+      }
+    },
+    "Spokojne": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calm"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ruhig"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calme"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tranquilo"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calmo"
+          }
+        }
+      }
+    },
+    "Smutne": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sad"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traurig"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Triste"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Triste"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Triste"
+          }
+        }
+      }
+    },
+    "Zmień": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ändern"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia"
+          }
+        }
+      }
+    },
+    "Usuń muzykę": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove music"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musik entfernen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer la musique"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar la música"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi musica"
+          }
+        }
+      }
+    },
+    "Przesuń, żeby wybrać 15 sekund. Od %@ do %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slide to choose 15 seconds. From %@ to %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schieben, um 15 Sekunden zu wählen. Von %@ bis %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glissez pour choisir 15 secondes. De %@ à %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desliza para elegir 15 segundos. De %@ a %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scorri per scegliere 15 secondi. Da %@ a %@"
+          }
+        }
+      }
+    },
+    "Tekst piosenki na zdjęciu": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lyrics on the photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Songtext auf dem Foto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paroles sur la photo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letra sobre la foto"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testo sulla foto"
+          }
+        }
+      }
+    },
+    "Początek fragmentu": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start of the excerpt"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anfang des Ausschnitts"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Début de l’extrait"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicio del fragmento"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inizio dell’estratto"
+          }
+        }
+      }
+    },
+    "Pisak": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pen"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stift"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stylo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bolígrafo"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Penna"
+          }
+        }
+      }
+    },
+    "Marker": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marker"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marker"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marqueur"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcador"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evidenziatore"
+          }
+        }
+      }
+    },
+    "Neon": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neon"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neon"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Néon"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neón"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neon"
+          }
+        }
+      }
+    },
+    "Mocny": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bold"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fett"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gras"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Negrita"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deciso"
+          }
+        }
+      }
+    },
+    "Miękki": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soft"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weich"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doux"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suave"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Morbido"
+          }
+        }
+      }
+    },
+    "Gazeta": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Newspaper"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeitung"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Journal"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periódico"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giornale"
+          }
+        }
+      }
+    },
+    "Maszyna": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Typewriter"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schreibmaschine"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Machine"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Máquina"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Macchina"
+          }
+        }
+      }
+    },
+    "Odręczny": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handwritten"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handschrift"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manuscrit"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manuscrita"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A mano"
+          }
+        }
+      }
+    },
+    "Samowyzwalacz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Self-timer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selbstauslöser"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retardateur"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporizador"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoscatto"
+          }
+        }
+      }
+    },
+    "Zatrzymaj odliczanie": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop the countdown"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Countdown stoppen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêter le compte à rebours"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar la cuenta atrás"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ferma il conto alla rovescia"
+          }
+        }
+      }
+    },
+    "Zbliżenie %lld×": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom %lld×"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom %lld×"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom %lld×"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom %lld×"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom %lld×"
+          }
+        }
+      }
+    },
+    "%lld s": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld s"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld s"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld s"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld s"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld s"
           }
         }
       }
