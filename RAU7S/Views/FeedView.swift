@@ -638,7 +638,7 @@ struct PostRows: View {
         // Four to five, as the pictures are taken, but never so high that the person above and the picture do not fit on
         // the screen together: the folded Duo is nearly as wide as it is high.
         let picture = width - (wide ? 32 : 0)
-        let media = max(240, min(picture * 1.25, room - 118))
+        let media = max(240, min(picture * 1.25, room - (wide ? 172 : 118)))
         ForEach(posts) { post in
             PostContent(post: post, style: .feed, media: media, answer: store.library.answer(to: post), key: focus.key,
                         rounded: wide, talk: !wide, seen: { focus.see(post.id, $0) },
@@ -679,31 +679,27 @@ struct FilmsView: View {
     @Environment(\.dismiss) private var dismiss
     let start: String
     @State private var focus = FeedFocus()
+    @State private var writes = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Kept as it was on opening, so that nothing moves while somebody watches.
     @State private var ids: [String] = []
 
     var body: some View {
         GeometryReader { proxy in
-            let insets = proxy.safeAreaInsets
-            let size = CGSize(width: proxy.size.width + insets.leading + insets.trailing,
+            // Unfolded: the films on the left and the conversation about each beside it, as in the feed.
+            let wide = proxy.size.width >= 630 && !typeSize.isAccessibilitySize
+            let panel = wide ? min(400, proxy.size.width * 0.4) : 0
+            let safe = proxy.safeAreaInsets
+            let insets = EdgeInsets(top: safe.top, leading: safe.leading, bottom: safe.bottom, trailing: wide ? 0 : safe.trailing)
+            let size = CGSize(width: proxy.size.width - panel + insets.leading + insets.trailing,
                               height: proxy.size.height + insets.top + insets.bottom)
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(ids.compactMap { store.library.post($0) }) { post in
-                        PostContent(post: post, style: .film, media: size.height, answer: store.library.answer(to: post),
-                                    key: focus.key, insets: insets, fills: size.width < size.height * 0.86,
-                                    seen: { focus.see(post.id, $0) })
-                            .equatable()
-                            .environment(\.feedMotion, focus.motion)
-                            .id(post.id)
-                    }
-                }
+            HStack(spacing: 0) {
+                films(size, insets, wide: wide)
+                    .frame(width: size.width - insets.leading - insets.trailing)
+                if wide { ConversationPane(focus: focus, writes: writes).frame(width: panel) }
             }
-            .scrollIndicators(.hidden)
-            .scrollTargetBehavior(.paging)
-            .modifier(FeedTracking(focus: focus))
-            .ignoresSafeArea()
         }
+        .environment(\.colorScheme, .dark)
         .background(Color.black.ignoresSafeArea())
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
@@ -723,6 +719,25 @@ struct FilmsView: View {
         }
         .onDisappear { focus.leave() }
         .onChange(of: store.library.post(start) == nil) { _, gone in if gone { dismiss() } }
+    }
+
+    private func films(_ size: CGSize, _ insets: EdgeInsets, wide: Bool) -> some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(ids.compactMap { store.library.post($0) }) { post in
+                    PostContent(post: post, style: .film, media: size.height, answer: store.library.answer(to: post),
+                                key: focus.key, insets: insets,
+                                seen: { focus.see(post.id, $0) }, onTalk: wide ? { writes += 1 } : nil)
+                        .equatable()
+                        .environment(\.feedMotion, focus.motion)
+                        .id(post.id)
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+        .scrollTargetBehavior(.paging)
+        .modifier(FeedTracking(focus: focus))
+        .ignoresSafeArea()
     }
 }
 

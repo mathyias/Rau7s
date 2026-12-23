@@ -32,6 +32,7 @@ struct PostDetail: View {
                             if jumpToComments || typeSize.isAccessibilitySize { summary(post) }
                             else { content(post, width: proxy.size.width, room: .infinity, rounded: false) }
                         }
+                        .centeredTitle("Post")
                     }
                 }
             } else {
@@ -39,7 +40,8 @@ struct PostDetail: View {
             }
         }
         .background(Color.canvas.ignoresSafeArea())
-        .centeredTitle(jumpToComments ? LocalizedStringKey("Komentarze") : LocalizedStringKey("Post"))
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         // The page listens to the comments itself: a post in the feed lets go of them when it leaves the screen, and
         // a comment that is added or deleted here has to show at once, not after the page is opened again.

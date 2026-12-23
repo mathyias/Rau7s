@@ -366,7 +366,7 @@ struct ProfileView: View {
                     ScrollView { header.padding(.horizontal, 22).padding(.top, 16).padding(.bottom, 24) }
                         .scrollBounceBehavior(.basedOnSize)
                 } right: {
-                    ScrollView { gallery(posts).padding(.top, 10).padding(.bottom, 20) }
+                    ScrollView { gallery(posts, wide: true).padding(.top, 10).padding(.bottom, 20) }
                 }
             } else {
                 ScrollView {
@@ -376,10 +376,13 @@ struct ProfileView: View {
                     }
                     .padding(.top, 8).padding(.bottom, 16)
                 }
+                .centeredTitle(isOwn ? LocalizedStringKey("Twój profil") : LocalizedStringKey("Profil"))
+                }
             }
         }
         .background(Color.canvas.ignoresSafeArea())
-        .centeredTitle(verbatim: store.nick(person))
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
         .tint(Color.brand)
         .toolbar {
             if isOwn {
@@ -429,7 +432,7 @@ struct ProfileView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var blocking = false
 
-    @ViewBuilder private func gallery(_ posts: [Post]) -> some View {
+    @ViewBuilder private func gallery(_ posts: [Post], wide: Bool = false) -> some View {
         // Only the owner and accepted friends are offered the moments around the photos; everyone else sees no trace of them.
         let canSeeFrames = isOwn || store.relation(to: person) == .friend
         let current: ProfileTab = (tab == .frames && !canSeeFrames) || (tab == .saved && !isOwn) ? .gallery : tab
@@ -458,7 +461,7 @@ struct ProfileView: View {
                 .padding(.vertical, 40)
                 .accessibilityElement(children: .contain)
             } else {
-                PhotoGrid(posts: shown) { post, thumbnail in
+                PhotoGrid(posts: shown, least: wide ? 150 : 112) { post, thumbnail in
                     NavigationLink(value: Route.card(post.id)) { thumbnail }
                         .accessibilityLabel(post.caption.isEmpty ? String(localized: "Otwórz zdjęcie") : post.caption)
                 }
@@ -647,10 +650,11 @@ private struct Mosaic: View {
 private struct PhotoGrid<Content: View>: View {
     @EnvironmentObject private var store: SocialStore
     let posts: [Post]
+    var least: CGFloat = 112
     let cell: (Post, Photo) -> Content
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 2)], spacing: 2) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: least), spacing: 2)], spacing: 2) {
             ForEach(posts) { post in
                 cell(post, Photo(url: store.preview(post), maxSide: 720))
                     .aspectRatio(4 / 5, contentMode: .fit)

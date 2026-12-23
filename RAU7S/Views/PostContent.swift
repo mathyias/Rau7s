@@ -8,7 +8,7 @@ enum PostStyle { case feed, detail, film }
 extension PostContent: Equatable {
     static func == (a: PostContent, b: PostContent) -> Bool {
         a.post == b.post && a.style == b.style && a.media == b.media && a.answer == b.answer && a.rounded == b.rounded
-            && a.talk == b.talk && a.key == b.key && a.insets == b.insets && a.fills == b.fills
+            && a.talk == b.talk && a.key == b.key && a.insets == b.insets
     }
 }
 
@@ -34,8 +34,6 @@ struct PostContent: View {
     var talk = true
     /// What the system keeps for itself around a film that fills the screen.
     var insets = EdgeInsets()
-    /// False shows the whole film with black around it, on a screen of another shape.
-    var fills = true
     /// Told when most of the picture comes into view or leaves it.
     var seen: ((Bool) -> Void)?
     /// Where the conversation stands beside the feed, the speech bubble goes there instead of opening a page.
@@ -209,20 +207,31 @@ struct PostContent: View {
                                 .accessibilityLabel("Odtwórz moment")
                         }
                     }
+                    // Beside the menu of the system a second column of buttons would only crowd the edge.
+                    if !column { row.padding(.leading, -16).padding(.bottom, -8) }
                 }
                 .foregroundStyle(.white)
-                .padding(.leading, 16 + insets.leading).padding(.trailing, 76 + insets.trailing)
+                .padding(.leading, 16 + insets.leading).padding(.trailing, (column ? 76 : 12) + insets.trailing)
                 .padding(.top, 90).padding(.bottom, 10 + max(8, insets.bottom))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
                 .environment(\.colorScheme, .dark)
             }
             .overlay(alignment: .bottomTrailing) {
-                rail.padding(.trailing, 10 + insets.trailing).padding(.bottom, 16 + max(8, insets.bottom))
+                if column { rail.padding(.trailing, 10).padding(.bottom, 16 + max(8, insets.bottom)) }
             }
             .overlay { momentNotes }
             .clipped()
             .modifier(InView(report: seen))
+    }
+
+    private var column: Bool { insets.trailing < 40 }
+
+    private var row: some View {
+        HStack(spacing: 0) {
+            actions
+            options { Image(systemName: "ellipsis").font(.system(size: 22)) }
+        }
     }
 
     /// The song of the post, when this version of the app has it.
@@ -302,8 +311,9 @@ struct PostContent: View {
             .symbolEffect(.bounce, value: liked)
             .sensoryFeedback(.impact(weight: .light), trigger: liked) { _, now in now }
             if !detail {
-                NavigationLink(value: Route.comments(post.id)) {
-                    railIcon("bubble.left", count: post.commentsCount)
+                Group {
+                    if let onTalk { Button(action: onTalk) { railIcon("bubble.left", count: post.commentsCount) } }
+                    else { NavigationLink(value: Route.comments(post.id)) { railIcon("bubble.left", count: post.commentsCount) } }
                 }
                 .accessibilityLabel("Komentarze, \(post.commentsCount)")
             }
@@ -419,7 +429,7 @@ struct PostContent: View {
 
     @ViewBuilder private var mainImage: some View {
         let photo = VStack(spacing: 2) {
-            picture(post, fill: fills)
+            picture(post, fill: true)
             // A shared moment: the friend's photo stands under the first one.
             if let answer {
                 picture(answer, fill: true)
@@ -601,7 +611,7 @@ struct PostContent: View {
                       : LocalizedStringKey("Przytrzymaj film: dłuższa wersja"), systemImage: "hand.tap.fill")
                     .font(.footnote.weight(.semibold)).noteBackground().allowsHitTesting(false)
                     // In the middle a film shows that it is still loading.
-                    .offset(y: post.film == nil ? 0 : 62)
+                    .offset(y: post.film == nil ? 0 : style == .film ? -90 : 62)
             }
         }
         .padding(.horizontal, 24)
