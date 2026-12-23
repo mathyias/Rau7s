@@ -64,6 +64,13 @@ struct PostContent: View {
         // that is only passing by, costs a stutter; the page the feed stops on gets its listener at once.
         #if DEBUG
         .onAppear { if ScreenTour.screen == "locked" { locked = true } }
+        .task {
+            // Held for good, for the picture of the bar.
+            while ScreenTour.screen == "hold", !Task.isCancelled {
+                play()
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+        }
         #endif
         .task(id: post.id) {
             while motion.moving, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(80)) }
@@ -570,10 +577,12 @@ struct PostContent: View {
             if playing, films.contains(where: { $0.id == item.id }) {
                 // The first one ends it for both.
                 let done: () -> Void = { if item.id == films.first?.id { withAnimation(.easeOut(duration: 0.2)) { playing = false } } }
+                // One bar is enough for both, below the name on its picture.
+                let bar: MomentBar.Place? = item.id == films.first?.id ? .top(item.id == post.id ? 66 : 48) : nil
                 if let live = store.live(item) {
-                    LivePlayer(source: .remote(live), fill: fill, end: done)
+                    LivePlayer(source: .remote(live), fill: fill, film: item.film != nil, bar: bar, end: done)
                 } else {
-                    MomentPlayer(frames: store.film(item), main: store.photo(item), fill: fill, end: done)
+                    MomentPlayer(frames: store.film(item), main: store.photo(item), fill: fill, bar: bar, end: done)
                 }
             }
         }
@@ -787,10 +796,15 @@ struct MomentPlayer: View {
     let frames: [URL]
     let main: URL?
     let fill: Bool
+    var bar: MomentBar.Place? = .bottom
     let end: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var images: [CGImage] = []
     @State private var index = 0
+    @State private var began = Date()
+
+    private static let steps = [0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2]
+    private var pace: Double { reduceMotion ? 0.6 : 0.19 }
 
     var body: some View {
         ZStack {
@@ -807,6 +821,9 @@ struct MomentPlayer: View {
                     .opacity(place <= index ? 1 : 0)
                 }
                 .animation(.easeInOut(duration: 0.16), value: index)
+                if let bar {
+                    MomentBar(length: Double(Self.steps.count) * pace, split: nil, place: bar) { Date().timeIntervalSince(began) }
+                }
             }
         }
         .allowsHitTesting(false)
@@ -824,10 +841,11 @@ struct MomentPlayer: View {
                     for try await (place, image) in group { result[place] = image }
                     return result
                 }
+                began = Date()
                 images = order.indices.compactMap { loaded[$0] }
-                for place in [0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2] {
+                for place in Self.steps {
                     index = place
-                    try await Task.sleep(for: .milliseconds(reduceMotion ? 600 : 190))
+                    try await Task.sleep(for: .seconds(pace))
                 }
             } catch {}
             // Let go before the end: whoever holds the photo again must not be stopped by this one.

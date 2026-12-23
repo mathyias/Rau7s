@@ -16559,74 +16559,6 @@
         }
       }
     },
-    "Aparat nagrywa półtorej sekundy przed zdjęciem i półtorej po nim, bez dźwięku. Nagrania nie da się edytować. Pokazuje, co naprawdę działo się wokół zdjęcia. Starsze posty mają zamiast nagrania pięć klatek.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The camera records a second and a half before the photo and a second and a half after it, without sound. The recording cannot be edited. It shows what really happened around the photo. Older posts have five frames instead."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Kamera nimmt anderthalb Sekunden vor und anderthalb nach dem Foto auf, ohne Ton. Die Aufnahme lässt sich nicht bearbeiten. Sie zeigt, was wirklich rund um das Foto geschah. Ältere Beiträge haben stattdessen fünf Bilder."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L’appareil enregistre une seconde et demie avant la photo et une seconde et demie après, sans son. La séquence ne peut pas être modifiée. Elle montre ce qui s’est vraiment passé autour de la photo. Les anciennes publications ont cinq images à la place."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La cámara graba segundo y medio antes de la foto y segundo y medio después, sin sonido. La grabación no se puede editar. Muestra lo que de verdad pasó alrededor de la foto. Las publicaciones antiguas tienen cinco fotogramas."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La fotocamera registra un secondo e mezzo prima della foto e un secondo e mezzo dopo, senza audio. La registrazione non si può modificare. Mostra cosa è successo davvero intorno alla foto. I post più vecchi hanno invece cinque fotogrammi."
-          }
-        }
-      }
-    },
-    "Przytrzymaj zdjęcie w feedzie albo stuknij ikonę kółek przy autorze. Zdjęcie ożyje na około trzy sekundy. Działa przy Twoich zdjęciach i zdjęciach znajomych.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hold a photo in the feed or tap the circles icon next to the author. The photo comes to life for about three seconds. It works for your photos and your friends’ photos."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Halte ein Foto im Feed gedrückt oder tippe auf das Kreissymbol neben dem Namen. Das Foto wird für etwa drei Sekunden lebendig. Das geht bei deinen Fotos und denen deiner Freunde."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maintiens une photo dans le fil ou touche l’icône de cercles près de l’auteur. La photo prend vie pendant environ trois secondes. Cela marche pour tes photos et celles de tes amis."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mantén pulsada una foto en el feed o toca el icono de círculos junto al autor. La foto cobra vida unos tres segundos. Funciona con tus fotos y las de tus amigos."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tieni premuta una foto nel feed o tocca l’icona dei cerchi accanto all’autore. La foto prende vita per circa tre secondi. Funziona con le tue foto e con quelle degli amici."
-          }
-        }
-      }
-    },
     "Przy publikacji wybierz znajomego. Dostanie powiadomienie i ma 15 minut na swoje zdjęcie. Oba pokażą się w jednym poście. Nagranie RAULS każdego zdjęcia widzą tylko znajomi jego autora.": {
       "localizations": {
         "en": {
@@ -19377,6 +19309,210 @@
           "stringUnit": {
             "state": "translated",
             "value": "Foto"
+          }
+        }
+      }
+    },
+    "Przed filmem": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before the video"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vor dem Video"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avant la vidéo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antes del vídeo"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima del video"
+          }
+        }
+      }
+    },
+    "Po filmie": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After the video"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach dem Video"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Après la vidéo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Después del vídeo"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dopo il video"
+          }
+        }
+      }
+    },
+    "Przed zdjęciem": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before the photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vor dem Foto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avant la photo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antes de la foto"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima della foto"
+          }
+        }
+      }
+    },
+    "Po zdjęciu": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After the photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach dem Foto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Après la photo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Después de la foto"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dopo la foto"
+          }
+        }
+      }
+    },
+    "Aparat nagrywa półtorej sekundy przed zdjęciem i półtorej po nim, a przy filmie dwie i pół sekundy przed i po, bez dźwięku. Nagrania nie da się edytować. Pokazuje, co naprawdę działo się wokół ujęcia. Starsze posty mają zamiast nagrania pięć klatek.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The camera records a second and a half before the photo and a second and a half after it, and two and a half seconds on each side of a video, without sound. The recording cannot be edited. It shows what really happened around the shot. Older posts have five frames instead."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Kamera nimmt anderthalb Sekunden vor und anderthalb nach dem Foto auf, bei einem Video je zweieinhalb Sekunden davor und danach, ohne Ton. Die Aufnahme lässt sich nicht bearbeiten. Sie zeigt, was wirklich rund um die Aufnahme geschah. Ältere Beiträge haben stattdessen fünf Bilder."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’appareil enregistre une seconde et demie avant la photo et une seconde et demie après, et deux secondes et demie avant et après une vidéo, sans son. La séquence ne peut pas être modifiée. Elle montre ce qui s’est vraiment passé autour de la prise. Les anciennes publications ont cinq images à la place."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cámara graba segundo y medio antes de la foto y segundo y medio después, y dos segundos y medio antes y después de un vídeo, sin sonido. La grabación no se puede editar. Muestra lo que de verdad pasó alrededor de la toma. Las publicaciones antiguas tienen cinco fotogramas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La fotocamera registra un secondo e mezzo prima della foto e un secondo e mezzo dopo, e due secondi e mezzo prima e dopo un video, senza audio. La registrazione non si può modificare. Mostra cosa è successo davvero intorno allo scatto. I post più vecchi hanno invece cinque fotogrammi."
+          }
+        }
+      }
+    },
+    "Przytrzymaj zdjęcie albo film w feedzie lub stuknij logo RAULS przy autorze. Pasek pokazuje, czy widzisz chwilę przed, czy po, i ile jeszcze zostało. Działa przy Twoich postach i postach znajomych.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold a photo or a video in the feed, or tap the RAULS logo next to the author. The bar shows whether you are watching the moment before or after, and how much is left. It works for your posts and your friends’ posts."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halte ein Foto oder Video im Feed gedrückt oder tippe auf das RAULS-Logo neben dem Namen. Der Balken zeigt, ob du den Moment davor oder danach siehst und wie viel noch übrig ist. Das geht bei deinen Beiträgen und denen deiner Freunde."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintiens une photo ou une vidéo dans le fil, ou touche le logo RAULS près de l’auteur. La barre indique si tu vois le moment d’avant ou d’après, et combien il en reste. Cela marche pour tes publications et celles de tes amis."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén pulsada una foto o un vídeo en el feed, o toca el logo de RAULS junto al autor. La barra muestra si ves el momento anterior o posterior y cuánto queda. Funciona con tus publicaciones y las de tus amigos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tieni premuta una foto o un video nel feed, oppure tocca il logo RAULS accanto all’autore. La barra mostra se vedi il momento prima o dopo e quanto manca. Funziona con i tuoi post e con quelli degli amici."
           }
         }
       }

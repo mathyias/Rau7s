@@ -1,3 +1,22 @@
+/// How much of the raw moment belongs to a picture, in seconds.
+struct MomentSpan {
+    /// Kept from before the shutter, recorded after it, and the least there has to be before it may be pressed.
+    let lead: Double
+    let tail: Double
+    let least: Double
+
+    static let photo = MomentSpan(lead: 1.5, tail: 1.5, least: 0.5)
+    /// Fifteen seconds of film and the moment on both sides of it make twenty.
+    static let film = MomentSpan(lead: 2.5, tail: 2.5, least: 1)
+
+    /// Where in a recording of this length the part before ends and the part after begins. The part after is always whole,
+    /// only the one before can be shorter. The first films had the short moment of a photo around them: at most three
+    /// seconds, and a longer one has at least three and a half.
+    static func split(of length: Double, film: Bool) -> Double {
+        max(0, length - (film && length > 3.3 ? Self.film : photo).tail)
+    }
+}
+
 /// The last moments before the shutter and the ones just after it, as one uninterrupted take.
 /// A gap, a timestamp rollback or a second press can never join two different takes.
 struct LiveBuffer<Frame> {
@@ -6,18 +25,17 @@ struct LiveBuffer<Frame> {
         let time: Double
     }
 
-    /// How much is kept before the shutter and recorded after it, in seconds.
-    static var lead: Double { 1.5 }
-    static var tail: Double { 1.5 }
-
+    let span: MomentSpan
     private var samples: [Sample] = []
     private var shutter: Double?
 
+    init(_ span: MomentSpan = .photo) { self.span = span }
+
     var capturing: Bool { shutter != nil }
-    /// Half a second is enough to press; whoever waits longer gets the whole lead.
+    /// A short while is enough to press; whoever waits longer gets the whole lead.
     var ready: Bool {
         guard !capturing, let first = samples.first, let last = samples.last else { return false }
-        return last.time - first.time >= 0.5
+        return last.time - first.time >= span.least
     }
 
     mutating func press() -> Bool {
@@ -28,15 +46,15 @@ struct LiveBuffer<Frame> {
 
     mutating func append(_ frame: Frame, at time: Double) -> [Sample]? {
         guard time.isFinite else { return nil }
-        if let last = samples.last, time <= last.time || time - last.time > 0.5 { self = LiveBuffer() }
+        if let last = samples.last, time <= last.time || time - last.time > 0.5 { self = LiveBuffer(span) }
         samples.append(Sample(frame: frame, time: time))
         guard let shutter else {
-            samples.removeAll { time - $0.time > Self.lead }
+            samples.removeAll { time - $0.time > span.lead }
             return nil
         }
-        guard time - shutter >= Self.tail else { return nil }
+        guard time - shutter >= span.tail else { return nil }
         let take = samples
-        self = LiveBuffer()
+        self = LiveBuffer(span)
         return take
     }
 
@@ -44,7 +62,7 @@ struct LiveBuffer<Frame> {
     mutating func takeLead() -> [Sample]? {
         guard ready else { return nil }
         let lead = samples
-        self = LiveBuffer()
+        self = LiveBuffer(span)
         return lead
     }
 

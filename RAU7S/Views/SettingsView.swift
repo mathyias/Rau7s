@@ -427,9 +427,9 @@ private struct HelpCenter: View {
     private let sections: [(LocalizedStringKey, [Question])] = [
         ("Momenty RAULS", [
             Question(title: "Czym jest RAULS?",
-                     answer: "Aparat nagrywa półtorej sekundy przed zdjęciem i półtorej po nim, bez dźwięku. Nagrania nie da się edytować. Pokazuje, co naprawdę działo się wokół zdjęcia. Starsze posty mają zamiast nagrania pięć klatek."),
+                     answer: "Aparat nagrywa półtorej sekundy przed zdjęciem i półtorej po nim, a przy filmie dwie i pół sekundy przed i po, bez dźwięku. Nagrania nie da się edytować. Pokazuje, co naprawdę działo się wokół ujęcia. Starsze posty mają zamiast nagrania pięć klatek."),
             Question(title: "Jak obejrzeć moment?",
-                     answer: "Przytrzymaj zdjęcie w feedzie albo stuknij ikonę kółek przy autorze. Zdjęcie ożyje na około trzy sekundy. Działa przy Twoich zdjęciach i zdjęciach znajomych."),
+                     answer: "Przytrzymaj zdjęcie albo film w feedzie lub stuknij logo RAULS przy autorze. Pasek pokazuje, czy widzisz chwilę przed, czy po, i ile jeszcze zostało. Działa przy Twoich postach i postach znajomych."),
             Question(title: "Co to jest Moment dnia?",
                      answer: "Raz dziennie wszyscy dostają sygnał w tej samej chwili, każdego dnia o innej porze. Zdjęcie opublikowane w ciągu dwóch godzin trafia do Momentu dnia, który widzisz po stuknięciu słońca nad feedem."),
             Question(title: "Co to jest Wspólny moment?",

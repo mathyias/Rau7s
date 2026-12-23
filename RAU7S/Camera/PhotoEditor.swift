@@ -244,7 +244,7 @@ struct PhotoEditor: View {
             }
         }
         .overlay {
-            if playing { LivePlayer(source: .recording(shot.recording)) { playing = false } }
+            if playing { LivePlayer(source: .recording(shot.recording), film: shot.film != nil) { playing = false } }
         }
         .overlay(alignment: .bottomLeading) {
             // Out of the way while something is being drawn, and not under the plate of a tool.
@@ -639,6 +639,8 @@ struct PhotoEditor: View {
         case "studio-draw": tool = .draw
         case "film-studio-look": tool = .look; adjustments.look = .noir
         case "film-studio-caption": captioning = true
+        case "film-studio-moment":
+            Task { while !Task.isCancelled { playing = true; try? await Task.sleep(for: .milliseconds(200)) } }
         case "studio-look": tool = .look
         case "studio-songs": tool = .music; music = nil
         case "studio-music":

@@ -12,10 +12,15 @@ struct LivePlayer: View {
 
     let source: Source
     var fill = true
+    /// The moment around a film, not around a photo.
+    var film = false
+    /// Where the bar with the time left stands; nil for none.
+    var bar: MomentBar.Place? = .bottom
     let end: () -> Void
     @State private var player: AVPlayer?
     @State private var showing = false
     @State private var ending = false
+    @State private var length = 0.0
 
     var body: some View {
         ZStack {
@@ -23,6 +28,12 @@ struct LivePlayer: View {
                 // Shown only once there is a picture in it, so the photo never blinks.
                 PlayerSurface(player: player, fill: fill) { withAnimation(.easeOut(duration: 0.18)) { showing = true } }
                     .opacity(showing ? 1 : 0)
+            }
+            if let player, let bar, length > 0 {
+                MomentBar(length: length, split: MomentSpan.split(of: length, film: film), film: film, place: bar) {
+                    player.currentTime().seconds
+                }
+                .opacity(showing ? 1 : 0)
             }
             // Mostly it is there at once and nothing is seen of the waiting.
             if !showing && !ending { PatientLoader() }
@@ -46,6 +57,7 @@ struct LivePlayer: View {
             try data.write(to: file)
             let item = AVPlayerItem(url: file)
             let length = try await item.asset.load(.duration).seconds
+            self.length = length
             let player = AVPlayer(playerItem: item)
             player.isMuted = true
             player.allowsExternalPlayback = false
@@ -65,6 +77,78 @@ struct LivePlayer: View {
         player = nil
         // Let go before the end: whoever holds the photo again must not be stopped by this one.
         if !Task.isCancelled { end() }
+    }
+}
+
+/// Says that this is the moment and not the picture itself, whether it is the part before or after, and how much is left.
+struct MomentBar: View {
+    enum Place: Equatable {
+        case bottom
+        /// Below what already stands at the top of the picture.
+        case top(CGFloat)
+    }
+
+    let length: Double
+    /// Where the part before ends; nil for the old moments made of frames.
+    let split: Double?
+    var film = false
+    let place: Place
+    let position: () -> Double
+
+    var body: some View {
+        TimelineView(.animation) { _ in
+            let at = position()
+            let now = at.isFinite ? min(max(0, at), length) : 0
+            VStack(spacing: 7) {
+                HStack(spacing: 8) {
+                    Wordmark().frame(width: 40, height: 10)
+                    if let split {
+                        Text(title(before: now < split)).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    Spacer(minLength: 0)
+                    Text("\(Int((length - now).rounded(.up))) s").monospacedDigit()
+                }
+                .font(.caption.weight(.semibold))
+                GeometryReader { proxy in
+                    if let split, split > 0, split < length {
+                        let room = proxy.size.width - 4
+                        HStack(spacing: 4) {
+                            track(now / split).frame(width: room * split / length)
+                            track((now - split) / (length - split))
+                        }
+                    } else {
+                        track(now / length)
+                    }
+                }
+                .frame(height: 4)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .background(.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .frame(maxWidth: 420)
+        .padding(.horizontal, 12)
+        .padding(place == .bottom ? .bottom : .top, inset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: place == .bottom ? .bottom : .top)
+    }
+
+    private var inset: CGFloat {
+        if case .top(let inset) = place { return inset }
+        return 12
+    }
+
+    private func title(before: Bool) -> LocalizedStringKey {
+        if film { return before ? "Przed filmem" : "Po filmie" }
+        return before ? "Przed zdjęciem" : "Po zdjęciu"
+    }
+
+    private func track(_ share: Double) -> some View {
+        GeometryReader { proxy in
+            Capsule().fill(.white.opacity(0.3))
+                .overlay(alignment: .leading) {
+                    Capsule().fill(Color.brand).frame(width: proxy.size.width * min(max(0, share), 1))
+                }
+        }
     }
 }
 

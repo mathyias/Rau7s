@@ -43,6 +43,18 @@ struct LiveBufferTests {
         precondition(joined.count == lead.count + after.count)
         for (a, b) in zip(joined, joined.dropFirst()) { precondition(b.time > a.time && b.time - a.time < 0.04) }
         precondition(LiveBuffer<Int>.join([], after).count == after.count && LiveBuffer<Int>.join(lead, []).count == lead.count)
+        // The moment around a film is longer, and needs a second before the button may be pressed.
+        var long = LiveBuffer<Int>(.film)
+        for frame in 0..<30 { _ = long.append(frame, at: Double(frame) / 30) }
+        precondition(!long.ready)
+        for frame in 30...150 { _ = long.append(frame, at: Double(frame) / 30) }
+        let before = long.takeLead()!
+        precondition(before.last!.time - before[0].time > 2.4 && before.last!.time - before[0].time <= 2.5)
+        precondition(FilmLimits.longest + MomentSpan.film.lead + MomentSpan.film.tail == 20)
+        // The bar knows where the film was, also for the first films with their short moment.
+        precondition(MomentSpan.split(of: 5, film: true) == 2.5 && MomentSpan.split(of: 3.5, film: true) == 1)
+        precondition(MomentSpan.split(of: 3, film: true) == 1.5 && MomentSpan.split(of: 3, film: false) == 1.5)
+        precondition(MomentSpan.split(of: 1, film: false) == 0)
         print("LiveBufferTests passed")
     }
 }

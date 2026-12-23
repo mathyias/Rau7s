@@ -995,7 +995,7 @@ private struct LiveTile: View {
             .overlay {
                 if playing {
                     if let url = store.live(post) {
-                        LivePlayer(source: .remote(url)) { playing = false }
+                        LivePlayer(source: .remote(url), film: post.film != nil) { playing = false }
                     } else {
                         MomentPlayer(frames: store.film(post), main: store.photo(post), fill: true) { playing = false }
                     }
