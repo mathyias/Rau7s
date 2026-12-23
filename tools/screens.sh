@@ -63,7 +63,13 @@ shoot() { # device, prefix, screen, language, wait
     sed "s/^/PROBE $2: /" "$(limit 30 xcrun simctl get_app_container "$1" pl.rauls data)/Documents/probe.txt" || true
     echo
   fi
-  if capture "$1" "$temp/$name.png" "$display"; then
+  # A busy machine sometimes gives no picture in time: once more, and what the app was doing meanwhile.
+  if ! capture "$1" "$temp/$name.png" "$display"; then
+    step "$name: again; $(ps -Ao %cpu,comm | grep -E 'RAU7S\.app/RAU7S$' | awk '{print "the app uses " $1 "% cpu"}' | head -1)"
+    sleep 5
+    capture "$1" "$temp/$name.png" "$display" || rm -f "$temp/$name.png"
+  fi
+  if [[ -s "$temp/$name.png" ]]; then
     sips -Z 1100 -s format jpeg -s formatOptions 55 "$temp/$name.png" --out "$temp/$name.jpg" >/dev/null
     local iv
     iv=$(openssl rand -hex 16)
