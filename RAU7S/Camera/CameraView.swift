@@ -8,6 +8,8 @@ struct NewPhoto {
     let caption: String
     let partner: Person?
     let music: PostMusic?
+    /// Set when the post is a film: `main` is then its first picture, and the film itself is made on the way up.
+    var film: FilmRecipe?
 }
 
 @MainActor
@@ -27,6 +29,7 @@ struct CameraView: View {
     @State private var recorded: CGFloat = 0
     @State private var flash = false
     @State private var pinchStart: CGFloat?
+    @State private var filmStart = Date()
 
     var body: some View {
         Group {
@@ -69,7 +72,7 @@ struct CameraView: View {
                                 Image(systemName: "arrow.triangle.2.circlepath.camera")
                             }
                             .accessibilityLabel("Zmień obiektyw")
-                            .disabled(isCapturing || countdown != nil)
+                            .disabled(!resting)
                             #endif
                         }
                     }
@@ -85,6 +88,18 @@ struct CameraView: View {
             if scene == .active { camera.resume() }
             else { stopCounting(); camera.pause() }
         }
+        .onChange(of: filming) { _, now in
+            recorded = 0
+            switch now {
+            case .film:
+                filmStart = Date()
+                withAnimation(.linear(duration: FilmLimits.longest)) { recorded = 1 }
+            case .after:
+                // The same ring as after a photo: hold still for a breath longer.
+                Task { withAnimation(.linear(duration: LiveBuffer<Int>.tail)) { recorded = 1 } }
+            case nil: break
+            }
+        }
         .onChange(of: isCapturing) { _, now in
             guard now else { recorded = 0; return }
             flash = true
@@ -93,7 +108,9 @@ struct CameraView: View {
         }
         #if DEBUG
         .onChange(of: canShoot, initial: true) { _, ready in
-            if ready, ScreenTour.screen?.hasPrefix("studio") == true { camera.shoot() }
+            if ScreenTour.screen?.hasPrefix("film") == true { camera.take(films: true) }
+            if ready, ScreenTour.screen?.hasPrefix("studio") == true
+                || (ScreenTour.screen?.hasPrefix("film-studio") == true && camera.takesFilms) { camera.shoot() }
         }
         #endif
         .onDisappear { stopCounting(); camera.pause() }
@@ -119,6 +136,68 @@ struct CameraView: View {
             zoomRow
             #endif
             shutter
+            modes
+        }
+    }
+
+    /// Photo or film. Out of the way while something is being taken.
+    private var modes: some View {
+        HStack(spacing: 2) {
+            mode("Zdjęcie", films: false)
+            mode("Film", films: true)
+        }
+        .padding(3)
+        .background(.black.opacity(0.45), in: Capsule())
+        .opacity(resting ? 1 : 0)
+        .allowsHitTesting(resting)
+        .animation(.easeOut(duration: 0.15), value: resting)
+        .sensoryFeedback(.selection, trigger: camera.takesFilms)
+    }
+
+    private func mode(_ title: LocalizedStringKey, films: Bool) -> some View {
+        let on = camera.takesFilms == films
+        return Button { withAnimation(.snappy(duration: 0.2)) { camera.take(films: films) } } label: {
+            Text(title).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                .foregroundStyle(on ? .black : .white)
+                .padding(.horizontal, 10).frame(minWidth: 58).frame(height: 32)
+                .background(.white.opacity(on ? 1 : 0), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// The moment after a photo or a film is being recorded.
+    private var aftermath: Bool { isCapturing || filming == .after }
+    private var resting: Bool { !isCapturing && filming == nil && countdown == nil }
+
+    private enum Filming { case film, after }
+
+    private var filming: Filming? {
+        if case .filming(_, let ending) = camera.phase { return ending ? .after : .film }
+        return nil
+    }
+
+    /// How long the film is already.
+    private var clock: some View {
+        TimelineView(.periodic(from: filmStart, by: 1)) { context in
+            let seconds = min(FilmLimits.longest, max(0, context.date.timeIntervalSince(filmStart)).rounded())
+            HStack(spacing: 7) {
+                Circle().fill(.red).frame(width: 8, height: 8)
+                Text(verbatim: Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond)))
+                    .monospacedDigit()
+            }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 13).frame(height: 32)
+            .background(.black.opacity(0.5), in: Capsule())
+        }
+    }
+
+    /// The picture of the simulator, which has no session to draw.
+    private var sample: CGImage? {
+        switch camera.phase {
+        case .preview(let frame, _, _), .filming(let frame, _): frame
+        default: nil
         }
     }
 
@@ -183,7 +262,7 @@ struct CameraView: View {
                 if let session = camera.previewSession {
                     // Live picture straight from the capture session: smooth, no per-frame SwiftUI work.
                     CameraPreview(session: session)
-                } else if case .preview(let frame?, _, _) = camera.phase {
+                } else if let frame = sample {
                     Color.clear.overlay {
                         Image(decorative: frame, scale: 1).resizable().scaledToFill()
                     }
@@ -197,15 +276,21 @@ struct CameraView: View {
                     .overlay(alignment: .bottomLeading) {
                         // Lit while the moment after the shutter is still being recorded.
                         RaulsBadge(height: 11)
-                            .opacity(isCapturing ? 1 : 0.6)
-                            .scaleEffect(isCapturing ? 1.12 : 1, anchor: .bottomLeading)
-                            .animation(.snappy, value: isCapturing)
+                            .opacity(aftermath ? 1 : 0.6)
+                            .scaleEffect(aftermath ? 1.12 : 1, anchor: .bottomLeading)
+                            .animation(.snappy, value: aftermath)
                             .padding(16)
                             .accessibilityHidden(true)
                     }
                     .overlay(alignment: .top) {
                         // Under the buttons at the top of an ordinary iPhone.
-                        if !isCapturing { occasion.padding(.top, 44) }
+                        if filming == .film {
+                            clock.padding(.top, 56)
+                        } else if resting, camera.silent {
+                            occasionLabel(Text("Bez mikrofonu film będzie niemy"), "mic.slash.fill").padding(.top, 44)
+                        } else if resting {
+                            occasion.padding(.top, 44)
+                        }
                     }
                     .overlay {
                         if let countdown {
@@ -257,14 +342,23 @@ struct CameraView: View {
 
     private var shutter: some View {
         Button(action: press) { Color.clear }
-            .buttonStyle(ShutterStyle(enabled: canShoot || isCapturing, counting: countdown != nil, recorded: recorded))
-            .accessibilityLabel(countdown == nil ? LocalizedStringKey("Zrób zdjęcie") : LocalizedStringKey("Zatrzymaj odliczanie"))
-            .disabled(!canShoot)
+            .buttonStyle(ShutterStyle(enabled: canShoot || isCapturing || filming != nil, counting: countdown != nil,
+                                      recorded: recorded, films: camera.takesFilms, filming: filming == .film))
+            .accessibilityLabel(shutterLabel)
+            .disabled(!canShoot && filming != .film)
             .sensoryFeedback(.impact(weight: .medium), trigger: isCapturing) { _, capturing in capturing }
+            .sensoryFeedback(.impact(weight: .medium), trigger: filming)
             .sensoryFeedback(.impact(weight: .light), trigger: countdown) { _, now in now != nil }
     }
 
+    private var shutterLabel: LocalizedStringKey {
+        if countdown != nil { return "Zatrzymaj odliczanie" }
+        if filming == .film { return "Zakończ film" }
+        return camera.takesFilms ? "Nagraj film" : "Zrób zdjęcie"
+    }
+
     private func press() {
+        if filming != nil { camera.shoot(); return }
         if counting != nil { stopCounting(); return }
         guard timer > 0 else { camera.shoot(); return }
         counting = Task {
@@ -356,22 +450,25 @@ private struct ShutterStyle: ButtonStyle {
     let enabled: Bool
     let counting: Bool
     let recorded: CGFloat
+    var films = false
+    var filming = false
 
     func makeBody(configuration: Configuration) -> some View {
         ZStack {
             Circle().strokeBorder(.white.opacity(recorded > 0 ? 0.3 : enabled ? 0.95 : 0.4), lineWidth: 4)
             Circle().inset(by: 2)
                 .trim(from: 0, to: recorded)
-                .stroke(Color.brand, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .stroke(filming ? Color.red : Color.brand, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-            RoundedRectangle(cornerRadius: counting ? 8 : 34, style: .continuous)
-                .fill(.white.opacity(enabled ? 1 : 0.3))
-                .padding(counting ? 26 : 9)
+            RoundedRectangle(cornerRadius: counting || filming ? 8 : 34, style: .continuous)
+                .fill((films ? Color.red : Color.white).opacity(enabled ? 1 : 0.3))
+                .padding(counting || filming ? 26 : 9)
                 .scaleEffect(configuration.isPressed || recorded > 0 ? 0.88 : 1)
         }
         .frame(width: 84, height: 84)
         .contentShape(Circle())
         .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
         .animation(.snappy, value: counting)
+        .animation(.snappy, value: filming)
     }
 }

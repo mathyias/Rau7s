@@ -68,7 +68,7 @@ struct LivePlayer: View {
     }
 }
 
-private struct PlayerSurface: UIViewRepresentable {
+struct PlayerSurface: UIViewRepresentable {
     let player: AVPlayer
     let fill: Bool
     /// Called when the first picture of the recording stands ready.

@@ -30,6 +30,19 @@ struct LiveBufferTests {
         precondition(buffer.ready)
         precondition(buffer.append(8, at: 1) == nil && !buffer.ready)
         precondition(buffer.append(9, at: .nan) == nil)
+
+        // A film takes the lead with it, and the buffer starts anew.
+        var around = LiveBuffer<Int>()
+        precondition(around.takeLead() == nil)
+        for frame in 0...60 { _ = around.append(frame, at: Double(frame) / 30) }
+        let lead = around.takeLead()!
+        precondition(lead.last!.frame == 60 && lead.last!.time - lead[0].time <= 1.5 && !around.ready)
+        // What came before the film and what came after it run on without a gap and without a step back.
+        let after = (0...45).map { LiveBuffer<Int>.Sample(frame: 500 + $0, time: 17 + Double($0) / 30) }
+        let joined = LiveBuffer<Int>.join(lead, after)
+        precondition(joined.count == lead.count + after.count)
+        for (a, b) in zip(joined, joined.dropFirst()) { precondition(b.time > a.time && b.time - a.time < 0.04) }
+        precondition(LiveBuffer<Int>.join([], after).count == after.count && LiveBuffer<Int>.join(lead, []).count == lead.count)
         print("LiveBufferTests passed")
     }
 }

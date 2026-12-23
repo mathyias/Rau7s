@@ -82,7 +82,8 @@ Plik klienta trafia do paczki aplikacji. Zabezpieczenia zapewniają uwierzytelni
 | `threads/{a_b}` | Rozmowa dwóch osób, identyfikator to ich ID w kolejności alfabetycznej. Znajomi piszą od razu (`status` `open`). Pozostali wysyłają prośbę (`request`), którą odbiorca akceptuje (`open`) albo odrzuca (`declined`). Odbiorca ustawieniem `messages` decyduje, kto może zacząć rozmowę. |
 | `threads/{a_b}/messages/{id}` | Wiadomości. Czyta je tylko dwoje uczestników, usuwa tylko autor. Tekst do 2000 znaków. |
 | `media/{uid}/{postID}/public_{revision}.jpg` | Opublikowana wersja zdjęcia. Udostępnianie przekazuje obraz, bez adresu pliku w Storage. |
-| `media/{uid}/{postID}/live.mp4` | Nagranie chwili sprzed i po zdjęciu, ok. 3 s, bez dźwięku. Czyta je autor i jego znajomi. |
+| `media/{uid}/{postID}/film_{revision}.mp4` | Film do 15 s po edycji (1080 × 1350, do 20 MB). Widzą go wszyscy zalogowani, tak jak zdjęcie główne, które jest wtedy jego pierwszym kadrem. |
+| `media/{uid}/{postID}/live.mp4` | Nagranie chwili sprzed i po zdjęciu albo filmie, ok. 3 s, bez dźwięku. Czyta je autor i jego znajomi. |
 | `media/{uid}/{postID}/frame0.jpg` … `frame4.jpg` | Tylko starsze posty: cztery klatki dla uprawnionych osób. Środkowa `frame2.jpg` jest oryginałem do edycji tylko dla autora. |
 
 Klisza znajomego wymaga wyłącznie wzajemnie zaakceptowanej relacji. Każdy nowy post ma nagranie RAULS, starsze mają klatki, i nie można ich wyłączyć ani ukryć dla pojedynczej osoby. Usunięcie znajomego blokuje kolejne odczyty. Kopie wcześniej zapisane przez odbiorcę, np. zrzuty ekranu, pozostają poza kontrolą aplikacji. Nie twórz publicznych linków pobierania ani tokenów dla klatek.
@@ -262,10 +263,17 @@ service cloud.firestore {
           && d.music.song.matches('^[a-z0-9]{1,40}$') && d.music.start is number && d.music.start >= 0
           && d.music.start < 3600 && d.music.words is bool);
       }
+      // A film: how long it is and whether it has a sound. The film itself is in Storage.
+      function validFilm() {
+        let d = request.resource.data;
+        return !('film' in d) || (d.film is map && d.film.keys().hasOnly(['length', 'sound'])
+          && d.film.keys().hasAll(['length', 'sound']) && d.film.length is number && d.film.length > 0
+          && d.film.length <= 15 && d.film.sound is bool);
+      }
       function validFields() {
         let d = request.resource.data;
         return (!('thumb' in d) || d.thumb is bool) && (!('live' in d) || d.live is bool)
-          && validMusic()
+          && validMusic() && validFilm()
           && d.caption is string && d.caption.size() <= 5000 && uuid(d.revision);
       }
       function friends(a, b) {
@@ -307,7 +315,7 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn() && uuid(id) && validFields()
         && request.resource.data.keys().hasOnly(['author', 'caption', 'published', 'revision', 'likedBy', 'thumb',
-          'partner', 'joint', 'moment', 'live', 'music'])
+          'partner', 'joint', 'moment', 'live', 'music', 'film'])
         && validPartner() && validJoint() && validMoment() && exists(profile(request.auth.uid))
         && self(request.resource.data.author) && request.resource.data.likedBy == []
         && request.resource.data.published == request.time;
@@ -517,6 +525,7 @@ service firebase.storage {
         return post.author == owner && (
           file == 'public_' + post.revision + '.jpg' ||
           file == 'thumb_' + post.revision + '.jpg' ||
+          file == 'film_' + post.revision + '.mp4' ||
           (file in ['live.mp4', 'frame0.jpg', 'frame1.jpg', 'frame3.jpg', 'frame4.jpg'] && sharedWithViewer())
         );
       }
@@ -526,10 +535,11 @@ service firebase.storage {
       allow get: if request.auth != null && (author() || published());
       allow create: if author()
         && id.matches('^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$')
-        && ((file == 'live.mp4' && request.resource.contentType == 'video/mp4')
+        && ((request.resource.contentType == 'video/mp4' && (file == 'live.mp4'
+          || file.matches('^film_[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}[.]mp4$')))
           || (request.resource.contentType == 'image/jpeg' && (file.matches('^frame[0-4][.]jpg$')
           || file.matches('^(public|thumb)_[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}[.]jpg$'))))
-        && request.resource.size > 0 && request.resource.size <= 12 * 1024 * 1024;
+        && request.resource.size > 0 && request.resource.size <= (file.matches('^film_.*') ? 20 : 12) * 1024 * 1024;
       allow delete: if author();
     }
 

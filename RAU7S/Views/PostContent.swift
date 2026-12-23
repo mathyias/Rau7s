@@ -95,7 +95,8 @@ struct PostContent: View {
         } message: {
             Text("Zgłoszenie jest anonimowe. Ukryjemy ten post w Twoim feedzie.")
         }
-        .confirmationDialog("Usunąć zdjęcie razem z jego nagraniem RAULS?", isPresented: $deleting, titleVisibility: .visible) {
+        .confirmationDialog(post.film == nil ? LocalizedStringKey("Usunąć zdjęcie razem z jego nagraniem RAULS?")
+                            : LocalizedStringKey("Usunąć film razem z jego nagraniem RAULS?"), isPresented: $deleting, titleVisibility: .visible) {
             Button("Usuń post", role: .destructive) { store.remove(post.id) }
             Button("Anuluj", role: .cancel) {}
         } message: { Text("Usuniesz też komentarze i polubienia. Tej operacji nie można cofnąć.") }
@@ -172,7 +173,9 @@ struct PostContent: View {
                         RunningWords(owner: post.id).padding(.leading, 16)
                     }
                     if let song, let music = post.music {
-                        MusicChip(song: song, start: music.start, owner: post.id).padding(.leading, 14)
+                        MusicChip(song: song, start: music.start, owner: post.id, film: post.film != nil).padding(.leading, 14)
+                    } else if post.film?.sound == true {
+                        FilmSoundButton().padding(.leading, 11)
                     }
                     likedByRow
                     if !post.caption.isEmpty { captionOnPhoto }
@@ -180,7 +183,7 @@ struct PostContent: View {
                 .padding(.top, 48).padding(.bottom, 14).padding(.trailing, 64)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background {
-                    if post.likeCount > 0 || !post.caption.isEmpty || song != nil {
+                    if post.likeCount > 0 || !post.caption.isEmpty || song != nil || post.film != nil {
                         LinearGradient(colors: [.clear, .black.opacity(0.74)], startPoint: .top, endPoint: .bottom)
                     }
                 }
@@ -363,7 +366,13 @@ struct PostContent: View {
                 railIcon(saved ? "bookmark.fill" : "bookmark", count: nil)
             }
             .accessibilityLabel(saved ? LocalizedStringKey("Usuń z zapisanych") : LocalizedStringKey("Zapisz post"))
-            if let url = store.photo(post) {
+            if let film = store.filmFile(post) {
+                ShareLink(item: SharedFilm(url: film), preview: SharePreview("Film RAULS")) {
+                    Image(systemName: "square.and.arrow.up").frame(width: 48, height: 48)
+                }
+                .lightGlass(Circle())
+                .accessibilityLabel("Udostępnij film")
+            } else if let url = store.photo(post) {
                 PhotoShareButton(url: url, rendered: shareImage)
                     .frame(width: 48, height: 48)
                     .lightGlass(Circle())
@@ -553,6 +562,11 @@ struct PostContent: View {
             if item.id == post.id { shareImage = (url, Image(decorative: bitmap, scale: 1)) }
         })
         .overlay {
+            if let film = item.film, let url = store.filmFile(item) {
+                FilmPlayer(post: item, film: film, url: url, fill: fill, card: post.id, alone: detail, held: playing)
+            }
+        }
+        .overlay {
             if playing, films.contains(where: { $0.id == item.id }) {
                 // The first one ends it for both.
                 let done: () -> Void = { if item.id == films.first?.id { withAnimation(.easeOut(duration: 0.2)) { playing = false } } }
@@ -569,7 +583,8 @@ struct PostContent: View {
         guard playable, !playing else { return }
         hintSeen = true
         playing = true
-        if let song, let music = post.music { MusicPlayer.shared.play(song, from: music.start, for: post.id) }
+        // The moment around a film is looked at without its sound.
+        if post.film == nil, let song, let music = post.music { MusicPlayer.shared.play(song, from: music.start, for: post.id) }
     }
 
     /// A held picture comes alive for friends. Anybody else is told, for a moment, what it takes.
@@ -577,7 +592,7 @@ struct PostContent: View {
         if playable {
             guard !playing else { return }
             holding = true
-            holdStartedSong = song != nil && MusicPlayer.shared.owner != post.id
+            holdStartedSong = post.film == nil && song != nil && MusicPlayer.shared.owner != post.id
             play()
             return
         }
@@ -609,7 +624,7 @@ struct PostContent: View {
                 Text("\(store.nick(post.author)) już Cię zaprasza").font(.subheadline.weight(.semibold)).lineLimit(1)
                 inviteButton("Przyjmij", to: .friend)
             default:
-                Text("Ten kadr się rusza").font(.subheadline.weight(.semibold))
+                Text(post.film == nil ? LocalizedStringKey("Ten kadr się rusza") : LocalizedStringKey("Zobacz chwilę przed i po")).font(.subheadline.weight(.semibold))
                 if store.acceptsInvites(post.author) { inviteButton("Zaproś", to: .sent) }
             }
         }
@@ -656,8 +671,11 @@ struct PostContent: View {
                 }
             } else if !hintSeen, playable, !playing, post.id == store.posts.first(where: { store.library.canViewFilm(of: $0.id) })?.id {
                 // Said once, on the newest of them, not over every picture.
-                Label("Przytrzymaj zdjęcie, a ożyje", systemImage: "hand.tap.fill")
+                Label(post.film == nil ? LocalizedStringKey("Przytrzymaj zdjęcie, a ożyje")
+                      : LocalizedStringKey("Przytrzymaj film: chwila przed i po"), systemImage: "hand.tap.fill")
                     .font(.footnote.weight(.semibold)).noteBackground().allowsHitTesting(false)
+                    // In the middle a film shows that it is still loading.
+                    .offset(y: post.film == nil ? 0 : 62)
             }
         }
         .padding(.horizontal, 24)
@@ -697,7 +715,12 @@ struct PostContent: View {
                 }
                 .accessibilityLabel("Komentarze, \(post.commentsCount)")
             }
-            if let url = store.photo(post) {
+            if let film = store.filmFile(post) {
+                ShareLink(item: SharedFilm(url: film), preview: SharePreview("Film RAULS")) {
+                    Image(systemName: "square.and.arrow.up").frame(width: 48, height: 48)
+                }
+                .accessibilityLabel("Udostępnij film")
+            } else if let url = store.photo(post) {
                 PhotoShareButton(url: url, rendered: shareImage)
                     .accessibilityLabel("Udostępnij zdjęcie główne")
             }

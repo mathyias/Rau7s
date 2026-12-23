@@ -15,6 +15,20 @@ extension FirebaseLibrary {
         folder(author, id).child("thumb_\(revision.uuidString).jpg")
     }
 
+    private func filmFile(_ author: Person, _ id: String, _ revision: UUID) -> StorageReference {
+        folder(author, id).child("film_\(revision.uuidString).mp4")
+    }
+
+    /// The film of a post, for everybody who may see the post.
+    func filmURL(_ post: Post) -> URL? {
+        guard post.film != nil, let revision = post.revision else { return nil }
+        let key = "f|\(post.author.id)|\(post.id)|\(revision.uuidString)" as NSString
+        if let known = Self.addresses.object(forKey: key) { return known as URL }
+        guard let url = URL(string: filmFile(post.author, post.id, revision).description) else { return nil }
+        Self.addresses.setObject(url as NSURL, forKey: key)
+        return url
+    }
+
     /// A profile picture chosen from the gallery.
     func avatarURL(_ person: Person, file: String) -> URL? {
         let key = "a|\(person.id)|\(file)" as NSString
@@ -64,7 +78,7 @@ extension FirebaseLibrary {
     private func upload(_ data: Data, to reference: StorageReference, type: String = "image/jpeg",
                         progress: (@Sendable (Double) -> Void)? = nil) async throws {
         try requireSession()
-        guard !data.isEmpty, data.count <= 12 * 1024 * 1024 else { throw LibraryError.incomplete }
+        guard !data.isEmpty, data.count <= MediaLoader.largest else { throw LibraryError.incomplete }
         let metadata = StorageMetadata()
         metadata.contentType = type
         metadata.cacheControl = "private, no-store"
@@ -80,7 +94,7 @@ extension FirebaseLibrary {
     /// All files go up at the same time, weighted by size into one progress value. The post document
     /// is written last, so nobody sees a post whose files are still on their way.
     @discardableResult
-    func publish(main: Data, live: Data, thumb: Data?, caption: String, music: PostMusic? = nil,
+    func publish(main: Data, live: Data, thumb: Data?, film: RenderedFilm? = nil, caption: String, music: PostMusic? = nil,
                  partner: Person? = nil, joint: Post? = nil,
                  progress: @escaping @Sendable (Double) -> Void) async throws -> String {
         try checkCaption(caption)
@@ -92,6 +106,7 @@ extension FirebaseLibrary {
             (main, image(viewer, id, revision), "image/jpeg"),
         ]
         if let thumb { jobs.append((thumb, thumbImage(viewer, id, revision), "image/jpeg")) }
+        if let film { jobs.append((film.data, filmFile(viewer, id, revision), "video/mp4")) }
         let tracker = UploadTracker(sizes: jobs.map(\.data.count), report: progress)
         do {
             try await withThrowingTaskGroup(of: Void.self) { group in
@@ -107,6 +122,12 @@ extension FirebaseLibrary {
             ]
             if thumb != nil { fields["thumb"] = true }
             var post = Post(id: id, author: viewer, caption: caption, published: Date(), revision: revision)
+            if let film {
+                // A little more than fifteen seconds can come out of the last frame.
+                let length = min(film.length, FilmLimits.longest)
+                fields["film"] = ["length": length, "sound": film.sound] as [String: Any]
+                post.film = PostFilm(length: length, sound: film.sound)
+            }
             if let music {
                 fields["music"] = ["song": music.song, "start": music.start, "words": music.words] as [String: Any]
                 post.music = music
@@ -165,6 +186,7 @@ extension FirebaseLibrary {
         let path = folder(viewer, post.id)
         var files = post.hasLive ? [path.child("live.mp4")] : (0...4).map { path.child("frame\($0).jpg") }
         files.append(image(viewer, post.id, revision))
+        if post.film != nil { files.append(filmFile(viewer, post.id, revision)) }
         if post.hasThumb { files.append(thumbImage(viewer, post.id, revision)) }
         var failed = false
         for file in files {

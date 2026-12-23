@@ -68,6 +68,8 @@ struct PhotoEditor: View {
     /// The friend asked to add their photo of the same moment.
     @State private var partner: Person?
     @State private var playing = false
+    /// The sound the film was taken with. A song takes its place.
+    @State private var keepsSound = true
     @State private var leaving = false
     @State private var saving = false
     @State private var error: String?
@@ -122,7 +124,7 @@ struct PhotoEditor: View {
                         Button {
                             if untouched { leave() } else { leaving = true }
                         } label: { Image(systemName: "arrow.counterclockwise") }
-                        .accessibilityLabel("Powtórz zdjęcie")
+                        .accessibilityLabel(shot.film == nil ? LocalizedStringKey("Powtórz zdjęcie") : LocalizedStringKey("Nagraj od nowa"))
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -154,10 +156,14 @@ struct PhotoEditor: View {
         #if DEBUG
         .onAppear(perform: pose)
         #endif
-        .confirmationDialog("Zrobić zdjęcie od nowa?", isPresented: $leaving, titleVisibility: .visible) {
+        .confirmationDialog(shot.film == nil ? LocalizedStringKey("Zrobić zdjęcie od nowa?")
+                            : LocalizedStringKey("Nagrać film od nowa?"), isPresented: $leaving, titleVisibility: .visible) {
             Button("Od nowa", role: .destructive, action: leave)
             Button("Anuluj", role: .cancel) {}
-        } message: { Text("To, co dodasz do tego zdjęcia, zniknie razem z nim.") }
+        } message: {
+            Text(shot.film == nil ? LocalizedStringKey("To, co dodasz do tego zdjęcia, zniknie razem z nim.")
+                 : LocalizedStringKey("Film i to, co do niego dodasz, zniknie."))
+        }
         .alert("Nie udało się zapisać zmian", isPresented: Binding(
             get: { error != nil }, set: { if !$0 { error = nil } }
         )) {
@@ -206,6 +212,7 @@ struct PhotoEditor: View {
 
     private func leave() {
         shot.recording.cancel()
+        shot.film?.discard()
         MusicPlayer.shared.stop(for: SongPicker.owner)
         retake()
     }
@@ -216,7 +223,13 @@ struct PhotoEditor: View {
         let covered = !wide && (captioning || tool != nil)
         return StudioCanvas(image: preview ?? shot.photo, art: $art, selected: $selected, busy: $busy,
                      pen: tool == .draw && !captioning ? (brush: brush, ink: ink, width: CGFloat(width)) : nil,
-                     editable: !captioning && !playing) { sticker in
+                     editable: !captioning && !playing, moving: {
+            if let film = shot.film {
+                StudioFilm(film: film, adjustments: adjustments,
+                           heard: keepsSound && music == nil && !captioning && composing == nil,
+                           paused: playing || saving)
+            }
+        }) { sticker in
             if case .text = sticker.content { composing = sticker }
         }
         .overlay(alignment: .bottom) {
@@ -249,6 +262,22 @@ struct PhotoEditor: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Odtwórz moment")
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if let film = shot.film, film.sound, music == nil, !playing, !busy, !covered, tool != .draw || captioning {
+                Button { keepsSound.toggle() } label: {
+                    Image(systemName: keepsSound ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                        .font(.footnote.weight(.semibold))
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 36, height: 32)
+                        .background(.black.opacity(0.5), in: Capsule())
+                        .overlay { Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 0.8) }
+                        .padding(12)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(keepsSound ? LocalizedStringKey("Usuń dźwięk z filmu") : LocalizedStringKey("Zostaw dźwięk filmu"))
             }
         }
         .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: wide ? 0 : 26, bottomTrailingRadius: wide ? 0 : 26, style: .continuous))
@@ -507,7 +536,9 @@ struct PhotoEditor: View {
                     sharedMoment
                     HStack(alignment: .top, spacing: 10) {
                         Wordmark().frame(width: 40, height: 16)
-                        Text("Chwila sprzed i po zdjęciu publikuje się razem z nim, bez dźwięku. Widzą ją tylko znajomi.")
+                        Text(shot.film == nil
+                             ? LocalizedStringKey("Chwila sprzed i po zdjęciu publikuje się razem z nim, bez dźwięku. Widzą ją tylko znajomi.")
+                             : LocalizedStringKey("Film zobaczą wszyscy. Chwilę sprzed i po nim, bez dźwięku, widzą tylko znajomi."))
                     }
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.65))
@@ -565,13 +596,17 @@ struct PhotoEditor: View {
         MusicPlayer.shared.stop(for: SongPicker.owner)
         Task {
             do {
-                let main = try await PhotoProcessor.shared.encode(shot.photo, settings: adjustments,
-                                                                  overlay: art.rendered(over: shot.photo))
+                let overlay = art.rendered(over: shot.photo)
+                let main = try await PhotoProcessor.shared.encode(shot.photo, settings: adjustments, overlay: overlay)
                 // Nearly always written by now; if not, this is the only place that waits for it.
                 let recording = try await shot.recording.value
                 publish(NewPhoto(main: main, live: recording,
                                  caption: caption.trimmingCharacters(in: .whitespacesAndNewlines),
-                                 partner: partner, music: music))
+                                 partner: partner, music: music,
+                                 film: shot.film.map {
+                                     FilmRecipe(film: $0, adjustments: adjustments, overlay: overlay,
+                                                keepsSound: keepsSound && music == nil)
+                                 }))
             } catch {
                 saving = false
                 self.error = error.localizedDescription
@@ -582,7 +617,8 @@ struct PhotoEditor: View {
     #if DEBUG
     /// Something of everything on the photo, for the pictures of tools/screens.sh.
     private func pose() {
-        guard let screen = ScreenTour.screen, screen.hasPrefix("studio") else { return }
+        guard let screen = ScreenTour.screen,
+              screen.hasPrefix("studio") || screen.hasPrefix("film-studio") else { return }
         art.stickers = [
             Sticker(content: .text("Najlepszy dzień", .bold, ink: 0, plate: false), center: CGPoint(x: 0.5, y: 0.2)),
             Sticker(content: .text("lato", .hand, ink: 1, plate: true), center: CGPoint(x: 0.24, y: 0.36), angle: .degrees(-9)),
@@ -596,11 +632,13 @@ struct PhotoEditor: View {
                 return CGPoint(x: 0.15 + 0.7 * x, y: 0.5 + 0.08 * Double(row) + 0.025 * sin(x * 12))
             })
         }
-        if let song = SongBook.all.first { music = PostMusic(song: song.id, start: song.start) }
+        if shot.film == nil, let song = SongBook.all.first { music = PostMusic(song: song.id, start: song.start) }
         switch screen {
         case "studio-adjust": tool = .adjust; adjustments.light = 0.3; adjustments.warmth = 0.5; adjustments.grain = 0.4
         case "studio-stickers": tool = .stickers
         case "studio-draw": tool = .draw
+        case "film-studio-look": tool = .look; adjustments.look = .noir
+        case "film-studio-caption": captioning = true
         case "studio-look": tool = .look
         case "studio-songs": tool = .music; music = nil
         case "studio-music":

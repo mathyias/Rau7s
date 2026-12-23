@@ -58,12 +58,17 @@ enum MediaLoader {
         return cache
     }()
     private static let flights = Flights()
+    /// No file of a post is bigger than this (the Storage rules say the same).
+    static let largest = 20 * 1024 * 1024
 
     /// Return bytes, never a public download token. Access to every private
     /// frame is evaluated by Storage Rules for the currently signed-in viewer.
     static func data(_ url: URL) async throws -> Data {
         try Task.checkCancellation()
         if url.isFileURL { return try Data(contentsOf: url) }
+        #if DEBUG
+        if ScreenTour.screen == "reel", url.lastPathComponent.hasPrefix("film_") { return try await ScreenTour.film() }
+        #endif
         guard url.scheme == "gs", FirebaseApp.app() != nil,
               let viewer = Auth.auth().currentUser?.uid else { throw LibraryError.forbidden }
         let key = "\(viewer)|\(url.absoluteString)"
@@ -76,7 +81,7 @@ enum MediaLoader {
         let bytes = try await flights.load(key) {
             // The throwing URL initializer also rejects a mismatched bucket.
             let reference = try Storage.storage().reference(for: url)
-            return try await reference.data(maxSize: 12 * 1024 * 1024)
+            return try await reference.data(maxSize: Int64(largest))
         }
         try Task.checkCancellation()
         guard Auth.auth().currentUser?.uid == viewer else { throw LibraryError.forbidden }

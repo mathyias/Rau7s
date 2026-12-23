@@ -72,6 +72,13 @@ struct PostMusic: Codable, Equatable, Sendable {
     var words = true
 }
 
+/// A post that is a film. The photo of the post is then its first picture.
+struct PostFilm: Codable, Equatable, Sendable {
+    /// In seconds.
+    var length: Double
+    var sound: Bool
+}
+
 struct Post: Identifiable, Codable, Equatable {
     let id: String
     let author: Person
@@ -87,6 +94,7 @@ struct Post: Identifiable, Codable, Equatable {
     /// The moment around the photo is a recording. Older posts have four single frames instead.
     var hasLive = false
     var music: PostMusic?
+    var film: PostFilm?
     /// What the post document says about its talk, so that a card has something to show before its comments are
     /// loaded: how many there are, and a few of them (the newest and the most liked).
     var commentTotal: Int?

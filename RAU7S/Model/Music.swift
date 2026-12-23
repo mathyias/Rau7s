@@ -17,7 +17,7 @@ extension Song {
 }
 
 /// Plays the fragment of one song at a time, round and round, and knows for whom (a post, the editor). Nothing starts
-/// by itself: it takes a tap on the song or a held photo.
+/// by itself: it takes a tap on the song, a held photo, or a film once the sound of films has been turned on.
 @MainActor
 final class MusicPlayer: ObservableObject {
     static let shared = MusicPlayer()
@@ -87,7 +87,8 @@ final class MusicPlayer: ObservableObject {
             try? await Task.sleep(for: .milliseconds(220))
             ending?.stop()
             // Whoever was playing music before gets the speaker back, unless another song has begun meanwhile.
-            if self.owner == nil {
+            // A film on the screen keeps it: taken away, the film would stop as well.
+            if self.owner == nil, FilmStage.shared.current == nil, !FilmStage.shared.covered {
                 try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             }
         }
@@ -99,11 +100,14 @@ struct MusicChip: View {
     let song: Song
     let start: Double
     let owner: String
+    /// On a film the song is its sound: turned on here, the next films are heard as well.
+    var film = false
     @ObservedObject private var player = MusicPlayer.shared
 
     var body: some View {
         let playing = player.owner == owner
         Button {
+            if film { FilmStage.shared.loud = !playing }
             if playing { player.stop(for: owner) } else { player.play(song, from: start, for: owner) }
         } label: {
             HStack(spacing: 7) {

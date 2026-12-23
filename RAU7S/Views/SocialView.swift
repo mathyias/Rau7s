@@ -614,6 +614,7 @@ private struct Mosaic: View {
                         Text(store.nick(post.author))
                             .font(.caption.weight(.semibold)).lineLimit(1)
                         Spacer(minLength: 0)
+                        if let film = post.film { FilmMark(length: film.length) }
                     }
                     .padding(8)
                     .background(LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom))
@@ -655,6 +656,9 @@ private struct PhotoGrid<Content: View>: View {
                 cell(post, Photo(url: store.preview(post), maxSide: 720))
                     .aspectRatio(4 / 5, contentMode: .fit)
                     .background(Color.surface)
+                    .overlay(alignment: .topLeading) {
+                        if let film = post.film { FilmMark(length: film.length).padding(5) }
+                    }
                     .overlay(alignment: .topTrailing) {
                         if store.library.answer(to: post) != nil || store.library.root(of: post.id) != post.id {
                             Image(systemName: "person.2.fill").font(.caption2).foregroundStyle(.white)
@@ -957,6 +961,24 @@ private struct AvatarPicker: View {
         .background(NightBackdrop())
         .centeredTitle("Wybierz zdjęcie")
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Anuluj") { dismiss() } } }
+    }
+}
+
+/// Says that a small picture is a film, and how long it is.
+private struct FilmMark: View {
+    let length: Double
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "play.fill").font(.system(size: 8))
+            Text(verbatim: Duration.seconds(max(1, length.rounded())).formatted(.time(pattern: .minuteSecond)))
+                .monospacedDigit()
+        }
+        .font(.caption2.weight(.semibold)).foregroundStyle(.white)
+        .padding(.horizontal, 7).padding(.vertical, 3)
+        .background(.black.opacity(0.5), in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Film")
     }
 }
 

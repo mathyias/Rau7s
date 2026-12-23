@@ -57,11 +57,18 @@ shoot() { # device, prefix, screen, language, wait
     limit 60 xcrun simctl launch --terminate-running-process "$1" pl.rauls -pushAsked YES -AppleLanguages "($4)" >/dev/null ||
     { echo "no launch: $2-$3-$4"; return 0; }
   sleep "$5"
+  [[ "$3" != film-studio* ]] || sleep 14 # the sample film has to be made first
   local name="$2-$3-$4"
-  if [[ "$3" == swipe ]]; then # what the feed measured about itself (FeedScroll.probe): numbers only
-    sleep 14
-    sed "s/^/PROBE $2: /" "$(limit 30 xcrun simctl get_app_container "$1" pl.rauls data)/Documents/probe.txt" || true
+  if [[ "$3" == swipe || "$3" == reel ]]; then # what the app measured about itself (FeedScroll.probe, ScreenTour.make): numbers only
+    local probe try
+    probe="$(limit 30 xcrun simctl get_app_container "$1" pl.rauls data)/Documents/probe.txt"
+    if [[ "$3" == swipe ]]; then sleep 14; else
+      for try in {1..14}; do grep -qE "done|failed" "$probe" 2>/dev/null && break; sleep 5; done
+      sleep 4
+    fi
+    sed "s/^/PROBE $2: /" "$probe" || true
     echo
+    [[ "$3" == swipe ]] || rm -f "$probe" # the next start writes its own
   fi
   # A busy machine sometimes gives no picture in time: once more, and what the app was doing meanwhile.
   if ! capture "$1" "$temp/$name.png" "$display"; then
@@ -93,7 +100,7 @@ posture() { # device, degrees, display
   step "hinge at $2: display $3 stays dark ($(size "$temp/posture.png") bytes)"
   return 1
 }
-screens="${TOUR_SCREENS:-feed swipe song post locked comments discover tags messages newmessage chat profile frames person notifications settings camera studio-start studio-look studio-adjust studio-text studio-stickers studio-draw studio-songs studio-music studio-caption}"
+screens="${TOUR_SCREENS:-feed swipe song post locked comments discover tags messages newmessage chat profile frames person notifications settings camera studio-start studio-look studio-adjust studio-text studio-stickers studio-draw studio-songs studio-music studio-caption film-camera film-studio film-studio-look film-studio-caption reel}"
 device=$(choose_device "iPhone")
 [[ -n "$device" ]] || { echo "no iPhone simulator"; exit 1; }
 step "boot"
