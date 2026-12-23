@@ -377,7 +377,6 @@ struct ProfileView: View {
                     .padding(.top, 8).padding(.bottom, 16)
                 }
                 .centeredTitle(isOwn ? LocalizedStringKey("Twój profil") : LocalizedStringKey("Profil"))
-                }
             }
         }
         .background(Color.canvas.ignoresSafeArea())
