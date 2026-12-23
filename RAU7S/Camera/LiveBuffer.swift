@@ -39,4 +39,26 @@ struct LiveBuffer<Frame> {
         self = LiveBuffer()
         return take
     }
+
+    /// A film begins: gives away what was kept before it.
+    mutating func takeLead() -> [Sample]? {
+        guard ready else { return nil }
+        let lead = samples
+        self = LiveBuffer()
+        return lead
+    }
+
+    /// The moment before a film and the one after it, put together as one recording. The film itself lies between them,
+    /// so the second part is moved up to follow the first like the next frame would.
+    static func join(_ before: [Sample], _ after: [Sample]) -> [Sample] {
+        guard let last = before.last, let first = after.first else { return before + after }
+        let shift = last.time + 1.0 / 30 - first.time
+        return before + after.map { Sample(frame: $0.frame, time: $0.time + shift) }
+    }
+}
+
+/// How long a film may be, in seconds.
+enum FilmLimits {
+    static let shortest = 1.0
+    static let longest = 15.0
 }

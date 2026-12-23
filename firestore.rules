@@ -155,10 +155,17 @@ service cloud.firestore {
           && d.music.song.matches('^[a-z0-9]{1,40}$') && d.music.start is number && d.music.start >= 0
           && d.music.start < 3600 && d.music.words is bool);
       }
+      // A film: how long it is and whether it has a sound. The film itself is in Storage.
+      function validFilm() {
+        let d = request.resource.data;
+        return !('film' in d) || (d.film is map && d.film.keys().hasOnly(['length', 'sound'])
+          && d.film.keys().hasAll(['length', 'sound']) && d.film.length is number && d.film.length > 0
+          && d.film.length <= 15 && d.film.sound is bool);
+      }
       function validFields() {
         let d = request.resource.data;
         return (!('thumb' in d) || d.thumb is bool) && (!('live' in d) || d.live is bool)
-          && validMusic()
+          && validMusic() && validFilm()
           && d.caption is string && d.caption.size() <= 5000 && uuid(d.revision);
       }
       function friends(a, b) {
@@ -200,7 +207,7 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn() && uuid(id) && validFields()
         && request.resource.data.keys().hasOnly(['author', 'caption', 'published', 'revision', 'likedBy', 'thumb',
-          'partner', 'joint', 'moment', 'live', 'music'])
+          'partner', 'joint', 'moment', 'live', 'music', 'film'])
         && validPartner() && validJoint() && validMoment() && exists(profile(request.auth.uid))
         && self(request.resource.data.author) && request.resource.data.likedBy == []
         && request.resource.data.published == request.time;

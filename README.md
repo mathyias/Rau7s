@@ -76,7 +76,9 @@ Nagranie to plik MP4 (H.264, bez dźwięku, ok. 1 MB). Filtry dotyczą tylko zdj
 
 Studio po zrobieniu zdjęcia ([PhotoEditor](RAU7S/Camera/PhotoEditor.swift)) ma filtry, suwaki, tekst, naklejki, rysowanie i muzykę. Zdjęcie wychodzi z nimi na stałe, nagranie RAULS zostaje surowe. Piosenki są w [Music](RAU7S/Music) razem z tekstem i czasami linijek; pobiera je `python3 tools/songs.py`. Autorem jest Josh Woodward, licencja CC BY 4.0 (podpis jest na karcie posta i w O aplikacji). Post zapisuje tylko identyfikator piosenki, początek 15-sekundowego fragmentu i to, czy pokazać tekst. Utworów z Apple Music umowa dewelopera nie pozwala łączyć ze zdjęciami (punkt 3.3.6 D).
 
-Symulator używa przykładowych klatek z [Samples](RAU7S/Samples) zamiast aparatu. Aplikacja nie wymaga uprawnień do mikrofonu ani biblioteki zdjęć. W [katalogu zasobów](RAU7S/Assets.xcassets) znajdują się znak i ikona 1024 × 1024. Opcjonalne odtworzenie ich z obrysów przez `python3 tools/draw_brand.py` wymaga Pillow.
+Film ma do 15 s. Aparat zapisuje go na bieżąco do pliku ([Film.swift](RAU7S/Camera/Film.swift)), a 1,5 s sprzed startu i po końcu trafia osobno do nagrania RAULS, surowego i bez dźwięku. Filtry, rysunki i naklejki są nakładane na film dopiero przy wysyłaniu. Wyciszenie albo piosenka usuwa nagrany dźwięk z pliku. W feedzie film rusza bez dźwięku, gdy przewijanie się zatrzyma.
+
+Symulator używa przykładowych klatek z [Samples](RAU7S/Samples) zamiast aparatu. O mikrofon aplikacja pyta dopiero po wybraniu trybu Film; bez zgody film jest niemy. Biblioteki zdjęć nie potrzebuje. W [katalogu zasobów](RAU7S/Assets.xcassets) znajdują się znak i ikona 1024 × 1024. Opcjonalne odtworzenie ich z obrysów przez `python3 tools/draw_brand.py` wymaga Pillow.
 
 ## Sprawdzenie wydania
 

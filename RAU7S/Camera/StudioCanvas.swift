@@ -3,7 +3,7 @@ import SwiftUI
 /// The photo with everything on it. Stickers are dragged with one finger and turned and resized with two; one dropped
 /// on the bin goes away. While the pen is out, a finger draws.
 @MainActor
-struct StudioCanvas: View {
+struct StudioCanvas<Moving: View>: View {
     let image: CGImage
     @Binding var art: Artwork
     @Binding var selected: UUID?
@@ -12,6 +12,8 @@ struct StudioCanvas: View {
     /// The pen in use, or nil when nothing is being drawn.
     let pen: (brush: Brush, ink: Int, width: CGFloat)?
     let editable: Bool
+    /// The film, when it is one: it lies over its first picture, under everything that is put on it.
+    @ViewBuilder let moving: Moving
     /// A tap on words that are already chosen opens them for writing.
     let edit: (Sticker) -> Void
 
@@ -29,6 +31,7 @@ struct StudioCanvas: View {
                 Image(decorative: image, scale: 1).resizable()
                     .contentShape(Rectangle())
                     .onTapGesture { selected = nil }
+                moving
                 StrokesLayer(strokes: art.strokes)
                 ForEach(art.stickers) { sticker in
                     face(sticker, size: size)

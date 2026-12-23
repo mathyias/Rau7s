@@ -166,6 +166,10 @@ struct FeedView: View {
                 selected = .feed
             }
         }
+        .onChange(of: store.cameraPresented) { _, open in
+            if open { MusicPlayer.shared.stop() }
+            FilmStage.shared.cover(open)
+        }
         .onChange(of: store.lastPublished) { _, id in
             guard id != nil else { return }
             // The new post waits at the start of the feed. Whoever is in the middle of something else by now (writing a
@@ -265,7 +269,7 @@ struct FeedView: View {
         case "person":
             selected = .discover
             if let friend { discoverPath = [.profile(friend)] }
-        case let name where name.hasPrefix("camera") || name.hasPrefix("studio"): store.openCamera()
+        case let name where name.hasPrefix("camera") || name.hasPrefix("film-") || name.hasPrefix("studio"): store.openCamera()
         default: break
         }
     }
@@ -331,6 +335,7 @@ private struct Timeline: View {
     @State private var refreshing = false
     @State private var fetchingQuietly = false
     @State private var notice: String?
+    @State private var staging: Task<Void, Never>?
 
     /// Today's moment of the day instead of the whole feed.
     @State private var momentOnly = false
@@ -448,8 +453,15 @@ private struct Timeline: View {
         .onChange(of: friendsOnly) { _, _ in startOver() }
         .onChange(of: momentOnly) { _, _ in startOver() }
         .onChange(of: scene) { _, new in if new == .active { opened = Date() } }
-        .onAppear { scroll.onPage = { pageChanged($0) } }
-        .onDisappear { MusicPlayer.shared.stop() }
+        .onAppear {
+            scroll.onPage = { pageChanged($0) }
+            stage()
+        }
+        .onDisappear {
+            MusicPlayer.shared.stop()
+            staging?.cancel()
+            FilmStage.shared.show(nil)
+        }
         .onChange(of: homeTaps) { goHome() }
         .onChange(of: visible.first?.id, initial: true) { _, newest in
             guard let newest, newest != head else { return }
@@ -461,6 +473,7 @@ private struct Timeline: View {
             }
         }
         .onChange(of: ids, initial: true) { previous, current in
+            stage()
             if previous == current || previous.isEmpty { prefetch(around: scroll.index); return }
             // A post was deleted or is no longer to be seen: the one on screen stays there.
             guard previous.first == current.first || !current.contains(previous[0]),
@@ -484,8 +497,21 @@ private struct Timeline: View {
     private func pageChanged(_ index: Int) {
         // The song belongs to the post it was started on.
         MusicPlayer.shared.stop()
+        FilmStage.shared.show(nil)
+        stage()
         prefetch(around: index)
         loadMoreIfNeeded(near: index)
+    }
+
+    /// Once the feed has come to rest, the film of the post it rests on plays.
+    private func stage() {
+        staging?.cancel()
+        staging = Task {
+            repeat { try? await Task.sleep(for: .milliseconds(120)) } while scroll.motion.moving && !Task.isCancelled
+            let posts = listed
+            guard !Task.isCancelled, posts.indices.contains(scroll.index) else { return }
+            FilmStage.shared.show(posts[scroll.index].id)
+        }
     }
 
     private func startOver() {
@@ -604,6 +630,13 @@ private struct Timeline: View {
         let near = max(0, index - 1)...min(list.count - 1, index + 1)
         let far = max(0, index - 4)...min(list.count - 1, index + 4)
         MediaLoader.prefetch(list[near].compactMap { store.photo($0) })
+        // The film the feed stops on is fetched by itself; the one after it is fetched ahead, and no more of them.
+        if list.indices.contains(index + 1), let film = store.filmFile(list[index + 1]) {
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                if scroll.index == index, !scroll.motion.moving { MediaLoader.prefetch([film]) }
+            }
+        }
         MediaLoader.prefetch(far.filter { !near.contains($0) }.compactMap { store.preview(list[$0]) })
     }
 

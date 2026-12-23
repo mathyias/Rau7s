@@ -82,6 +82,17 @@ try {
   await assertFails(record(alice, 'image/jpeg'));
   await assertFails(upload(alice, 'frame0', 'video/mp4'));
   await assertSucceeds(record(alice));
+  // A film is for everybody who sees the post, but only the one the post names.
+  const reelFile = (who, name = revision) => ref(who.storage, `media/alice/${id}/film_${name}.mp4`);
+  const reelUpload = (who, name, contentType = 'video/mp4', size = 8) =>
+    uploadBytes(reelFile(who, name), new Uint8Array(size), { contentType });
+  await assertFails(reelUpload(bob));
+  await assertFails(reelUpload(alice, revision, 'image/jpeg'));
+  await assertFails(reelUpload(alice, 'other'));
+  await assertFails(reelUpload(alice, revision, 'video/mp4', 20 * 1024 * 1024 + 1));
+  await assertSucceeds(reelUpload(alice, revision, 'video/mp4', 13 * 1024 * 1024));
+  await assertSucceeds(reelUpload(alice, comment));
+  await assertFails(getBytes(reelFile(bob)));
   await assertFails(getBytes(film(bob)));
   await assertFails(read(bob, main)); // The shutter has fired, but there is no publication yet.
   const data = {
@@ -93,6 +104,9 @@ try {
   await assertSucceeds(setDoc(post(alice), data));
   await assertFails(getDocFromServer(post(guest)));
   await assertSucceeds(getDocFromServer(post(bob)));
+  await assertSucceeds(getBytes(reelFile(bob)));
+  await assertFails(getBytes(reelFile(bob, comment)));
+  await assertFails(getBytes(reelFile(guest)));
   await assertSucceeds(updateDoc(profile(alice), { avatarPostID: id }));
   await assertFails(updateDoc(profile(bob), { avatarPostID: id }));
   // A profile picture from the gallery: a file id of its own, nobody else's.
@@ -238,6 +252,14 @@ try {
   await assertFails(newPost(alice, randomUUID().toUpperCase(), { anything: 1 }));
   await assertSucceeds(newPost(alice, randomUUID().toUpperCase(), { live: true }));
   await assertFails(newPost(alice, randomUUID().toUpperCase(), { live: 'yes' }));
+  // A film: its length and whether it has a sound; it cannot be changed later.
+  const reel = randomUUID().toUpperCase();
+  await assertSucceeds(newPost(alice, reel, { live: true, film: { length: 14.9, sound: true } }));
+  await assertSucceeds(updateDoc(doc(alice.db, 'posts', reel), { caption: 'Film' }));
+  await assertFails(updateDoc(doc(alice.db, 'posts', reel), { film: { length: 3, sound: true } }));
+  for (const bad of [true, { length: 5 }, { length: 16, sound: true }, { length: 0, sound: true },
+    { length: '5', sound: true }, { length: 5, sound: 1 }, { length: 5, sound: true, more: 1 }])
+    await assertFails(newPost(alice, randomUUID().toUpperCase(), { film: bad }));
   // The song of a post.
   const music = { song: 'crazyglue', start: 34.2, words: true };
   const tuned = randomUUID().toUpperCase();

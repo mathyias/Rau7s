@@ -39,7 +39,8 @@ struct PhotoAdjustments: Equatable, Sendable {
     var glow = 0.0
     var grain = 0.0
 
-    fileprivate func apply(to source: CIImage) -> CIImage {
+    /// `frame` counts the frames of a film, so that its grain moves as it does on real film.
+    func apply(to source: CIImage, frame: Int = 0) -> CIImage {
         let extent = source.extent
         var image = source
         if let filter = look.filter { image = image.applyingFilter(filter) }
@@ -74,7 +75,9 @@ struct PhotoAdjustments: Equatable, Sendable {
             ])
         }
         if grain > 0, let noise = CIFilter(name: "CIRandomGenerator")?.outputImage {
-            let speckle = noise.cropped(to: extent).applyingFilter("CIColorMatrix", parameters: [
+            let speckle = noise
+                .transformed(by: CGAffineTransform(translationX: CGFloat(frame * 37 % 211), y: CGFloat(frame * 53 % 197)))
+                .cropped(to: extent).applyingFilter("CIColorMatrix", parameters: [
                 "inputRVector": CIVector(x: 1, y: 0, z: 0, w: 0),
                 "inputGVector": CIVector(x: 1, y: 0, z: 0, w: 0),
                 "inputBVector": CIVector(x: 1, y: 0, z: 0, w: 0),

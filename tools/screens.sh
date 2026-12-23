@@ -58,7 +58,7 @@ shoot() { # device, prefix, screen, language, wait
     { echo "no launch: $2-$3-$4"; return 0; }
   sleep "$5"
   local name="$2-$3-$4"
-  if [[ "$3" == swipe ]]; then # what the feed measured about itself (FeedScroll.probe): numbers only
+  if [[ "$3" == swipe || "$3" == film-feed ]]; then # what the app measured about itself (FeedScroll.probe, ScreenTour.film): numbers only
     sleep 14
     sed "s/^/PROBE $2: /" "$(limit 30 xcrun simctl get_app_container "$1" pl.rauls data)/Documents/probe.txt" || true
     echo
@@ -93,7 +93,7 @@ posture() { # device, degrees, display
   step "hinge at $2: display $3 stays dark ($(size "$temp/posture.png") bytes)"
   return 1
 }
-screens="${TOUR_SCREENS:-feed swipe song post locked comments discover tags messages newmessage chat profile frames person notifications settings camera studio-start studio-look studio-adjust studio-text studio-stickers studio-draw studio-songs studio-music studio-caption}"
+screens="${TOUR_SCREENS:-feed swipe song post locked comments discover tags messages newmessage chat profile frames person notifications settings camera studio-start studio-look studio-adjust studio-text studio-stickers studio-draw studio-songs studio-music studio-caption film-camera film-studio film-studio-look film-studio-caption film-feed}"
 device=$(choose_device "iPhone")
 [[ -n "$device" ]] || { echo "no iPhone simulator"; exit 1; }
 step "boot"

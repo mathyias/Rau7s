@@ -15,6 +15,8 @@ final class SocialStore: ObservableObject {
     /// The photo being published in the background, if any.
     @Published private(set) var upload: UploadState?
     @Published private(set) var lastPublished: String?
+    /// The film of the upload once it is made, so that a second try only sends it.
+    private var renderedFilm: RenderedFilm?
     private var pendingUpload: (photo: NewPhoto, partner: Person?, joint: Post?)?
     /// The shared moment the camera has been opened for, when it is an answer to a friend.
     @Published private(set) var jointTarget: Post?
@@ -135,6 +137,7 @@ final class SocialStore: ObservableObject {
     func photo(_ post: Post) -> URL? { cloud.publicURL(post) }
     /// The small file when the post has one: quick to fetch, used for grids and as a first look.
     func preview(_ post: Post) -> URL? { cloud.previewURL(post) }
+    func filmFile(_ post: Post) -> URL? { cloud.filmURL(post) }
     func live(_ post: Post) -> URL? { cloud.liveURL(post) }
     func film(_ post: Post) -> [URL] { cloud.frames(post) }
     func relation(to person: Person) -> Relation { library.relation(to: person) }
@@ -252,12 +255,15 @@ final class SocialStore: ObservableObject {
     func startPublish(_ photo: NewPhoto) {
         pendingUpload = (photo, jointTarget == nil ? photo.partner : nil, jointTarget)
         jointTarget = nil
+        renderedFilm = nil
         runUpload()
     }
 
     func retryUpload() { runUpload() }
 
     func dismissUpload() {
+        pendingUpload?.photo.film?.film.discard()
+        renderedFilm = nil
         pendingUpload = nil
         upload = nil
     }
@@ -275,12 +281,21 @@ final class SocialStore: ObservableObject {
             defer { grant.end() }
             let thumb = await PhotoProcessor.shared.thumbnail(from: job.photo.main)
             do {
-                let id = try await cloud.publish(main: job.photo.main, live: job.photo.live, thumb: thumb,
+                // A film is made first; that is about a third of the way.
+                let making = job.photo.film != nil && renderedFilm == nil ? 0.35 : 0
+                if let recipe = job.photo.film, renderedFilm == nil {
+                    renderedFilm = try await FilmRenderer.render(recipe) { value in
+                        Task { @MainActor [weak self] in self?.report(value * 0.35) }
+                    }
+                }
+                let id = try await cloud.publish(main: job.photo.main, live: job.photo.live, thumb: thumb, film: renderedFilm,
                                                  caption: job.photo.caption, music: job.photo.music,
                                                  partner: job.partner, joint: answered) { value in
-                    Task { @MainActor [weak self] in self?.report(value) }
+                    Task { @MainActor [weak self] in self?.report(making + value * (1 - making)) }
                 }
+                job.photo.film?.film.discard()
                 pendingUpload = nil
+                renderedFilm = nil
                 lastPublished = answered?.id ?? id
                 upload = UploadState(progress: 1, finished: true)
                 liveUpload.finish(success: true)

@@ -40,6 +40,46 @@
           }
         }
       }
+    },
+    "NSMicrophoneUsageDescription": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mikrofon nagrywa dźwięk filmów. Zdjęcia i nagrania RAULS są zawsze bez dźwięku."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The microphone records the sound of your videos. Photos and RAULS recordings are always silent."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Mikrofon nimmt den Ton deiner Videos auf. Fotos und RAULS-Aufnahmen sind immer ohne Ton."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le micro enregistre le son de tes vidéos. Les photos et les séquences RAULS sont toujours sans son."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El micrófono graba el sonido de tus vídeos. Las fotos y las grabaciones RAULS son siempre sin sonido."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il microfono registra l’audio dei tuoi video. Le foto e le registrazioni RAULS sono sempre senza audio."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
