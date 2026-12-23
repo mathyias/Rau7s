@@ -34,7 +34,7 @@ struct LivePlayer: View {
     @State private var extended: ExtendedFilm?
     @State private var showing = false
     @State private var ending = false
-    @State private var parts: [MomentBar.Part] = []
+    @State private var length = 0.0
 
     var body: some View {
         ZStack {
@@ -43,8 +43,8 @@ struct LivePlayer: View {
                 PlayerSurface(player: player, fill: fill) { withAnimation(.easeOut(duration: 0.18)) { showing = true } }
                     .opacity(showing ? 1 : 0)
             }
-            if let player, let bar, !parts.isEmpty {
-                MomentBar(parts: parts, place: bar) { player.currentTime().seconds }
+            if let player, let bar, length > 0 {
+                MomentBar(length: length, place: bar) { player.currentTime().seconds }
                     .opacity(showing ? 1 : 0)
             }
             // Mostly it is there at once and nothing is seen of the waiting.
@@ -89,17 +89,12 @@ struct LivePlayer: View {
                 let whole = try await ExtendedFilm(moment: file, film: middle, adjustments: film.adjustments, overlay: film.overlay)
                 extended = whole
                 item = whole.item
-                parts = [.init(title: "Przed filmem", length: whole.before), .init(title: "Film", length: whole.film),
-                         .init(title: "Po filmie", length: whole.after)].filter { $0.length > 0.02 }
+                length = whole.length
             } else {
                 item = AVPlayerItem(url: file)
-                let length = try await item.asset.load(.duration).seconds
-                let split = MomentSpan.split(of: length, film: false)
-                parts = [.init(title: "Przed zdjęciem", length: split), .init(title: "Po zdjęciu", length: length - split)]
-                    .filter { $0.length > 0.02 }
+                length = try await item.asset.load(.duration).seconds
             }
             try Task.checkCancellation()
-            let length = parts.reduce(0) { $0 + $1.length }
             let player = AVPlayer(playerItem: item)
             player.isMuted = true
             player.allowsExternalPlayback = false
@@ -124,52 +119,36 @@ struct LivePlayer: View {
     }
 }
 
-/// Says that this is the moment and not the post itself, which part of it is playing, and how much is left.
+/// Says that this is RAULS and not the post itself, and how much of it is left.
 struct MomentBar: View {
-    struct Part {
-        /// Nil for the old moments made of frames, which have no parts.
-        let title: LocalizedStringKey?
-        let length: Double
-    }
-
     enum Place: Equatable {
         case bottom
         /// Below what already stands at the top of the picture.
         case top(CGFloat)
     }
 
-    let parts: [Part]
+    let length: Double
     let place: Place
     let position: () -> Double
-
-    private var length: Double { parts.reduce(0) { $0 + $1.length } }
-    private func start(of index: Int) -> Double { parts.prefix(index).reduce(0) { $0 + $1.length } }
 
     var body: some View {
         TimelineView(.animation) { _ in
             let at = position()
             let now = at.isFinite ? min(max(0, at), length) : 0
-            let current = parts.indices.last { start(of: $0) <= now } ?? 0
             VStack(spacing: 7) {
                 HStack(spacing: 8) {
                     Wordmark().frame(width: 40, height: 10)
-                    if let title = parts[current].title {
-                        Text(title).lineLimit(1).minimumScaleFactor(0.8)
-                    }
                     Spacer(minLength: 0)
                     Text("\(Int((length - now).rounded(.up))) s").monospacedDigit()
                 }
                 .font(.caption.weight(.semibold))
-                GeometryReader { proxy in
-                    let room = proxy.size.width - 4 * CGFloat(parts.count - 1)
-                    HStack(spacing: 4) {
-                        ForEach(parts.indices, id: \.self) { index in
-                            track((now - start(of: index)) / parts[index].length)
-                                .frame(width: max(0, room * parts[index].length / length))
+                Capsule().fill(.white.opacity(0.3))
+                    .overlay(alignment: .leading) {
+                        GeometryReader { proxy in
+                            Capsule().fill(Color.brand).frame(width: length > 0 ? proxy.size.width * now / length : 0)
                         }
                     }
-                }
-                .frame(height: 4)
+                    .frame(height: 4)
             }
         }
         .foregroundStyle(.white)
@@ -184,15 +163,6 @@ struct MomentBar: View {
     private var inset: CGFloat {
         if case .top(let inset) = place { return inset }
         return 12
-    }
-
-    private func track(_ share: Double) -> some View {
-        GeometryReader { proxy in
-            Capsule().fill(.white.opacity(0.3))
-                .overlay(alignment: .leading) {
-                    Capsule().fill(Color.brand).frame(width: proxy.size.width * min(max(0, share), 1))
-                }
-        }
     }
 }
 

@@ -7,10 +7,8 @@ import CoreImage
 @MainActor
 final class ExtendedFilm {
     let item: AVPlayerItem
-    /// How long the three parts are, in seconds.
-    let before: Double
-    let film: Double
-    let after: Double
+    /// All of it, in seconds.
+    let length: Double
     /// The tracks do not keep their files alive.
     private let assets: [AVURLAsset]
 
@@ -56,9 +54,7 @@ final class ExtendedFilm {
         let item = AVPlayerItem(asset: mix)
         item.videoComposition = drawing
         self.item = item
-        before = split.seconds
-        film = taken.duration.seconds
-        after = max(0, whole.duration.seconds - split.seconds)
+        length = steps.last?.timeRange.end.seconds ?? 0
         assets = [around, middle]
     }
 }

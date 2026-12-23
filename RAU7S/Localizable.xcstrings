@@ -19245,142 +19245,6 @@
         }
       }
     },
-    "Przed filmem": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Before the video"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vor dem Video"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avant la vidéo"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Antes del vídeo"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prima del video"
-          }
-        }
-      }
-    },
-    "Po filmie": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "After the video"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nach dem Video"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Après la vidéo"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Después del vídeo"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dopo il video"
-          }
-        }
-      }
-    },
-    "Przed zdjęciem": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Before the photo"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vor dem Foto"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avant la photo"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Antes de la foto"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prima della foto"
-          }
-        }
-      }
-    },
-    "Po zdjęciu": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "After the photo"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nach dem Foto"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Après la photo"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Después de la foto"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dopo la foto"
-          }
-        }
-      }
-    },
     "Aparat nagrywa półtorej sekundy przed zdjęciem i półtorej po nim, a przy filmie dwie i pół sekundy przed i po, bez dźwięku. Nagrania nie da się edytować. Pokazuje, co naprawdę działo się wokół ujęcia. Starsze posty mają zamiast nagrania pięć klatek.": {
       "localizations": {
         "en": {
@@ -19483,36 +19347,36 @@
         }
       }
     },
-    "Przytrzymaj zdjęcie albo film w feedzie lub stuknij logo RAULS przy autorze. Film zobaczysz w dłuższej wersji, razem z chwilą przed nim i po nim. Pasek pokazuje, która część właśnie leci i ile jeszcze zostało. Działa przy Twoich postach i postach znajomych.": {
+    "Przytrzymaj zdjęcie albo film w feedzie lub stuknij logo RAULS przy autorze. Film zobaczysz w dłuższej wersji, razem z chwilą przed nim i po nim. Pasek pokazuje, ile jeszcze zostało. Działa przy Twoich postach i postach znajomych.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hold a photo or a video in the feed, or tap the RAULS logo next to the author. A video plays in its longer version, together with the moment before and after it. The bar shows which part is playing and how much is left. It works for your posts and your friends’ posts."
+            "value": "Hold a photo or a video in the feed, or tap the RAULS logo next to the author. A video plays in its longer version, together with the moment before and after it. The bar shows how much is left. It works for your posts and your friends’ posts."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Halte ein Foto oder Video im Feed gedrückt oder tippe auf das RAULS-Logo neben dem Namen. Ein Video siehst du in der längeren Version, zusammen mit dem Moment davor und danach. Der Balken zeigt, welcher Teil gerade läuft und wie viel noch übrig ist. Das geht bei deinen Beiträgen und denen deiner Freunde."
+            "value": "Halte ein Foto oder Video im Feed gedrückt oder tippe auf das RAULS-Logo neben dem Namen. Ein Video siehst du in der längeren Version, zusammen mit dem Moment davor und danach. Der Balken zeigt, wie viel noch übrig ist. Das geht bei deinen Beiträgen und denen deiner Freunde."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Maintiens une photo ou une vidéo dans le fil, ou touche le logo RAULS près de l’auteur. La vidéo passe en version longue, avec le moment d’avant et d’après. La barre indique la partie en cours et combien il en reste. Cela marche pour tes publications et celles de tes amis."
+            "value": "Maintiens une photo ou une vidéo dans le fil, ou touche le logo RAULS près de l’auteur. La vidéo passe en version longue, avec le moment d’avant et d’après. La barre indique combien il en reste. Cela marche pour tes publications et celles de tes amis."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mantén pulsada una foto o un vídeo en el feed, o toca el logo de RAULS junto al autor. El vídeo se ve en su versión larga, con el momento anterior y posterior. La barra muestra qué parte se reproduce y cuánto queda. Funciona con tus publicaciones y las de tus amigos."
+            "value": "Mantén pulsada una foto o un vídeo en el feed, o toca el logo de RAULS junto al autor. El vídeo se ve en su versión larga, con el momento anterior y posterior. La barra muestra cuánto queda. Funciona con tus publicaciones y las de tus amigos."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tieni premuta una foto o un video nel feed, oppure tocca il logo RAULS accanto all’autore. Il video si vede nella versione lunga, con il momento prima e dopo. La barra mostra quale parte è in corso e quanto manca. Funziona con i tuoi post e con quelli degli amici."
+            "value": "Tieni premuta una foto o un video nel feed, oppure tocca il logo RAULS accanto all’autore. Il video si vede nella versione lunga, con il momento prima e dopo. La barra mostra quanto manca. Funziona con i tuoi post e con quelli degli amici."
           }
         }
       }

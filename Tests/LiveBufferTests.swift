@@ -51,7 +51,7 @@ struct LiveBufferTests {
         let before = long.takeLead()!
         precondition(before.last!.time - before[0].time > 2.4 && before.last!.time - before[0].time <= 2.5)
         precondition(FilmLimits.longest + MomentSpan.film.lead + MomentSpan.film.tail == 20)
-        // The bar knows where the film was, also for the first films with their short moment.
+        // The parts of the recording are found again, also for the first films with their short moment.
         precondition(MomentSpan.split(of: 5, film: true) == 2.5 && MomentSpan.split(of: 3.5, film: true) == 1)
         precondition(MomentSpan.split(of: 3, film: true) == 1.5 && MomentSpan.split(of: 3, film: false) == 1.5)
         precondition(MomentSpan.split(of: 1, film: false) == 0)

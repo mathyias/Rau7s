@@ -832,7 +832,7 @@ struct MomentPlayer: View {
                 }
                 .animation(.easeInOut(duration: 0.16), value: index)
                 if let bar {
-                    MomentBar(parts: [.init(title: nil, length: Double(Self.steps.count) * pace)], place: bar) { Date().timeIntervalSince(began) }
+                    MomentBar(length: Double(Self.steps.count) * pace, place: bar) { Date().timeIntervalSince(began) }
                 }
             }
         }
