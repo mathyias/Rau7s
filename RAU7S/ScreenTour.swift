@@ -59,9 +59,13 @@ extension ScreenTour {
         try await LiveEncoder.encode(take, as: .master).write(to: mute)
         say("encoded")
         let mix = AVMutableComposition()
+        var sources: [AVURLAsset] = []
         let span = CMTimeRange(start: .zero, duration: CMTime(value: 3, timescale: 2))
         for (url, kind) in [(mute, AVMediaType.video), (song, .audio)] {
-            guard let track = try await AVURLAsset(url: url).loadTracks(withMediaType: kind).first else { continue }
+            // A track does not keep its asset alive, and without it there is nothing to export.
+            let asset = AVURLAsset(url: url)
+            sources.append(asset)
+            guard let track = try await asset.loadTracks(withMediaType: kind).first else { continue }
             try mix.addMutableTrack(withMediaType: kind, preferredTrackID: kCMPersistentTrackID_Invalid)?
                 .insertTimeRange(span, of: track, at: .zero)
         }
@@ -69,6 +73,7 @@ extension ScreenTour {
         export.outputURL = whole
         export.outputFileType = .mp4
         await export.export()
+        withExtendedLifetime(sources) {}
         guard export.status == .completed else { throw export.error ?? LibraryError.incomplete }
         say("mixed")
         var look = PhotoAdjustments()
