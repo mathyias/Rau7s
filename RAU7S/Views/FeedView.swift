@@ -245,7 +245,12 @@ struct FeedView: View {
         let friend = store.people.first { store.relation(to: $0) == .friend }
             ?? store.posts.first { $0.author != store.viewer }?.author
         switch screen {
-        case "post": if let busiest { homePath = [.post(busiest.id)] }
+        case "song":
+            try? await Task.sleep(for: .seconds(1))
+            if let post = store.posts.first, let song = SongBook.all.first {
+                MusicPlayer.shared.play(song, from: song.start, for: post.id)
+            }
+        case "post", "locked": if let busiest { homePath = [.post(busiest.id)] }
         case "comments": if let busiest { homePath = [.comments(busiest.id)] }
         case "discover": selected = .discover
         case "tags":

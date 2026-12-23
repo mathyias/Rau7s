@@ -184,7 +184,13 @@ struct PhotoEditor: View {
         }
         .overlay(alignment: .bottom) {
             if music?.words == true {
-                RunningWords(owner: SongPicker.owner).padding(.horizontal, 24).padding(.bottom, 74)
+                GeometryReader { proxy in
+                    let scale = min(1, proxy.size.width / 340)
+                    RunningWords(owner: SongPicker.owner, size: 20 * scale)
+                        .padding(.horizontal, 14).padding(.bottom, 52)
+                        .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottom)
+                }
+                .allowsHitTesting(false)
             }
         }
         .overlay {

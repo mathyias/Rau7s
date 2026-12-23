@@ -82,7 +82,7 @@ posture() { # device, degrees, display
   step "hinge at $2: display $3 stays dark ($(size "$temp/posture.png") bytes)"
   return 1
 }
-screens="${TOUR_SCREENS:-feed post comments discover tags messages newmessage chat profile frames person notifications settings camera studio-look studio-adjust studio-text studio-stickers studio-draw studio-songs studio-music studio-caption}"
+screens="${TOUR_SCREENS:-feed song post locked comments discover tags messages newmessage chat profile frames person notifications settings camera studio-look studio-adjust studio-text studio-stickers studio-draw studio-songs studio-music studio-caption}"
 device=$(choose_device "iPhone")
 [[ -n "$device" ]] || { echo "no iPhone simulator"; exit 1; }
 step "boot"

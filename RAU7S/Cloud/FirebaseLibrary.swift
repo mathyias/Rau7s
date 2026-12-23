@@ -86,6 +86,12 @@ final class FirebaseLibrary {
                let start = (music["start"] as? NSNumber)?.doubleValue {
                 post.music = PostMusic(song: song, start: start, words: music["words"] as? Bool ?? true)
             }
+            #if DEBUG
+            // For the pictures: a song on every post, so that the card can be seen with one.
+            if ScreenTour.screen == "song", let song = SongBook.all.first {
+                post.music = PostMusic(song: song.id, start: song.start)
+            }
+            #endif
             post.partner = (data["partner"] as? String).map { Person(rawValue: $0) }
             post.joint = data["joint"] as? String
             post.moment = data["moment"] as? Int

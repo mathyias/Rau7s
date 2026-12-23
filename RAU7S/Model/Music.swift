@@ -128,6 +128,8 @@ struct MusicChip: View {
 /// The words of the song over the photo, line after line as they are sung.
 struct RunningWords: View {
     let owner: String
+    /// Smaller on the small picture of the studio, so that the words keep the place they will have on the post.
+    var size: CGFloat = 20
     @ObservedObject private var player = MusicPlayer.shared
 
     var body: some View {
@@ -137,7 +139,7 @@ struct RunningWords: View {
                 ZStack {
                     if let line {
                         Text(verbatim: line.text)
-                            .font(.system(.title3, design: .rounded, weight: .heavy))
+                            .font(.system(size: size, weight: .heavy, design: .rounded))
                             .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
                             .shadow(color: .black.opacity(0.7), radius: 5, y: 1)

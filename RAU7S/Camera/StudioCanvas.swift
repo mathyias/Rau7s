@@ -209,7 +209,22 @@ struct TextComposer: View {
                 .focused($writing)
                 .tint(plate ? Ink.onPlate(ink) : .white)
                 .padding(.horizontal, 16).padding(.vertical, 8)
-                .background { if plate { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Ink.color(ink)) } }
+                .background {
+                    if plate {
+                        // The field is as wide as the screen lets it be; the plate goes only as far as the words.
+                        Text(verbatim: words.isEmpty ? " " : words)
+                            .font(lettering.font(32)).multilineTextAlignment(.center).lineLimit(5)
+                            .foregroundStyle(.clear)
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .background(Ink.color(ink), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .strokeBorder(.white.opacity(0.18), lineWidth: 0.8)
+                            }
+                            .padding(.horizontal, 2)
+                            .accessibilityHidden(true)
+                    }
+                }
                 .padding(.horizontal, 24)
                 .frame(maxWidth: 560)
                 .onChange(of: words) { _, new in if new.count > 160 { words = String(new.prefix(160)) } }
@@ -246,7 +261,7 @@ struct TextComposer: View {
             .padding(.bottom, 10)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black.opacity(0.78).ignoresSafeArea().onTapGesture { finish() })
+        .background(Color(white: 0.07).opacity(0.97).ignoresSafeArea().onTapGesture { finish() })
         .foregroundStyle(.white).tint(.white)
         .onAppear { writing = true }
     }

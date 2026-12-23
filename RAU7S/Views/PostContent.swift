@@ -59,6 +59,9 @@ struct PostContent: View {
         // The talk of a post is listened to as soon as the feed is still. Every listener that answers makes the whole
         // library publish again and the whole feed draw again, so one started in the middle of a swipe, by a page
         // that is only passing by, costs a stutter; the page the feed stops on gets its listener at once.
+        #if DEBUG
+        .onAppear { if ScreenTour.screen == "locked" { locked = true } }
+        #endif
         .task(id: post.id) {
             while motion.moving, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(80)) }
             guard !Task.isCancelled, !listening else { return }
