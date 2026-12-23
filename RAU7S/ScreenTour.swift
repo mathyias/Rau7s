@@ -9,6 +9,8 @@ import SwiftUI
 enum ScreenTour {
     private static let environment = ProcessInfo.processInfo.environment
     static var screen: String? { environment["TOUR_SCREEN"] }
+    /// Every post is a sample film; in "hold" its moment plays as well.
+    static var reel: Bool { ["reel", "hold", "films"].contains(screen) }
 
     /// Signs the test account in when the script gives one and nobody is signed in yet.
     @MainActor static func signIn(_ session: AppSession) async {

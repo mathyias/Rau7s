@@ -233,7 +233,7 @@ struct TagSuggestions: View {
                                 }
                                 .foregroundStyle(Color.textPrimary)
                                 .padding(.horizontal, 12).frame(minHeight: 40)
-                                .glassChip(selected: false)
+                                .background(Color.surface, in: Capsule())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(item.name)

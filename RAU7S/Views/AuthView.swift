@@ -77,7 +77,7 @@ struct AuthView: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .background(NightBackdrop())
+        .background(Color.canvas.ignoresSafeArea())
         .tint(Color.brand)
         .alert("Nie udało się dokończyć", isPresented: Binding(
             get: { problem != nil }, set: { if !$0 { problem = nil } }

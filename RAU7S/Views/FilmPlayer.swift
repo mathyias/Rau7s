@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor
 final class FilmStage: ObservableObject {
     static let shared = FilmStage()
-    /// The post on which the feed rests, or nil while it moves or is out of sight.
+    /// The post on which the feed rests, with the key of its page (FeedFocus), or nil while it moves or is out of sight.
     @Published private(set) var current: String?
     /// Films start without sound. Once somebody turns it on it stays on, until they turn it off or leave the app.
     @Published var loud = false
@@ -67,6 +67,8 @@ struct FilmPlayer: View {
     let fill: Bool
     /// The post whose card this is: the film's own, or the one it answers in a shared moment. Only the first one is heard.
     let card: String
+    /// The card on the page it is on, as FilmStage calls it.
+    let key: String
     /// On a page of its own it does not wait for the feed to stop at it.
     let alone: Bool
     /// The moment before and after is being looked at.
@@ -81,7 +83,7 @@ struct FilmPlayer: View {
     @State private var visible = false
 
     private var active: Bool {
-        visible && !stage.covered && scene == .active && (alone || stage.current == card)
+        visible && !stage.covered && scene == .active && (alone || stage.current == key)
     }
     private var heard: Bool { stage.loud && film.sound && post.music == nil && card == post.id }
 

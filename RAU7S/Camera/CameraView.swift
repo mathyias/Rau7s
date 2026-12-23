@@ -96,7 +96,7 @@ struct CameraView: View {
                 withAnimation(.linear(duration: FilmLimits.longest)) { recorded = 1 }
             case .after:
                 // The same ring as after a photo: hold still for a breath longer.
-                Task { withAnimation(.linear(duration: LiveBuffer<Int>.tail)) { recorded = 1 } }
+                Task { withAnimation(.linear(duration: MomentSpan.film.tail)) { recorded = 1 } }
             case nil: break
             }
         }
@@ -104,7 +104,7 @@ struct CameraView: View {
             guard now else { recorded = 0; return }
             flash = true
             withAnimation(.easeOut(duration: 0.3)) { flash = false }
-            withAnimation(.linear(duration: LiveBuffer<Int>.tail)) { recorded = 1 }
+            withAnimation(.linear(duration: MomentSpan.photo.tail)) { recorded = 1 }
         }
         #if DEBUG
         .onChange(of: canShoot, initial: true) { _, ready in

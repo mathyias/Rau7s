@@ -130,6 +130,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
             self.callback = onEvent
             self.sessionCallback = onSession
             self.films = films
+            self.buffer = LiveBuffer(films ? .film : .photo)
             #if targetEnvironment(simulator)
             self.loadExample()
             #else
@@ -336,7 +337,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         // and the rolling history before enabling another shutter press.
         let clock = session?.synchronizationClock ?? CMClockGetHostTimeClock()
         rotatedAt = CMClockGetTime(clock).seconds
-        buffer = LiveBuffer()
+        buffer = LiveBuffer(buffer.span)
         lastPreview = nil
         show(.starting)
     }
@@ -422,7 +423,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         guard let previous, time > previous, time - previous < 1 else { interrupted(); return }
         if let stop = take.stop {
             if let frame = small(image) { take.tail.append(.init(frame: frame, time: time)) }
-            take.closing = time - stop >= LiveBuffer<Int>.tail
+            take.closing = time - stop >= MomentSpan.film.tail
         } else if time - take.start >= FilmLimits.longest || (take.enough && time - take.start >= FilmLimits.shortest) {
             take.stop = time
             show(.filming(nil, ending: true))
@@ -463,7 +464,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         return context.createCGImage(image, from: crop)
     }
 
-    /// A copy in the size of the recording. About a megabyte each, so three seconds of them fit in memory easily.
+    /// A copy in the size of the recording. About a megabyte each, so five seconds of them fit in memory easily.
     private func small(_ image: CIImage) -> CVPixelBuffer? {
         framing(image.extent).flatMap { moments.draw(image, crop: $0, with: context) }
     }
@@ -492,7 +493,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         guard small.count == 5, large.count == 5 else { return }
         film = FilmTake(poster: pictures[0], lead: [], start: 0)
         show(.filming(pictures[2], ending: false))
-        let around = LiveTake(samples: (0..<45).map { .init(frame: small[$0 / 9], time: Double($0) / 15) })
+        let around = LiveTake(samples: (0..<75).map { .init(frame: small[$0 / 15], time: Double($0) / 15) })
         let taken = LiveTake(samples: (0..<90).map { .init(frame: large[($0 / 9) % 5], time: Double($0) / 30) })
         let id = runID
         Task.detached {

@@ -68,6 +68,8 @@ struct PhotoEditor: View {
     /// The friend asked to add their photo of the same moment.
     @State private var partner: Person?
     @State private var playing = false
+    /// What is drawn and stuck on, as one picture, while the whole film is looked at.
+    @State private var finished: CGImage?
     /// The sound the film was taken with. A song takes its place.
     @State private var keepsSound = true
     @State private var leaving = false
@@ -244,12 +246,18 @@ struct PhotoEditor: View {
             }
         }
         .overlay {
-            if playing { LivePlayer(source: .recording(shot.recording)) { playing = false } }
+            if playing { LivePlayer(source: .recording(shot.recording), film: shot.film.map {
+                    LivePlayer.Middle(url: $0.url, sound: keepsSound && music == nil && $0.sound, studio: true,
+                                      adjustments: adjustments, overlay: finished)
+                }) { playing = false } }
         }
         .overlay(alignment: .bottomLeading) {
             // Out of the way while something is being drawn, and not under the plate of a tool.
             if !playing, !busy, !covered, tool != .draw || captioning {
-                Button { playing = true } label: {
+                Button {
+                    finished = shot.film == nil ? nil : art.rendered(over: shot.photo)
+                    playing = true
+                } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "play.fill").font(.caption2)
                         Wordmark().frame(width: 40, height: 10)
@@ -639,6 +647,8 @@ struct PhotoEditor: View {
         case "studio-draw": tool = .draw
         case "film-studio-look": tool = .look; adjustments.look = .noir
         case "film-studio-caption": captioning = true
+        case "film-studio-moment":
+            Task { while !Task.isCancelled { finished = finished ?? art.rendered(over: shot.photo); playing = true; try? await Task.sleep(for: .milliseconds(200)) } }
         case "studio-look": tool = .look
         case "studio-songs": tool = .music; music = nil
         case "studio-music":
