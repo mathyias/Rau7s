@@ -127,7 +127,7 @@ struct SettingsView: View {
                 } right: {
                     List { areas }
                         .scrollContentBackground(.hidden)
-                        .contentMargins(.horizontal, 20, for: .scrollContent)
+                        .padding(.leading, 20)
                 }
             } else {
                 List {
