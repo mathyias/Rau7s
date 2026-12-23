@@ -28,6 +28,21 @@ extension ScreenTour {
     static func film() async throws -> Data { try await making.value }
 
     private static func make() async throws -> Data {
+        var said = ""
+        let began = Date()
+        func say(_ line: String) {
+            said += String(format: "%.1f s: ", Date().timeIntervalSince(began)) + line + "; "
+            guard let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+            try? said.write(to: folder.appendingPathComponent("probe.txt"), atomically: true, encoding: .utf8)
+        }
+        do { return try await produce(say) } catch {
+            say("failed: \((error as NSError).domain) \((error as NSError).code) \((error as NSError).userInfo[NSUnderlyingErrorKey].map { "\($0)" } ?? "")")
+            throw error
+        }
+    }
+
+    private static func produce(_ say: (String) -> Void) async throws -> Data {
+        say("begun")
         let context = CIContext()
         let pool = FramePool(.master)
         let pictures = (0...4).compactMap { index -> CVPixelBuffer? in
@@ -38,11 +53,13 @@ extension ScreenTour {
             return pool.draw(image, crop: crop, with: context)
         }
         guard pictures.count == 5, let song = SongBook.all.first?.url else { throw LibraryError.incomplete }
+        say("drawn")
         let mute = FilmFile.newURL(), whole = FilmFile.newURL()
-        let take = LiveTake(samples: (0..<90).map { .init(frame: pictures[($0 / 9) % 5], time: Double($0) / 30) })
+        let take = LiveTake(samples: (0..<45).map { .init(frame: pictures[($0 / 9) % 5], time: Double($0) / 30) })
         try await LiveEncoder.encode(take, as: .master).write(to: mute)
+        say("encoded")
         let mix = AVMutableComposition()
-        let span = CMTimeRange(start: .zero, duration: CMTime(value: 3, timescale: 1))
+        let span = CMTimeRange(start: .zero, duration: CMTime(value: 3, timescale: 2))
         for (url, kind) in [(mute, AVMediaType.video), (song, .audio)] {
             guard let track = try await AVURLAsset(url: url).loadTracks(withMediaType: kind).first else { continue }
             try mix.addMutableTrack(withMediaType: kind, preferredTrackID: kCMPersistentTrackID_Invalid)?
@@ -53,13 +70,12 @@ extension ScreenTour {
         export.outputFileType = .mp4
         await export.export()
         guard export.status == .completed else { throw export.error ?? LibraryError.incomplete }
+        say("mixed")
         var look = PhotoAdjustments()
         look.look = .chrome
         look.grain = 0.3
-        let began = Date()
-        let film = try await FilmRenderer.render(FilmRecipe(film: FilmFile(url: whole, length: 3, sound: true), adjustments: look,
+        let film = try await FilmRenderer.render(FilmRecipe(film: FilmFile(url: whole, length: 1.5, sound: true), adjustments: look,
                                                            overlay: nil, keepsSound: true)) { _ in }
-        let seconds = Date().timeIntervalSince(began)
         let result = FilmFile.newURL()
         try film.data.write(to: result)
         let asset = AVURLAsset(url: result)
@@ -67,10 +83,7 @@ extension ScreenTour {
         let soundTracks = try await asset.loadTracks(withMediaType: .audio)
         let size = try await pictureTracks.first?.load(.naturalSize) ?? .zero
         let sound = try await soundTracks.first?.load(.timeRange).duration.seconds ?? 0
-        let line = "film \(film.data.count / 1024) kB, \(film.length) s, \(Int(size.width))x\(Int(size.height)), sound \(sound) s, made in \(seconds) s"
-        if let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
-            try? line.write(to: folder.appendingPathComponent("probe.txt"), atomically: true, encoding: .utf8)
-        }
+        say("film \(film.data.count / 1024) kB, \(film.length) s, \(Int(size.width))x\(Int(size.height)), sound \(sound) s, done")
         return film.data
     }
 }

@@ -674,6 +674,8 @@ struct PostContent: View {
                 Label(post.film == nil ? LocalizedStringKey("Przytrzymaj zdjęcie, a ożyje")
                       : LocalizedStringKey("Przytrzymaj film: chwila przed i po"), systemImage: "hand.tap.fill")
                     .font(.footnote.weight(.semibold)).noteBackground().allowsHitTesting(false)
+                    // In the middle a film shows that it is still loading.
+                    .offset(y: post.film == nil ? 0 : 62)
             }
         }
         .padding(.horizontal, 24)

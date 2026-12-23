@@ -59,10 +59,16 @@ shoot() { # device, prefix, screen, language, wait
   sleep "$5"
   [[ "$3" != film-studio* ]] || sleep 14 # the sample film has to be made first
   local name="$2-$3-$4"
-  if [[ "$3" == swipe || "$3" == reel ]]; then # what the app measured about itself (FeedScroll.probe, ScreenTour.film): numbers only
-    sleep 14
-    sed "s/^/PROBE $2: /" "$(limit 30 xcrun simctl get_app_container "$1" pl.rauls data)/Documents/probe.txt" || true
+  if [[ "$3" == swipe || "$3" == reel ]]; then # what the app measured about itself (FeedScroll.probe, ScreenTour.make): numbers only
+    local probe try
+    probe="$(limit 30 xcrun simctl get_app_container "$1" pl.rauls data)/Documents/probe.txt"
+    if [[ "$3" == swipe ]]; then sleep 14; else
+      for try in {1..14}; do grep -qE "done|failed" "$probe" 2>/dev/null && break; sleep 5; done
+      sleep 4
+    fi
+    sed "s/^/PROBE $2: /" "$probe" || true
     echo
+    [[ "$3" == swipe ]] || rm -f "$probe" # the next start writes its own
   fi
   # A busy machine sometimes gives no picture in time: once more, and what the app was doing meanwhile.
   if ! capture "$1" "$temp/$name.png" "$display"; then
