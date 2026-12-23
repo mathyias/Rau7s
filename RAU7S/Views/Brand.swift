@@ -67,7 +67,7 @@ enum MediaLoader {
         try Task.checkCancellation()
         if url.isFileURL { return try Data(contentsOf: url) }
         #if DEBUG
-        if ScreenTour.screen == "film-feed", url.lastPathComponent.hasPrefix("film_") { return try await ScreenTour.film() }
+        if ScreenTour.screen == "reel", url.lastPathComponent.hasPrefix("film_") { return try await ScreenTour.film() }
         #endif
         guard url.scheme == "gs", FirebaseApp.app() != nil,
               let viewer = Auth.auth().currentUser?.uid else { throw LibraryError.forbidden }

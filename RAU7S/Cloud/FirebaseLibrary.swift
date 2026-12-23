@@ -90,7 +90,7 @@ final class FirebaseLibrary {
                 post.music = PostMusic(song: song, start: start, words: music["words"] as? Bool ?? true)
             }
             #if DEBUG
-            if ScreenTour.screen == "film-feed" { post.film = PostFilm(length: 3, sound: true) }
+            if ScreenTour.screen == "reel" { post.film = PostFilm(length: 3, sound: true) }
             // For the pictures: a song on every post, so that the card can be seen with one.
             if ScreenTour.screen == "song", let song = SongBook.all.first {
                 post.music = PostMusic(song: song.id, start: song.start)
