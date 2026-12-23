@@ -99,27 +99,22 @@ struct CameraView: View {
         .onDisappear { stopCounting(); camera.pause() }
     }
 
-    // What is in the frame is what the photo will show: the same 4:5 cut, with the controls beside it (unfolded) or
-    // under it (folded) and never on it.
+    /// The camera's picture fills the whole screen, right under the clock and the controls. The part that becomes the photo
+    /// (4:5, the whole width or the whole height) is bright, the rest a little darker.
     private var finder: some View {
         GeometryReader { proxy in
             let wide = proxy.size.width > proxy.size.height * 1.1
-            let room = wide ? CGSize(width: proxy.size.width - 32 - 190, height: proxy.size.height - 24)
-                            : CGSize(width: proxy.size.width - 16, height: proxy.size.height - 176)
-            let height = max(120, min(room.height, room.width * 1.25))
-            let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-            layout {
-                viewfinder
-                    .frame(width: height * 0.8, height: height)
-                    .padding(wide ? .leading : .top, wide ? 16 : 4)
-                controls(wide: wide)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+            controls
+                .frame(width: wide ? 132 : nil)
+                .padding(.bottom, wide ? 0 : 14)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: wide ? .trailing : .bottom)
+                .ignoresSafeArea(.container, edges: wide ? [] : .horizontal)
         }
+        .background { viewfinder.ignoresSafeArea() }
     }
 
-    private func controls(wide: Bool) -> some View {
-        VStack(spacing: wide ? 26 : 14) {
+    private var controls: some View {
+        VStack(spacing: 18) {
             #if !targetEnvironment(simulator)
             zoomRow
             #endif
@@ -137,7 +132,7 @@ struct CameraView: View {
                         .font(.footnote.weight(.bold)).monospacedDigit()
                         .foregroundStyle(on ? Color.yellow : Color.white)
                         .frame(width: on ? 44 : 36, height: on ? 44 : 36)
-                        .background(.white.opacity(on ? 0.2 : 0.12), in: Circle())
+                        .background(.black.opacity(on ? 0.55 : 0.38), in: Circle())
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -181,43 +176,49 @@ struct CameraView: View {
     }
 
     private var viewfinder: some View {
-        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
-        return Color(white: 0.06)
-            .overlay {
+        GeometryReader { proxy in
+            let photo = Self.photoSize(in: proxy.size)
+            ZStack {
+                Color(white: 0.06)
                 if let session = camera.previewSession {
                     // Live picture straight from the capture session: smooth, no per-frame SwiftUI work.
                     CameraPreview(session: session)
                 } else if case .preview(let frame?, _, _) = camera.phase {
-                    Image(decorative: frame, scale: 1)
-                        .resizable()
-                        .scaledToFill()
+                    Color.clear.overlay {
+                        Image(decorative: frame, scale: 1).resizable().scaledToFill()
+                    }
+                    .clipped()
                 } else {
                     PatientLoader()
                 }
+                PhotoFrame(size: photo).fill(.black.opacity(0.42), style: FillStyle(eoFill: true)).allowsHitTesting(false)
+                Color.clear
+                    .overlay { if showsGrid { grid } }
+                    .overlay(alignment: .bottomLeading) {
+                        // Lit while the moment after the shutter is still being recorded.
+                        RaulsBadge(height: 11)
+                            .opacity(isCapturing ? 1 : 0.6)
+                            .scaleEffect(isCapturing ? 1.12 : 1, anchor: .bottomLeading)
+                            .animation(.snappy, value: isCapturing)
+                            .padding(16)
+                            .accessibilityHidden(true)
+                    }
+                    .overlay(alignment: .top) {
+                        // Under the buttons at the top of an ordinary iPhone.
+                        if !isCapturing { occasion.padding(.top, 44) }
+                    }
+                    .overlay {
+                        if let countdown {
+                            Text(countdown, format: .number)
+                                .font(.system(size: 120, weight: .bold, design: .rounded)).monospacedDigit()
+                                .contentTransition(.numericText(countsDown: true))
+                                .shadow(color: .black.opacity(0.5), radius: 12)
+                        }
+                    }
+                    .frame(width: photo.width, height: photo.height)
+                Color.black.opacity(flash ? 0.7 : 0).allowsHitTesting(false)
             }
-            .overlay { if showsGrid { grid } }
-            .overlay { Color.black.opacity(flash ? 0.7 : 0).allowsHitTesting(false) }
-            .overlay {
-                if let countdown {
-                    Text(countdown, format: .number)
-                        .font(.system(size: 120, weight: .bold, design: .rounded)).monospacedDigit()
-                        .contentTransition(.numericText(countsDown: true))
-                        .shadow(color: .black.opacity(0.5), radius: 12)
-                }
-            }
-            .overlay(alignment: .top) { if !isCapturing { occasion } }
-            .overlay(alignment: .bottomLeading) {
-                // Lit while the moment after the shutter is still being recorded.
-                RaulsBadge(height: 11)
-                    .opacity(isCapturing ? 1 : 0.6)
-                    .scaleEffect(isCapturing ? 1.12 : 1, anchor: .bottomLeading)
-                    .animation(.snappy, value: isCapturing)
-                    .padding(14)
-                    .accessibilityHidden(true)
-            }
-            .clipShape(shape)
-            .overlay { shape.strokeBorder(.white.opacity(0.14)).allowsHitTesting(false) }
-            .contentShape(shape)
+            .contentShape(Rectangle())
             .gesture(
                 MagnifyGesture()
                     .onChanged { value in
@@ -227,6 +228,14 @@ struct CameraView: View {
                     }
                     .onEnded { _ in pinchStart = nil }
             )
+        }
+    }
+
+    /// Where the photo lies in the picture of the camera when that fills the screen: the camera's own picture is longer
+    /// than any screen, so the cut takes the whole width of an upright screen and the whole height of a wide one.
+    private static func photoSize(in screen: CGSize) -> CGSize {
+        let width = min(screen.width, screen.height * 0.8)
+        return CGSize(width: width, height: width * 1.25)
     }
 
     private var grid: some View {
@@ -287,7 +296,19 @@ struct CameraView: View {
     }
 }
 
-/// Draws the capture session with the system preview layer, cropped to fill the 4:5 frame.
+/// Everything but the photo in the middle.
+private struct PhotoFrame: Shape {
+    let size: CGSize
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path(rect)
+        path.addRect(CGRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2,
+                            width: size.width, height: size.height))
+        return path
+    }
+}
+
+/// Draws the capture session with the system preview layer, filling the screen.
 private struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
 

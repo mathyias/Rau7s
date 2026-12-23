@@ -26,14 +26,14 @@ private enum StudioTool: String, CaseIterable, Identifiable {
         }
     }
 
-    /// How much room its choices take under the photo on the folded screen.
+    /// How high the plate with its choices is, over the bottom of the photo, on the folded screen.
     var height: CGFloat {
         switch self {
         case .look: 122
         case .adjust: 196
         case .text: 0
         case .stickers: 206
-        case .draw: 136
+        case .draw: 0
         case .music: 262
         }
     }
@@ -48,7 +48,10 @@ struct PhotoEditor: View {
     let publish: @MainActor (NewPhoto) -> Void
 
     @EnvironmentObject private var store: SocialStore
-    @State private var tool: StudioTool? = .look
+    /// Folded, nothing is open at first and the photo has the screen to itself.
+    @State private var tool: StudioTool?
+    /// Something is being drawn or moved on the photo: everything that lies over it gets out of the way.
+    @State private var busy = false
     @State private var adjustments = PhotoAdjustments()
     @State private var preview: CGImage?
     @State private var art = Artwork()
@@ -72,38 +75,36 @@ struct PhotoEditor: View {
     var body: some View {
         NavigationStack {
             GeometryReader { proxy in
-                if proxy.size.width > proxy.size.height * 1.1 {
-                    HStack(spacing: 0) {
-                        canvas.padding(12).frame(maxWidth: .infinity, maxHeight: .infinity)
-                        VStack(spacing: 0) {
-                            if captioning {
-                                captionPanel
-                            } else {
-                                panel(wide: true).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                                dock
-                            }
-                        }
-                        .padding(.vertical, 12)
-                        .frame(width: min(380, proxy.size.width * 0.42))
-                        .background(Color(white: 0.09), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-                        .padding(.vertical, 12).padding(.trailing, 12)
+                let inset = proxy.safeAreaInsets
+                let screen = CGSize(width: proxy.size.width + inset.leading + inset.trailing,
+                                    height: proxy.size.height + inset.top + inset.bottom)
+                let wide = screen.width > screen.height * 1.1
+                // The photo as large as the screen lets it be: edge to edge across the folded one, the whole height of the
+                // unfolded one. The tools lie over it or beside it and never make it smaller.
+                let width = min(screen.width, screen.height * 0.8)
+                Group {
+                    if wide {
+                        sidePanel
+                            .frame(width: min(400, max(240, proxy.size.width + inset.leading - width - 24)))
+                            .padding(12)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    } else {
+                        bottomTools(room: proxy.size.height)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                            // The strip with the clock ends high above the tools: down here the whole width is theirs.
+                            .ignoresSafeArea(.container, edges: .horizontal)
+                            .opacity(busy ? 0 : 1)
+                            .allowsHitTesting(!busy)
+                            .animation(.easeOut(duration: 0.15), value: busy)
                     }
-                } else {
-                    VStack(spacing: 0) {
-                        canvas.padding(.horizontal, 10).padding(.vertical, 6)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        if captioning {
-                            // The photo makes room for the keyboard; the caption is what matters now.
-                            captionPanel.frame(height: min(writing ? 240 : 270, proxy.size.height * 0.62))
-                        } else {
-                            if let tool, tool.height > 0 {
-                                panel(wide: false)
-                                    .frame(height: min(tool.height, proxy.size.height * 0.48))
-                                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                            }
-                            dock
-                        }
+                }
+                .background {
+                    GeometryReader { whole in
+                        canvas(wide: wide)
+                            .frame(width: width, height: width * 1.25)
+                            .position(x: wide ? width / 2 : whole.size.width / 2, y: width * 0.625)
                     }
+                    .ignoresSafeArea()
                 }
             }
             .animation(.snappy(duration: 0.28), value: tool)
@@ -166,6 +167,41 @@ struct PhotoEditor: View {
         }
     }
 
+    private var sidePanel: some View {
+        VStack(spacing: 0) {
+            if captioning {
+                captionPanel
+            } else {
+                panel(tool ?? .look, wide: true).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                dock(current: tool ?? .look)
+            }
+        }
+        .padding(.vertical, 12)
+        .background(Color(white: 0.09), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    private func bottomTools(room: CGFloat) -> some View {
+        VStack(spacing: 6) {
+            if captioning {
+                captionPanel.frame(height: min(writing ? 220 : 250, room * 0.7))
+                    .modifier(Plate())
+            } else if tool == .draw {
+                // Drawing has the photo to itself: only the pens stay, low on the screen, with a tick to leave them.
+                pens(wide: false).padding(.vertical, 10).modifier(Plate())
+            } else {
+                if let tool, tool.height > 0 {
+                    panel(tool, wide: false)
+                        .padding(.vertical, 10)
+                        .frame(height: min(tool.height + 20, room * 0.55))
+                        .modifier(Plate())
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                dock(current: tool).modifier(Plate())
+            }
+        }
+        .padding(.horizontal, 8).padding(.bottom, 6)
+    }
+
     private var untouched: Bool { art.isEmpty && music == nil && adjustments == PhotoAdjustments() }
 
     private func leave() {
@@ -176,8 +212,9 @@ struct PhotoEditor: View {
 
     // MARK: The photo
 
-    private var canvas: some View {
-        StudioCanvas(image: preview ?? shot.photo, art: $art, selected: $selected,
+    private func canvas(wide: Bool) -> some View {
+        let covered = !wide && (captioning || tool != nil)
+        return StudioCanvas(image: preview ?? shot.photo, art: $art, selected: $selected, busy: $busy,
                      pen: tool == .draw && !captioning ? (brush: brush, ink: ink, width: CGFloat(width)) : nil,
                      editable: !captioning && !playing) { sticker in
             if case .text = sticker.content { composing = sticker }
@@ -197,8 +234,8 @@ struct PhotoEditor: View {
             if playing { LivePlayer(source: .recording(shot.recording)) { playing = false } }
         }
         .overlay(alignment: .bottomLeading) {
-            // Out of the way while something is being drawn there.
-            if !playing, tool != .draw || captioning {
+            // Out of the way while something is being drawn, and not under the plate of a tool.
+            if !playing, !busy, !covered, tool != .draw || captioning {
                 Button { playing = true } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "play.fill").font(.caption2)
@@ -214,15 +251,15 @@ struct PhotoEditor: View {
                 .accessibilityLabel("Odtwórz moment")
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: wide ? 0 : 26, bottomTrailingRadius: wide ? 0 : 26, style: .continuous))
     }
 
     // MARK: Tools
 
-    private var dock: some View {
+    private func dock(current: StudioTool?) -> some View {
         HStack(spacing: 0) {
             ForEach(StudioTool.allCases) { item in
-                let on = tool == item
+                let on = current == item
                 Button {
                     selected = nil
                     if item == .text { composing = Sticker(content: .text("", .bold, ink: 0, plate: false)); return }
@@ -264,21 +301,14 @@ struct PhotoEditor: View {
         }
     }
 
-    @ViewBuilder private func panel(wide: Bool) -> some View {
+    @ViewBuilder private func panel(_ tool: StudioTool, wide: Bool) -> some View {
         switch tool {
         case .look: looks(wide: wide)
         case .adjust: sliders
         case .stickers: stickerShelf
-        case .draw: pens
+        case .draw: pens(wide: true)
         case .music: SongPicker(music: $music).padding(.top, 6)
-        case .text, nil:
-            if wide {
-                VStack(spacing: 12) {
-                    Wordmark().frame(width: 88, height: 22).foregroundStyle(.white.opacity(0.35))
-                    Text("Wybierz, co dodać do zdjęcia").font(.subheadline).foregroundStyle(.white.opacity(0.6))
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+        case .text: EmptyView()
         }
     }
 
@@ -395,17 +425,17 @@ struct PhotoEditor: View {
         selected = sticker.id
     }
 
-    private var pens: some View {
+    private func pens(wide: Bool) -> some View {
         VStack(spacing: 12) {
             HStack(spacing: 8) {
                 ForEach(Brush.allCases) { item in
                     Button { brush = item } label: {
-                        Label(item.title, systemImage: item.symbol)
-                            .font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                        Image(systemName: item.symbol).font(.body.weight(.semibold))
                             .foregroundStyle(brush == item ? .black : .white)
                             .frame(maxWidth: .infinity).frame(height: 38)
                             .background(.white.opacity(brush == item ? 1 : 0.12), in: Capsule())
                     }
+                    .accessibilityLabel(item.title)
                     .accessibilityAddTraits(brush == item ? .isSelected : [])
                 }
                 Button { _ = art.strokes.popLast() } label: {
@@ -418,6 +448,14 @@ struct PhotoEditor: View {
                 }
                 .accessibilityLabel("Usuń rysunek")
                 .disabled(art.strokes.isEmpty).opacity(art.strokes.isEmpty ? 0.35 : 1)
+                if !wide {
+                    Button { tool = nil } label: {
+                        Image(systemName: "checkmark").font(.subheadline.weight(.bold))
+                            .frame(width: 44, height: 38)
+                            .background(Color.brand, in: Capsule())
+                    }
+                    .accessibilityLabel("Gotowe")
+                }
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 14)
@@ -563,6 +601,7 @@ struct PhotoEditor: View {
         case "studio-adjust": tool = .adjust; adjustments.light = 0.3; adjustments.warmth = 0.5; adjustments.grain = 0.4
         case "studio-stickers": tool = .stickers
         case "studio-draw": tool = .draw
+        case "studio-look": tool = .look
         case "studio-songs": tool = .music; music = nil
         case "studio-music":
             tool = .music
@@ -573,6 +612,17 @@ struct PhotoEditor: View {
         }
     }
     #endif
+}
+
+/// The dark, slightly see-through ground of the tools that lie over the photo.
+private struct Plate: ViewModifier {
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        content
+            .background(.black.opacity(0.88), in: shape)
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(.white.opacity(0.12), lineWidth: 0.8).allowsHitTesting(false) }
+    }
 }
 
 private struct LookButton: View {
