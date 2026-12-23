@@ -1003,7 +1003,7 @@ private struct LiveTile: View {
             .overlay {
                 if playing {
                     if let url = store.live(post) {
-                        LivePlayer(source: .remote(url), film: post.film != nil) { playing = false }.id(run)
+                        LivePlayer(source: .remote(url), film: store.filmFile(post).map { LivePlayer.Middle(url: $0, sound: false) }) { playing = false }.id(run)
                     } else {
                         MomentPlayer(frames: store.film(post), main: store.photo(post), fill: true) { playing = false }.id(run)
                     }

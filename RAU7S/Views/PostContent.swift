@@ -583,7 +583,7 @@ struct PostContent: View {
                 // One bar is enough for both, below the name on its picture.
                 let bar: MomentBar.Place? = item.id == films.first?.id ? .top(item.id == post.id ? 66 : 48) : nil
                 if let live = store.live(item) {
-                    LivePlayer(source: .remote(live), fill: fill, film: item.film != nil, bar: bar, end: done).id(run)
+                    LivePlayer(source: .remote(live), fill: fill, film: middle(item), bar: bar, end: done).id(run)
                 } else {
                     MomentPlayer(frames: store.film(item), main: store.photo(item), fill: fill, bar: bar, end: done).id(run)
                 }
@@ -591,12 +591,18 @@ struct PostContent: View {
         }
     }
 
+    /// The film between its two raw ends. Of two in one card only the first is heard.
+    private func middle(_ item: Post) -> LivePlayer.Middle? {
+        guard let film = item.film, let url = store.filmFile(item) else { return nil }
+        return .init(url: url, sound: film.sound && item.music == nil && item.id == post.id)
+    }
+
     private func play() {
         guard playable, !playing else { return }
         hintSeen = true
         run += 1
         playing = true
-        // The moment around a film is looked at without its sound.
+        // A film brings its own sound, or its song when films are heard.
         if post.film == nil, let song, let music = post.music { MusicPlayer.shared.play(song, from: music.start, for: post.id) }
     }
 
@@ -637,7 +643,7 @@ struct PostContent: View {
                 Text("\(store.nick(post.author)) już Cię zaprasza").font(.subheadline.weight(.semibold)).lineLimit(1)
                 inviteButton("Przyjmij", to: .friend)
             default:
-                Text(post.film == nil ? LocalizedStringKey("Ten kadr się rusza") : LocalizedStringKey("Zobacz chwilę przed i po")).font(.subheadline.weight(.semibold))
+                Text(post.film == nil ? LocalizedStringKey("Ten kadr się rusza") : LocalizedStringKey("Zobacz dłuższą wersję")).font(.subheadline.weight(.semibold))
                 if store.acceptsInvites(post.author) { inviteButton("Zaproś", to: .sent) }
             }
         }
@@ -685,7 +691,7 @@ struct PostContent: View {
             } else if !hintSeen, playable, !playing, post.id == store.posts.first(where: { store.library.canViewFilm(of: $0.id) })?.id {
                 // Said once, on the newest of them, not over every picture.
                 Label(post.film == nil ? LocalizedStringKey("Przytrzymaj zdjęcie, a ożyje")
-                      : LocalizedStringKey("Przytrzymaj film: chwila przed i po"), systemImage: "hand.tap.fill")
+                      : LocalizedStringKey("Przytrzymaj film: dłuższa wersja"), systemImage: "hand.tap.fill")
                     .font(.footnote.weight(.semibold)).noteBackground().allowsHitTesting(false)
                     // In the middle a film shows that it is still loading.
                     .offset(y: post.film == nil ? 0 : 62)
@@ -826,7 +832,7 @@ struct MomentPlayer: View {
                 }
                 .animation(.easeInOut(duration: 0.16), value: index)
                 if let bar {
-                    MomentBar(length: Double(Self.steps.count) * pace, split: nil, place: bar) { Date().timeIntervalSince(began) }
+                    MomentBar(parts: [.init(title: nil, length: Double(Self.steps.count) * pace)], place: bar) { Date().timeIntervalSince(began) }
                 }
             }
         }

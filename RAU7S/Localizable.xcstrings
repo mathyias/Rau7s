@@ -19109,74 +19109,6 @@
         }
       }
     },
-    "Zobacz chwilę przed i po": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "See the moment before and after"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sieh den Moment davor und danach"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vois le moment avant et après"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mira el momento antes y después"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guarda il momento prima e dopo"
-          }
-        }
-      }
-    },
-    "Przytrzymaj film: chwila przed i po": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hold the video: before and after"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Video halten: davor und danach"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maintiens la vidéo : avant et après"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mantén pulsado: antes y después"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tieni premuto: prima e dopo"
-          }
-        }
-      }
-    },
     "Usunąć film razem z jego nagraniem RAULS?": {
       "localizations": {
         "en": {
@@ -19483,36 +19415,104 @@
         }
       }
     },
-    "Przytrzymaj zdjęcie albo film w feedzie lub stuknij logo RAULS przy autorze. Pasek pokazuje, czy widzisz chwilę przed, czy po, i ile jeszcze zostało. Działa przy Twoich postach i postach znajomych.": {
+    "Zobacz dłuższą wersję": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hold a photo or a video in the feed, or tap the RAULS logo next to the author. The bar shows whether you are watching the moment before or after, and how much is left. It works for your posts and your friends’ posts."
+            "value": "See the longer version"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Halte ein Foto oder Video im Feed gedrückt oder tippe auf das RAULS-Logo neben dem Namen. Der Balken zeigt, ob du den Moment davor oder danach siehst und wie viel noch übrig ist. Das geht bei deinen Beiträgen und denen deiner Freunde."
+            "value": "Längere Version ansehen"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Maintiens une photo ou une vidéo dans le fil, ou touche le logo RAULS près de l’auteur. La barre indique si tu vois le moment d’avant ou d’après, et combien il en reste. Cela marche pour tes publications et celles de tes amis."
+            "value": "Voir la version longue"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mantén pulsada una foto o un vídeo en el feed, o toca el logo de RAULS junto al autor. La barra muestra si ves el momento anterior o posterior y cuánto queda. Funciona con tus publicaciones y las de tus amigos."
+            "value": "Ver la versión larga"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tieni premuta una foto o un video nel feed, oppure tocca il logo RAULS accanto all’autore. La barra mostra se vedi il momento prima o dopo e quanto manca. Funziona con i tuoi post e con quelli degli amici."
+            "value": "Guarda la versione lunga"
+          }
+        }
+      }
+    },
+    "Przytrzymaj film: dłuższa wersja": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold the video: longer version"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video halten: längere Version"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintiens la vidéo : version longue"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén el vídeo: versión larga"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tieni premuto il video: versione lunga"
+          }
+        }
+      }
+    },
+    "Przytrzymaj zdjęcie albo film w feedzie lub stuknij logo RAULS przy autorze. Film zobaczysz w dłuższej wersji, razem z chwilą przed nim i po nim. Pasek pokazuje, która część właśnie leci i ile jeszcze zostało. Działa przy Twoich postach i postach znajomych.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold a photo or a video in the feed, or tap the RAULS logo next to the author. A video plays in its longer version, together with the moment before and after it. The bar shows which part is playing and how much is left. It works for your posts and your friends’ posts."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halte ein Foto oder Video im Feed gedrückt oder tippe auf das RAULS-Logo neben dem Namen. Ein Video siehst du in der längeren Version, zusammen mit dem Moment davor und danach. Der Balken zeigt, welcher Teil gerade läuft und wie viel noch übrig ist. Das geht bei deinen Beiträgen und denen deiner Freunde."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintiens une photo ou une vidéo dans le fil, ou touche le logo RAULS près de l’auteur. La vidéo passe en version longue, avec le moment d’avant et d’après. La barre indique la partie en cours et combien il en reste. Cela marche pour tes publications et celles de tes amis."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén pulsada una foto o un vídeo en el feed, o toca el logo de RAULS junto al autor. El vídeo se ve en su versión larga, con el momento anterior y posterior. La barra muestra qué parte se reproduce y cuánto queda. Funciona con tus publicaciones y las de tus amigos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tieni premuta una foto o un video nel feed, oppure tocca il logo RAULS accanto all’autore. Il video si vede nella versione lunga, con il momento prima e dopo. La barra mostra quale parte è in corso e quanto manca. Funziona con i tuoi post e con quelli degli amici."
           }
         }
       }
