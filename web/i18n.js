@@ -4,7 +4,7 @@
     pl: {
       "nav.support": "Wsparcie",
       "nav.privacy": "Prywatność",
-      "hero.title": "Wrzuć. Wyzwij. Prowadź.",
+      "hero.title": "Who’s Trendy?",
       "hero.tag": "wrzuć post, przebij resztę",
       "hero.text": "Wrzucasz film albo zdjęcie. Każdy może odpowiedzieć swoim. Kto zbierze więcej, wchodzi na pierwsze miejsce.",
       "cta.appstore": "Pobierz w App Store",
@@ -52,7 +52,7 @@
     en: {
       "nav.support": "Support",
       "nav.privacy": "Privacy",
-      "hero.title": "Post. Challenge. Lead.",
+      "hero.title": "Who’s Trendy?",
       "hero.tag": "post it, then get beaten or stay on top",
       "hero.text": "You post a video or a photo. Anyone can answer with their own. Whoever collects more takes first place.",
       "cta.appstore": "Download on the App Store",
@@ -100,7 +100,7 @@
     fr: {
       "nav.support": "Assistance",
       "nav.privacy": "Confidentialité",
-      "hero.title": "Poste. Défie. Mène.",
+      "hero.title": "Who’s Trendy?",
       "hero.tag": "poste et dépasse les autres",
       "hero.text": "Tu postes une vidéo ou une photo. Tout le monde peut répondre avec la sienne. Qui récolte le plus prend la première place.",
       "cta.appstore": "Télécharger dans l'App Store",
@@ -148,7 +148,7 @@
     de: {
       "nav.support": "Support",
       "nav.privacy": "Datenschutz",
-      "hero.title": "Posten. Fordern. Führen.",
+      "hero.title": "Who’s Trendy?",
       "hero.tag": "poste und überhol die anderen",
       "hero.text": "Du postest ein Video oder Foto. Jeder kann mit seinem antworten. Wer mehr sammelt, kommt auf Platz eins.",
       "cta.appstore": "Im App Store laden",
@@ -196,7 +196,7 @@
     es: {
       "nav.support": "Soporte",
       "nav.privacy": "Privacidad",
-      "hero.title": "Publica. Reta. Lidera.",
+      "hero.title": "Who’s Trendy?",
       "hero.tag": "publica y supera al resto",
       "hero.text": "Publicas un vídeo o una foto. Cualquiera puede responder con lo suyo. Quien reúne más se queda con el primer puesto.",
       "cta.appstore": "Descargar en el App Store",
@@ -244,7 +244,7 @@
     it: {
       "nav.support": "Assistenza",
       "nav.privacy": "Privacy",
-      "hero.title": "Posta. Sfida. Guida.",
+      "hero.title": "Who’s Trendy?",
       "hero.tag": "pubblica e supera gli altri",
       "hero.text": "Pubblichi un video o una foto. Chiunque può rispondere con i suoi. Chi raccoglie di più va al primo posto.",
       "cta.appstore": "Scarica dall'App Store",

@@ -3,5 +3,5 @@
 window.TRENDY = {
   appStoreUrl: '',     // once the app is on sale: https://apps.apple.com/app/id6846598149
   testflightUrl: '',   // optional public TestFlight link, e.g. https://testflight.apple.com/join/XXXX
-  supportEmail: '',    // optional, e.g. wsparcie@rau7s.com
+  supportEmail: '',    // optional, e.g. support@whostrendy.com
 };
