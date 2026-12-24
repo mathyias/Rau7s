@@ -141,7 +141,7 @@ struct PhotoEditor: View {
             captionBox(lines: 5).padding(.horizontal, 16)
             if !writing {
                 Rectangle().fill(Color.hairline).frame(height: 1)
-                panel(tool ?? .look, wide: true).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                panel(tool ?? .look, wide: true).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipped()
                 StageButton(title: "Opublikuj", busy: saving, action: save).padding(.horizontal, 16)
             }
         }
@@ -188,6 +188,8 @@ struct PhotoEditor: View {
                 }
             }
             .padding(.top, 10).padding(.bottom, 14)
+            // Rows that scroll sideways end where the buttons begin.
+            .clipped()
             .background(Color.canvas)
             .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
             .transition(.move(edge: .bottom).combined(with: .opacity))

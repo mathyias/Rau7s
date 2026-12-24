@@ -627,7 +627,6 @@ func prefersTrailingControls(_ insets: EdgeInsets, size: CGSize) -> Bool {
     insets.trailing >= 40 || (size.width > size.height && size.width >= 360)
 }
 
-/// The name of a page, as a pill of glass in the middle of the bar.
 /// The name of a page in its bar: large words at the leading edge, as the words over the feed, with nothing behind them.
 struct PageTitle<Words: View>: ToolbarContent {
     @ViewBuilder let words: Words
@@ -635,10 +634,15 @@ struct PageTitle<Words: View>: ToolbarContent {
     @ToolbarContentBuilder var body: some ToolbarContent {
         if #available(iOS 26.0, *) {
             ToolbarItem(placement: .topBarLeading) { label }.sharedBackgroundVisibility(.hidden)
+            ToolbarItem(placement: .principal) { blank }.sharedBackgroundVisibility(.hidden)
         } else {
             ToolbarItem(placement: .topBarLeading) { label }
+            ToolbarItem(placement: .principal) { blank }
         }
     }
+
+    /// In place of the system's own title, which would say the same a second time. The page keeps it for the back button.
+    private var blank: some View { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
 
     private var label: some View {
         words.font(.display(20)).lineLimit(1).foregroundStyle(Color.textPrimary)

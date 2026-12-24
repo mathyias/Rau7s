@@ -181,7 +181,8 @@ struct CameraView: View {
             Group {
                 if case .unavailable(let message) = camera.phase { unavailable(message) } else { viewfinder }
             }
-            .placed(plan.picture).clipped()
+            .frame(width: plan.picture.width, height: plan.picture.height).clipped()
+            .placed(plan.picture)
             if plan.wide {
                 VStack(spacing: 0) {
                     heading.padding(.top, 18)
