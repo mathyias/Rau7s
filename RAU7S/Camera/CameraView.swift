@@ -49,30 +49,34 @@ struct CameraView: View {
                     .toolbarBackground(.hidden, for: .navigationBar)
                     .toolbarColorScheme(.dark, for: .navigationBar)
                     .toolbar {
-                        ToolbarItem(placement: .topBarLeading) {
+                        BarTile(placement: .topBarLeading) {
                             Button { dismiss() } label: { Image(systemName: "xmark") }
                                 .accessibilityLabel("Zamknij aparat")
                         }
-                        ToolbarItemGroup(placement: .topBarTrailing) {
+                        BarTile(placement: .topBarTrailing) {
                             Button { timer = timer == 0 ? 3 : timer == 3 ? 10 : 0 } label: {
                                 Image(systemName: timer == 0 ? "timer" : timer == 3 ? "3.circle.fill" : "10.circle.fill")
                                     .foregroundStyle(timer == 0 ? Color.white : Color.yellow)
                             }
                             .accessibilityLabel("Samowyzwalacz")
                             .accessibilityValue(timer == 0 ? LocalizedStringKey("Wył.") : LocalizedStringKey("\(timer) s"))
+                        }
+                        BarTile(placement: .topBarTrailing) {
                             Button { showsGrid.toggle() } label: {
                                 Image(systemName: "grid")
                                     .foregroundStyle(showsGrid ? Color.yellow : Color.white)
                             }
                             .accessibilityLabel(showsGrid ? LocalizedStringKey("Ukryj siatkę") : LocalizedStringKey("Pokaż siatkę"))
-                            #if !targetEnvironment(simulator)
+                        }
+                        #if !targetEnvironment(simulator)
+                        BarTile(placement: .topBarTrailing) {
                             Button { camera.restart(flip: true) } label: {
                                 Image(systemName: "arrow.triangle.2.circlepath.camera")
                             }
                             .accessibilityLabel("Zmień obiektyw")
                             .disabled(!resting)
-                            #endif
                         }
+                        #endif
                     }
                 }
             }
@@ -141,7 +145,7 @@ struct CameraView: View {
             mode("Film", films: true)
         }
         .padding(3)
-        .background(.black.opacity(0.45), in: Capsule())
+        .background(.black.opacity(0.45), in: Tile())
         .opacity(resting ? 1 : 0)
         .allowsHitTesting(resting)
         .animation(.easeOut(duration: 0.15), value: resting)
@@ -154,8 +158,8 @@ struct CameraView: View {
             Text(title).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 .foregroundStyle(on ? .black : .white)
                 .padding(.horizontal, 10).frame(minWidth: 58).frame(height: 32)
-                .background(.white.opacity(on ? 1 : 0), in: Capsule())
-                .contentShape(Capsule())
+                .background(.white.opacity(on ? 1 : 0), in: Tile())
+                .contentShape(Tile())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -181,7 +185,7 @@ struct CameraView: View {
             }
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 13).frame(height: 32)
-            .background(.black.opacity(0.5), in: Capsule())
+            .background(.black.opacity(0.5), in: Tile())
         }
     }
 
@@ -203,8 +207,8 @@ struct CameraView: View {
                         .font(.footnote.weight(.bold)).monospacedDigit()
                         .foregroundStyle(on ? Color.yellow : Color.white)
                         .frame(width: on ? 44 : 36, height: on ? 44 : 36)
-                        .background(.black.opacity(on ? 0.55 : 0.38), in: Circle())
-                        .contentShape(Circle())
+                        .background(.black.opacity(on ? 0.55 : 0.38), in: Tile())
+                        .contentShape(Tile())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Zbliżenie \(step)×")
@@ -225,7 +229,7 @@ struct CameraView: View {
         Label { text } icon: { Image(systemName: icon) }
             .font(.subheadline.weight(.semibold)).lineLimit(1)
             .padding(.horizontal, 14).frame(minHeight: 36)
-            .liquidGlass(Capsule())
+            .liquidGlass(Tile())
             .padding(12)
     }
 

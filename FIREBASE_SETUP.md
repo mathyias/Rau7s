@@ -86,7 +86,7 @@ Plik klienta trafia do paczki aplikacji. Zabezpieczenia zapewniają uwierzytelni
 | `media/{uid}/{postID}/live.mp4` | Nagranie chwili sprzed i po zdjęciu albo filmie, ok. 3 s, bez dźwięku. Czyta je autor i jego znajomi. |
 | `media/{uid}/{postID}/frame0.jpg` … `frame4.jpg` | Tylko starsze posty: cztery klatki dla uprawnionych osób. Środkowa `frame2.jpg` jest oryginałem do edycji tylko dla autora. |
 
-Klisza znajomego wymaga wyłącznie wzajemnie zaakceptowanej relacji. Każdy nowy post ma nagranie RAULS, starsze mają klatki, i nie można ich wyłączyć ani ukryć dla pojedynczej osoby. Usunięcie znajomego blokuje kolejne odczyty. Kopie wcześniej zapisane przez odbiorcę, np. zrzuty ekranu, pozostają poza kontrolą aplikacji. Nie twórz publicznych linków pobierania ani tokenów dla klatek.
+Klisza znajomego wymaga wyłącznie wzajemnie zaakceptowanej relacji. Klatki mają tylko starsze posty; nowe ich nie zapisują. Usunięcie znajomego blokuje kolejne odczyty. Kopie wcześniej zapisane przez odbiorcę, np. zrzuty ekranu, pozostają poza kontrolą aplikacji. Nie twórz publicznych linków pobierania ani tokenów dla klatek.
 
 ## 7. Sprawdzenie
 
@@ -614,7 +614,7 @@ Ekran logowania ma przycisk „Kontynuuj z Apple”. Pierwsze logowanie tworzy k
 
 - Po opublikowaniu zdjęcia aparat zamyka się od razu, a wysyłka trwa w tle. Postęp widać w pigułce na górze feedu, na ekranie blokady i w Dynamic Island (aktywność na żywo „Publikowanie”). Przy błędzie pojawia się „Ponów”.
 - Rozszerzenie aplikacji ma osobny identyfikator `pl.rauls.live`. Skrypt TestFlight rejestruje go sam przy pierwszym buildzie i tworzy do niego tymczasowy profil. Nic nie trzeba robić w Apple Developer.
-- Włączenie: iPhone → Ustawienia → RAULS → Aktywności na żywo.
+- Włączenie: iPhone → Ustawienia → Trendy → Aktywności na żywo.
 - Do każdego nowego posta zapisywana jest też mała miniatura (`thumb_<rewizja>.jpg`). Siatki, profile i podgląd w feedzie pokazują ją od razu, a pełne zdjęcie doładowuje się w tle. Starsze posty miniatur nie mają i ładują się jak dotąd.
 - Pobrane zdjęcia są też zapisywane na urządzeniu (pamięć podręczna), więc kolejne wejście nie pobiera ich ponownie. Wylogowanie czyści ten zapis.
 
@@ -624,9 +624,9 @@ Ekran logowania ma przycisk „Kontynuuj z Apple”. Pierwsze logowanie tworzy k
 
 ## Nazwa aplikacji
 
-Aplikacja nazywa się RAULS (nazwa pod ikoną, teksty w aplikacji i w Ustawieniach iPhone'a). Znak graficzny pozostaje RAU7S, w którym 7 to obrócone L.
+Aplikacja nazywa się Trendy (nazwa pod ikoną, teksty w aplikacji i w Ustawieniach iPhone'a). Znak graficzny to litera T ze stopniem: prawe ramię stoi wyżej niż lewe. Ten sam znak oznacza znaczniki.
 
-## Strona rau7s.com i zaplecze (admin / wsparcie)
+## Strona whostrendy.com i zaplecze (admin / wsparcie)
 
 Folder `web/` to strona wizytówka (pobranie aplikacji, polityka prywatności, wsparcie) oraz panel `/admin`
 ze zgłoszeniami postów, wiadomościami do wsparcia, wyszukiwarką użytkowników i statystykami. Publikuje go
@@ -644,7 +644,8 @@ Jednorazowo, z telefonu:
 4. **Uprawnienia.** W konsoli Firestore utwórz kolekcję `admins`, dokument o identyfikatorze równym tym UID
    i polu tekstowym `role` równym `admin` (pełny dostęp) albo `support` (zgłoszenia i wsparcie bez usuwania
    postów i blokowania kont). Reguły zabraniają zapisu do `admins` z aplikacji i z internetu.
-5. **Domena rau7s.com.** Firebase → Hosting → Dodaj domenę niestandardową → `rau7s.com` i `www.rau7s.com`.
+5. **Domena whostrendy.com.** Firebase → Hosting → Dodaj domenę niestandardową → `whostrendy.com` i `www.whostrendy.com`
+   (tę drugą jako przekierowanie na pierwszą).
    U rejestratora domeny dodaj rekordy DNS, które pokaże konsola (zwykle `A` i `TXT`), i poczekaj na certyfikat.
    Domena trafia automatycznie na listę autoryzowanych domen logowania.
 6. **Linki.** W `web/config.js` ustaw `testflightUrl` (publiczny link TestFlight) i `supportEmail`, jeśli chcesz je

@@ -15,6 +15,19 @@ enum Tags {
     /// The text without the marks, for places that show it as one line of plain words.
     static func plain(_ text: String) -> String { text.filter { !isMarker($0) } }
 
+    /// A title from a caption: the text without the tags at its end. One inside a sentence stays as a word of it.
+    static func title(_ text: String) -> String {
+        var rest = Substring(text)
+        while let at = rest.lastIndex(where: isMarker),
+              rest[rest.index(after: at)...].allSatisfy({ isWordCharacter($0) || $0.isWhitespace }) {
+            // Words written after the tag belong to the sentence.
+            guard rest[rest.index(after: at)...].split(whereSeparator: \.isWhitespace).count < 2 else { break }
+            rest = rest[..<at]
+        }
+        let title = plain(String(rest)).trimmingCharacters(in: .whitespacesAndNewlines)
+        return title.isEmpty ? plain(text) : title
+    }
+
     /// Letters, digits and "_" make up a word; the marker itself never does.
     private static func isWordCharacter(_ character: Character) -> Bool {
         !isMarker(character) && (character.isLetter || character.isNumber || character == "_")

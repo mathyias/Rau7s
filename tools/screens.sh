@@ -77,7 +77,9 @@ shoot() { # device, prefix, screen, language, wait
     capture "$1" "$temp/$name.png" "$display" || rm -f "$temp/$name.png"
   fi
   if [[ -s "$temp/$name.png" ]]; then
-    sips -Z 1100 -s format jpeg -s formatOptions 55 "$temp/$name.png" --out "$temp/$name.jpg" >/dev/null
+    local side=1100 quality=55
+    [[ "$3" != web-* ]] || { side=1800; quality=80; } # these go on the website
+    sips -Z "$side" -s format jpeg -s formatOptions "$quality" "$temp/$name.png" --out "$temp/$name.jpg" >/dev/null
     local iv
     iv=$(openssl rand -hex 16)
     openssl enc -aes-256-cbc -K "$secret" -iv "$iv" -in "$temp/$name.jpg" | openssl base64 -A | fold -w 6000 |
@@ -118,7 +120,10 @@ for turn in "folded 0 1" "open 180 3"; do
   posture "$device" "$degrees" "$screen_id" || continue
   [[ "$name" != folded ]] || shoot "$device" "$name-first" feed pl 25 # the first start on a screen takes longer
   for screen in $screens; do
-    for language in $languages; do shoot "$device" "$name-dark" "$screen" "$language" 9; done
+    # The website is in English first; "fallback" is a phone in a language the app does not have, which gets English too.
+    list="$languages"
+    case "$screen" in web-*) list=en ;; fallback) list=ja ;; esac
+    for language in $list; do shoot "$device" "$name-dark" "$screen" "$language" 9; done
   done
   limit 30 xcrun simctl ui "$device" appearance light || true
   for screen in ${TOUR_LIGHT-feed comments profile}; do shoot "$device" "$name-light" "$screen" pl 9; done

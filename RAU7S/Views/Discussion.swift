@@ -200,7 +200,7 @@ struct DiscussionPanel<Top: View>: View {
                 .accessibilityLabel("Wyślij komentarz")
             }
             .padding(.leading, 14).padding(.trailing, 3)
-            .liquidGlass(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .liquidGlass(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
     }

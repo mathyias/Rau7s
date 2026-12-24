@@ -101,8 +101,8 @@ struct AvatarCropView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Anuluj") { dismiss() } }
-                ToolbarItem(placement: .topBarTrailing) {
+                BarTile(placement: .topBarLeading) { Button("Anuluj") { dismiss() } }
+                BarTile(placement: .topBarTrailing) {
                     Button("Gotowe") { finish() }.fontWeight(.semibold)
                 }
             }

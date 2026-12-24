@@ -49,14 +49,15 @@ struct PostPage: View {
 
     /// Room for the spine, a little more on the unfolded screen.
     private var spine: CGFloat { size.width >= 420 ? 76 : 66 }
+    /// Only a trend has a ladder to show beside the picture. The picture of an ordinary post has the whole width.
     private var media: CGSize {
-        let width = max(120, size.width - spine)
+        let width = max(120, size.width - (trend ? spine : 0))
         // Four to five, as the pictures are taken; the words under it always keep their room.
-        return CGSize(width: width, height: max(160, min(width * 1.25, size.height - 96)))
+        return CGSize(width: width, height: max(160, min(width * 1.25, size.height - (trend ? 96 : 112))))
     }
 
     /// There is room under the words for the running comments, so they leave the picture alone.
-    private var under: Bool { !beside && size.height - media.height > 180 }
+    private var under: Bool { trend && !beside && size.height - media.height > 180 }
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -67,12 +68,13 @@ struct PostPage: View {
                     .overlay(alignment: .bottomLeading) { talk }
                     .clipped()
                     .modifier(InView { focus.see(root, $0) })
+                if !trend { row }
                 words.frame(width: media.width, alignment: .topLeading)
                     .layoutPriority(1)
                 if under { foot }
                 Spacer(minLength: 0)
             }
-            side.frame(width: spine, height: size.height)
+            if trend { side.frame(width: spine, height: size.height) }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .clipped()
@@ -215,6 +217,33 @@ struct PostPage: View {
         .accessibilityLabel(post.commentsCount == 0 ? Text("Dodaj komentarz") : Text("Komentarze, \(post.commentsCount)"))
     }
 
+    // MARK: Under the picture of an ordinary post
+
+    /// Who posted it, what can be done with it and the challenge, on one line.
+    private var row: some View {
+        HStack(spacing: 0) {
+            NavigationLink(value: Route.profile(post.author)) {
+                HStack(spacing: 9) {
+                    Avatar(person: post.author, size: 36)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(store.nick(post.author)).font(.subheadline.weight(.bold)).foregroundStyle(Color.textPrimary)
+                        if let published = post.published {
+                            AgeText(date: published, short: true).font(.caption).foregroundStyle(Color.textSecondary)
+                        }
+                    }
+                    .lineLimit(1)
+                }
+                .padding(.leading, 12).frame(height: 54).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Profil \(store.name(post.author))")
+            Spacer(minLength: 6)
+            tools
+            if !mine { challenge.padding(.leading, 6) }
+        }
+        .frame(width: media.width, height: 54)
+        .dynamicTypeSize(...DynamicTypeSize.large)
+    }
+
     // MARK: The words
 
     private var words: some View {
@@ -228,24 +257,29 @@ struct PostPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if beside { text } else { NavigationLink(value: Route.comments(post.id)) { text } }
             }
-            HStack(spacing: 6) {
-                NavigationLink(value: Route.profile(post.author)) {
-                    HStack(spacing: 6) {
-                        if trend { Avatar(person: post.author, size: 20) }
-                        Text(store.nick(post.author)).font(post.caption.isEmpty ? .display(17) : .footnote.weight(.bold))
-                            .foregroundStyle(Color.textPrimary)
-                    }
-                    .frame(minHeight: 24).contentShape(Rectangle())
-                }
-                .layoutPriority(1)
-                if trend, place == 1 { sign("Prowadzi", filled: true) }
-                if trend, post.id == root { sign("Start trendu", filled: false) }
-                if let published = post.published { AgeText(date: published, short: true) }
-            }
-            .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
+            if trend { credit }
         }
-        .padding(.leading, 14).padding(.trailing, 6).padding(.top, 11)
+        .padding(.leading, 14).padding(.trailing, 6).padding(.top, trend ? 11 : 4)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    /// Who posted it and what the post is in the trend.
+    private var credit: some View {
+        HStack(spacing: 6) {
+            NavigationLink(value: Route.profile(post.author)) {
+                HStack(spacing: 6) {
+                    Avatar(person: post.author, size: 20)
+                    Text(store.nick(post.author)).font(post.caption.isEmpty ? .display(17) : .footnote.weight(.bold))
+                        .foregroundStyle(Color.textPrimary)
+                }
+                .frame(minHeight: 24).contentShape(Rectangle())
+            }
+            .layoutPriority(1)
+            if place == 1 { sign("Prowadzi", filled: true) }
+            if post.id == root { sign("Start trendu", filled: false) }
+            if let published = post.published { AgeText(date: published, short: true) }
+        }
+        .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
     }
 
     private func sign(_ text: LocalizedStringKey, filled: Bool) -> some View {
@@ -260,19 +294,11 @@ struct PostPage: View {
 
     private var side: some View {
         VStack(spacing: 0) {
-            if trend {
-                standing
-                ladder.padding(.top, 6)
-            } else {
-                NavigationLink(value: Route.profile(post.author)) {
-                    Avatar(person: post.author, size: 42).padding(6).contentShape(Rectangle())
-                }
-                .accessibilityLabel("Profil \(store.name(post.author))")
-                .padding(.top, 6)
-            }
+            standing
+            ladder.padding(.top, 6)
             Spacer(minLength: 4)
             tools
-            if !mine || trend { challenge.padding(.top, 6) }
+            challenge.padding(.top, 6)
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
     }
@@ -318,7 +344,9 @@ struct PostPage: View {
     }
 
     private var tools: some View {
-        VStack(spacing: 2) {
+        // Down the spine of a trend, along the line of an ordinary post.
+        let line = trend ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 0))
+        return line {
             Button { store.toggleLike(post.id) } label: {
                 tool(liked ? "heart.fill" : "heart", count: post.likeCount, tint: liked ? Color.liked : Color.textPrimary)
             }
@@ -338,18 +366,20 @@ struct PostPage: View {
     }
 
     private func tool(_ symbol: String, count: Int, tint: Color = .textPrimary) -> some View {
-        VStack(spacing: 1) {
+        let pair = trend ? AnyLayout(VStackLayout(spacing: 1)) : AnyLayout(HStackLayout(spacing: 4))
+        return pair {
             Image(systemName: symbol).font(.system(size: 22, weight: .semibold)).foregroundStyle(tint)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(height: 27)
             // No zero: a number appears with the first one.
-            Text(count, format: .number.notation(.compactName))
+            if trend || count > 0 { Text(count, format: .number.notation(.compactName))
                 .font(.caption.weight(.bold)).monospacedDigit().lineLimit(1)
                 .foregroundStyle(Color.textPrimary)
                 .contentTransition(.numericText()).animation(.snappy, value: count)
-                .opacity(count > 0 ? 1 : 0)
+                .opacity(count > 0 ? 1 : 0) }
         }
-        .frame(width: spine, height: 48)
+        .padding(.horizontal, trend ? 0 : 6)
+        .frame(minWidth: trend ? spine : 42).frame(height: 48)
         .contentShape(Rectangle())
     }
 
@@ -378,7 +408,7 @@ struct PostPage: View {
             }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 19, weight: .semibold)).foregroundStyle(Color.textPrimary)
-                .frame(width: spine, height: 38).contentShape(Rectangle())
+                .frame(width: trend ? spine : 36, height: trend ? 38 : 48).contentShape(Rectangle())
         }
         .accessibilityLabel("Opcje posta")
     }
@@ -386,12 +416,12 @@ struct PostPage: View {
     /// The one filled block of the page: answer this with a post of your own.
     private var challenge: some View {
         Button { store.challenge(post) } label: {
-            VStack(spacing: 6) {
-                TrendMark(height: 24)
-                Text("Wyzwij").font(.system(size: 12, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6)
+            VStack(spacing: trend ? 6 : 4) {
+                TrendMark(height: trend ? 24 : 18)
+                Text("Wyzwij").font(.system(size: 12, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 5)
             }
             .foregroundStyle(.white)
-            .frame(width: spine, height: 72)
+            .frame(width: spine, height: trend ? 72 : 54)
             .background(Color.brand)
             .contentShape(Rectangle())
         }
@@ -429,8 +459,10 @@ struct CommentStream: View {
     var body: some View {
         let order = order
         let most = over ? 3 : 2
+        // The first ones are there from the start; nobody waits for them to come one by one.
+        let rows = shown.isEmpty ? Array(order.prefix(most)) : shown
         VStack(alignment: .leading, spacing: 7) {
-            ForEach(shown) { item in
+            ForEach(rows) { item in
                 HStack(spacing: 7) {
                     Avatar(person: item.author, size: 22)
                     (Text(verbatim: store.nick(item.author) + "  ").bold() + Text(Mentions.attributed(item.text, linked: false) { store.person(handle: $0) != nil }))
@@ -449,7 +481,7 @@ struct CommentStream: View {
         .padding(.top, over ? 44 : 0)
         .background {
             // The words stay readable on any picture.
-            if over, !shown.isEmpty {
+            if over, !rows.isEmpty {
                 LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
                     .padding(.horizontal, -12).padding(.bottom, -12)
             }
@@ -457,17 +489,15 @@ struct CommentStream: View {
         .contentShape(Rectangle())
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .task(id: Run(on: stage.current == key, ids: order.map(\.id))) {
-            shown.removeAll { item in !order.contains { $0.id == item.id } }
-            guard stage.current == key, !order.isEmpty else { return }
-            if reduceMotion || order.count == 1 { shown = Array(order.prefix(most)); return }
-            var next = 0
+            shown = Array(order.prefix(most))
+            // As many as fit, or fewer, stay; more of them go round.
+            guard stage.current == key, order.count > most, !reduceMotion else { return }
+            var next = most
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(shown.isEmpty ? 0.5 : 2.2))
+                try? await Task.sleep(for: .seconds(2.4))
                 guard !Task.isCancelled else { return }
                 let item = order[next % order.count]
                 next += 1
-                // As many as fit, or fewer, have all come and stay; more of them go round.
-                if order.count <= most, next > order.count { return }
                 withAnimation(.spring(response: 0.6, dampingFraction: 0.9)) {
                     shown.removeAll { $0.id == item.id }
                     shown.append(item)

@@ -8,12 +8,17 @@ import SwiftUI
 /// Debug builds only: the app in TestFlight has none of this.
 enum ScreenTour {
     private static let environment = ProcessInfo.processInfo.environment
-    static var screen: String? { environment["TOUR_SCREEN"] }
+    private static let asked = environment["TOUR_SCREEN"]
+    /// For the website, asked for as "web-trend": a trend with nothing but the demo people and what they wrote.
+    static let clean = asked?.hasPrefix("web-") == true
+    static let screen: String? = asked.map { clean ? String($0.dropFirst(4)) : $0 }
+    /// The demo accounts were made with identifiers of their own.
+    static func shows(_ author: String) -> Bool { !clean || author.hasPrefix("demo-") }
     /// Every post is a sample film.
     static var reel: Bool { screen == "reel" }
 
     /// The first posts are one trend.
-    static var trend: Bool { screen == "trend" || screen == "discover" || screen == "trendpost" }
+    static var trend: Bool { clean || screen == "trend" || screen == "discover" || screen == "trendpost" }
 
     /// Signs the test account in when the script gives one and nobody is signed in yet.
     @MainActor static func signIn(_ session: AppSession) async {

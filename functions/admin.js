@@ -1,4 +1,4 @@
-// Back office API for rau7s.com/admin. The page signs in with Firebase Auth and calls /api/* with the ID token.
+// Back office API for whostrendy.com/admin. The page signs in with Firebase Auth and calls /api/* with the ID token.
 // Roles live in the Firestore document admins/{uid} = { role: 'admin' | 'support' }, which nobody can write
 // from an app or the web (rules deny it); only the Firebase console and this server can.
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
