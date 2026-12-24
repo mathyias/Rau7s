@@ -236,12 +236,13 @@ struct FeedView: View {
             if column > 0 {
                 SideMenu(selected: tabSelection, logo: selected == .feed && homePath.isEmpty, requests: requests)
                     // In the middle of the clock above it.
-                    .padding(.trailing, max(6, column * 0.59 - SideMenu.width / 2)).padding(.bottom, 22)
+                    .padding(.trailing, Rail.middle(column) - SideMenu.width / 2).padding(.bottom, Rail.low)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .ignoresSafeArea()
             }
         }
         .background(Color.canvas.ignoresSafeArea())
+        .environment(\.railColumn, column)
         .fullScreenCover(isPresented: $store.cameraPresented) {
             CameraView { photo in
                 // Publishing continues in the background: the camera closes at once and the feed stays usable.
@@ -250,6 +251,7 @@ struct FeedView: View {
                 homePath = []
                 selected = .feed
             }
+            .measuresRail()
         }
         .onChange(of: store.cameraPresented) { _, open in
             if open { MusicPlayer.shared.stop() }

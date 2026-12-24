@@ -4,6 +4,8 @@ import AVFoundation
 struct CapturedShot: Sendable {
     let photo: CGImage
     var film: FilmFile?
+    /// From the gallery, not from the camera.
+    var imported = false
 }
 
 /// How long a film may be, in seconds.

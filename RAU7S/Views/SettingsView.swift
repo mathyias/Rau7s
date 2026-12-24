@@ -337,7 +337,7 @@ private struct PrivacySettings: View {
             } header: { Text("Blokowanie") }
             .listRowBackground(Color.surface)
             Section {
-                SettingsRow(icon: "globe", title: "Posty i trendy", detail: "Widzą je wszyscy. Każdy może rzucić im wyzwanie.")
+                SettingsRow(icon: "globe", title: "Posty i trendy", detail: "Widzą je wszyscy. Każdy może je trendować.")
                 SettingsRow(icon: "bookmark", title: "Zapisane posty", detail: "Widzisz je tylko Ty.")
             } header: { Text("Kto co widzi") }
             .listRowBackground(Color.surface)
@@ -391,7 +391,7 @@ private struct NotificationSettings: View {
                     }
                 }
             } footer: {
-                Text("Dostaniesz powiadomienie, gdy ktoś do Ciebie napisze, zaprosi Cię, skomentuje lub polubi Twój post, rzuci Ci wyzwanie, przejmie Twoje miejsce w trendzie albo Cię oznaczy.")
+                Text("Dostaniesz powiadomienie, gdy ktoś do Ciebie napisze, zaprosi Cię, skomentuje, polubi lub potrenduje Twój post, przejmie Twoje miejsce w trendzie albo Cię oznaczy.")
             }
             .listRowBackground(Color.surface)
         }
@@ -411,15 +411,15 @@ private struct HelpCenter: View {
     private let sections: [(LocalizedStringKey, [Question])] = [
         ("Trendy", [
             Question(title: "Skąd biorą się trendy?",
-                     answer: "Wrzucasz zwykły post. Gdy ktoś rzuci mu wyzwanie i odpowie swoim zdjęciem albo filmem, z obu postów robi się trend. Kolejne odpowiedzi dołączają do niego."),
-            Question(title: "Jak rzucić wyzwanie?",
-                     answer: "Stuknij „Wyzwij” obok posta i zrób swoje zdjęcie albo film. Twój post stanie w tym samym trendzie. Między postami trendu przechodzisz przesunięciem w bok albo stuknięciem miniatury na drabince."),
+                     answer: "Wrzucasz zwykły post. Gdy ktoś go potrenduje, czyli odpowie swoim zdjęciem albo filmem, z obu postów robi się trend. Kolejne odpowiedzi dołączają do niego."),
+            Question(title: "Jak trendować?",
+                     answer: "Stuknij „Trenduj” obok posta i dodaj swoje zdjęcie albo film. Twój post stanie w tym samym trendzie. Między postami trendu przechodzisz przesunięciem w bok albo stuknięciem miniatury na drabince."),
             Question(title: "Kto jest na 1. miejscu?",
                      answer: "Post, który zebrał najwięcej polubień i komentujących osób. Jedna osoba liczy się raz za polubienie i raz za komentowanie, a własne się nie liczą. Nie ma limitu czasu, więc każdy post można przebić."),
             Question(title: "Kto zaczął trend?",
                      answer: "Autor pierwszego posta. Podpis „Start trendu” zostaje przy nim także wtedy, gdy straci prowadzenie."),
             Question(title: "Czy mogę dodać zdjęcie z galerii?",
-                     answer: "Nie. Posty powstają w aparacie aplikacji."),
+                     answer: "Tak. Otwórz aparat i stuknij ikonę galerii. Wybierzesz zdjęcie albo film, ustawisz kadr, a z długiego filmu weźmiesz 15 sekund."),
             Question(title: "Jak publikuje się w tle?",
                      answer: "Po stuknięciu „Opublikuj” aparat się zamyka, a wysyłka trwa dalej. Postęp widać obok zakładek feedu i w aktywności na żywo na ekranie blokady.")
         ]),
@@ -569,10 +569,9 @@ private struct AboutView: View {
             .listRowBackground(Color.surface)
             // What the licence of the songs asks for: who made them, the licence, and what was changed.
             Section("Muzyka") {
-                Text("Piosenki: Josh Woodward, licencja Creative Commons BY 4.0. W postach gra 15-sekundowy fragment, z wyrównaną głośnością.")
+                Text("Utwory na wolnych licencjach Creative Commons. W postach gra 15-sekundowy fragment, z wyrównaną głośnością.")
                     .font(.subheadline).foregroundStyle(Color.textSecondary)
-                Link("joshwoodward.com", destination: URL(string: "https://www.joshwoodward.com")!)
-                Link("Licencja CC BY 4.0", destination: URL(string: "https://creativecommons.org/licenses/by/4.0/")!)
+                NavigationLink("Autorzy i licencje") { SongCredits() }
             }
             .listRowBackground(Color.surface)
             Section("Zasady społeczności") {
@@ -616,5 +615,41 @@ struct BlockedView: View {
         .background(Color.canvas.ignoresSafeArea())
         .centeredTitle("Zablokowani")
         .backTile()
+    }
+}
+
+/// Everybody whose music comes with the app, with the licence of every song.
+private struct SongCredits: View {
+    private static let licenses = ["CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
+                                   "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/",
+                                   "CC0": "https://creativecommons.org/publicdomain/zero/1.0/"]
+
+    var body: some View {
+        let artists = Dictionary(grouping: SongBook.all, by: \.artist)
+        List {
+            ForEach(artists.keys.sorted(), id: \.self) { artist in
+                Section {
+                    ForEach(artists[artist] ?? []) { song in
+                        if let page = URL(string: song.link) {
+                            Link(destination: page) {
+                                HStack {
+                                    Text(verbatim: song.title).foregroundStyle(Color.textPrimary)
+                                    Spacer(minLength: 8)
+                                    Text(verbatim: song.license).font(.caption).foregroundStyle(Color.textSecondary)
+                                }
+                            }
+                        }
+                    }
+                } header: { Text(verbatim: artist) }
+            }
+            .listRowBackground(Color.surface)
+            Section("Licencje") {
+                ForEach(Self.licenses.keys.sorted(), id: \.self) { name in
+                    if let page = URL(string: Self.licenses[name] ?? "") { Link(destination: page) { Text(verbatim: name) } }
+                }
+            }
+            .listRowBackground(Color.surface)
+        }
+        .navigationTitle("Autorzy i licencje")
     }
 }

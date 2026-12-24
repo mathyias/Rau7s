@@ -47,6 +47,7 @@ struct PhotoEditor: View {
     let publish: @MainActor (NewPhoto) -> Void
 
     @EnvironmentObject private var store: SocialStore
+    @Environment(\.railColumn) private var column
     /// Folded, nothing is open at first and the photo has the screen to itself.
     @State private var tool: StudioTool?
     /// Something is being drawn or moved on the photo: everything that lies over it gets out of the way.
@@ -85,7 +86,15 @@ struct PhotoEditor: View {
                         sidePanel
                             .frame(width: min(400, max(240, proxy.size.width + inset.leading - width - 24)))
                             .padding(12)
+                            // Without the column of the clock the tiles need room of their own.
+                            .padding(.trailing, column > 0 ? 0 : Rail.width)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                            .rail(clear: Rail.low, always: true) {
+                                if composing == nil {
+                                    next
+                                    back
+                                }
+                            }
                     } else {
                         bottomTools(room: proxy.size.height)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -108,32 +117,7 @@ struct PhotoEditor: View {
             .animation(.snappy(duration: 0.28), value: tool)
             .animation(.snappy(duration: 0.28), value: captioning)
             .background(Color.black.ignoresSafeArea())
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.hidden, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
-            .toolbar {
-                BarTile(placement: .topBarLeading) {
-                    if captioning {
-                        Button { writing = false; captioning = false } label: { Image(systemName: "chevron.left") }
-                            .accessibilityLabel("Wstecz")
-                    } else {
-                        Button {
-                            if untouched { leave() } else { leaving = true }
-                        } label: { Image(systemName: "arrow.counterclockwise") }
-                        .accessibilityLabel(shot.film == nil ? LocalizedStringKey("Powtórz zdjęcie") : LocalizedStringKey("Nagraj od nowa"))
-                    }
-                }
-                BarTile(placement: .topBarTrailing) {
-                    if saving {
-                        RaulsLoader(size: 26, ink: .white)
-                    } else if captioning {
-                        Button(action: save) { Text("Opublikuj").fontWeight(.semibold) }
-                    } else {
-                        Button { selected = nil; captioning = true } label: { Text("Dalej").fontWeight(.semibold) }
-                    }
-                }
-            }
-            .toolbar(composing == nil ? .visible : .hidden, for: .navigationBar)
+            .toolbar(.hidden, for: .navigationBar)
         }
         .overlay {
             if let sticker = composing { composer(sticker).transition(.opacity) }
@@ -152,12 +136,14 @@ struct PhotoEditor: View {
         #if DEBUG
         .onAppear(perform: pose)
         #endif
-        .confirmationDialog(shot.film == nil ? LocalizedStringKey("Zrobić zdjęcie od nowa?")
+        .confirmationDialog(shot.imported ? LocalizedStringKey("Wrócić do aparatu?")
+                            : shot.film == nil ? LocalizedStringKey("Zrobić zdjęcie od nowa?")
                             : LocalizedStringKey("Nagrać film od nowa?"), isPresented: $leaving, titleVisibility: .visible) {
-            Button("Od nowa", role: .destructive, action: leave)
+            Button(shot.imported ? LocalizedStringKey("Odrzuć zmiany") : LocalizedStringKey("Od nowa"), role: .destructive, action: leave)
             Button("Anuluj", role: .cancel) {}
         } message: {
-            Text(shot.film == nil ? LocalizedStringKey("To, co dodasz do tego zdjęcia, zniknie razem z nim.")
+            Text(shot.imported ? LocalizedStringKey("To, co dodasz do tego posta, zniknie. Oryginał zostaje w galerii.")
+                 : shot.film == nil ? LocalizedStringKey("To, co dodasz do tego zdjęcia, zniknie razem z nim.")
                  : LocalizedStringKey("Film i to, co do niego dodasz, zniknie."))
         }
         .alert("Nie udało się zapisać zmian", isPresented: Binding(
@@ -182,10 +168,43 @@ struct PhotoEditor: View {
         .background(Color(white: 0.09), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 
+    /// One step back: out of the caption, or out of the studio.
+    @ViewBuilder private var back: some View {
+        if captioning {
+            Button { writing = false; captioning = false } label: { Image(systemName: "chevron.left") }
+                .accessibilityLabel("Wstecz")
+        } else {
+            Button {
+                if untouched { leave() } else { leaving = true }
+            } label: { Image(systemName: shot.imported ? "xmark" : "arrow.counterclockwise") }
+            .accessibilityLabel(shot.imported ? LocalizedStringKey("Anuluj") : shot.film == nil
+                                ? LocalizedStringKey("Powtórz zdjęcie") : LocalizedStringKey("Nagraj od nowa"))
+        }
+    }
+
+    @ViewBuilder private var next: some View {
+        if saving {
+            RailBusy()
+        } else if captioning {
+            Button(action: save) { RailLabel("Opublikuj", "arrow.up") }
+        } else {
+            Button { selected = nil; captioning = true } label: { RailLabel("Dalej", "arrow.right") }
+        }
+    }
+
     private func bottomTools(room: CGFloat) -> some View {
         VStack(spacing: 6) {
+            if composing == nil {
+                HStack(spacing: Rail.gap) {
+                    back
+                    next
+                }
+                .railTiles()
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.trailing, Rail.middle(column) - Rail.width / 2 - 8)
+            }
             if captioning {
-                captionPanel.frame(height: min(writing ? 220 : 250, room * 0.7))
+                captionPanel.frame(height: min(writing ? 220 : 250, room * 0.6))
                     .modifier(Plate())
             } else if tool == .draw {
                 // Drawing has the photo to itself: only the pens stay, low on the screen, with a tick to leave them.
@@ -194,7 +213,7 @@ struct PhotoEditor: View {
                 if let tool, tool.height > 0 {
                     panel(tool, wide: false)
                         .padding(.vertical, 10)
-                        .frame(height: min(tool.height + 20, room * 0.55))
+                        .frame(height: min(tool.height + 20, room * 0.5))
                         .modifier(Plate())
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
@@ -238,7 +257,7 @@ struct PhotoEditor: View {
                 .allowsHitTesting(false)
             }
         }
-        .overlay(alignment: .bottomTrailing) {
+        .overlay(alignment: .bottomLeading) {
             if let film = shot.film, film.sound, music == nil, !busy, !covered, tool != .draw || captioning {
                 Button { keepsSound.toggle() } label: {
                     Image(systemName: keepsSound ? "speaker.wave.2.fill" : "speaker.slash.fill")
@@ -509,10 +528,10 @@ struct PhotoEditor: View {
                 if !writing {
                     Group {
                         if let target = store.challengeTarget {
-                            Label("Rzucasz wyzwanie: \(store.nick(target.author)). Twój post stanie w tym trendzie i powalczy o 1. miejsce.",
+                            Label("Trendujesz z \(store.nick(target.author)). Twój post stanie w tym trendzie i powalczy o 1. miejsce.",
                                   systemImage: "arrow.up.forward")
                         } else {
-                            Label("Post jest publiczny. Każdy może rzucić mu wyzwanie, a wtedy powstaje trend.", systemImage: "globe")
+                            Label("Post jest publiczny. Każdy może go potrendować, a wtedy powstaje trend.", systemImage: "globe")
                         }
                     }
                     .font(.footnote)

@@ -100,11 +100,9 @@ struct AvatarCropView: View {
             .navigationTitle("Przytnij zdjęcie")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
-            .toolbar {
-                BarTile(placement: .topBarLeading) { Button("Anuluj") { dismiss() } }
-                BarTile(placement: .topBarTrailing) {
-                    Button("Gotowe") { finish() }.fontWeight(.semibold)
-                }
+            .rail(clear: Rail.low) {
+                Button(action: finish) { RailLabel("Gotowe", "checkmark") }
+                Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Anuluj")
             }
         }
         .preferredColorScheme(.dark)

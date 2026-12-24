@@ -39,17 +39,14 @@ struct EditCaptionView: View {
             .background(Color.canvas.ignoresSafeArea())
             .navigationTitle("Edytuj post")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                BarTile(placement: .topBarLeading) {
-                    Button("Anuluj") { dismiss() }.disabled(saving)
+            .rail(clear: Rail.low) {
+                if saving {
+                    RailBusy()
+                } else {
+                    Button(action: commit) { RailLabel("Zapisz", "checkmark") }.disabled(!changed)
                 }
-                BarTile(placement: .topBarTrailing) {
-                    if saving {
-                        RaulsLoader()
-                    } else {
-                        Button("Zapisz") { commit() }.disabled(!changed)
-                    }
-                }
+                Button { dismiss() } label: { Image(systemName: "xmark") }
+                    .accessibilityLabel("Anuluj").disabled(saving)
             }
         }
         .onAppear { text = caption }

@@ -9,6 +9,8 @@ struct SongPicker: View {
     @ObservedObject private var player = MusicPlayer.shared
     @State private var query = ""
     @State private var browsing = false
+    /// The kind of songs shown; nil for all of them.
+    @State private var kind: String?
 
     var body: some View {
         if let music, let song = SongBook.song(music.song), !browsing {
@@ -35,9 +37,17 @@ struct SongPicker: View {
             .padding(.horizontal, 14).frame(height: 38)
             .background(.white.opacity(0.1), in: Capsule())
             .padding(.horizontal, 16)
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    chip("Wszystkie", nil)
+                    ForEach(Song.kinds, id: \.self) { chip(Self.mood($0), $0) }
+                }
+                .padding(.horizontal, 16)
+            }
+            .scrollIndicators(.hidden)
             ScrollView {
                 LazyVStack(spacing: 2) {
-                    let found = SongBook.all.filter { $0.matches(query) }
+                    let found = SongBook.all.filter { (kind == nil || $0.mood == kind) && $0.matches(query) }
                     ForEach(found) { row($0) }
                     if found.isEmpty {
                         Text("Brak takiej piosenki").font(.subheadline).foregroundStyle(.white.opacity(0.6)).padding(.top, 20)
@@ -47,6 +57,19 @@ struct SongPicker: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
+    }
+
+    private func chip(_ title: LocalizedStringKey, _ value: String?) -> some View {
+        let chosen = kind == value
+        return Button { kind = value } label: {
+            Text(title).font(.footnote.weight(.semibold))
+                .foregroundStyle(chosen ? .black : .white)
+                .padding(.horizontal, 12).frame(height: 32)
+                .background(.white.opacity(chosen ? 1 : 0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
     private func row(_ song: Song) -> some View {
@@ -72,7 +95,13 @@ struct SongPicker: View {
                     }
                     .lineLimit(1)
                     Spacer(minLength: 8)
-                    Text(Self.mood(song.mood)).font(.caption).foregroundStyle(.white.opacity(0.6))
+                    if !song.lines.isEmpty {
+                        Image(systemName: "quote.bubble").font(.caption).foregroundStyle(.white.opacity(0.6))
+                            .accessibilityLabel("Z tekstem")
+                    }
+                    if kind == nil {
+                        Text(Self.mood(song.mood)).font(.caption).foregroundStyle(.white.opacity(0.6))
+                    }
                     Image(systemName: music?.song == song.id ? "checkmark.circle.fill" : "plus.circle").font(.title3)
                 }
                 .contentShape(Rectangle())
@@ -84,6 +113,11 @@ struct SongPicker: View {
 
     static func mood(_ mood: String) -> LocalizedStringKey {
         switch mood {
+        case "funny": "Śmieszne"
+        case "hiphop": "Hip-hop"
+        case "dance": "Elektronika"
+        case "groove": "Funk i jazz"
+        case "holiday": "Święta"
         case "happy": "Wesołe"
         case "strong": "Mocne"
         case "calm": "Spokojne"
@@ -118,18 +152,22 @@ struct SongPicker: View {
                 else { player.stop(for: Self.owner) }
             }
             .frame(height: 54)
-            Toggle("Tekst piosenki na zdjęciu", isOn: Binding(
-                get: { self.music?.words ?? true }, set: { self.music?.words = $0 }
-            ))
-            .font(.subheadline).tint(Color.brand)
-            // The words of the fragment, to find the right place without listening to all of it.
-            ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(song.lines(from: music.start), id: \.at) { line in
-                        Text(verbatim: line.text).font(.footnote).foregroundStyle(.white.opacity(0.75))
+            if song.lines.isEmpty {
+                Spacer(minLength: 0)
+            } else {
+                Toggle("Tekst piosenki na zdjęciu", isOn: Binding(
+                    get: { self.music?.words ?? true }, set: { self.music?.words = $0 }
+                ))
+                .font(.subheadline).tint(Color.brand)
+                // The words of the fragment, to find the right place without listening to all of it.
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(song.lines(from: music.start), id: \.at) { line in
+                            Text(verbatim: line.text).font(.footnote).foregroundStyle(.white.opacity(0.75))
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding(.horizontal, 16)

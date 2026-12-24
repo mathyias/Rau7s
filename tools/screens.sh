@@ -57,7 +57,7 @@ shoot() { # device, prefix, screen, language, wait
     limit 60 xcrun simctl launch --terminate-running-process "$1" pl.rauls -pushAsked YES -AppleLanguages "($4)" >/dev/null ||
     { echo "no launch: $2-$3-$4"; return 0; }
   sleep "$5"
-  [[ "$3" != film-studio* ]] || sleep 14 # the sample film has to be made first
+  [[ "$3" != film-studio* && "$3" != camera-film-* ]] || sleep 14 # the sample film has to be made first
   local name="$2-$3-$4"
   if [[ "$3" == swipe || "$3" == reel ]]; then # what the app measured about itself (FeedFocus.probe, ScreenTour.make): numbers only
     local probe try

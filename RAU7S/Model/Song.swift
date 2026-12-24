@@ -6,13 +6,17 @@ struct SongLine: Codable, Equatable, Sendable {
     let text: String
 }
 
-/// One song a photo can carry. tools/songs.py writes them, with the words and their times, to RAU7S/Music.
+/// One song a post can carry. tools/songs.py writes them to RAU7S/Music; those that are sung come with the words and
+/// their times.
 struct Song: Codable, Identifiable, Equatable, Sendable {
     let id: String
     let title: String
     let artist: String
+    /// One of `kinds`.
     let mood: String
     let link: String
+    /// What its author lets others do with it, as a short name: CC BY 4.0, CC BY 3.0 or CC0.
+    let license: String
     let length: Double
     /// Where the fragment offered first begins.
     let start: Double
@@ -22,6 +26,9 @@ struct Song: Codable, Identifiable, Equatable, Sendable {
 
     /// A post carries fifteen seconds of a song.
     static let clip = 15.0
+
+    /// How the songs are grouped, in the order they are offered.
+    static let kinds = ["funny", "hiphop", "dance", "groove", "happy", "strong", "calm", "sad", "holiday"]
 
     var lastStart: Double { max(0, length - Song.clip) }
 

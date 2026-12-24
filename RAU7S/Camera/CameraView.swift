@@ -1,5 +1,6 @@
 import SwiftUI
 import AVFoundation
+import PhotosUI
 
 /// Everything that goes out with a new post.
 struct NewPhoto {
@@ -28,6 +29,12 @@ struct CameraView: View {
     @State private var flash = false
     @State private var pinchStart: CGFloat?
     @State private var filmStart = Date()
+    @State private var pickerItem: PhotosPickerItem?
+    /// Chosen from the gallery; its frame is being set.
+    @State private var picked: GalleryPick?
+    /// Reading from the gallery: a film can still be on its way from iCloud.
+    @State private var fetching: Task<Void, Never>?
+    @State private var galleryError: String?
 
     var body: some View {
         Group {
@@ -36,49 +43,23 @@ struct CameraView: View {
                     onPublish(photo)
                     dismiss()
                 }
+            } else if let picked {
+                GalleryFrame(pick: picked) {
+                    leaveGallery()
+                    camera.restart()
+                } done: { shot in
+                    leaveGallery()
+                    camera.review(shot)
+                }
             } else {
-                NavigationStack {
-                    Group {
-                        if case .unavailable(let message) = camera.phase {
-                            unavailable(message)
-                        } else {
-                            finder
-                        }
-                    }
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbarBackground(.hidden, for: .navigationBar)
-                    .toolbarColorScheme(.dark, for: .navigationBar)
-                    .toolbar {
-                        BarTile(placement: .topBarLeading) {
-                            Button { dismiss() } label: { Image(systemName: "xmark") }
-                                .accessibilityLabel("Zamknij aparat")
-                        }
-                        BarTile(placement: .topBarTrailing) {
-                            Button { timer = timer == 0 ? 3 : timer == 3 ? 10 : 0 } label: {
-                                Image(systemName: timer == 0 ? "timer" : timer == 3 ? "3.circle.fill" : "10.circle.fill")
-                                    .foregroundStyle(timer == 0 ? Color.white : Color.yellow)
-                            }
-                            .accessibilityLabel("Samowyzwalacz")
-                            .accessibilityValue(timer == 0 ? LocalizedStringKey("Wył.") : LocalizedStringKey("\(timer) s"))
-                        }
-                        BarTile(placement: .topBarTrailing) {
-                            Button { showsGrid.toggle() } label: {
-                                Image(systemName: "grid")
-                                    .foregroundStyle(showsGrid ? Color.yellow : Color.white)
-                            }
-                            .accessibilityLabel(showsGrid ? LocalizedStringKey("Ukryj siatkę") : LocalizedStringKey("Pokaż siatkę"))
-                        }
-                        #if !targetEnvironment(simulator)
-                        BarTile(placement: .topBarTrailing) {
-                            Button { camera.restart(flip: true) } label: {
-                                Image(systemName: "arrow.triangle.2.circlepath.camera")
-                            }
-                            .accessibilityLabel("Zmień obiektyw")
-                            .disabled(!resting)
-                        }
-                        #endif
+                Group {
+                    if case .unavailable(let message) = camera.phase {
+                        unavailable(message)
+                    } else {
+                        finder
                     }
                 }
+                .rail(clear: Rail.low, always: true) { tiles }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -87,7 +68,7 @@ struct CameraView: View {
         .tint(.white)
         .preferredColorScheme(.dark)
         .onChange(of: scene, initial: true) { _, scene in
-            if scene == .active { camera.resume() }
+            if scene == .active { if picked == nil { camera.resume() } }
             else { stopCounting(); camera.pause() }
         }
         .onChange(of: filming) { _, now in
@@ -111,8 +92,98 @@ struct CameraView: View {
                 || (ScreenTour.screen?.hasPrefix("film-studio") == true && camera.takesFilms) { camera.shoot() }
         }
         #endif
-        .onDisappear { stopCounting(); camera.pause() }
+        .onDisappear {
+            stopCounting()
+            fetching?.cancel()
+            picked?.discard()
+            camera.pause()
+        }
+        .onChange(of: pickerItem) { _, item in
+            guard let item else { return }
+            pickerItem = nil
+            stopCounting()
+            fetching?.cancel()
+            fetching = Task {
+                do {
+                    let pick = try await GalleryImport.load(item)
+                    if Task.isCancelled { pick.discard(); return }
+                    camera.pause()
+                    picked = pick
+                } catch {
+                    if !Task.isCancelled { galleryError = error.localizedDescription }
+                }
+                fetching = nil
+            }
+        }
+        .alert("Nie udało się wczytać z galerii", isPresented: Binding(
+            get: { galleryError != nil }, set: { if !$0 { galleryError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(galleryError ?? "")
+        }
+        #if DEBUG
+        .task { await tourGallery() }
+        #endif
     }
+
+    private func leaveGallery() {
+        picked?.discard()
+        picked = nil
+    }
+
+    /// Everything but the shutter, under the thumb. The way out is the lowest, as on every page.
+    @ViewBuilder private var tiles: some View {
+        Button { showsGrid.toggle() } label: {
+            Image(systemName: "grid").foregroundStyle(showsGrid ? Color.yellow : Color.white)
+        }
+        .accessibilityLabel(showsGrid ? LocalizedStringKey("Ukryj siatkę") : LocalizedStringKey("Pokaż siatkę"))
+        Button { timer = timer == 0 ? 3 : timer == 3 ? 10 : 0 } label: {
+            Image(systemName: timer == 0 ? "timer" : timer == 3 ? "3.circle.fill" : "10.circle.fill")
+                .foregroundStyle(timer == 0 ? Color.white : Color.yellow)
+        }
+        .accessibilityLabel("Samowyzwalacz")
+        .accessibilityValue(timer == 0 ? LocalizedStringKey("Wył.") : LocalizedStringKey("\(timer) s"))
+        Button { camera.restart(flip: true) } label: { Image(systemName: "arrow.triangle.2.circlepath.camera") }
+            .accessibilityLabel("Zmień obiektyw")
+            .disabled(!resting)
+        if fetching != nil {
+            RailBusy()
+        } else {
+            PhotosPicker(selection: $pickerItem, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current) {
+                Image(systemName: "photo.on.rectangle.angled")
+            }
+            .accessibilityLabel("Wybierz z galerii")
+            .disabled(!resting)
+        }
+        Button { dismiss() } label: { Image(systemName: "xmark") }
+            .accessibilityLabel("Zamknij aparat")
+    }
+
+    #if DEBUG
+    /// A sample from "the gallery", for the pictures of tools/screens.sh.
+    private func tourGallery() async {
+        guard let screen = ScreenTour.screen, screen == "camera-frame" || screen.hasPrefix("camera-film-") else { return }
+        try? await Task.sleep(for: .seconds(2))
+        if screen == "camera-frame", let url = Bundle.main.url(forResource: "coast2", withExtension: "jpg"),
+           let data = try? Data(contentsOf: url), let image = GalleryImport.photo(from: data) {
+            camera.pause()
+            picked = .photo(image)
+        } else if screen.hasPrefix("camera-film-"), let film = try? await ScreenTour.film() {
+            let url = FilmFile.newURL()
+            try? film.write(to: url)
+            do {
+                var pick = try await GalleryImport.film(url)
+                // A film long enough to show the choice of its part.
+                if screen == "camera-film-frame", case .film(let short) = pick {
+                    pick = .film(GalleryFilm(url: short.url, length: 42, size: short.size))
+                }
+                camera.pause()
+                picked = pick
+            } catch { galleryError = error.localizedDescription }
+        }
+    }
+    #endif
 
     /// The camera's picture fills the whole screen, right under the clock and the controls. The part that becomes the photo
     /// (4:5, the whole width or the whole height) is bright, the rest a little darker.
@@ -221,7 +292,7 @@ struct CameraView: View {
     /// Whom the post will challenge, when it is an answer.
     @ViewBuilder private var occasion: some View {
         if let target = store.challengeTarget {
-            occasionLabel(Text("Wyzwanie dla \(store.nick(target.author))"), "arrow.up.forward")
+            occasionLabel(Text("Trenduj z \(store.nick(target.author))"), "arrow.up.forward")
         }
     }
 

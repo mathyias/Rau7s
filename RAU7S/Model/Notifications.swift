@@ -193,7 +193,7 @@ struct NotificationsView: View {
         case "stamp": return String(localized: "Reakcja na klatkę od \(who)")
         case "joint": return String(localized: "Wspólny moment: \(who) czeka na Twoje zdjęcie")
         case "joined": return String(localized: "\(who) dodaje zdjęcie do wspólnego momentu")
-        case "challenge": return String(localized: "\(who) rzuca Ci wyzwanie")
+        case "challenge": return String(localized: "\(who) trenduje Twój post")
         case "takeover": return String(localized: "\(who) przejmuje 1. miejsce w trendzie")
         case "mention": return String(localized: "Oznaczenie od \(who)")
         default: return who

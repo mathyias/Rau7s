@@ -80,7 +80,7 @@ private struct SignedInView: View {
 
     @ViewBuilder private var content: some View {
         #if DEBUG
-        if let name = ScreenTour.screen, TourPage.covers(name) { TourPage(name: name) } else { FeedView() }
+        if let name = ScreenTour.screen, TourPage.covers(name) { TourPage(name: name).measuresRail() } else { FeedView() }
         #else
         FeedView()
         #endif

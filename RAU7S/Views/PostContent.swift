@@ -418,14 +418,14 @@ struct PostPage: View {
         Button { store.challenge(post) } label: {
             VStack(spacing: trend ? 6 : 4) {
                 TrendMark(height: trend ? 24 : 18)
-                Text("Wyzwij").font(.system(size: 12, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 5)
+                Text("Trenduj").font(.system(size: 12, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 5)
             }
             .foregroundStyle(.white)
             .frame(width: spine, height: trend ? 72 : 54)
             .background(Color.brand)
             .contentShape(Rectangle())
         }
-        .accessibilityLabel("Rzuć wyzwanie")
+        .accessibilityLabel("Trenduj ten post")
         .accessibilityHint("Odpowiedz swoim zdjęciem albo filmem i powalcz o miejsce w trendzie")
         .accessibilityIdentifier("challenge-\(post.id)")
     }

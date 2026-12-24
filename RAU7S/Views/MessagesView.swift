@@ -132,15 +132,13 @@ struct MessagesView: View {
         .background(Color.canvas.ignoresSafeArea())
         // Unfolded, the list on the left already says "Wiadomości"; the new message is the glass button of the bar.
         .centeredTitle(verbatim: wide ? "" : String(localized: "Wiadomości"))
-        .toolbar {
-            BarTile(placement: .topBarTrailing) {
-                if wide {
-                    Button { pane = .new } label: { Image(systemName: "square.and.pencil") }
-                        .accessibilityLabel("Nowa wiadomość")
-                } else {
-                    NavigationLink(value: Route.newMessage) { Image(systemName: "square.and.pencil") }
-                        .accessibilityLabel("Nowa wiadomość")
-                }
+        .rail {
+            if wide {
+                Button { pane = .new } label: { Image(systemName: "square.and.pencil") }
+                    .accessibilityLabel("Nowa wiadomość")
+            } else {
+                NavigationLink(value: Route.newMessage) { Image(systemName: "square.and.pencil") }
+                    .accessibilityLabel("Nowa wiadomość")
             }
         }
         .confirmationDialog("Usunąć rozmowę?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
@@ -643,8 +641,8 @@ private struct ChatChrome<Items: View>: ViewModifier {
                         }
                         .buttonStyle(.plain)
                     }
-                    BarTile(placement: .topBarTrailing) { menu }
                 }
+                .rail { menu }
         }
     }
 }

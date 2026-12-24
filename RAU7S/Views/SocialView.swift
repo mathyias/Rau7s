@@ -414,38 +414,28 @@ struct ProfileView: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .tint(Color.brand)
-        .toolbar {
+        .rail {
             if isOwn {
-                BarTile(placement: .topBarTrailing) {
-                    NavigationLink { editor } label: { Image(systemName: "pencil") }
-                        .accessibilityLabel("Edytuj profil")
-                }
-                BarTile(placement: .topBarTrailing) {
-                    NavigationLink { NotificationsView() } label: {
-                        Image(systemName: store.notifications.unreadCount > 0 ? "bell.badge" : "bell")
-                    }
-                    .accessibilityLabel(store.notifications.unreadCount > 0
-                                        ? LocalizedStringKey("Powiadomienia, nowe: \(store.notifications.unreadCount)") : LocalizedStringKey("Powiadomienia"))
-                }
-                BarTile(placement: .topBarTrailing) {
-                    NavigationLink { SettingsView() } label: {
-                        Image(systemName: "gearshape")
-                    }
+                NavigationLink { SettingsView() } label: { Image(systemName: "gearshape") }
                     .accessibilityLabel("Ustawienia")
+                NavigationLink { NotificationsView() } label: {
+                    Image(systemName: store.notifications.unreadCount > 0 ? "bell.badge" : "bell")
                 }
+                .accessibilityLabel(store.notifications.unreadCount > 0
+                                    ? LocalizedStringKey("Powiadomienia, nowe: \(store.notifications.unreadCount)") : LocalizedStringKey("Powiadomienia"))
+                NavigationLink { editor } label: { Image(systemName: "pencil") }
+                    .accessibilityLabel("Edytuj profil")
             } else {
-                BarTile(placement: .topBarTrailing) {
-                    Menu {
-                        if store.isBlocked(person) {
-                            Button("Odblokuj \(store.nick(person))") { setBlocked(false) }
-                        } else {
-                            Button("Zablokuj \(store.nick(person))", role: .destructive) { blocking = true }
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis")
+                Menu {
+                    if store.isBlocked(person) {
+                        Button("Odblokuj \(store.nick(person))") { setBlocked(false) }
+                    } else {
+                        Button("Zablokuj \(store.nick(person))", role: .destructive) { blocking = true }
                     }
-                    .accessibilityLabel("Więcej")
+                } label: {
+                    Image(systemName: "ellipsis")
                 }
+                .accessibilityLabel("Więcej")
             }
         }
         .confirmationDialog("Zablokować \(store.nick(person))?", isPresented: $blocking, titleVisibility: .visible) {
@@ -812,20 +802,18 @@ struct ProfileEditor: View {
             .frame(maxWidth: .infinity)
         }
         .disabled(saving)
-        .backTile(hidden: saving)
         .scrollDismissesKeyboard(.interactively)
         .background(Color.canvas.ignoresSafeArea())
         .centeredTitle("Edytuj profil")
         .tint(Color.brand)
-        .toolbar {
-            BarTile(placement: .topBarTrailing) {
-                if saving {
-                    RaulsLoader().accessibilityLabel("Zapisywanie profilu")
-                } else {
-                    Button("Zapisz", action: save)
-                }
+        .rail {
+            if saving {
+                RailBusy().accessibilityLabel("Zapisywanie profilu")
+            } else {
+                Button(action: save) { RailLabel("Zapisz", "checkmark") }
             }
         }
+        .backTile(hidden: saving)
         .alert("Nie udało się zapisać profilu", isPresented: Binding(
             get: { error != nil }, set: { if !$0 { error = nil } }
         )) {
@@ -907,7 +895,7 @@ struct ProfileEditor: View {
         }
         .photosPicker(isPresented: $choosingGallery, selection: $pickerItem, matching: .images, photoLibrary: .shared())
         .onChange(of: pickerItem) { _, item in gallery(item) }
-        .sheet(isPresented: $choosingPost) {
+        .fullScreenCover(isPresented: $choosingPost) {
             NavigationStack { AvatarPicker(posts: posts, selection: $postChoice) }
         }
         .onChange(of: postChoice) { _, id in fromPost(id) }
@@ -967,7 +955,9 @@ private struct AvatarPicker: View {
         }
         .background(Color.canvas.ignoresSafeArea())
         .centeredTitle("Wybierz zdjęcie")
-        .toolbar { BarTile(placement: .topBarLeading) { Button("Anuluj") { dismiss() } } }
+        .rail(clear: Rail.low) {
+            Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Anuluj")
+        }
     }
 }
 
