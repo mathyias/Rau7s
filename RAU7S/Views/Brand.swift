@@ -503,31 +503,6 @@ struct BarTileStyle: ButtonStyle {
     }
 }
 
-/// The way back, on a tile like the other buttons of the bar.
-private struct BackTile: ViewModifier {
-    @Environment(\.dismiss) private var dismiss
-    let hidden: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .navigationBarBackButtonHidden()
-            .toolbar {
-                if !hidden {
-                    BarTile(placement: .topBarLeading) {
-                        Button { dismiss() } label: { Image(systemName: "chevron.left") }
-                            .foregroundStyle(Color.textPrimary)
-                            .accessibilityLabel("Wstecz")
-                    }
-                }
-            }
-    }
-}
-
-extension View {
-    /// For every page that is pushed onto another one.
-    func backTile(hidden: Bool = false) -> some View { modifier(BackTile(hidden: hidden)) }
-}
-
 /// Hiding the round button of the system would also switch off the swipe from the edge, so it is allowed again.
 extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
     override open func viewDidLoad() {

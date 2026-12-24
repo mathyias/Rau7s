@@ -337,7 +337,7 @@ private struct PrivacySettings: View {
             } header: { Text("Blokowanie") }
             .listRowBackground(Color.surface)
             Section {
-                SettingsRow(icon: "globe", title: "Posty i trendy", detail: "Widzą je wszyscy. Każdy może rzucić im wyzwanie.")
+                SettingsRow(icon: "globe", title: "Posty i trendy", detail: "Widzą je wszyscy. Każdy może je trendować.")
                 SettingsRow(icon: "bookmark", title: "Zapisane posty", detail: "Widzisz je tylko Ty.")
             } header: { Text("Kto co widzi") }
             .listRowBackground(Color.surface)
@@ -391,7 +391,7 @@ private struct NotificationSettings: View {
                     }
                 }
             } footer: {
-                Text("Dostaniesz powiadomienie, gdy ktoś do Ciebie napisze, zaprosi Cię, skomentuje lub polubi Twój post, rzuci Ci wyzwanie, przejmie Twoje miejsce w trendzie albo Cię oznaczy.")
+                Text("Dostaniesz powiadomienie, gdy ktoś do Ciebie napisze, zaprosi Cię, skomentuje, polubi lub potrenduje Twój post, przejmie Twoje miejsce w trendzie albo Cię oznaczy.")
             }
             .listRowBackground(Color.surface)
         }
@@ -411,15 +411,15 @@ private struct HelpCenter: View {
     private let sections: [(LocalizedStringKey, [Question])] = [
         ("Trendy", [
             Question(title: "Skąd biorą się trendy?",
-                     answer: "Wrzucasz zwykły post. Gdy ktoś rzuci mu wyzwanie i odpowie swoim zdjęciem albo filmem, z obu postów robi się trend. Kolejne odpowiedzi dołączają do niego."),
-            Question(title: "Jak rzucić wyzwanie?",
-                     answer: "Stuknij „Wyzwij” obok posta i zrób swoje zdjęcie albo film. Twój post stanie w tym samym trendzie. Między postami trendu przechodzisz przesunięciem w bok albo stuknięciem miniatury na drabince."),
+                     answer: "Wrzucasz zwykły post. Gdy ktoś go potrenduje, czyli odpowie swoim zdjęciem albo filmem, z obu postów robi się trend. Kolejne odpowiedzi dołączają do niego."),
+            Question(title: "Jak trendować?",
+                     answer: "Stuknij „Trenduj” obok posta i dodaj swoje zdjęcie albo film. Twój post stanie w tym samym trendzie. Między postami trendu przechodzisz przesunięciem w bok albo stuknięciem miniatury na drabince."),
             Question(title: "Kto jest na 1. miejscu?",
                      answer: "Post, który zebrał najwięcej polubień i komentujących osób. Jedna osoba liczy się raz za polubienie i raz za komentowanie, a własne się nie liczą. Nie ma limitu czasu, więc każdy post można przebić."),
             Question(title: "Kto zaczął trend?",
                      answer: "Autor pierwszego posta. Podpis „Start trendu” zostaje przy nim także wtedy, gdy straci prowadzenie."),
             Question(title: "Czy mogę dodać zdjęcie z galerii?",
-                     answer: "Nie. Posty powstają w aparacie aplikacji."),
+                     answer: "Tak. Otwórz aparat i stuknij ikonę galerii. Wybierzesz zdjęcie albo film, ustawisz kadr, a z długiego filmu weźmiesz 15 sekund."),
             Question(title: "Jak publikuje się w tle?",
                      answer: "Po stuknięciu „Opublikuj” aparat się zamyka, a wysyłka trwa dalej. Postęp widać obok zakładek feedu i w aktywności na żywo na ekranie blokady.")
         ]),

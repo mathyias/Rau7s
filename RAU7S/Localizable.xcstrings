@@ -20601,166 +20601,6 @@
         }
       }
     },
-    "Wyzwanie dla %@": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Herausforderung an %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Challenge to %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reto a %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Défi à %@"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sfida a %@"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wyzwanie dla %@"
-          }
-        }
-      }
-    },
-    "Rzucasz wyzwanie: %@. Twój post stanie w tym trendzie i powalczy o 1. miejsce.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du forderst %@ heraus. Dein Post kommt in diesen Trend und kämpft um Platz 1."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You’re challenging %@. Your post joins this trend and competes for 1st place."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retas a %@. Tu post entra en esta tendencia y compite por el 1.er puesto."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu défies %@. Ton post rejoint cette tendance et vise la 1re place."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sfidi %@. Il tuo post entra in questo trend e punta al 1º posto."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rzucasz wyzwanie: %@. Twój post stanie w tym trendzie i powalczy o 1. miejsce."
-          }
-        }
-      }
-    },
-    "Post jest publiczny. Każdy może rzucić mu wyzwanie, a wtedy powstaje trend.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Post ist öffentlich. Jeder kann ihn herausfordern, dann wird daraus ein Trend."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The post is public. Anyone can challenge it, and then it becomes a trend."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El post es público. Cualquiera puede retarlo y entonces nace una tendencia."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le post est public. Tout le monde peut le défier, et il devient alors une tendance."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il post è pubblico. Chiunque può sfidarlo e allora nasce un trend."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Post jest publiczny. Każdy może rzucić mu wyzwanie, a wtedy powstaje trend."
-          }
-        }
-      }
-    },
-    "%@ rzuca Ci wyzwanie": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ fordert dich heraus"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ is challenging you"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ te lanza un reto"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ te lance un défi"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ ti lancia una sfida"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ rzuca Ci wyzwanie"
-          }
-        }
-      }
-    },
     "%@ przejmuje 1. miejsce w trendzie": {
       "localizations": {
         "de": {
@@ -20997,86 +20837,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pokaż post: %@"
-          }
-        }
-      }
-    },
-    "Wyzwij": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fordern"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Challenge"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Défier"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sfida"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wyzwij"
-          }
-        }
-      }
-    },
-    "Rzuć wyzwanie": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Herausfordern"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Throw a challenge"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lanzar un reto"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lancer un défi"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lancia una sfida"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rzuć wyzwanie"
           }
         }
       }
@@ -21921,46 +21681,6 @@
         }
       }
     },
-    "Dostaniesz powiadomienie, gdy ktoś do Ciebie napisze, zaprosi Cię, skomentuje lub polubi Twój post, rzuci Ci wyzwanie, przejmie Twoje miejsce w trendzie albo Cię oznaczy.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du bekommst eine Mitteilung, wenn dir jemand schreibt, dich einlädt, deinen Post kommentiert oder mag, dich herausfordert, deinen Platz im Trend übernimmt oder dich markiert."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You’ll be notified when someone writes to you, invites you, comments on or likes your post, challenges you, takes your place in a trend or tags you."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recibirás un aviso cuando alguien te escriba, te invite, comente tu post o le guste, te rete, te quite el puesto en una tendencia o te etiquete."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu reçois une notification quand quelqu’un t’écrit, t’invite, commente ou aime ton post, te défie, prend ta place dans une tendance ou te mentionne."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Riceverai una notifica quando qualcuno ti scrive, ti invita, commenta il tuo post o mette mi piace, ti sfida, prende il tuo posto in un trend o ti tagga."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dostaniesz powiadomienie, gdy ktoś do Ciebie napisze, zaprosi Cię, skomentuje lub polubi Twój post, rzuci Ci wyzwanie, przejmie Twoje miejsce w trendzie albo Cię oznaczy."
-          }
-        }
-      }
-    },
     "Posty i trendy": {
       "localizations": {
         "de": {
@@ -21997,46 +21717,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Posty i trendy"
-          }
-        }
-      }
-    },
-    "Widzą je wszyscy. Każdy może rzucić im wyzwanie.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alle können sie sehen. Jeder kann sie herausfordern."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Everyone can see them. Anyone can challenge them."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los ve todo el mundo. Cualquiera puede retarlos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tout le monde les voit. Tout le monde peut les défier."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Li vedono tutti. Chiunque può sfidarli."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Widzą je wszyscy. Każdy może rzucić im wyzwanie."
           }
         }
       }
@@ -22157,126 +21837,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skąd biorą się trendy?"
-          }
-        }
-      }
-    },
-    "Wrzucasz zwykły post. Gdy ktoś rzuci mu wyzwanie i odpowie swoim zdjęciem albo filmem, z obu postów robi się trend. Kolejne odpowiedzi dołączają do niego.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du veröffentlichst einen normalen Post. Fordert ihn jemand mit eigenem Foto oder Video heraus, wird aus beiden ein Trend. Weitere Antworten kommen dazu."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You publish an ordinary post. When someone challenges it and answers with their own photo or video, the two become a trend. Further answers join it."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Publicas un post normal. Cuando alguien lo reta y responde con su foto o vídeo, los dos forman una tendencia. Las demás respuestas se suman."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu publies un post normal. Quand quelqu’un le défie avec sa photo ou sa vidéo, les deux deviennent une tendance. Les réponses suivantes la rejoignent."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pubblichi un normale post. Quando qualcuno lo sfida e risponde con la sua foto o il suo video, i due diventano un trend. Le altre risposte si aggiungono."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wrzucasz zwykły post. Gdy ktoś rzuci mu wyzwanie i odpowie swoim zdjęciem albo filmem, z obu postów robi się trend. Kolejne odpowiedzi dołączają do niego."
-          }
-        }
-      }
-    },
-    "Jak rzucić wyzwanie?": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wie fordere ich jemanden heraus?"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "How do I throw a challenge?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Cómo lanzo un reto?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comment lancer un défi ?"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Come lancio una sfida?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jak rzucić wyzwanie?"
-          }
-        }
-      }
-    },
-    "Stuknij „Wyzwij” obok posta i zrób swoje zdjęcie albo film. Twój post stanie w tym samym trendzie. Między postami trendu przechodzisz przesunięciem w bok albo stuknięciem miniatury na drabince.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tippe neben dem Post auf „Fordern“ und nimm dein Foto oder Video auf. Dein Post kommt in denselben Trend. Zwischen den Posts wechselst du durch seitliches Wischen oder Tippen auf ein kleines Bild der Leiter."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap “Challenge” beside the post and take your own photo or video. Your post joins the same trend. Move between the posts of a trend by swiping sideways or tapping a small picture on the ladder."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toca «Retar» junto al post y haz tu foto o vídeo. Tu post entra en la misma tendencia. Cambia entre sus posts deslizando de lado o tocando una miniatura de la escalera."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Touche « Défier » à côté du post et prends ta photo ou ta vidéo. Ton post rejoint la même tendance. Passe d’un post à l’autre en balayant sur le côté ou en touchant une miniature de l’échelle."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tocca «Sfida» accanto al post e scatta la tua foto o gira il tuo video. Il tuo post entra nello stesso trend. Passa da un post all’altro scorrendo di lato o toccando una miniatura della scala."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stuknij „Wyzwij” obok posta i zrób swoje zdjęcie albo film. Twój post stanie w tym samym trendzie. Między postami trendu przechodzisz przesunięciem w bok albo stuknięciem miniatury na drabince."
           }
         }
       }
@@ -22437,46 +21997,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Autor pierwszego posta. Podpis „Start trendu” zostaje przy nim także wtedy, gdy straci prowadzenie."
-          }
-        }
-      }
-    },
-    "Nie. Posty powstają w aparacie aplikacji.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nein. Posts entstehen mit der Kamera der App."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No. Posts are made with the app’s camera."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No. Los posts se hacen con la cámara de la app."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non. Les posts sont faits avec l’appareil photo de l’app."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No. I post si creano con la fotocamera dell’app."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nie. Posty powstają w aparacie aplikacji."
           }
         }
       }
@@ -22677,6 +22197,886 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zdjęcie: %@"
+          }
+        }
+      }
+    },
+    "Trenduj": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trend it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mittrenden"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trender"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trendear"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trenda"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trenduj"
+          }
+        }
+      }
+    },
+    "Trenduj ten post": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trend this post"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diesen Post mittrenden"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trender ce post"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trendear esta publicación"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trenda questo post"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trenduj ten post"
+          }
+        }
+      }
+    },
+    "Trenduj z %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trend with %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trende mit %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trende avec %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trendea con %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trenda con %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trenduj z %@"
+          }
+        }
+      }
+    },
+    "%@ trenduje Twój post": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ trended your post"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ trendet deinen Post"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ trende ton post"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ trendea tu publicación"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ trenda il tuo post"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ trenduje Twój post"
+          }
+        }
+      }
+    },
+    "Trendujesz z %@. Twój post stanie w tym trendzie i powalczy o 1. miejsce.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re trending with %@. Your post joins this trend and competes for 1st place."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du trendest mit %@. Dein Post kommt in diesen Trend und kämpft um Platz 1."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu trendes avec %@. Ton post rejoint cette tendance et vise la 1re place."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trendeas con %@. Tu publicación entra en esta tendencia y lucha por el 1.er puesto."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trendi con %@. Il tuo post entra in questo trend e punta al 1° posto."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trendujesz z %@. Twój post stanie w tym trendzie i powalczy o 1. miejsce."
+          }
+        }
+      }
+    },
+    "Post jest publiczny. Każdy może go potrendować, a wtedy powstaje trend.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The post is public. Anyone can trend it, and then it becomes a trend."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Post ist öffentlich. Jeder kann ihn mittrenden, dann wird daraus ein Trend."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le post est public. Tout le monde peut le trender, et il devient alors une tendance."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La publicación es pública. Cualquiera puede trendearla y entonces nace una tendencia."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il post è pubblico. Chiunque può trendarlo, e allora diventa un trend."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post jest publiczny. Każdy może go potrendować, a wtedy powstaje trend."
+          }
+        }
+      }
+    },
+    "Widzą je wszyscy. Każdy może je trendować.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone can see them. Anyone can trend them."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle können sie sehen. Jeder kann sie mittrenden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout le monde les voit. Tout le monde peut les trender."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las ve todo el mundo. Cualquiera puede trendearlas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Li vedono tutti. Chiunque può trendarli."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widzą je wszyscy. Każdy może je trendować."
+          }
+        }
+      }
+    },
+    "Jak trendować?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How do I trend a post?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie trende ich mit?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comment trender un post ?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cómo se trendea?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Come si trenda un post?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jak trendować?"
+          }
+        }
+      }
+    },
+    "Dostaniesz powiadomienie, gdy ktoś do Ciebie napisze, zaprosi Cię, skomentuje, polubi lub potrenduje Twój post, przejmie Twoje miejsce w trendzie albo Cię oznaczy.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ll be notified when someone writes to you, invites you, comments on, likes or trends your post, takes your place in a trend or tags you."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bekommst eine Mitteilung, wenn dir jemand schreibt, dich einlädt, deinen Post kommentiert, mag oder mittrendet, deinen Platz im Trend übernimmt oder dich markiert."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu reçois une notification quand quelqu’un t’écrit, t’invite, commente, aime ou trende ton post, prend ta place dans une tendance ou te mentionne."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recibes un aviso cuando alguien te escribe, te invita, comenta, trendea o da me gusta a tu publicación, ocupa tu puesto en una tendencia o te menciona."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ricevi una notifica quando qualcuno ti scrive, ti invita, commenta, mette mi piace o trenda il tuo post, prende il tuo posto in un trend o ti menziona."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dostaniesz powiadomienie, gdy ktoś do Ciebie napisze, zaprosi Cię, skomentuje, polubi lub potrenduje Twój post, przejmie Twoje miejsce w trendzie albo Cię oznaczy."
+          }
+        }
+      }
+    },
+    "Wrzucasz zwykły post. Gdy ktoś go potrenduje, czyli odpowie swoim zdjęciem albo filmem, z obu postów robi się trend. Kolejne odpowiedzi dołączają do niego.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You publish an ordinary post. When someone trends it, answering with their own photo or video, the two become a trend. Further answers join it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du veröffentlichst einen normalen Post. Trendet ihn jemand mit eigenem Foto oder Video mit, wird aus beiden ein Trend. Weitere Antworten kommen dazu."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu publies un post normal. Quand quelqu’un le trende en répondant avec sa photo ou sa vidéo, les deux deviennent une tendance. Les réponses suivantes la rejoignent."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicas algo normal. Cuando alguien lo trendea y responde con su foto o su vídeo, ambos forman una tendencia. Las siguientes respuestas se unen a ella."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pubblichi un post normale. Quando qualcuno lo trenda e risponde con la sua foto o il suo video, i due diventano un trend. Le risposte successive si aggiungono."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrzucasz zwykły post. Gdy ktoś go potrenduje, czyli odpowie swoim zdjęciem albo filmem, z obu postów robi się trend. Kolejne odpowiedzi dołączają do niego."
+          }
+        }
+      }
+    },
+    "Stuknij „Trenduj” obok posta i dodaj swoje zdjęcie albo film. Twój post stanie w tym samym trendzie. Między postami trendu przechodzisz przesunięciem w bok albo stuknięciem miniatury na drabince.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “Trend it” beside the post and add your own photo or video. Your post joins the same trend. Move between the posts of a trend by swiping sideways or tapping a small picture on the ladder."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tippe neben dem Post auf „Mittrenden“ und füge dein Foto oder Video hinzu. Dein Post kommt in denselben Trend. Zwischen den Posts wechselst du durch seitliches Wischen oder Tippen auf ein kleines Bild der Leiter."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touche « Trender » à côté du post et ajoute ta photo ou ta vidéo. Ton post rejoint la même tendance. Passe d’un post à l’autre en balayant sur le côté ou en touchant une miniature de l’échelle."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca «Trendear» junto a la publicación y añade tu foto o tu vídeo. Tu publicación entra en la misma tendencia. Pasa de una a otra deslizando hacia un lado o tocando una miniatura de la escalera."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocca «Trenda» accanto al post e aggiungi la tua foto o il tuo video. Il tuo post entra nello stesso trend. Passa da un post all’altro scorrendo di lato o toccando una miniatura della scala."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stuknij „Trenduj” obok posta i dodaj swoje zdjęcie albo film. Twój post stanie w tym samym trendzie. Między postami trendu przechodzisz przesunięciem w bok albo stuknięciem miniatury na drabince."
+          }
+        }
+      }
+    },
+    "Tak. Otwórz aparat i stuknij ikonę galerii. Wybierzesz zdjęcie albo film, ustawisz kadr, a z długiego filmu weźmiesz 15 sekund.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yes. Open the camera and tap the gallery icon. Choose a photo or a video, set its frame, and from a long video take 15 seconds."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ja. Öffne die Kamera und tippe auf das Galeriesymbol. Wähle ein Foto oder Video, leg den Ausschnitt fest und nimm aus einem langen Video 15 Sekunden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oui. Ouvre l’appareil photo et touche l’icône de la galerie. Choisis une photo ou une vidéo, règle le cadrage et garde 15 secondes d’une longue vidéo."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sí. Abre la cámara y toca el icono de la galería. Elige una foto o un vídeo, ajusta el encuadre y, de un vídeo largo, quédate con 15 segundos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sì. Apri la fotocamera e tocca l’icona della galleria. Scegli una foto o un video, imposta l’inquadratura e da un video lungo prendi 15 secondi."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tak. Otwórz aparat i stuknij ikonę galerii. Wybierzesz zdjęcie albo film, ustawisz kadr, a z długiego filmu weźmiesz 15 sekund."
+          }
+        }
+      }
+    },
+    "Wybierz z galerii": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose from gallery"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus der Galerie wählen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir dans la galerie"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir de la galería"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli dalla galleria"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybierz z galerii"
+          }
+        }
+      }
+    },
+    "Nie udało się wczytać z galerii": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load from the gallery"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laden aus der Galerie fehlgeschlagen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de charger depuis la galerie"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo cargar de la galería"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile caricare dalla galleria"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się wczytać z galerii"
+          }
+        }
+      }
+    },
+    "Nie udało się wczytać tego pliku z galerii.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file from the gallery couldn’t be loaded."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Datei aus der Galerie konnte nicht geladen werden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce fichier de la galerie n’a pas pu être chargé."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo cargar este archivo de la galería."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile caricare questo file dalla galleria."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się wczytać tego pliku z galerii."
+          }
+        }
+      }
+    },
+    "Ten film jest za krótki. Wybierz taki, który trwa co najmniej sekundę.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This video is too short. Choose one that lasts at least a second."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Video ist zu kurz. Wähle eins, das mindestens eine Sekunde dauert."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette vidéo est trop courte. Choisis-en une d’au moins une seconde."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este vídeo es demasiado corto. Elige uno de al menos un segundo."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo video è troppo corto. Scegline uno di almeno un secondo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten film jest za krótki. Wybierz taki, który trwa co najmniej sekundę."
+          }
+        }
+      }
+    },
+    "Podgląd kadru": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frame preview"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorschau des Ausschnitts"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aperçu du cadrage"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista previa del encuadre"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anteprima dell’inquadratura"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podgląd kadru"
+          }
+        }
+      }
+    },
+    "Fragment filmu": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part of the video"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teil des Videos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extrait de la vidéo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fragmento del vídeo"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parte del video"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fragment filmu"
+          }
+        }
+      }
+    },
+    "Przeciągnij i powiększ, by ustawić kadr.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag and pinch to set the frame."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zieh und zoome, um den Ausschnitt festzulegen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fais glisser et zoome pour régler le cadrage."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrastra y amplía para ajustar el encuadre."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascina e ingrandisci per impostare l’inquadratura."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przeciągnij i powiększ, by ustawić kadr."
+          }
+        }
+      }
+    },
+    "Wrócić do aparatu?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go back to the camera?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurück zur Kamera?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revenir à l’appareil photo ?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Volver a la cámara?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tornare alla fotocamera?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrócić do aparatu?"
+          }
+        }
+      }
+    },
+    "Odrzuć zmiany": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard changes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Änderungen verwerfen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abandonner les modifications"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descartar cambios"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignora modifiche"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odrzuć zmiany"
+          }
+        }
+      }
+    },
+    "To, co dodasz do tego posta, zniknie. Oryginał zostaje w galerii.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What you add to this post will be gone. The original stays in your gallery."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was du zu diesem Post hinzufügst, verschwindet. Das Original bleibt in deiner Galerie."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce que tu ajoutes à ce post disparaîtra. L’original reste dans ta galerie."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que añadas a esta publicación desaparecerá. El original sigue en tu galería."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ciò che aggiungi a questo post andrà perso. L’originale resta nella galleria."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To, co dodasz do tego posta, zniknie. Oryginał zostaje w galerii."
           }
         }
       }

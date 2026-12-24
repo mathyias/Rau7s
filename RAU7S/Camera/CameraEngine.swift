@@ -71,6 +71,12 @@ final class CameraController: ObservableObject {
         })
     }
 
+    /// What was chosen from the gallery goes into the studio like a take of the camera.
+    func review(_ shot: CapturedShot) {
+        pause()
+        phase = .review(shot)
+    }
+
     func shoot() {
         switch phase {
         case .preview(_, true, false), .filming(_, ending: false): worker.press()
