@@ -62,19 +62,6 @@ extension FirebaseLibrary {
     /// draw; building a storage reference each time was work done in the middle of the swipe.
     private static let addresses = NSCache<NSString, NSURL>()
 
-    /// The recording around the photo, for its author and the author's friends.
-    func liveURL(_ post: Post) -> URL? {
-        guard post.hasLive, owner?.library.canViewFilm(of: post.id) == true else { return nil }
-        return URL(string: folder(post.author, post.id).child("live.mp4").description)
-    }
-
-    /// The four frames of a post from before the recordings: −2, −1, +1, +2.
-    func frames(_ post: Post) -> [URL] {
-        guard !post.hasLive, owner?.library.canViewFilm(of: post.id) == true else { return [] }
-        let path = folder(post.author, post.id)
-        return [0, 1, 3, 4].compactMap { URL(string: path.child("frame\($0).jpg").description) }
-    }
-
     private func upload(_ data: Data, to reference: StorageReference, type: String = "image/jpeg",
                         progress: (@Sendable (Double) -> Void)? = nil) async throws {
         try requireSession()
@@ -94,15 +81,13 @@ extension FirebaseLibrary {
     /// All files go up at the same time, weighted by size into one progress value. The post document
     /// is written last, so nobody sees a post whose files are still on their way.
     @discardableResult
-    func publish(main: Data, live: Data, thumb: Data?, film: RenderedFilm? = nil, caption: String, music: PostMusic? = nil,
-                 partner: Person? = nil, joint: Post? = nil,
+    func publish(main: Data, thumb: Data?, film: RenderedFilm? = nil, caption: String, music: PostMusic? = nil,
+                 challenge: String? = nil,
                  progress: @escaping @Sendable (Double) -> Void) async throws -> String {
         try checkCaption(caption)
         let id = UUID().uuidString
         let revision = UUID()
-        let folder = self.folder(viewer, id)
         var jobs: [(data: Data, ref: StorageReference, type: String)] = [
-            (live, folder.child("live.mp4"), "video/mp4"),
             (main, image(viewer, id, revision), "image/jpeg"),
         ]
         if let thumb { jobs.append((thumb, thumbImage(viewer, id, revision), "image/jpeg")) }
@@ -118,7 +103,7 @@ extension FirebaseLibrary {
             try requireSession()
             var fields: [String: Any] = [
                 "author": viewer.id, "caption": caption, "revision": revision.uuidString,
-                "likedBy": [String](), "live": true, "published": FieldValue.serverTimestamp()
+                "likedBy": [String](), "live": false, "published": FieldValue.serverTimestamp()
             ]
             if thumb != nil { fields["thumb"] = true }
             var post = Post(id: id, author: viewer, caption: caption, published: Date(), revision: revision)
@@ -132,22 +117,12 @@ extension FirebaseLibrary {
                 fields["music"] = ["song": music.song, "start": music.start, "words": music.words] as [String: Any]
                 post.music = music
             }
-            // An answer that comes too late, or to a moment that is over, is still a photo worth keeping: it goes out as
-            // an ordinary post.
-            if let joint, let deadline = joint.jointDeadline, deadline.addingTimeInterval(4 * 60) > Date() {
-                fields["joint"] = joint.id
-                post.joint = joint.id
-            } else if let partner {
-                fields["partner"] = partner.id
-                post.partner = partner
-            }
-            if DailyMoment.end(ifOnAt: Date()) != nil {
-                fields["moment"] = DailyMoment.key(for: Date())
-                post.moment = DailyMoment.key(for: Date())
+            if let challenge {
+                fields["challenge"] = challenge
+                post.challenge = challenge
             }
             try await posts.document(id).setData(fields)
             post.hasThumb = thumb != nil
-            post.hasLive = true
             confirmPublished(post)
             return id
         } catch {
@@ -184,7 +159,7 @@ extension FirebaseLibrary {
         try await batch.commit()
         // Once the index is removed, only the author can access the objects.
         let path = folder(viewer, post.id)
-        var files = post.hasLive ? [path.child("live.mp4")] : (0...4).map { path.child("frame\($0).jpg") }
+        var files = post.hasLive ? [path.child("live.mp4")] : post.hasFrames ? (0...4).map { path.child("frame\($0).jpg") } : []
         files.append(image(viewer, post.id, revision))
         if post.film != nil { files.append(filmFile(viewer, post.id, revision)) }
         if post.hasThumb { files.append(thumbImage(viewer, post.id, revision)) }

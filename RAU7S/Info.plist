@@ -14,7 +14,7 @@
         <string>it</string>
     </array>
     <key>CFBundleDisplayName</key>
-    <string>RAULS</string>
+    <string>Trendy</string>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleIdentifier</key>
@@ -38,9 +38,9 @@
     <key>CADisableMinimumFrameDurationOnPhone</key>
     <true/>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Mikrofon nagrywa dźwięk filmów. Zdjęcia i nagrania RAULS są zawsze bez dźwięku.</string>
+    <string>Mikrofon nagrywa dźwięk filmów. Zdjęcia są zawsze bez dźwięku.</string>
     <key>NSCameraUsageDescription</key>
-    <string>Aparat zapisuje zdjęcie oraz krótkie nagranie bez dźwięku z chwili przed i po naciśnięciu migawki. Nagranie widzisz tylko Ty i znajomi.</string>
+    <string>Aparat robi zdjęcia i filmy, które publikujesz.</string>
     <key>UILaunchScreen</key>
     <dict>
         <key>UIColorName</key>

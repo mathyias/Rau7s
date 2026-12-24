@@ -120,42 +120,22 @@ struct MentionSuggestions: View {
     }
 }
 
-/// The dot of the feed's loader as the sign of tags: the letters of the name come one after another, R, A, U, 7, S.
-/// Lit, it jumps, runs through the name in a flash and goes on faster, white on the accent colour. The tag button and the tag pill of Discover are this.
+/// The sign of tags in a dot. Lit, it jumps and turns white on the accent colour. The tag button and the tag scope of
+/// Discover are this.
 struct TagDot: View {
     var lit: Bool
     var size: CGFloat = 36
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var step = 3
 
     var body: some View {
-        LetterDot(index: step, size: size,
-                  tint: lit ? Color.brand : nil, interactive: true,
-                  ink: lit ? Color.white : Color.textPrimary, letterScale: size / 36 * 0.78)
-            .keyframeAnimator(initialValue: 1.0, trigger: lit) { view, scale in
-                view.scaleEffect(reduceMotion ? 1 : scale)
-            } keyframes: { _ in
-                KeyframeTrack {
-                    SpringKeyframe(0.8, duration: 0.1)
-                    SpringKeyframe(1.22, duration: 0.2, spring: .bouncy)
-                    SpringKeyframe(1.0, duration: 0.3, spring: .bouncy)
-                }
-            }
-            .task(id: lit) {
-                guard !reduceMotion else { step = 3; return }
-                if lit {
-                    for _ in 0..<5 {
-                        try? await Task.sleep(for: .milliseconds(95))
-                        guard !Task.isCancelled else { return }
-                        step = (step + 1) % 5
-                    }
-                }
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .milliseconds(lit ? 620 : 1100))
-                    guard !Task.isCancelled else { return }
-                    step = (step + 1) % 5
-                }
-            }
+        TagMark(height: size * 0.42)
+            .foregroundStyle(lit ? Color.white : Color.textPrimary)
+            // It comes down as the L it is made of and turns over into the 7.
+            .rotationEffect(.degrees(lit && !reduceMotion ? 360 : 0))
+            .frame(width: size, height: size)
+            .liquidGlass(Circle(), tint: lit ? Color.brand : nil, interactive: true)
+            .animation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.6), value: lit)
+            .accessibilityHidden(true)
     }
 }
 
@@ -262,9 +242,9 @@ struct TagHeader: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            LetterDot(index: 3, size: 46, ink: Color.brand)
+            TagMark(height: 30).foregroundStyle(Color.brand).frame(width: 46, height: 46)
             VStack(alignment: .leading, spacing: 2) {
-                Text(tag).font(.title3.weight(.semibold)).lineLimit(1)
+                Text(tag).font(.display(24)).lineLimit(1)
                 if let count, count > 0 {
                     Text("Użyć: \(shortCount(count))").font(.subheadline).foregroundStyle(Color.textSecondary)
                 }
@@ -285,7 +265,7 @@ struct TagRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 12) {
-                LetterDot(index: 3, size: 40, ink: Color.brand, letterScale: 0.8)
+                TagMark(height: 20).foregroundStyle(Color.brand).frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                     Text("Użyć: \(shortCount(item.count))").font(.caption).foregroundStyle(Color.textSecondary)

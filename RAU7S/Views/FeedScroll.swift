@@ -11,6 +11,8 @@ final class FeedFocus: ObservableObject {
     let motion = FeedMotion()
     let pull = FeedPull()
     @Published private(set) var current: String?
+    /// The contender each trend shows, by the first post of the trend.
+    @Published private var chosen: [String: String] = [:]
     var order: [String] = []
     /// Called when the list has come to rest on another post, with its place.
     var onChange: ((Int) -> Void)?
@@ -18,6 +20,15 @@ final class FeedFocus: ObservableObject {
     private var settling: Task<Void, Never>?
 
     var index: Int { current.flatMap { order.firstIndex(of: $0) } ?? 0 }
+
+    /// The post that is looked at: the page the list rests on, or the contender chosen on it.
+    var active: String? { current.map { chosen[$0] ?? $0 } }
+
+    func choose(_ id: String, on page: String) {
+        guard chosen[page] != id else { return }
+        chosen[page] = id
+        if page == current, !motion.moving { FilmStage.shared.show(key + id) }
+    }
 
     func see(_ id: String, _ on: Bool) {
         if on { seen.insert(id) } else { seen.remove(id) }
@@ -43,7 +54,7 @@ final class FeedFocus: ObservableObject {
                 current = id
                 onChange?(index)
             }
-            FilmStage.shared.show(key + id)
+            FilmStage.shared.show(key + (active ?? id))
         }
     }
 

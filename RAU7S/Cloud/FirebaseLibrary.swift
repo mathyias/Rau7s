@@ -10,14 +10,12 @@ final class FirebaseLibrary {
     let db = Firestore.firestore()
     weak var owner: SocialStore?
     private var listeners: [ListenerRegistration] = []
-    private var peerListeners: [Person: ListenerRegistration] = [:]
     private var commentListeners: [String: ListenerRegistration] = [:]
     private var commentViews: [String: Int] = [:]
     /// Threads of pages that are off screen but still kept, oldest first.
     private var recentThreads: [String] = []
     private var profiles: [Person: ProfileData] = [:]
     private var relationships: [Person: Relation] = [:]
-    private var allowedBy: Set<Person> = []
     private var saved: Set<String> = []
     private var blocked: Set<Person> = []
     private var awaitingFirstSnapshot: Set<String> = []
@@ -66,6 +64,14 @@ final class FirebaseLibrary {
         }
         observe(posts.order(by: "published", descending: true)) { cloud, rows in
             cloud.timeline = cloud.timelinePosts(rows)
+            #if DEBUG
+            // For the pictures: the first posts answer one of them.
+            if ScreenTour.trend, let root = cloud.timeline.dropFirst(3).first?.id {
+                for index in cloud.timeline.indices {
+                    cloud.timeline[index].challenge = index < 7 && cloud.timeline[index].id != root ? root : nil
+                }
+            }
+            #endif
         }
     }
 
@@ -82,6 +88,7 @@ final class FirebaseLibrary {
                             revision: revision, likedBy: Set(liked))
             post.hasThumb = data["thumb"] as? Bool ?? false
             post.hasLive = data["live"] as? Bool ?? false
+            post.hasFrames = data["live"] == nil
             if let film = data["film"] as? [String: Any], let length = (film["length"] as? NSNumber)?.doubleValue {
                 post.film = PostFilm(length: length, sound: film["sound"] as? Bool ?? false)
             }
@@ -96,9 +103,9 @@ final class FirebaseLibrary {
                 post.music = PostMusic(song: song.id, start: song.start)
             }
             #endif
-            post.partner = (data["partner"] as? String).map { Person(rawValue: $0) }
-            post.joint = data["joint"] as? String
-            post.moment = data["moment"] as? Int
+            // The earlier shared moments were answers as well.
+            post.challenge = data["challenge"] as? String ?? data["joint"] as? String
+            post.talkers = data["talkers"] as? Int
             post.commentTotal = data["commentCount"] as? Int
             post.previewComments = (data["commentPreview"] as? [[String: Any]])?.compactMap { item in
                 guard let id = UUID(uuidString: item["id"] as? String ?? ""), let author = item["author"] as? String,
@@ -156,26 +163,6 @@ final class FirebaseLibrary {
             let data = row.data()
             guard let status = Relation(rawValue: data["status"] as? String ?? "") else { continue }
             relationships[other] = status
-        }
-        let friends = Set(relationships.compactMap { $0.value == .friend ? $0.key : nil })
-        for person in Set(peerListeners.keys).subtracting(friends) {
-            peerListeners.removeValue(forKey: person)?.remove()
-            allowedBy.remove(person)
-        }
-        for person in friends.subtracting(peerListeners.keys) {
-            let grant = users.document(person.id).collection("edges").document(viewer.id)
-            // Read only the grant addressed to me. A cached or optimistic acceptance
-            // cannot by itself unlock another user's frames.
-            peerListeners[person] = grant.addSnapshotListener(includeMetadataChanges: true) { [weak self] snap, _ in
-                Task { @MainActor in
-                    guard let self, self.owner != nil, self.relationships[person] == .friend else { return }
-                    if let snap, !snap.metadata.isFromCache, !snap.metadata.hasPendingWrites,
-                       snap.data()?["status"] as? String == "friend" {
-                        self.allowedBy.insert(person)
-                    } else { self.allowedBy.remove(person) }
-                    self.emit()
-                }
-            }
         }
     }
 
@@ -247,16 +234,14 @@ final class FirebaseLibrary {
             return post
         }
         owner?.receive(Library(viewer: viewer, profiles: profiles, posts: items, edges: relationships,
-                               allowedBy: allowedBy, blocked: blocked))
+                               blocked: blocked))
     }
 
     func stop() {
         owner = nil
         for registration in listeners { registration.remove() }
-        for registration in peerListeners.values { registration.remove() }
         for registration in commentListeners.values { registration.remove() }
         listeners = []
-        peerListeners = [:]
         commentListeners = [:]
     }
 
@@ -375,33 +360,6 @@ final class FirebaseLibrary {
     func like(_ value: Bool, id: String) async throws {
         let update = value ? FieldValue.arrayUnion([viewer.id]) : FieldValue.arrayRemove([viewer.id])
         try await posts.document(id).updateData(["likedBy": update])
-    }
-
-    /// The stamps on the frames of one post. Only the author and friends are allowed to read them; for anyone else
-    /// the listener fails quietly and the list stays empty.
-    func observeStamps(on id: String, _ handler: @escaping @MainActor ([FrameStamp]) -> Void) -> ListenerRegistration {
-        posts.document(id).collection("frameReactions").addSnapshotListener { snapshot, _ in
-            guard let rows = snapshot?.documents else { return }
-            let stamps = rows.compactMap { row -> FrameStamp? in
-                let data = row.data()
-                guard let author = data["author"] as? String,
-                      let frame = data["frame"] as? String, let slot = FrameSlot(rawValue: frame),
-                      let name = data["stamp"] as? String, let stamp = Stamp(rawValue: name) else { return nil }
-                return FrameStamp(author: Person(rawValue: author), slot: slot, stamp: stamp)
-            }
-            Task { @MainActor in handler(stamps) }
-        }
-    }
-
-    /// One stamp per person and frame: a new one replaces the old, nil takes it back.
-    func stamp(_ value: Stamp?, on slot: FrameSlot, post id: String) async throws {
-        let ref = posts.document(id).collection("frameReactions").document(viewer.id + "_" + slot.rawValue)
-        if let value {
-            try await ref.setData(["author": viewer.id, "frame": slot.rawValue, "stamp": value.rawValue,
-                                   "created": FieldValue.serverTimestamp()])
-        } else {
-            try await ref.delete()
-        }
     }
 
     /// Tags from the most used down; with a prefix only the ones that start with it. The counters are kept by Cloud

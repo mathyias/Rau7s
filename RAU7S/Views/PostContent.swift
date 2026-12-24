@@ -1,106 +1,111 @@
 import SwiftUI
 
-/// How a post is shown.
-enum PostStyle { case feed, detail, film }
-
-/// A post is drawn again only when it, its look or its size changed: the feed keeps every post it has shown, and
-/// without this each of them was worked out again whenever anything moved.
-extension PostContent: Equatable {
-    static func == (a: PostContent, b: PostContent) -> Bool {
-        a.post == b.post && a.style == b.style && a.media == b.media && a.answer == b.answer && a.rounded == b.rounded
-            && a.talk == b.talk && a.key == b.key && a.insets == b.insets
+/// A page is drawn again only when its posts, its size or its place changed: without this every page that has been shown
+/// was worked out again whenever anything moved.
+extension PostPage: Equatable {
+    static func == (a: PostPage, b: PostPage) -> Bool {
+        a.posts == b.posts && a.size == b.size && a.beside == b.beside && a.zoom == b.zoom && a.first == b.first
     }
 }
 
-/// One post. In the feed and on its own page it lies flat on the background: who posted it, the picture from edge to
-/// edge, what can be done with it, the words and the beginning of the conversation. A film can also fill the screen.
-struct PostContent: View {
+/// One page of the app: a post, or a whole trend. The picture stands on the left from edge to edge, and beside it the
+/// spine: the places of the trend as a ladder of small pictures, what can be done, and the challenge at its foot.
+/// A sideways swipe, or a tap on the ladder, goes from one contender to the next while the spine stays where it is.
+struct PostPage: View {
     @EnvironmentObject private var store: SocialStore
-    /// True while this page has the listener for the talk of its post running.
-    @State private var listening = false
     @Environment(\.feedMotion) private var motion
-    @Environment(\.dynamicTypeSize) private var typeSize
-    let post: Post
-    let style: PostStyle
-    /// The height of the picture (of the whole page for a film that fills the screen).
-    let media: CGFloat
-    /// The friend's photo, when the post is a shared moment that has been answered.
-    var answer: Post?
-    /// The page the post is on, see FeedFocus.
-    var key = ""
-    /// Beside something else, on the unfolded screen, the picture has soft corners; from edge to edge it has none.
-    var rounded = false
-    /// The beginning of the conversation under the post; left out where the whole of it stands beside it.
-    var talk = true
-    /// What the system keeps for itself around a film that fills the screen.
-    var insets = EdgeInsets()
-    /// Told when most of the picture comes into view or leaves it.
-    var seen: ((Bool) -> Void)?
-    /// Where the conversation stands beside the feed, the speech bubble goes there instead of opening a page.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The posts of the trend, the leader first. An ordinary post is alone.
+    let posts: [Post]
+    let size: CGSize
+    let focus: FeedFocus
+    /// The conversation stands beside the page, on the unfolded screen.
+    var beside = false
+    /// Two fingers zoom the picture; the feed goes without, which saves it a recogniser and a scaled layer.
+    var zoom = false
+    /// The contender the page opens with; the leader when nothing is said.
+    var first: String?
+    /// The speech bubble was tapped where the conversation stands beside.
     var onTalk: (() -> Void)?
-    private var detail: Bool { style == .detail }
-    /// True while the frames around the shutter are being played on the card.
-    @State private var playing = false
-    /// Every play is a player of its own: started again while the last one still fades out, it would otherwise get that
-    /// finished one back, and nothing would move.
-    @State private var run = 0
-    /// The moment plays because a finger holds the photo, and stops with it.
-    @State private var holding = false
-    @State private var holdStartedSong = false
-    @State private var locked = false
-    @AppStorage("momentHintSeen") private var hintSeen = false
+
+    @State private var chosen: String?
+    /// The post whose conversation this page listens to.
+    @State private var listening: String?
     @State private var shareImage: (url: URL, image: Image)?
     @State private var editing = false
     @State private var deleting = false
     @State private var reporting = false
     @State private var pinch: CGFloat = 1
     @State private var pan: CGSize = .zero
-    @State private var captionOpen = false
-    @AppStorage("commentOrder") private var orderRaw = CommentOrder.newest.rawValue
 
+    private var post: Post { posts.first { $0.id == chosen } ?? posts[0] }
+    private var root: String { store.library.root(of: posts[0].id) }
+    private var trend: Bool { posts.count > 1 }
+    private var place: Int { (posts.firstIndex { $0.id == post.id } ?? 0) + 1 }
     private var mine: Bool { post.author == store.viewer }
     private var liked: Bool { post.liked(by: store.viewer) }
     private var saved: Bool { post.saved(by: store.viewer) }
+    private var song: Song? { post.music.flatMap { SongBook.song($0.song) } }
+
+    /// Room for the spine, a little more on the unfolded screen.
+    private var spine: CGFloat { size.width >= 420 ? 76 : 66 }
+    private var media: CGSize {
+        let width = max(120, size.width - spine)
+        // Four to five, as the pictures are taken; the words under it always keep their room.
+        return CGSize(width: width, height: max(160, min(width * 1.25, size.height - 96)))
+    }
+
+    /// There is room under the words for the running comments, so they leave the picture alone.
+    private var under: Bool { !beside && size.height - media.height > 180 }
 
     var body: some View {
-        Group {
-            if style == .film { filmPage } else { flat }
-        }
-        .buttonStyle(.plain)
-        // The talk of a post is listened to as soon as the feed is still. Every listener that answers makes the whole
-        // library publish again and the whole feed draw again, so one started in the middle of a swipe, by a page
-        // that is only passing by, costs a stutter; the page the feed stops on gets its listener at once.
-        #if DEBUG
-        .onAppear { if ScreenTour.screen == "locked" { locked = true } }
-        .task {
-            // Held for good, for the picture of the bar.
-            while ScreenTour.screen == "hold", !Task.isCancelled {
-                play()
-                try? await Task.sleep(for: .milliseconds(200))
+        HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                stage
+                    .frame(width: media.width, height: media.height)
+                    .overlay(alignment: .top) { sounds }
+                    .overlay(alignment: .bottomLeading) { talk }
+                    .clipped()
+                    .modifier(InView { focus.see(root, $0) })
+                words.frame(width: media.width, alignment: .topLeading)
+                    .layoutPriority(1)
+                if under { foot }
+                Spacer(minLength: 0)
             }
+            side.frame(width: spine, height: size.height)
         }
-        #endif
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .clipped()
+        .buttonStyle(.plain)
+        .onAppear {
+            if chosen == nil { chosen = first ?? posts[0].id }
+            focus.choose(post.id, on: root)
+        }
+        .onChange(of: post.id) { _, id in
+            MusicPlayer.shared.stop()
+            shareImage = nil
+            focus.choose(id, on: root)
+        }
+        // The conversation is listened to as soon as the feed is still. Every listener that answers makes the whole
+        // library publish again, so one started in the middle of a swipe costs a stutter.
         .task(id: post.id) {
             while motion.moving, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(80)) }
-            guard !Task.isCancelled, !listening else { return }
-            listening = true
+            guard !Task.isCancelled, listening != post.id else { return }
+            if let listening { store.hideComments(listening) }
+            listening = post.id
             store.showComments(post.id)
-            // The recording of a post that is being looked at is fetched ahead, so a held photo moves at once.
-            try? await Task.sleep(for: .milliseconds(150))
-            if !Task.isCancelled, !motion.moving { MediaLoader.prefetch(films.compactMap { store.live($0) }) }
+            // The next contender is ready before the swipe.
+            if posts.indices.contains(place) { MediaLoader.prefetch([store.photo(posts[place])].compactMap { $0 }) }
         }
         .onDisappear {
-            if listening {
-                listening = false
-                store.hideComments(post.id)
-            }
+            if let listening { store.hideComments(listening) }
+            listening = nil
             MusicPlayer.shared.stop(for: post.id)
             shareImage = nil
         }
+        .sensoryFeedback(.selection, trigger: chosen) { old, _ in old != nil }
         .fullScreenCover(isPresented: $editing) {
-            EditCaptionView(caption: post.caption) { text in
-                try await store.edit(post.id, caption: text)
-            }
+            EditCaptionView(caption: post.caption) { text in try await store.edit(post.id, caption: text) }
         }
         .confirmationDialog("Dlaczego zgłaszasz ten post?", isPresented: $reporting, titleVisibility: .visible) {
             ForEach(ReportReason.allCases) { reason in
@@ -110,659 +115,365 @@ struct PostContent: View {
         } message: {
             Text("Zgłoszenie jest anonimowe. Ukryjemy ten post w Twoim feedzie.")
         }
-        .confirmationDialog(post.film == nil ? LocalizedStringKey("Usunąć zdjęcie razem z jego nagraniem RAULS?")
-                            : LocalizedStringKey("Usunąć film razem z jego nagraniem RAULS?"), isPresented: $deleting, titleVisibility: .visible) {
+        .confirmationDialog("Usunąć ten post?", isPresented: $deleting, titleVisibility: .visible) {
             Button("Usuń post", role: .destructive) { store.remove(post.id) }
             Button("Anuluj", role: .cancel) {}
         } message: { Text("Usuniesz też komentarze i polubienia. Tej operacji nie można cofnąć.") }
     }
 
-    private var flat: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            byline
-            mainImage
-                .frame(maxWidth: .infinity)
-                .frame(height: media)
-                .background(Color.surface)
-                .overlay(alignment: .bottom) { sounds }
-                .overlay { momentNotes }
-                .clipShape(RoundedRectangle(cornerRadius: rounded ? 18 : 0, style: .continuous))
-                .modifier(InView(report: seen))
-                .padding(.horizontal, rounded ? 16 : 0)
-            actions
-            VStack(alignment: .leading, spacing: 7) {
-                likedByRow(on: Color.canvas)
-                if !post.caption.isEmpty { caption }
-                if style == .feed, talk { conversation }
-            }
-            .padding(.horizontal, 16)
-        }
-        .padding(.bottom, detail ? 6 : 22)
-    }
+    // MARK: The picture
 
-    /// On the picture itself lies only what belongs to it: its song or sound, and the sign that it moves.
-    private var sounds: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            VStack(alignment: .leading, spacing: 6) {
-                if post.music?.words == true { RunningWords(owner: post.id).padding(.leading, 2) }
-                if let song, let music = post.music {
-                    MusicChip(song: song, start: music.start, owner: post.id, film: post.film != nil)
-                }
-            }
-            Spacer(minLength: 0)
-            if song == nil, post.film?.sound == true { FilmSoundButton() }
-            if playable {
-                Button { play() } label: {
-                    RaulsBadge(height: 9).frame(height: 44).contentShape(Rectangle())
-                }
-                .accessibilityLabel("Odtwórz moment")
-            }
-        }
-        .padding(.horizontal, 12).padding(.bottom, 4)
-        .opacity(playing ? 0 : 1)
-        .allowsHitTesting(!playing)
-        .environment(\.colorScheme, .dark)
-    }
-
-    /// A film on the whole screen: who and what at the foot, the actions beside it, in reach of the thumb.
-    private var filmPage: some View {
-        mainImage
-            .frame(maxWidth: .infinity)
-            .frame(height: media)
-            .background(.black)
-            .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 10) {
-                    if post.music?.words == true { RunningWords(owner: post.id) }
-                    HStack(spacing: 10) {
-                        NavigationLink(value: Route.profile(post.author)) {
-                            HStack(spacing: 10) {
-                                Avatar(person: post.author, size: 38)
-                                Text(store.nick(post.author)).font(.subheadline.weight(.bold)).lineLimit(1)
-                            }
-                        }
-                        if !mine, store.relation(to: post.author) == .stranger, store.acceptsInvites(post.author) {
-                            Button { store.setRelation(.sent, to: post.author) } label: {
-                                Text("Zaproś").font(.footnote.weight(.semibold))
-                                    .padding(.horizontal, 12).frame(height: 30)
-                                    .overlay { Capsule().strokeBorder(.white.opacity(0.7)) }
-                                    .contentShape(Capsule())
-                            }
-                            .accessibilityLabel("Zaproś do znajomych")
-                        }
-                    }
-                    if !post.caption.isEmpty {
-                        Button { withAnimation(.snappy) { captionOpen.toggle() } } label: {
-                            MentionText(post.caption, linked: false).font(.subheadline)
-                                .lineLimit(captionOpen ? 12 : 2).multilineTextAlignment(.leading)
-                        }
-                    }
-                    HStack(spacing: 4) {
-                        if let song, let music = post.music {
-                            MusicChip(song: song, start: music.start, owner: post.id, film: true)
-                        } else if post.film?.sound == true {
-                            FilmSoundButton().padding(.leading, -5)
-                        }
-                        if playable {
-                            Button { play() } label: { RaulsBadge(height: 9).frame(height: 44).contentShape(Rectangle()) }
-                                .accessibilityLabel("Odtwórz moment")
-                        }
-                    }
-                    // Beside the menu of the system a second column of buttons would only crowd the edge.
-                    if !column { row.padding(.leading, -16).padding(.bottom, -8) }
-                }
-                .foregroundStyle(.white)
-                .padding(.leading, 16 + insets.leading).padding(.trailing, (column ? 76 : 12) + insets.trailing)
-                .padding(.top, 90).padding(.bottom, 10 + max(8, insets.bottom))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
-                .environment(\.colorScheme, .dark)
-            }
-            .overlay(alignment: .bottomTrailing) {
-                if column { rail.padding(.trailing, 10).padding(.bottom, 16 + max(8, insets.bottom)) }
-            }
-            .overlay { momentNotes }
-            .clipped()
-            .modifier(InView(report: seen))
-    }
-
-    private var column: Bool { insets.trailing < 40 }
-
-    private var row: some View {
-        HStack(spacing: 0) {
-            actions
-            options { Image(systemName: "ellipsis").font(.system(size: 22)) }
-        }
-    }
-
-    /// The song of the post, when this version of the app has it.
-    private var song: Song? { post.music.flatMap { SongBook.song($0.song) } }
-
-    /// The words of the post; a long text opens where it stands.
-    private var caption: some View {
-        let long = !detail && (post.caption.count > 110 || post.caption.filter(\.isNewline).count > 1)
-        return VStack(alignment: .leading, spacing: 2) {
-            MentionText(post.caption)
-                .font(.subheadline).lineSpacing(2)
-                .foregroundStyle(Color.textPrimary)
-                .lineLimit(long && !captionOpen ? 2 : nil)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-            if long {
-                Button { captionOpen.toggle() } label: {
-                    Text(captionOpen ? LocalizedStringKey("mniej") : LocalizedStringKey("więcej"))
-                        .font(.subheadline).foregroundStyle(Color.textSecondary)
-                        .frame(minHeight: 26, alignment: .leading)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(captionOpen ? LocalizedStringKey("Zwiń opis") : LocalizedStringKey("Pokaż cały opis"))
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// Two comments under the post, in the order chosen on its page, and the way to all of them.
-    private var conversation: some View {
-        let order = CommentOrder(rawValue: orderRaw) ?? .newest
-        let shown = Array(order.sorted(post.previewSource).prefix(2))
-        return VStack(alignment: .leading, spacing: 3) {
-            ForEach(shown) { previewRow($0) }
-            if post.commentsCount == 0 || post.commentsCount > shown.count {
-                NavigationLink(value: Route.comments(post.id)) {
-                    Text(post.commentsCount == 0
-                         ? LocalizedStringKey("Dodaj komentarz")
-                         : LocalizedStringKey("Zobacz wszystkie komentarze (\(post.commentsCount))"))
-                        .font(.subheadline).foregroundStyle(Color.textSecondary)
-                        .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
-                        .contentShape(Rectangle())
-                }
-            }
-        }
-        .accessibilityIdentifier("comments-\(post.id)")
-    }
-
-    /// One comment of the preview: the picture of the person, the nickname and the text, and the heart with the likes.
-    private func previewRow(_ item: Comment) -> some View {
-        HStack(alignment: .center, spacing: 4) {
-            NavigationLink(value: Route.comments(post.id)) {
-                HStack(spacing: 7) {
-                    Text(store.nick(item.author))
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(Color.textPrimary).lineLimit(1)
-                        .layoutPriority(1)
-                    MentionText(item.text, linked: false)
-                        .font(.subheadline).foregroundStyle(Color.textPrimary).lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
-            }
-            CommentLikeButton(comment: item, postID: post.id, compact: true)
-        }
-    }
-
-    private var rail: some View {
-        VStack(spacing: 14) {
-            Button { store.toggleLike(post.id) } label: {
-                railIcon(liked ? "heart.fill" : "heart", count: post.likeCount,
-                         tint: liked ? Color.liked : .white)
-            }
-            .accessibilityLabel(liked ? LocalizedStringKey("Cofnij polubienie") : LocalizedStringKey("Polub"))
-            .accessibilityValue("\(post.likeCount)")
-            .accessibilityIdentifier("like-\(post.id)")
-            // A light tap in the hand and a small jump of the heart answer a like, not taking one back.
-            .symbolEffect(.bounce, value: liked)
-            .sensoryFeedback(.impact(weight: .light), trigger: liked) { _, now in now }
-            if !detail {
-                Group {
-                    if let onTalk { Button(action: onTalk) { railIcon("bubble.left", count: post.commentsCount) } }
-                    else { NavigationLink(value: Route.comments(post.id)) { railIcon("bubble.left", count: post.commentsCount) } }
-                }
-                .accessibilityLabel("Komentarze, \(post.commentsCount)")
-            }
-            Button { store.toggleSave(post.id) } label: {
-                railIcon(saved ? "bookmark.fill" : "bookmark", count: nil)
-            }
-            .accessibilityLabel(saved ? LocalizedStringKey("Usuń z zapisanych") : LocalizedStringKey("Zapisz post"))
-            if let film = store.filmFile(post) {
-                ShareLink(item: SharedFilm(url: film), preview: SharePreview("Film RAULS")) {
-                    Image(systemName: "square.and.arrow.up").frame(width: 48, height: 48)
-                }
-                .lightGlass(Circle())
-                .accessibilityLabel("Udostępnij film")
-            } else if let url = store.photo(post) {
-                PhotoShareButton(url: url, rendered: shareImage)
-                    .frame(width: 48, height: 48)
-                    .lightGlass(Circle())
-                    .accessibilityLabel("Udostępnij zdjęcie główne")
-            }
-            options { Image(systemName: "ellipsis").font(.system(size: 20, weight: .medium)).foregroundStyle(.white) }
-        }
-        .foregroundStyle(.white)
-        .buttonStyle(RailPress())
-    }
-
-    private func railIcon(_ symbol: String, count: Int?, tint: Color = .white) -> some View {
-        VStack(spacing: 3) {
-            Image(systemName: symbol).font(.system(size: 20, weight: .medium))
-                .foregroundStyle(tint)
-                .contentTransition(.symbolEffect(.replace))
-                .frame(width: 48, height: 48)
-                .lightGlass(Circle())
-            // No zero: a number appears with the first one.
-            if let count, count > 0 {
-                Text(count, format: .number.notation(.compactName))
-                    .font(.caption.weight(.semibold).monospacedDigit()).lineLimit(1)
-                    .contentTransition(.numericText())
-                    .animation(.snappy, value: count)
-                    .shadow(color: .black.opacity(0.55), radius: 3)
-            }
-        }
-        .contentShape(Rectangle())
-    }
-
-    @ViewBuilder private func likedByRow(on ground: Color) -> some View {
-        let likers = Array((post.likedBy ?? []).sorted { $0.rawValue < $1.rawValue }.prefix(3))
-        if post.likeCount > 0 {
-            HStack(spacing: 8) {
-                HStack(spacing: -8) {
-                    ForEach(likers, id: \.self) { person in
-                        Avatar(person: person, size: 20)
-                            .overlay { Circle().strokeBorder(ground, lineWidth: 1.5) }
+    @ViewBuilder private var stage: some View {
+        if trend {
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 0) {
+                    ForEach(posts) { item in
+                        picture(item).frame(width: media.width, height: media.height).clipped().id(item.id)
                     }
                 }
-                Text(likedText(likers)).font(.subheadline.weight(.medium)).foregroundStyle(Color.textPrimary).lineLimit(1)
+                .scrollTargetLayout()
             }
-        }
-    }
-
-    private func likedText(_ likers: [Person]) -> String {
-        guard let first = likers.first else { return String(localized: "\(post.likeCount) polubień") }
-        let others = post.likeCount - 1
-        return others > 0 ? String(localized: "Lubi to \(store.nick(first)) i jeszcze \(others)") : String(localized: "Lubi to \(store.nick(first))")
-    }
-
-    private var byline: some View {
-        HStack(spacing: 6) {
-            NavigationLink(value: Route.profile(post.author)) {
-                HStack(spacing: 10) {
-                    Avatar(person: post.author, size: 36)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(authors).font(.subheadline.weight(.semibold)).foregroundStyle(Color.textPrimary)
-                        HStack(spacing: 5) {
-                            if let published = post.published { AgeText(date: published, short: true) }
-                            if post.moment != nil {
-                                Image(systemName: "sun.max.fill").imageScale(.small)
-                                    .accessibilityLabel("Moment dnia")
-                            }
-                        }
-                        .font(.caption).foregroundStyle(Color.textSecondary)
-                    }
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(1)
-                }
-            }
-            Spacer(minLength: 0)
-            options { Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Color.textSecondary) }
-        }
-        .padding(.leading, 16).padding(.trailing, 5)
-        .padding(.vertical, 8)
-    }
-
-    /// Edit and delete for the author, report for everybody else.
-    private func options<Sign: View>(@ViewBuilder _ sign: @escaping () -> Sign) -> some View {
-        Menu {
-            if mine {
-                Button { editing = true } label: { Label("Edytuj post", systemImage: "pencil") }
-                Divider()
-                Button(role: .destructive) { deleting = true } label: { Label("Usuń post", systemImage: "trash") }
-            } else {
-                if let answer, answer.author == store.viewer {
-                    Button(role: .destructive) { store.remove(answer.id) } label: {
-                        Label("Usuń moje zdjęcie", systemImage: "trash")
-                    }
-                }
-                Button(role: .destructive) { reporting = true } label: { Label("Zgłoś post", systemImage: "flag") }
-            }
-        } label: {
-            sign().frame(width: 44, height: 44).contentShape(Rectangle())
-        }
-        .accessibilityLabel("Opcje posta")
-    }
-
-    @ViewBuilder private var mainImage: some View {
-        let photo = VStack(spacing: 2) {
-            picture(post, fill: true)
-            // A shared moment: the friend's photo stands under the first one.
-            if let answer {
-                picture(answer, fill: true)
-                    .overlay(alignment: .topLeading) {
-                        Text(store.nick(answer.author)).font(.caption.weight(.semibold)).foregroundStyle(.white)
-                            .padding(.horizontal, 10).padding(.vertical, 5)
-                            .background(.black.opacity(0.5), in: Capsule()).padding(10)
-                    }
-            }
-        }
-        .contentShape(Rectangle())
-        if detail {
-            // On the page of the post two fingers zoom the picture and move it around; letting go springs it back. The
-            // feed has no zoom, which saves it a recogniser and a scaled layer while the posts go by. A tap opens nothing.
-            photo
-                .scaleEffect(pinch)
-                .offset(pan)
-                .background { PinchZoomLayer(scale: $pinch, offset: $pan) }
-                // The empty tap lets a scroll that starts on the picture through; without it the hold would keep it.
-                .onTapGesture {}
-                .holdToPlay(began: hold, ended: release)
-                .accessibilityElement(children: .contain)
-        } else if style == .film {
-            photo
-                .onTapGesture { FilmStage.shared.loud.toggle() }
-                .holdToPlay(began: hold, ended: release)
-                .accessibilityElement(children: .contain)
+            .scrollIndicators(.hidden)
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $chosen)
         } else {
-            Group {
-                if let onTalk, post.film == nil {
-                    Button(action: onTalk) { photo }
-                } else {
-                    NavigationLink(value: post.film == nil ? Route.post(post.id) : Route.films(post.id)) { photo }
-                }
-            }
-            .buttonStyle(TapOrHold(hold: hold, release: release))
-            .accessibilityLabel(post.film == nil ? LocalizedStringKey("Otwórz zdjęcie i dyskusję") : LocalizedStringKey("Otwórz film na całym ekranie"))
-            .accessibilityValue(post.caption)
-            .accessibilityIdentifier("photo-\(post.id)")
+            picture(post)
         }
     }
 
-    private var authors: String {
-        guard let answer else { return store.nick(post.author) }
-        return store.nick(post.author) + " + " + store.nick(answer.author)
-    }
-
-    /// The posts of the card whose frames the viewer may see.
-    private var films: [Post] {
-        ([post] + (answer.map { [$0] } ?? [])).filter { store.library.canViewFilm(of: $0.id) }
-    }
-    private var playable: Bool { !films.isEmpty }
-
-    /// One photo, and over it the moment around it while it plays.
-    private func picture(_ item: Post, fill: Bool) -> some View {
-        Photo(url: store.photo(item), fill: fill, preview: store.preview(item), onReady: { url, bitmap in
+    @ViewBuilder private func picture(_ item: Post) -> some View {
+        let photo = Photo(url: store.photo(item), preview: store.preview(item), onReady: { url, bitmap in
             if item.id == post.id { shareImage = (url, Image(decorative: bitmap, scale: 1)) }
         })
         .overlay {
             if let film = item.film, let url = store.filmFile(item) {
-                FilmPlayer(post: item, film: film, url: url, fill: fill, card: post.id, key: key + post.id, alone: detail, held: playing)
+                FilmPlayer(post: item, film: film, url: url, key: focus.key + item.id)
             }
         }
-        .overlay {
-            if playing, films.contains(where: { $0.id == item.id }) {
-                // The first one ends it for both.
-                let done: () -> Void = { if item.id == films.first?.id { withAnimation(.easeOut(duration: 0.2)) { playing = false } } }
-                // One bar is enough for both.
-                let bar: MomentBar.Place? = item.id == films.first?.id ? (style == .film ? .top(insets.top + 56) : .bottom) : nil
-                if let live = store.live(item) {
-                    LivePlayer(source: .remote(live), fill: fill, film: middle(item), bar: bar, end: done).id(run)
-                } else {
-                    MomentPlayer(frames: store.film(item), main: store.photo(item), fill: fill, bar: bar, end: done).id(run)
-                }
+        .background(Color.surface)
+        .contentShape(Rectangle())
+        if zoom, !trend {
+            // The empty tap lets a scroll that starts on the picture through.
+            photo.scaleEffect(pinch).offset(pan)
+                .background { PinchZoomLayer(scale: $pinch, offset: $pan) }
+                .onTapGesture { if item.film != nil { FilmStage.shared.loud.toggle() } }
+        } else if item.film != nil {
+            photo.onTapGesture { FilmStage.shared.loud.toggle() }
+                .accessibilityElement(children: .contain)
+        } else {
+            photo.accessibilityElement(children: .ignore).accessibilityLabel(item.caption.isEmpty
+                ? String(localized: "Zdjęcie: \(store.nick(item.author))") : item.caption)
+        }
+    }
+
+    /// The song or the sound, at the top, where it is in nobody's way.
+    private var sounds: some View {
+        HStack(alignment: .top) {
+            if let song, let music = post.music {
+                MusicChip(song: song, start: music.start, owner: post.id, film: post.film != nil)
             }
+            Spacer(minLength: 0)
+            if song == nil, post.film?.sound == true { FilmSoundButton() }
         }
-    }
-
-    /// The film between its two raw ends. Of two in one card only the first is heard.
-    private func middle(_ item: Post) -> LivePlayer.Middle? {
-        guard let film = item.film, let url = store.filmFile(item) else { return nil }
-        return .init(url: url, sound: film.sound && item.music == nil && item.id == post.id)
-    }
-
-    private func play() {
-        guard playable, !playing else { return }
-        hintSeen = true
-        run += 1
-        playing = true
-        // A film brings its own sound, or its song when films are heard.
-        if post.film == nil, let song, let music = post.music { MusicPlayer.shared.play(song, from: music.start, for: post.id) }
-    }
-
-    /// A held picture comes alive for friends. Anybody else is told, for a moment, what it takes.
-    private func hold() {
-        if playable {
-            guard !playing else { return }
-            holding = true
-            holdStartedSong = post.film == nil && song != nil && MusicPlayer.shared.owner != post.id
-            play()
-            return
-        }
-        guard !locked else { return }
-        withAnimation(.snappy) { locked = true }
-        Task {
-            try? await Task.sleep(for: .seconds(3.5))
-            withAnimation(.snappy) { locked = false }
-        }
-    }
-
-    /// The finger is lifted: the moment stops there and then, and so does the song that it started.
-    private func release() {
-        guard holding else { return }
-        holding = false
-        withAnimation(.easeOut(duration: 0.2)) { playing = false }
-        if holdStartedSong { MusicPlayer.shared.stop(for: post.id) }
-    }
-
-    /// What a stranger sees after holding a photo: a way in, not a refusal.
-    @ViewBuilder private var invitation: some View {
-        let relation = store.relation(to: post.author)
-        HStack(spacing: 12) {
-            Avatar(person: post.author, size: 30)
-            switch relation {
-            case .sent:
-                Text("Zaproszenie wysłane").font(.subheadline.weight(.semibold))
-            case .incoming:
-                Text("\(store.nick(post.author)) już Cię zaprasza").font(.subheadline.weight(.semibold)).lineLimit(1)
-                inviteButton("Przyjmij", to: .friend)
-            default:
-                Text(post.film == nil ? LocalizedStringKey("Ten kadr się rusza") : LocalizedStringKey("Zobacz dłuższą wersję")).font(.subheadline.weight(.semibold))
-                if store.acceptsInvites(post.author) { inviteButton("Zaproś", to: .sent) }
-            }
-        }
-        .foregroundStyle(.white)
-        .padding(.leading, 8).padding(.trailing, relation == .sent ? 16 : 8).padding(.vertical, 8)
-        .background(.black.opacity(0.62), in: Capsule())
-        .transition(.scale(scale: 0.9).combined(with: .opacity))
-    }
-
-    private func inviteButton(_ title: LocalizedStringKey, to relation: Relation) -> some View {
-        Button {
-            withAnimation(.snappy) { store.setRelation(relation, to: post.author) }
-        } label: {
-            Text(title).font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14).frame(height: 34)
-                .background(Color.brand, in: Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-
-    /// Short notes in the middle of the picture: how to see the moment, the way in for a stranger, and a shared moment that
-    /// waits for its other half.
-    private var momentNotes: some View {
-        VStack(spacing: 10) {
-            if locked {
-                invitation
-            } else if answer == nil, let partner = post.partner, let deadline = post.jointDeadline {
-                TimelineView(.periodic(from: .now, by: 5)) { context in
-                    if context.date < deadline {
-                        if partner == store.viewer {
-                            VStack(spacing: 10) {
-                                Text("Wspólny moment").font(.headline)
-                                Text("Zostało \(Text(timerInterval: context.date...deadline))")
-                                    .font(.subheadline).monospacedDigit()
-                                Button("Dodaj swoje zdjęcie") { store.answerJoint(post) }
-                                    .buttonStyle(PrimaryButton())
-                            }
-                            .noteBackground()
-                        } else if mine {
-                            Label("Czeka na zdjęcie: \(store.nick(partner))", systemImage: "person.2.fill")
-                                .font(.footnote.weight(.semibold)).noteBackground().allowsHitTesting(false)
-                        }
-                    }
-                }
-            } else if !hintSeen, playable, !playing, post.id == store.posts.first(where: { store.library.canViewFilm(of: $0.id) })?.id {
-                // Said once, on the newest of them, not over every picture.
-                Label(post.film == nil ? LocalizedStringKey("Przytrzymaj zdjęcie, a ożyje")
-                      : LocalizedStringKey("Przytrzymaj film: dłuższa wersja"), systemImage: "hand.tap.fill")
-                    .font(.footnote.weight(.semibold)).noteBackground().allowsHitTesting(false)
-                    // In the middle a film shows that it is still loading.
-                    .offset(y: post.film == nil ? 0 : style == .film ? -90 : 62)
-            }
-        }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 10).padding(.top, 6)
         .environment(\.colorScheme, .dark)
     }
 
-    private var actions: some View {
-        let compact = typeSize.isAccessibilitySize
-        return HStack(spacing: compact ? 2 : 10) {
-            Button {
-                store.toggleLike(post.id)
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: liked ? "heart.fill" : "heart")
-                        .foregroundStyle(liked ? Color.liked : Color.primary)
-                        .symbolEffect(.bounce, value: liked)
-                    if !compact { count(post.likeCount) }
-                }
-                .frame(minWidth: 44, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .accessibilityLabel(liked ? LocalizedStringKey("Cofnij polubienie") : LocalizedStringKey("Polub"))
-            .accessibilityValue("\(post.likeCount)")
-            .accessibilityIdentifier("like-\(post.id)")
-            if !detail {
-                let bubble = HStack(spacing: 6) {
-                    Image(systemName: "bubble.left")
-                    if !compact { count(post.commentsCount) }
-                }
-                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                Group {
-                    if let onTalk { Button(action: onTalk) { bubble } }
-                    else { NavigationLink(value: Route.comments(post.id)) { bubble } }
+    /// The comments that run over the lower part of the picture while it is watched, the most liked first.
+    private var talk: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if post.music?.words == true { RunningWords(owner: post.id) }
+            if !beside, !under {
+                NavigationLink(value: Route.comments(post.id)) {
+                    CommentStream(comments: post.previewSource, key: focus.key + post.id)
                 }
                 .accessibilityLabel("Komentarze, \(post.commentsCount)")
             }
-            if let film = store.filmFile(post) {
-                ShareLink(item: SharedFilm(url: film), preview: SharePreview("Film RAULS")) {
-                    Image(systemName: "square.and.arrow.up").frame(width: 48, height: 48)
-                }
-                .accessibilityLabel("Udostępnij film")
-            } else if let url = store.photo(post) {
-                PhotoShareButton(url: url, rendered: shareImage)
-                    .accessibilityLabel("Udostępnij zdjęcie główne")
-            }
-            Spacer(minLength: 0)
-            Button { store.toggleSave(post.id) } label: {
-                Image(systemName: saved ? "bookmark.fill" : "bookmark")
-                    .frame(width: 44, height: 44)
-            }
-            .accessibilityLabel(saved ? LocalizedStringKey("Usuń z zapisanych") : LocalizedStringKey("Zapisz post"))
         }
-        .font(.system(size: 22, weight: .regular))
-        .foregroundStyle(Color.textPrimary)
-        .sensoryFeedback(.impact(weight: .light), trigger: liked) { _, now in now }
-        .padding(.leading, 16).padding(.trailing, 6)
-        .padding(.top, 3)
+        .padding(.horizontal, 12).padding(.bottom, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.colorScheme, .dark)
     }
 
-    private func count(_ value: Int) -> some View {
-        Text(value, format: .number.notation(.compactName))
-            .opacity(value > 0 ? 1 : 0)
-            .font(.subheadline.weight(.semibold))
-            .monospacedDigit().contentTransition(.numericText()).lineLimit(1)
+    /// The same comments under the words, on the folded screen; an invitation while there are none.
+    private var foot: some View {
+        NavigationLink(value: Route.comments(post.id)) {
+            Group {
+                if post.commentsCount == 0 {
+                    Text("Dodaj komentarz…").font(.footnote).foregroundStyle(Color.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                } else {
+                    CommentStream(comments: post.previewSource, key: focus.key + post.id, over: false)
+                }
+            }
+            .padding(.leading, 14).padding(.trailing, 6).padding(.top, 8)
+            .frame(width: media.width, alignment: .topLeading)
+            .frame(maxHeight: .infinity, alignment: .topLeading)
+            .contentShape(Rectangle())
+        }
+        .clipped()
+        .accessibilityLabel(post.commentsCount == 0 ? Text("Dodaj komentarz") : Text("Komentarze, \(post.commentsCount)"))
+    }
+
+    // MARK: The words
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if !post.caption.isEmpty {
+                let text = MentionText(post.caption, linked: beside)
+                    .font(.display(size.height - media.height > 150 ? 21 : 17))
+                    .foregroundStyle(Color.textPrimary)
+                    .lineLimit(under ? 3 : size.height - media.height > 150 ? 4 : 2)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if beside { text } else { NavigationLink(value: Route.comments(post.id)) { text } }
+            }
+            HStack(spacing: 6) {
+                NavigationLink(value: Route.profile(post.author)) {
+                    HStack(spacing: 6) {
+                        if trend { Avatar(person: post.author, size: 20) }
+                        Text(store.nick(post.author)).font(post.caption.isEmpty ? .display(17) : .footnote.weight(.bold))
+                            .foregroundStyle(Color.textPrimary)
+                    }
+                    .frame(minHeight: 24).contentShape(Rectangle())
+                }
+                .layoutPriority(1)
+                if trend, place == 1 { sign("Prowadzi", filled: true) }
+                if trend, post.id == root { sign("Start trendu", filled: false) }
+                if let published = post.published { AgeText(date: published, short: true) }
+            }
+            .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
+        }
+        .padding(.leading, 14).padding(.trailing, 6).padding(.top, 11)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    private func sign(_ text: LocalizedStringKey, filled: Bool) -> some View {
+        Text(text).font(.caption2.weight(.bold)).lineLimit(1)
+            .foregroundStyle(filled ? .white : Color.textPrimary)
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(filled ? Color.brand : Color.ink.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
+            .fixedSize()
+    }
+
+    // MARK: The spine
+
+    private var side: some View {
+        VStack(spacing: 0) {
+            if trend {
+                standing
+                ladder.padding(.top, 6)
+            } else {
+                NavigationLink(value: Route.profile(post.author)) {
+                    Avatar(person: post.author, size: 42).padding(6).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Profil \(store.name(post.author))")
+                .padding(.top, 6)
+            }
+            Spacer(minLength: 4)
+            tools
+            if !mine || trend { challenge.padding(.top, 6) }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.large)
+    }
+
+    /// The place of the post that is looked at, large, and out of how many.
+    private var standing: some View {
+        VStack(spacing: -2) {
+            Text(place, format: .number).font(.display(40)).monospacedDigit()
+                .foregroundStyle(place == 1 ? Color.brand : Color.textPrimary)
+                .contentTransition(.numericText())
+                .lineLimit(1).minimumScaleFactor(0.5)
+            Text("z \(posts.count)").font(.caption.weight(.semibold)).foregroundStyle(Color.textSecondary)
+        }
+        .animation(reduceMotion ? nil : .snappy, value: place)
+        .padding(.top, 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Miejsce \(place) z \(posts.count)")
+    }
+
+    /// The places around this one, as small pictures; the ladder climbs along when somebody overtakes.
+    private var ladder: some View {
+        let room = max(2, min(5, Int((size.height - 300) / 46)))
+        let start = max(0, min(place - 1 - room / 2, posts.count - room))
+        return VStack(spacing: 5) {
+            ForEach(Array(posts.dropFirst(start).prefix(room))) { item in
+                let on = item.id == post.id
+                Button { withAnimation(reduceMotion ? nil : .snappy) { chosen = item.id } } label: {
+                    Photo(url: store.preview(item), maxSide: 160)
+                        .frame(width: 34, height: 40)
+                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .opacity(on ? 1 : 0.55)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 9, style: .continuous).inset(by: -2.5)
+                                .stroke(on ? Color.brand : .clear, lineWidth: 2)
+                        }
+                        .frame(width: spine).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Pokaż post: \(store.nick(item.author))")
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .animation(reduceMotion ? nil : .snappy, value: posts.map(\.id))
+    }
+
+    private var tools: some View {
+        VStack(spacing: 2) {
+            Button { store.toggleLike(post.id) } label: {
+                tool(liked ? "heart.fill" : "heart", count: post.likeCount, tint: liked ? Color.liked : Color.textPrimary)
+            }
+            .symbolEffect(.bounce, value: liked)
+            .sensoryFeedback(.impact(weight: .light), trigger: liked) { _, now in now }
+            .accessibilityLabel(liked ? LocalizedStringKey("Cofnij polubienie") : LocalizedStringKey("Polub"))
+            .accessibilityValue("\(post.likeCount)")
+            .accessibilityIdentifier("like-\(post.id)")
+            Group {
+                let sign = tool("text.bubble", count: post.commentsCount)
+                if let onTalk { Button(action: onTalk) { sign } } else { NavigationLink(value: Route.comments(post.id)) { sign } }
+            }
+            .accessibilityLabel("Komentarze, \(post.commentsCount)")
+            options
+        }
+        .buttonStyle(RailPress())
+    }
+
+    private func tool(_ symbol: String, count: Int, tint: Color = .textPrimary) -> some View {
+        VStack(spacing: 1) {
+            Image(systemName: symbol).font(.system(size: 22, weight: .semibold)).foregroundStyle(tint)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(height: 27)
+            // No zero: a number appears with the first one.
+            Text(count, format: .number.notation(.compactName))
+                .font(.caption.weight(.bold)).monospacedDigit().lineLimit(1)
+                .foregroundStyle(Color.textPrimary)
+                .contentTransition(.numericText()).animation(.snappy, value: count)
+                .opacity(count > 0 ? 1 : 0)
+        }
+        .frame(width: spine, height: 48)
+        .contentShape(Rectangle())
+    }
+
+    /// Save and share for everybody, edit and delete for the author, report for the others.
+    private var options: some View {
+        Menu {
+            Button { store.toggleSave(post.id) } label: {
+                Label(saved ? LocalizedStringKey("Usuń z zapisanych") : LocalizedStringKey("Zapisz post"),
+                      systemImage: saved ? "bookmark.fill" : "bookmark")
+            }
+            if let film = store.filmFile(post) {
+                ShareLink(item: SharedFilm(url: film), preview: SharePreview("Film z Trendy")) {
+                    Label("Udostępnij", systemImage: "square.and.arrow.up")
+                }
+            } else if let shareImage {
+                ShareLink(item: shareImage.image, preview: SharePreview("Zdjęcie z Trendy", image: shareImage.image)) {
+                    Label("Udostępnij", systemImage: "square.and.arrow.up")
+                }
+            }
+            Divider()
+            if mine {
+                Button { editing = true } label: { Label("Edytuj opis", systemImage: "pencil") }
+                Button(role: .destructive) { deleting = true } label: { Label("Usuń post", systemImage: "trash") }
+            } else {
+                Button(role: .destructive) { reporting = true } label: { Label("Zgłoś post", systemImage: "flag") }
+            }
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 19, weight: .semibold)).foregroundStyle(Color.textPrimary)
+                .frame(width: spine, height: 38).contentShape(Rectangle())
+        }
+        .accessibilityLabel("Opcje posta")
+    }
+
+    /// The one filled block of the page: answer this with a post of your own.
+    private var challenge: some View {
+        Button { store.challenge(post) } label: {
+            VStack(spacing: 6) {
+                TrendMark(height: 24)
+                Text("Wyzwij").font(.system(size: 12, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6)
+            }
+            .foregroundStyle(.white)
+            .frame(width: spine, height: 72)
+            .background(Color.brand)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Rzuć wyzwanie")
+        .accessibilityHint("Odpowiedz swoim zdjęciem albo filmem i powalcz o miejsce w trendzie")
+        .accessibilityIdentifier("challenge-\(post.id)")
     }
 }
 
-private extension View {
-    /// A dark, plain plate: readable on any picture, and nothing for the feed to work out while it moves.
-    func noteBackground() -> some View {
-        self.foregroundStyle(.white)
-            .padding(.horizontal, 16).padding(.vertical, 12)
-            .background(.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .transition(.opacity)
-    }
-}
-
-/// A tap opens the post, a hold plays the moment. The tap stands first, so that the hold does not take the finger
-/// away from the feed that should scroll.
-private struct TapOrHold: PrimitiveButtonStyle {
-    let hold: () -> Void
-    let release: () -> Void
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .onTapGesture { configuration.trigger() }
-            .holdToPlay(began: hold, ended: release)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { configuration.trigger() }
-    }
-}
-
-/// The moment of a post from before the recordings, played over the photo: −2, −1, the photo, +1, +2, back, and to the photo again.
-struct MomentPlayer: View {
-    let frames: [URL]
-    let main: URL?
-    let fill: Bool
-    var bar: MomentBar.Place? = .bottom
-    let end: () -> Void
+/// Comments that rise one after another over the lower part of the picture, like under a live stream: the most liked
+/// first, at most three at a time, and only on the page that is being watched.
+struct CommentStream: View {
+    @EnvironmentObject private var store: SocialStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var images: [CGImage] = []
-    @State private var index = 0
-    @State private var began = Date()
+    @ObservedObject private var stage = FilmStage.shared
+    let comments: [Comment]
+    let key: String
+    /// Over the picture, white on a shade; otherwise on the page, in its own colours and two at a time.
+    var over = true
+    @State private var shown: [Comment] = []
 
-    private static let steps = [0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2]
-    private var pace: Double { reduceMotion ? 0.6 : 0.19 }
+    private struct Run: Equatable {
+        let on: Bool
+        let ids: [UUID]
+    }
+
+    private var order: [Comment] {
+        comments.sorted { (a: Comment, b: Comment) -> Bool in
+            if a.likeCount != b.likeCount { return a.likeCount > b.likeCount }
+            let first: Date = a.created ?? .distantPast, second: Date = b.created ?? .distantPast
+            return first > second
+        }
+    }
 
     var body: some View {
-        ZStack {
-            if images.isEmpty {
-                PatientLoader()
-            } else {
-                // One frame melts into the next, so that five of them look like a movement and not like slides.
-                ForEach(images.indices, id: \.self) { place in
-                    Color.clear.overlay {
-                        Image(decorative: images[place], scale: 1).resizable()
-                            .aspectRatio(contentMode: fill ? .fill : .fit)
+        let order = order
+        let most = over ? 3 : 2
+        VStack(alignment: .leading, spacing: 7) {
+            ForEach(shown) { item in
+                HStack(spacing: 7) {
+                    Avatar(person: item.author, size: 22)
+                    (Text(verbatim: store.nick(item.author) + "  ").bold() + Text(Mentions.attributed(item.text, linked: false) { store.person(handle: $0) != nil }))
+                        .font(.footnote).lineLimit(2).multilineTextAlignment(.leading)
+                    if item.likeCount > 0 {
+                        Label("\(item.likeCount)", systemImage: "heart.fill").labelStyle(.titleAndIcon)
+                            .font(.caption2.weight(.semibold)).opacity(0.8)
                     }
-                    .clipped()
-                    .opacity(place <= index ? 1 : 0)
                 }
-                .animation(.easeInOut(duration: 0.16), value: index)
-                if let bar {
-                    MomentBar(length: Double(Self.steps.count) * pace, place: bar) { Date().timeIntervalSince(began) }
-                }
+                .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
             }
         }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .sensoryFeedback(.impact(weight: .light), trigger: images.count)
-        .task {
-            guard frames.count == 4, let main else { end(); return }
-            let order = [frames[0], frames[1], main, frames[2], frames[3]]
-            do {
-                let loaded = try await withThrowingTaskGroup(of: (Int, CGImage).self) { group in
-                    for (place, url) in order.enumerated() {
-                        group.addTask { (place, try await MediaLoader.image(url, maxSide: 1100)) }
-                    }
-                    var result: [Int: CGImage] = [:]
-                    for try await (place, image) in group { result[place] = image }
-                    return result
+        .foregroundStyle(over ? Color.white : Color.textPrimary)
+        .shadow(color: .black.opacity(over ? 0.7 : 0), radius: 3, y: 1)
+        .frame(maxWidth: .infinity, minHeight: 1, alignment: .leading)
+        .padding(.top, over ? 44 : 0)
+        .background {
+            // The words stay readable on any picture.
+            if over, !shown.isEmpty {
+                LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
+                    .padding(.horizontal, -12).padding(.bottom, -12)
+            }
+        }
+        .contentShape(Rectangle())
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .task(id: Run(on: stage.current == key, ids: order.map(\.id))) {
+            shown.removeAll { item in !order.contains { $0.id == item.id } }
+            guard stage.current == key, !order.isEmpty else { return }
+            if reduceMotion || order.count == 1 { shown = Array(order.prefix(most)); return }
+            var next = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(shown.isEmpty ? 0.5 : 2.2))
+                guard !Task.isCancelled else { return }
+                let item = order[next % order.count]
+                next += 1
+                // As many as fit, or fewer, have all come and stay; more of them go round.
+                if order.count <= most, next > order.count { return }
+                withAnimation(.spring(response: 0.6, dampingFraction: 0.9)) {
+                    shown.removeAll { $0.id == item.id }
+                    shown.append(item)
+                    if shown.count > most { shown.removeFirst() }
                 }
-                began = Date()
-                images = order.indices.compactMap { loaded[$0] }
-                for place in Self.steps {
-                    index = place
-                    try await Task.sleep(for: .seconds(pace))
-                }
-            } catch {}
-            // Let go before the end: whoever holds the photo again must not be stopped by this one.
-            if !Task.isCancelled { end() }
+            }
         }
     }
 }

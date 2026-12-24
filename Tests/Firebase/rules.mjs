@@ -243,6 +243,16 @@ try {
     updateDoc(doc(admin.firestore(), 'posts', shared), { published: Timestamp.fromMillis(Date.now() - 21 * 60000) }));
   await assertFails(newPost(bob, randomUUID().toUpperCase(), { joint: shared })); // too late
   await assertSucceeds(pair(bob, null, null));
+  // A challenge: anybody answers any first post, but not an answer, not itself and not something that is not there.
+  const duel = randomUUID().toUpperCase();
+  await assertSucceeds(newPost(bob, duel, { challenge: shared }));
+  await assertSucceeds(newPost(charlie, randomUUID().toUpperCase(), { challenge: shared, live: false }));
+  await assertFails(newPost(charlie, randomUUID().toUpperCase(), { challenge: duel }));
+  await assertFails(newPost(charlie, randomUUID().toUpperCase(), { challenge: randomUUID().toUpperCase() }));
+  await assertFails(newPost(charlie, randomUUID().toUpperCase(), { challenge: 5 }));
+  await assertFails(newPost(bob, randomUUID().toUpperCase(), { challenge: shared, joint: shared }));
+  await assertFails(updateDoc(doc(bob.db, 'posts', duel), { challenge: id }));
+  await assertFails(updateDoc(doc(bob.db, 'posts', duel), { talkers: 99 }));
   // The moment of the day: today's date only.
   const now = new Date();
   const today = now.getUTCFullYear() * 10000 + (now.getUTCMonth() + 1) * 100 + now.getUTCDate();

@@ -1,78 +1,84 @@
-"""Generate the bundled logo and iOS app icon. Only this artwork tool needs Pillow."""
+"""Generate the bundled logo and iOS app icon. Only this artwork tool needs Pillow and a copy of Archivo (OFL).
+
+    python3 tools/draw_brand.py path/to/Archivo[wdth,wght].ttf
+
+The sign is a T with a step: its right arm stands higher than the left one, the place somebody has just climbed to.
+Without that arm it is a 7, an L turned half a circle: the sign of our tags.
+"""
 import json
+import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 CATALOG = Path(__file__).resolve().parents[1] / "RAU7S" / "Assets.xcassets"
-INK = "#171819"
-PAPER = "#FAFAF9"
+SIGNAL = "#F2400F"
+PAPER = "#FFFFFF"
 
-# Original contours in a 400 × 100 grid. Each tuple is a point or a cubic Bézier
-# (control point 1, control point 2, end point). The curved letters overshoot
-# the cap and baseline slightly to align optically with their neighbours.
-R = [
-    [(0, 100), (0, 0), (37, 0), (59, 0, 72, 12, 72, 32),
-     (72, 47, 64, 57, 51, 61), (73, 100), (52, 100), (31, 64),
-     (18, 64), (18, 100)],
-    [(18, 16), (18, 48), (36, 48), (48, 48, 54, 42, 54, 32),
-     (54, 22, 48, 16, 36, 16)],
-]
-A = [
-    [(0, 100), (35, 0), (55, 0), (90, 100), (71, 100), (64, 79),
-     (26, 79), (19, 100)],
-    [(31, 63), (59, 63), (45, 20)],
-]
-U = [
-    [(0, 0), (18, 0), (18, 62), (18, 77, 26, 85, 39, 85),
-     (52, 85, 60, 77, 60, 62), (60, 0), (78, 0), (78, 62),
-     (78, 87, 63, 101.5, 39, 101.5), (15, 101.5, 0, 87, 0, 62)],
-]
-# A half-turn of a capital L, drawn as one uninterrupted right angle.
-SEVEN = [
-    [(0, 0), (62, 0), (62, 100), (44, 100), (44, 16), (0, 16)],
-]
-S = [
-    [(1, 72), (19, 72), (20, 81, 27, 86, 38, 86),
-     (49, 86, 55, 81, 55, 73), (55, 65, 50, 62, 33, 58),
-     (13, 53, 3, 45, 3, 28), (3, 11, 17, -1.5, 37, -1.5),
-     (57, -1.5, 70, 10, 71, 27), (53, 27), (52, 19, 46, 14, 36, 14),
-     (27, 14, 21, 19, 21, 26), (21, 34, 26, 37, 42, 41),
-     (63, 46, 73, 54, 73, 71), (73, 90, 59, 101.5, 37, 101.5),
-     (16, 101.5, 2, 91, 1, 72)],
-]
-LETTERS = [(0, R), (80, A), (169, U), (256, SEVEN), (327, S)]
+# In a grid 100 high; the right edge of the stem is at 0.
+STROKE = 24
+STEP = 12
+SEVEN = [(-62, STEP), (0, STEP), (0, 100), (-STROKE, 100), (-STROKE, STEP + STROKE), (-62, STEP + STROKE)]
+ARM = [(0, 0), (38, 0), (38, STROKE), (0, STROKE)]
+LEFT, RIGHT = 62, 38
 
 
-def contour(commands):
-    points = []
-    for command in commands:
-        if len(command) == 2:
-            points.append(command)
-            continue
-        x, y = points[-1]
-        a, b, c, d, e, f = command
-        for step in range(1, 33):
-            t = step / 32
-            s = 1 - t
-            points.append((s**3*x + 3*s*s*t*a + 3*s*t*t*c + t**3*e,
-                           s**3*y + 3*s*s*t*b + 3*s*t*t*d + t**3*f))
-    return points
+def poly(pen, shape, x, y, unit, fill):
+    pen.polygon([(x + a * unit, y + b * unit) for a, b in shape], fill=fill)
 
 
-def draw(icon):
-    width, height = (1024, 1024) if icon else (1600, 400)
-    aa = 4
-    scale = aa * (2.1 if icon else 3.84)
-    background = INK if icon else (0, 0, 0, 0)
-    canvas = Image.new("RGB" if icon else "RGBA", (width * aa, height * aa), background)
+def rest(font_file, height):
+    """The other letters, cut to their ink, each as high as the T."""
+    font = ImageFont.truetype(font_file, round(height * 1.6))
+    font.set_variation_by_axes([800, 92])
+    top, bottom = font.getbbox("E")[1], font.getbbox("E")[3]
+    font = ImageFont.truetype(font_file, round(height * 1.6 * height / (bottom - top)))
+    font.set_variation_by_axes([800, 92])
+    top = font.getbbox("E")[1]
+    glyphs = []
+    for letter in "RENDY":
+        box = font.getbbox(letter)
+        glyphs.append((letter, box))
+    return font, top, glyphs
+
+
+def wordmark(font_file):
+    """Letters in ink on a transparent ground, 1600 x 400, and where each of them begins and ends (0...1)."""
+    height, aa = 1200, 4
+    unit = height / 100
+    font, top, glyphs = rest(font_file, height)
+    gap = 9 * unit
+    width = (LEFT + RIGHT) * unit + sum(b[2] - b[0] for _, b in glyphs) + gap * 5 - 9 * unit
+    canvas = Image.new("L", (round(width), height))
     pen = ImageDraw.Draw(canvas)
-    for left, glyph in LETTERS:
-        for index, commands in enumerate(glyph):
-            points = [((left + x - 200) * scale + canvas.width / 2,
-                       (y - 50) * scale + canvas.height / 2) for x, y in contour(commands)]
-            pen.polygon(points, fill=background if index else PAPER)
-    return canvas.resize((width, height), Image.Resampling.LANCZOS)
+    poly(pen, SEVEN, LEFT * unit, 0, unit, 255)
+    poly(pen, ARM, LEFT * unit, 0, unit, 255)
+    x = (LEFT + RIGHT) * unit + gap - 4 * unit
+    edges = [(0, (LEFT + RIGHT) * unit)]
+    for letter, box in glyphs:
+        pen.text((x - box[0], -top), letter, font=font, fill=255)
+        edges.append((x, x + box[2] - box[0]))
+        x += box[2] - box[0] + gap - (3 * unit if letter == "D" else 0)
+    canvas = canvas.crop((0, 0, round(edges[-1][1]), height))
+    size = (1600, round(1600 * canvas.height / canvas.width))
+    mask = canvas.resize(size, Image.Resampling.LANCZOS)
+    sheet = Image.new("L", (1600, 400))
+    sheet.paste(mask, (0, (400 - size[1]) // 2))
+    logo = Image.new("RGBA", (1600, 400), PAPER)
+    logo.putalpha(sheet)
+    return logo, [(round(a / canvas.width, 4), round(b / canvas.width, 4)) for a, b in edges], size[1]
+
+
+def sign(size, shapes, ink, ground, share):
+    aa = 4
+    canvas = Image.new("RGB" if ground else "RGBA", (size * aa, size * aa), ground or (0, 0, 0, 0))
+    pen = ImageDraw.Draw(canvas)
+    unit = size * aa * share / 100
+    xs = [x for shape in shapes for x, _ in shape]
+    left = (size * aa - (max(xs) + min(xs)) * unit) / 2
+    for shape in shapes:
+        poly(pen, shape, left, (size * aa - 100 * unit) / 2, unit, ink)
+    return canvas.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def catalog(folder, **keys):
@@ -82,25 +88,29 @@ def catalog(folder, **keys):
 
 
 if __name__ == "__main__":
-    catalog(CATALOG)
-    for icon, name, suffix in [(True, "AppIcon", "appiconset"), (False, "Wordmark", "imageset")]:
-        folder = CATALOG / f"{name}.{suffix}"
-        attrs = dict(platform="ios", size="1024x1024") if icon else dict(scale="1x")
-        extra = {} if icon else {"properties": {"template-rendering-intent": "template"}}
-        catalog(folder, images=[dict(idiom="universal", filename=name + ".png", **attrs)], **extra)
-        draw(icon).save(folder / (name + ".png"), optimize=True)
+    logo, edges, height = wordmark(sys.argv[1])
+    print("letters", edges, "height", height)
+    template = {"properties": {"template-rendering-intent": "template"}}
+    for name, picture in [("Wordmark", logo), ("TrendMark", sign(512, [SEVEN, ARM], PAPER, None, 1)),
+                          ("TagMark", sign(512, [[(x, y - STEP) for x, y in SEVEN]], PAPER, None, 1))]:
+        folder = CATALOG / f"{name}.imageset"
+        catalog(folder, images=[dict(idiom="universal", filename=name + ".png", scale="1x")], **template)
+        picture.save(folder / (name + ".png"), optimize=True)
+    folder = CATALOG / "AppIcon.appiconset"
+    catalog(folder, images=[dict(idiom="universal", filename="AppIcon.png", platform="ios", size="1024x1024")])
+    sign(1024, [SEVEN, ARM], PAPER, SIGNAL, 0.56).save(folder / "AppIcon.png", optimize=True)
 
     # UILaunchScreen uses the natural point size and cannot tint a template.
     folder = CATALOG / "LaunchLogo.imageset"
-    folder.mkdir(exist_ok=True)
     images = []
-    mask = draw(False).getchannel("A")
-    for dark, ink in [(False, PAPER), (True, PAPER)]:
+    mask = logo.getchannel("A")
+    for dark in (False, True):
         for scale in (1, 2, 3):
-            logo = Image.new("RGB", (148 * scale, 37 * scale), ink)
-            logo.putalpha(mask.resize(logo.size, Image.Resampling.LANCZOS))
+            picture = Image.new("RGB", (148 * scale, 37 * scale), PAPER)
+            picture.putalpha(mask.resize(picture.size, Image.Resampling.LANCZOS))
             filename = f"Logo{'Dark' if dark else 'Light'}@{scale}x.png"
-            logo.save(folder / filename, optimize=True)
+            catalog(folder)
+            picture.save(folder / filename, optimize=True)
             spec = dict(idiom="universal", filename=filename, scale=f"{scale}x")
             if dark:
                 spec["appearances"] = [dict(appearance="luminosity", value="dark")]

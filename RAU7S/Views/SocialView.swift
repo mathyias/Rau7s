@@ -84,7 +84,10 @@ struct FriendsView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
                     if scope == .tags { tagsContent(width: proxy.size.width, margin: margin) }
-                    if scope == .all, query.isEmpty { newcomers }
+                    if scope == .all, query.isEmpty {
+                        chart
+                        newcomers
+                    }
                     if scope != .people, scope != .tags {
                         if !posts.isEmpty {
                             if !query.isEmpty { SectionTitle(title: "Posty") }
@@ -96,20 +99,13 @@ struct FriendsView: View {
                     if scope == .people || (scope == .all && (!query.isEmpty || posts.isEmpty)) {
                         if matches.isEmpty {
                             if scope == .people || posts.isEmpty {
-                                empty("Brak osób", query.isEmpty ? "Gdy inne osoby dołączą do RAULS, znajdziesz je tutaj." : "Nikt nie pasuje do „\(query)”.")
+                                empty("Brak osób", query.isEmpty ? "Gdy inne osoby dołączą, znajdziesz je tutaj." : "Nikt nie pasuje do „\(query)”.")
                             }
                         } else {
                             people(matches, relation: .incoming, title: "Zaproszenia")
-                            people(matches, relation: .stranger, title: "Osoby w RAULS")
+                            people(matches, relation: .stranger, title: "Poznaj innych")
                             people(matches, relation: .friend, title: "Twoi znajomi")
                             people(matches, relation: .sent, title: "Wysłane zaproszenia")
-                            Label {
-                                Text("Po wzajemnej akceptacji zaproszenia znajomi widzą chwilę sprzed i po zdjęciu. Usunięcie znajomego odbiera ten dostęp.")
-                            } icon: {
-                                Image(systemName: "lock")
-                            }
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -149,6 +145,45 @@ struct FriendsView: View {
         store.pendingSearch = nil
     }
 
+    /// The trends with the most going on, as a chart: the place, the leader's picture, who began it and how many are in it.
+    @ViewBuilder private var chart: some View {
+        let trends = Array(store.trends.prefix(5))
+        if !trends.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Na topie").font(.display(26)).accessibilityAddTraits(.isHeader).padding(.bottom, 4)
+                ForEach(Array(trends.enumerated()), id: \.element.id) { index, root in
+                    let trend = store.trend(of: root.id)
+                    let leader = trend.first ?? root
+                    NavigationLink(value: Route.post(leader.id)) {
+                        HStack(spacing: 14) {
+                            Text(index + 1, format: .number).font(.display(36)).monospacedDigit()
+                                .foregroundStyle(index == 0 ? Color.brand : Color.textPrimary)
+                                .frame(width: 34, alignment: .leading)
+                            Photo(url: store.preview(leader), maxSide: 240)
+                                .frame(width: 52, height: 65)
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(root.caption.isEmpty ? store.nick(root.author) : Tags.plain(root.caption))
+                                    .font(.headline).lineLimit(2)
+                                Text("Prowadzi \(store.nick(leader.author))").foregroundStyle(Color.textSecondary)
+                                    .font(.footnote).lineLimit(1)
+                                Text("Postów w trendzie: \(trend.count)").foregroundStyle(Color.textSecondary)
+                                    .font(.footnote).lineLimit(1)
+                            }
+                            .multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.vertical, 8)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    if index < trends.count - 1 { Rectangle().fill(Color.hairline).frame(height: 1) }
+                }
+            }
+        }
+    }
+
     /// People to meet, in one row above the pictures: those who invited first.
     @ViewBuilder private var newcomers: some View {
         let waiting = store.people.filter { store.relation(to: $0) == .incoming }
@@ -164,7 +199,7 @@ struct FriendsView: View {
                                     .padding(3)
                                     .overlay {
                                         // A ring for whoever waits for an answer.
-                                        if waiting.contains(person) { Circle().strokeBorder(Color.brand, lineWidth: 2) }
+                                        if waiting.contains(person) { Avatar.shape(68).strokeBorder(Color.brand, lineWidth: 2) }
                                     }
                                 Text(store.nick(person)).font(.caption).lineLimit(1).frame(width: 74)
                             }
@@ -265,7 +300,7 @@ private struct SectionTitle: View {
     let title: String
 
     var body: some View {
-        Text(LocalizedStringKey(title)).font(.title3.weight(.bold))
+        Text(LocalizedStringKey(title)).font(.display(19))
             .accessibilityAddTraits(.isHeader)
             // Closer to what it names than to what stands above it.
             .padding(.bottom, -14)
@@ -323,8 +358,7 @@ private struct RelationshipControls: View {
             .padding(.horizontal, 16)
             .frame(minHeight: 44)
             .foregroundStyle(Color.primary)
-            .background(Color.surface, in: Capsule())
-            .overlay { Capsule().strokeBorder(Color.hairline) }
+            .background(Color.ink.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .accessibilityHint("Usuń ze znajomych")
         .confirmationDialog("Usunąć \(store.nick(person)) ze znajomych?",
@@ -334,12 +368,12 @@ private struct RelationshipControls: View {
             }
             Button("Anuluj", role: .cancel) {}
         } message: {
-            Text("Oboje stracicie dostęp do swoich klisz RAULS.")
+            Text("Znikniecie z listy swoich znajomych. Możecie zaprosić się ponownie.")
         }
     }
 }
 
-private enum ProfileTab: Hashable { case gallery, saved, frames }
+private enum ProfileTab: Hashable { case gallery, saved }
 
 struct ProfileView: View {
     @EnvironmentObject private var store: SocialStore
@@ -350,9 +384,6 @@ struct ProfileView: View {
 
     init(person: Person) {
         self.person = person
-        #if DEBUG
-        if ScreenTour.screen == "frames" { _tab = State(initialValue: .frames) }
-        #endif
     }
 
     var body: some View {
@@ -360,8 +391,8 @@ struct ProfileView: View {
         GeometryReader { proxy in
             let wide = proxy.size.width >= 720 && !typeSize.isAccessibilitySize
             if wide {
-                // Unfolded: two flat segments with a hairline between them. The person on the left; the pictures,
-                // saved posts and RAULS frames on the right.
+                // Unfolded: two flat segments with a hairline between them. The person on the left; the pictures
+                // and the saved posts on the right.
                 TwoSegments(leftWidth: min(360, proxy.size.width * 0.34)) {
                     ScrollView { header.padding(.horizontal, 22).padding(.top, 16).padding(.bottom, 24) }
                         .scrollBounceBehavior(.basedOnSize)
@@ -432,15 +463,11 @@ struct ProfileView: View {
     @State private var blocking = false
 
     @ViewBuilder private func gallery(_ posts: [Post], wide: Bool = false) -> some View {
-        // Only the owner and accepted friends are offered the moments around the photos; everyone else sees no trace of them.
-        let canSeeFrames = isOwn || store.relation(to: person) == .friend
-        let current: ProfileTab = (tab == .frames && !canSeeFrames) || (tab == .saved && !isOwn) ? .gallery : tab
+        let current: ProfileTab = isOwn ? tab : .gallery
         let shown = current == .saved ? store.posts.filter { $0.saved(by: store.viewer) } : posts
         VStack(alignment: .leading, spacing: 12) {
-            if isOwn || canSeeFrames { tabBar(current, canSeeFrames: canSeeFrames) }
-            if current == .frames {
-                framesList(posts)
-            } else if shown.isEmpty {
+            if isOwn { tabBar(current) }
+            if shown.isEmpty {
                 VStack(spacing: 10) {
                     Text(current == .saved ? LocalizedStringKey("Brak zapisanych zdjęć") : LocalizedStringKey("Brak zdjęć")).font(.headline)
                     if current == .saved {
@@ -461,31 +488,9 @@ struct ProfileView: View {
                 .accessibilityElement(children: .contain)
             } else {
                 PhotoGrid(posts: shown, least: wide ? 150 : 112) { post, thumbnail in
-                    NavigationLink(value: Route.card(post.id)) { thumbnail }
+                    NavigationLink(value: Route.post(post.id)) { thumbnail }
                         .accessibilityLabel(post.caption.isEmpty ? String(localized: "Otwórz zdjęcie") : post.caption)
                 }
-            }
-        }
-    }
-
-    /// The moments around the photos, playing where they stand. Older posts have single frames instead of a recording;
-    /// they move in the same way.
-    @ViewBuilder private func framesList(_ posts: [Post]) -> some View {
-        let moving = posts.filter { store.live($0) != nil || store.film($0).count == 4 }
-        if moving.isEmpty {
-            VStack(spacing: 10) {
-                Wordmark().frame(width: 96, height: 24)
-                    .foregroundStyle(Color.textSecondary)
-                Text("Brak momentów RAULS").font(.headline)
-                Text("Każde nowe zdjęcie z aparatu pojawi się tu z chwilą sprzed i po nim.")
-                    .font(.subheadline).foregroundStyle(Color.textSecondary)
-                    .multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 40)
-        } else {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 2)], spacing: 2) {
-                ForEach(moving) { LiveTile(post: $0) }
             }
         }
     }
@@ -495,16 +500,18 @@ struct ProfileView: View {
     private var header: some View {
         let authored = store.posts.filter { $0.author == person }
         let friends = store.people.filter { store.relation(to: $0) == .friend }.count
-        let received = authored.reduce(0) { $0 + $1.likeCount }
+        // Trends are what a person is known for here: those that began with their post, and those they lead.
+        let started = authored.filter { store.trend(of: $0.id).count > 1 && store.library.root(of: $0.id) == $0.id }.count
+        let leading = authored.filter { let trend = store.trend(of: $0.id); return trend.count > 1 && trend[0].id == $0.id }.count
         let bio = store.bio(person)
         return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(store.name(person)).font(.title.weight(.bold)).lineLimit(2).minimumScaleFactor(0.8)
+                    Text(store.name(person)).font(.display(30)).lineLimit(2).minimumScaleFactor(0.6)
                     Text(store.nick(person)).font(.subheadline).foregroundStyle(Color.textSecondary).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Avatar(person: person, size: 80)
+                Avatar(person: person, size: 96)
             }
             if !bio.isEmpty {
                 MentionText(bio).font(.subheadline).lineSpacing(2).foregroundStyle(Color.textPrimary)
@@ -516,10 +523,15 @@ struct ProfileView: View {
                 }
                 .buttonStyle(.plain)
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 18) { counts(authored.count, friends, received) }
-                VStack(alignment: .leading, spacing: 4) { counts(authored.count, friends, received) }
+            HStack(alignment: .top, spacing: 0) {
+                metric("Posty", authored.count)
+                metric("Trendy", started)
+                metric("1. miejsca", leading, accent: leading > 0)
+                if isOwn { metric("Znajomi", friends) }
             }
+            .padding(.vertical, 12)
+            .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
+            .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 1) }
             if !isOwn {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) { otherActions }.fixedSize(horizontal: true, vertical: false)
@@ -528,12 +540,6 @@ struct ProfileView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    @ViewBuilder private func counts(_ posts: Int, _ friends: Int, _ likes: Int) -> some View {
-        metric("Posty", posts)
-        if isOwn { metric("Znajomi", friends) }
-        metric("Polubienia", likes)
     }
 
     private var editor: some View {
@@ -551,26 +557,25 @@ struct ProfileView: View {
         }
     }
 
-    private func tabBar(_ current: ProfileTab, canSeeFrames: Bool) -> some View {
-        var items: [GlassTabs<ProfileTab>.Item] = [.init(value: .gallery, title: "Galeria")]
-        if isOwn { items.append(.init(value: .saved, title: "Zapisane")) }
-        if canSeeFrames { items.append(.init(value: .frames, title: "RAULS")) }
-        return GlassTabs(items: items, selected: current, stretched: true) { tab = $0 }
+    private func tabBar(_ current: ProfileTab) -> some View {
+        GlassTabs(items: [.init(value: .gallery, title: "Galeria"), .init(value: .saved, title: "Zapisane")], selected: current, stretched: true) { tab = $0 }
             .padding(.horizontal, 16)
     }
 
-    private func metric(_ label: String, _ count: Int) -> some View {
-        HStack(spacing: 5) {
-            Text(count, format: .number.notation(.compactName)).fontWeight(.semibold).monospacedDigit()
-            Text(LocalizedStringKey(label)).foregroundStyle(Color.textSecondary)
+    private func metric(_ label: String, _ count: Int, accent: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(count, format: .number.notation(.compactName)).font(.display(24)).monospacedDigit()
+                .foregroundStyle(accent ? Color.brand : Color.textPrimary)
+            Text(LocalizedStringKey(label)).font(.caption.weight(.medium)).foregroundStyle(Color.textSecondary)
         }
-        .font(.subheadline).lineLimit(1)
+        .lineLimit(1).minimumScaleFactor(0.7)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }
 
 /// The wall of Discover: pictures from edge to edge, and now and then one four times as large, on the left and on the
-/// right by turns. A film opens on the whole screen, a photo as a post.
+/// right by turns.
 private struct Mosaic: View {
     @EnvironmentObject private var store: SocialStore
     let posts: [Post]
@@ -632,11 +637,14 @@ private struct Mosaic: View {
     }
 
     private func tile(_ post: Post, _ width: CGFloat, _ height: CGFloat) -> some View {
-        NavigationLink(value: post.film == nil ? Route.card(post.id) : Route.films(post.id)) {
+        NavigationLink(value: Route.post(post.id)) {
             Photo(url: store.preview(post), maxSide: 720)
                 .frame(width: width, height: height)
                 .clipped()
                 .overlay(alignment: .topTrailing) {
+                    PlaceMark(trend: store.trend(of: post.id), id: post.id)
+                }
+                .overlay(alignment: .topLeading) {
                     if let film = post.film { FilmMark(length: film.length).padding(6) }
                 }
                 .contentShape(Rectangle())
@@ -662,11 +670,7 @@ private struct PhotoGrid<Content: View>: View {
                         if let film = post.film { FilmMark(length: film.length).padding(5) }
                     }
                     .overlay(alignment: .topTrailing) {
-                        if store.library.answer(to: post) != nil || store.library.root(of: post.id) != post.id {
-                            Image(systemName: "person.2.fill").font(.caption2).foregroundStyle(.white)
-                                .padding(6).shadow(color: .black.opacity(0.6), radius: 3)
-                                .accessibilityLabel("Wspólny moment")
-                        }
+                        PlaceMark(trend: store.trend(of: post.id), id: post.id)
                     }
                     .clipped()
             }
@@ -842,33 +846,31 @@ struct ProfileEditor: View {
     }
 
     /// One button for the picture: it asks where it comes from (the gallery or the person's own posts), and what is
-    /// chosen is cropped in the circle before it is kept. The posts of RAULS keep their frames to themselves; the
-    /// profile picture is only a main photo.
+    /// chosen is cropped before it is kept.
     private var avatarHeader: some View {
         VStack(spacing: 14) {
             Button { choosing = true } label: {
                 Group {
                     if let pickedImage {
                         Image(uiImage: pickedImage).resizable().scaledToFill()
-                            .frame(width: 112, height: 112).clipShape(Circle())
+                            .frame(width: 112, height: 112).clipShape(Avatar.shape(112))
                     } else if hasFile, let url = store.avatar(store.viewer) {
                         Photo(url: url, maxSide: 320)
                             .frame(width: 112, height: 112)
-                            .clipShape(Circle())
+                            .clipShape(Avatar.shape(112))
                     } else if let selected = posts.first(where: { $0.id == avatarPostID }) {
                         Photo(url: store.preview(selected), maxSide: 320)
                             .frame(width: 112, height: 112)
-                            .clipShape(Circle())
+                            .clipShape(Avatar.shape(112))
                     } else {
                         Image(systemName: "person.fill")
                             .font(.system(size: 44))
                             .foregroundStyle(Color.textSecondary)
                             .frame(width: 112, height: 112)
-                            .background(Color.surface, in: Circle())
+                            .background(Color.surface, in: Avatar.shape(112))
                     }
                 }
-                .overlay { Circle().strokeBorder(Color.ink.opacity(0.18), lineWidth: 2) }
-                .overlay { if loadingPicture { RaulsLoader(size: 46, ink: .white, glass: true) } }
+                                .overlay { if loadingPicture { RaulsLoader(size: 46, ink: .white, glass: true) } }
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: "camera.fill")
                         .font(.footnote.weight(.semibold))
@@ -877,7 +879,6 @@ struct ProfileEditor: View {
                         .background(Color.brand, in: Circle())
                         .overlay { Circle().strokeBorder(Color.canvas, lineWidth: 3) }
                 }
-                .shadow(color: .black.opacity(0.35), radius: 14, y: 5)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(hasPicture ? LocalizedStringKey("Zmień zdjęcie") : LocalizedStringKey("Dodaj zdjęcie"))
@@ -966,6 +967,22 @@ private struct AvatarPicker: View {
     }
 }
 
+/// The place a post holds in its trend, on a small picture. The first place stands out.
+private struct PlaceMark: View {
+    let trend: [Post]
+    let id: String
+
+    var body: some View {
+        if trend.count > 1, let index = trend.firstIndex(where: { $0.id == id }) {
+            Text(index + 1, format: .number).font(.display(13)).monospacedDigit()
+                .foregroundStyle(.white)
+                .frame(minWidth: 24, minHeight: 24)
+                .background(index == 0 ? Color.brand : Color.black.opacity(0.6))
+                .accessibilityLabel("Miejsce \(index + 1) z \(trend.count)")
+        }
+    }
+}
+
 /// Says that a small picture is a film, and how long it is.
 private struct FilmMark: View {
     let length: Double
@@ -983,52 +1000,3 @@ private struct FilmMark: View {
         .accessibilityLabel("Film")
     }
 }
-
-/// A photo that moves when it is tapped or held, right where it stands.
-private struct LiveTile: View {
-    @EnvironmentObject private var store: SocialStore
-    let post: Post
-    @State private var playing = false
-    /// As in the feed: every play has a player of its own.
-    @State private var run = 0
-
-    private func play() {
-        guard !playing else { return }
-        run += 1
-        playing = true
-    }
-
-    var body: some View {
-        Color.surface
-            .aspectRatio(4 / 5, contentMode: .fit)
-            .overlay { Photo(url: store.preview(post), maxSide: 720) }
-            .overlay {
-                if playing {
-                    if let url = store.live(post) {
-                        LivePlayer(source: .remote(url), film: store.filmFile(post).map { LivePlayer.Middle(url: $0, sound: false) }) { playing = false }.id(run)
-                    } else {
-                        MomentPlayer(frames: store.film(post), main: store.photo(post), fill: true) { playing = false }.id(run)
-                    }
-                }
-            }
-            .overlay(alignment: .bottomLeading) {
-                HStack(spacing: 7) {
-                    Wordmark().frame(width: 34, height: 9)
-                    if let day = post.published { Text(day.formatted(date: .abbreviated, time: .omitted)) }
-                }
-                .font(.caption2.weight(.semibold)).foregroundStyle(.white)
-                .padding(8)
-                .shadow(color: .black.opacity(0.6), radius: 3)
-                .opacity(playing ? 0 : 1)
-            }
-            .clipped()
-            .contentShape(Rectangle())
-            .onTapGesture { play() }
-            .holdToPlay { play() } ended: { withAnimation(.easeOut(duration: 0.2)) { playing = false } }
-            .accessibilityElement()
-            .accessibilityLabel(post.caption.isEmpty ? String(localized: "Odtwórz moment") : post.caption)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { play() }
-    }
-}
-

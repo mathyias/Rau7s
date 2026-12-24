@@ -58,11 +58,11 @@ struct AvatarCropView: View {
                 VStack(spacing: 18) {
                     Spacer(minLength: 0)
                     ZStack {
-                        // The whole square dimmed, and the circle at full strength over it.
+                        // The whole square dimmed, and what stays at full strength over it.
                         picture(size: size, place: place, side: side).opacity(0.38)
                         picture(size: size, place: place, side: side)
-                            .clipShape(Circle())
-                        Circle().strokeBorder(.white.opacity(0.85), lineWidth: 1.5)
+                            .clipShape(Avatar.shape(side))
+                        Avatar.shape(side).strokeBorder(.white.opacity(0.85), lineWidth: 1.5)
                     }
                     .frame(width: side, height: side)
                     .contentShape(Rectangle())

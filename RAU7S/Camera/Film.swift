@@ -8,8 +8,6 @@ struct VideoFormat {
     let height: Int
     let bitRate: Int
 
-    /// The moment around the shutter: small enough to start at once on a phone network.
-    static let moment = VideoFormat(width: 720, height: 900, bitRate: 3_200_000)
     /// A film as the camera takes it, rich enough to be worked on.
     static let master = VideoFormat(width: 1080, height: 1350, bitRate: 10_000_000)
     /// A film as it is published: fifteen seconds take about eight megabytes.

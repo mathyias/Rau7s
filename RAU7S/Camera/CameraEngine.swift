@@ -7,7 +7,7 @@ enum CameraPhase {
     case unavailable(String)
     /// The picture is there only when no live session draws it: in the simulator.
     case preview(CGImage?, ready: Bool, capturing: Bool)
-    /// A film is being taken; `ending` while the moment after it is still recorded.
+    /// A film is being taken; `ending` while its last sound still arrives.
     case filming(CGImage?, ending: Bool)
     case review(CapturedShot)
 }
@@ -80,8 +80,7 @@ final class CameraController: ObservableObject {
 }
 
 // Configuration, capture, sampling and session teardown all run on the same queue.
-// Only copies leave it: a CGImage of the photo and small pixel buffers of the recording. Holding CMSampleBuffers
-// would starve the camera.
+// Only copies leave it: a CGImage of the photo, or the file of a film. Holding CMSampleBuffers would starve the camera.
 private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
                                   AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable {
     private let queue = DispatchQueue(label: "pl.rauls.capture", qos: .userInitiated)
@@ -94,11 +93,11 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var callback: (@MainActor @Sendable (CameraPhase) -> Void)?
     private var sessionCallback: (@MainActor @Sendable (AVCaptureSession?) -> Void)?
     private var lastPreview: (ready: Bool, capturing: Bool)?
-    private var buffer = LiveBuffer<CVPixelBuffer>()
+    /// The camera has run for a breath, so its light is right and the button may be pressed.
+    private var ready = false
+    private var firstFrame: Double?
     /// Set by the shutter: the next frame is the photo.
     private var wantsPhoto = false
-    private var photo: CGImage?
-    private let moments = FramePool(.moment)
     private lazy var masters = FramePool(.master)
     private var films = false
     private var soundOutput: AVCaptureAudioDataOutput?
@@ -110,13 +109,11 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var simulatorFrames: [CGImage] = []
     private var runID = UUID()
 
-    /// A film on its way: what was before it, the film itself, and what is recorded after it.
+    /// A film on its way.
     private struct FilmTake {
         let poster: CGImage
-        let lead: [LiveBuffer<CVPixelBuffer>.Sample]
         let start: Double
         var stop: Double?
-        var tail: [LiveBuffer<CVPixelBuffer>.Sample] = []
         /// The button was pressed again.
         var enough = false
         var closing = false
@@ -130,7 +127,6 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
             self.callback = onEvent
             self.sessionCallback = onSession
             self.films = films
-            self.buffer = LiveBuffer(films ? .film : .photo)
             #if targetEnvironment(simulator)
             self.loadExample()
             #else
@@ -180,9 +176,10 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
                 self.film?.enough = true
             } else if self.films {
                 // The next frame is the first one of the film.
-                if self.buffer.ready { self.wantsFilm = true }
-            } else if self.buffer.press() {
+                if self.ready { self.wantsFilm = true }
+            } else if self.ready, !self.wantsPhoto {
                 self.wantsPhoto = true
+                self.show(.preview(nil, ready: false, capturing: true))
             }
         }
     }
@@ -206,9 +203,9 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         session?.stopRunning()
         session = nil
         latestTimestamp = nil
-        buffer = LiveBuffer()
+        ready = false
+        firstFrame = nil
         wantsPhoto = false
-        photo = nil
         writer?.cancel()
         writer = nil
         wantsFilm = false
@@ -236,11 +233,9 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         }
     }
 
-    /// The take is complete: the camera is let go and the photo is there at once; the recording is written behind it.
-    private func develop(_ photo: CGImage, _ take: LiveTake, film: FilmFile? = nil) {
-        finish(.review(CapturedShot(photo: photo, recording: Task.detached(priority: .userInitiated) {
-            try await LiveEncoder.encode(take)
-        }, film: film)))
+    /// The take is complete: the camera is let go and the photo is there at once.
+    private func develop(_ photo: CGImage, film: FilmFile? = nil) {
+        finish(.review(CapturedShot(photo: photo, film: film)))
     }
 
     /// How close the picture is: 1 is the lens as it is.
@@ -325,7 +320,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
 
     private func rotate(to angle: CGFloat, for id: UUID) {
         // Once the shutter fires, keep the same orientation until the take is complete.
-        guard runID == id, callback != nil, !buffer.capturing, film == nil,
+        guard runID == id, callback != nil, !wantsPhoto, film == nil,
               let connection = output?.connection(with: .video),
               connection.videoRotationAngle != angle else { return }
         guard connection.isVideoRotationAngleSupported(angle) else {
@@ -333,11 +328,11 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
             return
         }
         connection.videoRotationAngle = angle
-        // Old samples may still be in flight on the output queue. Discard both those
-        // and the rolling history before enabling another shutter press.
+        // Old samples may still be in flight on the output queue: they are left out before the button works again.
         let clock = session?.synchronizationClock ?? CMClockGetHostTimeClock()
         rotatedAt = CMClockGetTime(clock).seconds
-        buffer = LiveBuffer(buffer.span)
+        ready = false
+        firstFrame = nil
         lastPreview = nil
         show(.starting)
     }
@@ -377,22 +372,20 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
             roll(image, at: time, after: previous)
             return
         }
-        guard let frame = small(image) else { return }
         latestTimestamp = time
         if wantsPhoto {
             wantsPhoto = false
-            photo = portrait(image)
-        }
-        let wasCapturing = buffer.capturing
-        if let samples = buffer.append(frame, at: time) {
-            if let photo { develop(photo, LiveTake(samples: samples)) }
+            if let photo = portrait(image) { develop(photo) }
             else { finish(.unavailable(String(localized: "Przerwano ujęcie. Zrób zdjęcie ponownie."))) }
-        } else if wasCapturing && !buffer.capturing {
-            finish(.unavailable(String(localized: "Przerwano ujęcie. Zrób zdjęcie ponownie.")))
-        } else if lastPreview?.ready != buffer.ready || lastPreview?.capturing != buffer.capturing {
+            return
+        }
+        let first = firstFrame ?? time
+        firstFrame = first
+        ready = time - first >= 0.3
+        if lastPreview?.ready != ready || lastPreview?.capturing != false {
             // The live picture comes from the preview layer. SwiftUI only hears about state changes.
-            lastPreview = (buffer.ready, buffer.capturing)
-            show(.preview(nil, ready: buffer.ready, capturing: buffer.capturing))
+            lastPreview = (ready, false)
+            show(.preview(nil, ready: ready, capturing: false))
         }
     }
 
@@ -400,30 +393,28 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
 
     private func hear(_ sample: CMSampleBuffer) {
         guard let film, !film.closing else { return }
-        // The sound comes a little later than the picture, so the end of it arrives while the moment after is recorded.
+        // The sound comes a little later than the picture, so the end of it is waited for.
         if let stop = film.stop, CMSampleBufferGetPresentationTimeStamp(sample).seconds >= stop { return }
         writer?.append(sound: sample)
     }
 
-    /// One frame of a film, or of the moment after it.
+    /// One frame of a film.
     private func roll(_ image: CIImage, at time: Double, after previous: Double?) {
         func interrupted() { finish(.unavailable(String(localized: "Przerwano film. Nagraj go ponownie."))) }
         guard let writer else { interrupted(); return }
         if wantsFilm {
             wantsFilm = false
-            guard let lead = buffer.takeLead() else { return }
             guard let poster = portrait(image), let frame = large(image) else { interrupted(); return }
             writer.begin(at: time)
             guard writer.append(frame, at: time) else { interrupted(); return }
-            film = FilmTake(poster: poster, lead: lead, start: time)
+            film = FilmTake(poster: poster, start: time)
             show(.filming(nil, ending: false))
             return
         }
         guard var take = film, !take.closing else { return }
         guard let previous, time > previous, time - previous < 1 else { interrupted(); return }
         if let stop = take.stop {
-            if let frame = small(image) { take.tail.append(.init(frame: frame, time: time)) }
-            take.closing = time - stop >= MomentSpan.film.tail
+            take.closing = time - stop >= 0.25
         } else if time - take.start >= FilmLimits.longest || (take.enough && time - take.start >= FilmLimits.shortest) {
             take.stop = time
             show(.filming(nil, ending: true))
@@ -445,13 +436,12 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
                 }
                 // The file belongs to the studio now.
                 self.writer = nil
-                self.develop(take.poster, LiveTake(samples: LiveBuffer.join(take.lead, take.tail)),
-                             film: FilmFile(url: writer.url, length: stop - take.start, sound: writer.heard))
+                self.develop(take.poster, film: FilmFile(url: writer.url, length: stop - take.start, sound: writer.heard))
             }
         }
     }
 
-    /// The same framing for the photo and for the recording, so that one runs into the other without a jump.
+    /// Four to five, from the middle of what the camera sees.
     private func framing(_ bounds: CGRect) -> CGRect? {
         let unit = floor(min(bounds.width / 4, bounds.height / 5))
         guard unit > 0 else { return nil }
@@ -464,36 +454,24 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         return context.createCGImage(image, from: crop)
     }
 
-    /// A copy in the size of the recording. About a megabyte each, so five seconds of them fit in memory easily.
-    private func small(_ image: CIImage) -> CVPixelBuffer? {
-        framing(image.extent).flatMap { moments.draw(image, crop: $0, with: context) }
-    }
-
     private func large(_ image: CIImage) -> CVPixelBuffer? {
         framing(image.extent).flatMap { masters.draw(image, crop: $0, with: context) }
     }
 
-    /// The simulator has no camera: its take is made of five sample pictures, a while each.
-    private func developExample() {
-        let copies = simulatorFrames.compactMap { small(CIImage(cgImage: $0)) }
-        guard copies.count == 5 else { return }
-        let samples = (0..<45).map { LiveBuffer<CVPixelBuffer>.Sample(frame: copies[$0 / 9], time: Double($0) / 15) }
-        develop(simulatorFrames[2], LiveTake(samples: samples))
-    }
+    /// The simulator has no camera: a sample picture stands in for the photo.
+    private func developExample() { develop(simulatorFrames[2]) }
 
     /// Three seconds of the same pictures, going round.
     private func filmExample() {
         guard film == nil else { return }
         let pictures = simulatorFrames
-        let small = pictures.compactMap { self.small(CIImage(cgImage: $0)) }
         let large = pictures.compactMap { picture -> CVPixelBuffer? in
             let image = CIImage(cgImage: picture)
             return masters.draw(image, crop: image.extent, with: context)
         }
-        guard small.count == 5, large.count == 5 else { return }
-        film = FilmTake(poster: pictures[0], lead: [], start: 0)
+        guard large.count == 5 else { return }
+        film = FilmTake(poster: pictures[0], start: 0)
         show(.filming(pictures[2], ending: false))
-        let around = LiveTake(samples: (0..<75).map { .init(frame: small[$0 / 15], time: Double($0) / 15) })
         let taken = LiveTake(samples: (0..<90).map { .init(frame: large[($0 / 9) % 5], time: Double($0) / 30) })
         let id = runID
         Task.detached {
@@ -506,7 +484,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
                     self.finish(.unavailable(String(localized: "Przerwano film. Nagraj go ponownie.")))
                     return
                 }
-                self.develop(pictures[0], around, film: FilmFile(url: url, length: 3, sound: true))
+                self.develop(pictures[0], film: FilmFile(url: url, length: 3, sound: true))
             }
         }
     }
