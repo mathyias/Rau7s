@@ -50,6 +50,7 @@ private extension View {
             .frame(maxWidth: .infinity)
             .background(Color.canvas.ignoresSafeArea())
             .centeredTitle(title)
+            .backTile()
             .tint(Color.brand)
     }
 }
@@ -614,5 +615,6 @@ struct BlockedView: View {
         }
         .background(Color.canvas.ignoresSafeArea())
         .centeredTitle("Zablokowani")
+        .backTile()
     }
 }

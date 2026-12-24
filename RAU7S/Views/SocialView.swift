@@ -250,7 +250,7 @@ struct FriendsView: View {
         let pills = HStack(spacing: 8) {
             GlassTabs(items: DiscoverScope.allCases.filter { $0 != .tags }.map { .init(value: $0, title: $0.rawValue) },
                       selected: scope == .tags ? nil : scope) { scope = $0 }
-            // The same dot as the tag button of the comments: the letters of the name, and the 7 when chosen.
+            // The same dot as the tag button of the comments: the T of the name.
             Button { scope = .tags } label: { TagDot(lit: scope == .tags, size: 40) }
                 .buttonStyle(.plain)
                 .accessibilityLabel(LocalizedStringKey(DiscoverScope.tags.rawValue))
@@ -416,21 +416,25 @@ struct ProfileView: View {
         .tint(Color.brand)
         .toolbar {
             if isOwn {
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                BarTile(placement: .topBarTrailing) {
                     NavigationLink { editor } label: { Image(systemName: "pencil") }
                         .accessibilityLabel("Edytuj profil")
+                }
+                BarTile(placement: .topBarTrailing) {
                     NavigationLink { NotificationsView() } label: {
                         Image(systemName: store.notifications.unreadCount > 0 ? "bell.badge" : "bell")
                     }
                     .accessibilityLabel(store.notifications.unreadCount > 0
                                         ? LocalizedStringKey("Powiadomienia, nowe: \(store.notifications.unreadCount)") : LocalizedStringKey("Powiadomienia"))
+                }
+                BarTile(placement: .topBarTrailing) {
                     NavigationLink { SettingsView() } label: {
                         Image(systemName: "gearshape")
                     }
                     .accessibilityLabel("Ustawienia")
                 }
             } else {
-                ToolbarItem(placement: .topBarTrailing) {
+                BarTile(placement: .topBarTrailing) {
                     Menu {
                         if store.isBlocked(person) {
                             Button("Odblokuj \(store.nick(person))") { setBlocked(false) }
@@ -808,13 +812,13 @@ struct ProfileEditor: View {
             .frame(maxWidth: .infinity)
         }
         .disabled(saving)
-        .navigationBarBackButtonHidden(saving)
+        .backTile(hidden: saving)
         .scrollDismissesKeyboard(.interactively)
         .background(Color.canvas.ignoresSafeArea())
         .centeredTitle("Edytuj profil")
         .tint(Color.brand)
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
+            BarTile(placement: .topBarTrailing) {
                 if saving {
                     RaulsLoader().accessibilityLabel("Zapisywanie profilu")
                 } else {
@@ -887,7 +891,7 @@ struct ProfileEditor: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.brand)
                     .padding(.horizontal, 14).frame(minHeight: 36)
-                    .background(Color.surface, in: Capsule())
+                    .background(Color.surface, in: Tile())
             }
             .buttonStyle(.plain)
         }
@@ -963,7 +967,7 @@ private struct AvatarPicker: View {
         }
         .background(Color.canvas.ignoresSafeArea())
         .centeredTitle("Wybierz zdjęcie")
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Anuluj") { dismiss() } } }
+        .toolbar { BarTile(placement: .topBarLeading) { Button("Anuluj") { dismiss() } } }
     }
 }
 
@@ -995,7 +999,7 @@ private struct FilmMark: View {
         }
         .font(.caption2.weight(.semibold)).foregroundStyle(.white)
         .padding(.horizontal, 7).padding(.vertical, 3)
-        .background(.black.opacity(0.5), in: Capsule())
+        .background(.black.opacity(0.5), in: Tile())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Film")
     }

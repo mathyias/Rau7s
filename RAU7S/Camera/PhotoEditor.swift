@@ -112,7 +112,7 @@ struct PhotoEditor: View {
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                BarTile(placement: .topBarLeading) {
                     if captioning {
                         Button { writing = false; captioning = false } label: { Image(systemName: "chevron.left") }
                             .accessibilityLabel("Wstecz")
@@ -123,7 +123,7 @@ struct PhotoEditor: View {
                         .accessibilityLabel(shot.film == nil ? LocalizedStringKey("Powtórz zdjęcie") : LocalizedStringKey("Nagraj od nowa"))
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                BarTile(placement: .topBarTrailing) {
                     if saving {
                         RaulsLoader(size: 26, ink: .white)
                     } else if captioning {
@@ -245,8 +245,8 @@ struct PhotoEditor: View {
                         .font(.footnote.weight(.semibold))
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 36, height: 32)
-                        .background(.black.opacity(0.5), in: Capsule())
-                        .overlay { Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 0.8) }
+                        .background(.black.opacity(0.5), in: Tile())
+                        .overlay { Tile().strokeBorder(.white.opacity(0.25), lineWidth: 0.8) }
                         .padding(12)
                         .contentShape(Rectangle())
                 }
@@ -436,7 +436,7 @@ struct PhotoEditor: View {
                         Image(systemName: item.symbol).font(.body.weight(.semibold))
                             .foregroundStyle(brush == item ? .black : .white)
                             .frame(maxWidth: .infinity).frame(height: 38)
-                            .background(.white.opacity(brush == item ? 1 : 0.12), in: Capsule())
+                            .background(.white.opacity(brush == item ? 1 : 0.12), in: Tile())
                     }
                     .accessibilityLabel(item.title)
                     .accessibilityAddTraits(brush == item ? .isSelected : [])
@@ -455,7 +455,7 @@ struct PhotoEditor: View {
                     Button { tool = nil } label: {
                         Image(systemName: "checkmark").font(.subheadline.weight(.bold))
                             .frame(width: 44, height: 38)
-                            .background(Color.brand, in: Capsule())
+                            .background(Color.brand, in: Tile())
                     }
                     .accessibilityLabel("Gotowe")
                 }

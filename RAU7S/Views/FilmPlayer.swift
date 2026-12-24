@@ -151,8 +151,8 @@ struct FilmSoundButton: View {
                 .font(.footnote.weight(.semibold)).foregroundStyle(.white)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 34, height: 34)
-                .background(.black.opacity(0.42), in: Circle())
-                .overlay { Circle().strokeBorder(.white.opacity(0.22), lineWidth: 0.8) }
+                .background(.black.opacity(0.42), in: Tile())
+                .overlay { Tile().strokeBorder(.white.opacity(0.22), lineWidth: 0.8) }
                 .padding(5)
                 .contentShape(Rectangle())
         }

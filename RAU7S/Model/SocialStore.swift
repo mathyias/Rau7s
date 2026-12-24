@@ -109,6 +109,18 @@ final class SocialStore: ObservableObject {
         notifications.stop()
     }
     func showComments(_ id: String) { cloud.showComments(id) }
+    /// Loads the comments of posts that come next, so that they are there when the feed arrives.
+    func warmComments(_ ids: [String]) {
+        for id in ids {
+            guard let post = library.post(id), !post.commentsLoaded, (post.commentTotal ?? 1) > 0 else { continue }
+            cloud.showComments(id)
+            Task {
+                try? await Task.sleep(for: .seconds(6))
+                cloud.hideComments(id)
+            }
+        }
+    }
+
     func hideComments(_ id: String) { cloud.hideComments(id) }
     func name(_ person: Person) -> String { library.profile(person).name }
     func handle(_ person: Person) -> String { "@" + library.profile(person).handle }

@@ -22,7 +22,7 @@ struct EditCaptionView: View {
                     TagButton(text: $text).padding(.bottom, 4)
                     TagField(placeholder: "Dodaj opis…", text: $text, focused: $writing, maxLines: 8)
                         .padding(.horizontal, 14).padding(.vertical, 2)
-                        .liquidGlass(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .liquidGlass(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 MentionSuggestions(text: $text)
                 TagSuggestions(text: $text)
@@ -40,10 +40,10 @@ struct EditCaptionView: View {
             .navigationTitle("Edytuj post")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                BarTile(placement: .topBarLeading) {
                     Button("Anuluj") { dismiss() }.disabled(saving)
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                BarTile(placement: .topBarTrailing) {
                     if saving {
                         RaulsLoader()
                     } else {

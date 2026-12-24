@@ -118,8 +118,8 @@ struct MusicChip: View {
             }
             .font(.caption.weight(.semibold)).foregroundStyle(.white)
             .padding(.horizontal, 11).frame(height: 28)
-            .background(.black.opacity(0.42), in: Capsule())
-            .overlay { Capsule().strokeBorder(.white.opacity(0.22), lineWidth: 0.8) }
+            .background(.black.opacity(0.42), in: Tile())
+            .overlay { Tile().strokeBorder(.white.opacity(0.22), lineWidth: 0.8) }
             .padding(.vertical, 6)
             .contentShape(Rectangle())
         }

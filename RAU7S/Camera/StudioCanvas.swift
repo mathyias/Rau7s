@@ -251,7 +251,7 @@ struct TextComposer: View {
                                     Text(item.title).font(item.font(15))
                                         .foregroundStyle(lettering == item ? .black : .white)
                                         .padding(.horizontal, 13).frame(height: 34)
-                                        .background(.white.opacity(lettering == item ? 1 : 0.14), in: Capsule())
+                                        .background(.white.opacity(lettering == item ? 1 : 0.14), in: Tile())
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityAddTraits(lettering == item ? .isSelected : [])

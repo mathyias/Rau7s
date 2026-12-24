@@ -133,7 +133,7 @@ struct MessagesView: View {
         // Unfolded, the list on the left already says "Wiadomości"; the new message is the glass button of the bar.
         .centeredTitle(verbatim: wide ? "" : String(localized: "Wiadomości"))
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            BarTile(placement: .topBarTrailing) {
                 if wide {
                     Button { pane = .new } label: { Image(systemName: "square.and.pencil") }
                         .accessibilityLabel("Nowa wiadomość")
@@ -534,13 +534,13 @@ struct ChatView: View {
                     TextField("Napisz wiadomość", text: $draft, axis: .vertical)
                         .lineLimit(1...5)
                         .padding(.horizontal, 14).padding(.vertical, 10)
-                        .liquidGlass(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .liquidGlass(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     Button(action: send) {
                         Image(systemName: "arrow.up")
                             .font(.headline)
                             .foregroundStyle(.white)
                             .frame(width: 40, height: 40)
-                            .background(Color.brand, in: Circle())
+                            .background(Color.brand, in: Tile())
                             .opacity(canSend ? 1 : 0.4)
                     }
                     .disabled(!canSend)
@@ -639,11 +639,11 @@ private struct ChatChrome<Items: View>: ViewModifier {
                             }
                             .padding(.leading, 5).padding(.trailing, 14)
                             .frame(minHeight: 36)
-                            .liquidGlass(Capsule())
+                            .liquidGlass(Tile())
                         }
                         .buttonStyle(.plain)
                     }
-                    ToolbarItem(placement: .primaryAction) { menu }
+                    BarTile(placement: .topBarTrailing) { menu }
                 }
         }
     }

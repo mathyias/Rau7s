@@ -240,21 +240,15 @@ struct Skeleton: View {
 struct FeedSkeleton: View {
     var body: some View {
         GeometryReader { proxy in
-            let spine: CGFloat = proxy.size.width >= 420 ? 76 : 66
-            let width = max(1, proxy.size.width - spine)
-            HStack(alignment: .top, spacing: 0) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Skeleton().frame(width: width, height: max(1, min(width * 1.25, proxy.size.height - 96)))
-                    Capsule().fill(Color.ink.opacity(0.1)).frame(width: width * 0.7, height: 14).padding(.leading, 14)
-                    Capsule().fill(Color.ink.opacity(0.06)).frame(width: 110, height: 10).padding(.leading, 14)
+            let width = max(1, proxy.size.width)
+            VStack(alignment: .leading, spacing: 12) {
+                Skeleton().frame(width: width, height: max(1, min(width * 1.25, proxy.size.height - 112)))
+                HStack(spacing: 9) {
+                    RoundedRectangle(cornerRadius: 10).fill(Color.ink.opacity(0.1)).frame(width: 36, height: 36)
+                    Tile().fill(Color.ink.opacity(0.08)).frame(width: 110, height: 12)
                 }
-                VStack(spacing: 14) {
-                    RoundedRectangle(cornerRadius: 11).fill(Color.ink.opacity(0.1)).frame(width: 42, height: 42)
-                    Spacer()
-                    ForEach(0..<2, id: \.self) { _ in Circle().fill(Color.ink.opacity(0.08)).frame(width: 26, height: 26) }
-                    Rectangle().fill(Color.ink.opacity(0.1)).frame(height: 72)
-                }
-                .padding(.top, 12).frame(width: spine, height: proxy.size.height)
+                .padding(.leading, 12)
+                Tile().fill(Color.ink.opacity(0.1)).frame(width: width * 0.7, height: 14).padding(.leading, 14)
             }
         }
         .clipped()
@@ -462,6 +456,88 @@ extension View {
 
 }
 
+/// The shape of everything that floats: buttons, fields, notes and the menu. A square with soft corners, like the
+/// pictures of people and the ladder of a trend.
+struct Tile: InsettableShape {
+    var inset: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        let box = rect.insetBy(dx: inset, dy: inset)
+        return RoundedRectangle(cornerRadius: min(14, min(box.width, box.height) * 0.3), style: .continuous).path(in: box)
+    }
+
+    func inset(by amount: CGFloat) -> Tile { Tile(inset: inset + amount) }
+}
+
+/// A button of a page's bar, on a tile of glass of its own instead of the round one of the system.
+struct BarTile<Content: View>: ToolbarContent {
+    let placement: ToolbarItemPlacement
+    @ViewBuilder let content: () -> Content
+
+    @ToolbarContentBuilder var body: some ToolbarContent {
+        if #available(iOS 26.0, *) {
+            ToolbarItem(placement: placement) { tile }.sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: placement) { tile }
+        }
+    }
+
+    private var tile: some View {
+        content().buttonStyle(BarTileStyle()).menuStyle(.button)
+    }
+}
+
+struct BarTileStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold)).lineLimit(1)
+            .padding(.horizontal, 10)
+            .frame(minWidth: 44, minHeight: 44)
+            .liquidGlass(Tile())
+            .contentShape(Tile())
+            .opacity(enabled ? 1 : 0.4)
+            .scaleEffect(configuration.isPressed ? 0.92 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+/// The way back, on a tile like the other buttons of the bar.
+private struct BackTile: ViewModifier {
+    @Environment(\.dismiss) private var dismiss
+    let hidden: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .navigationBarBackButtonHidden()
+            .toolbar {
+                if !hidden {
+                    BarTile(placement: .topBarLeading) {
+                        Button { dismiss() } label: { Image(systemName: "chevron.left") }
+                            .foregroundStyle(Color.textPrimary)
+                            .accessibilityLabel("Wstecz")
+                    }
+                }
+            }
+    }
+}
+
+extension View {
+    /// For every page that is pushed onto another one.
+    func backTile(hidden: Bool = false) -> some View { modifier(BackTile(hidden: hidden)) }
+}
+
+/// Hiding the round button of the system would also switch off the swipe from the edge, so it is allowed again.
+extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
+    override open func viewDidLoad() {
+        super.viewDidLoad()
+        interactivePopGestureRecognizer?.delegate = self
+    }
+
+    public func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool { viewControllers.count > 1 }
+}
+
 /// A button that gives a little under the finger, in place of the touch response of interactive glass.
 struct RailPress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -584,12 +660,12 @@ private struct TitlePill: View {
         text.font(.headline).lineLimit(1)
             .padding(.horizontal, 16)
             .frame(minHeight: 34)
-            .liquidGlass(Capsule())
+            .liquidGlass(Tile())
     }
 }
 
 extension View {
-    /// Every page names itself the same way: a pill of glass with a bold title in the middle of the bar.
+    /// Every page names itself the same way: a tile of glass with a bold title in the middle of the bar.
     func centeredTitle(_ title: LocalizedStringKey) -> some View {
         navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -624,12 +700,12 @@ extension View {
 }
 
 
-/// The sign of our tags: the T without its right arm, a 7 made of an L turned half a circle.
+/// The sign of our tags: the T of the name.
 struct TagMark: View {
     var height: CGFloat = 20
 
     var body: some View {
-        Image("TagMark").renderingMode(.template).resizable().scaledToFit()
+        Image("TrendMark").renderingMode(.template).resizable().scaledToFit()
             .frame(width: height, height: height).accessibilityHidden(true)
     }
 }
@@ -687,7 +763,7 @@ struct SearchField: View {
         }
         .padding(.leading, 13).padding(.trailing, text.isEmpty ? 13 : 3)
         .frame(minHeight: 36)
-        .liquidGlass(Capsule())
+        .liquidGlass(Tile())
         .tint(Color.ink)
     }
 }
@@ -766,7 +842,7 @@ struct LetterDot: View {
         let interactive: Bool
 
         @ViewBuilder func body(content: Content) -> some View {
-            if on { content.liquidGlass(Circle(), tint: tint, interactive: interactive) } else { content }
+            if on { content.liquidGlass(Tile(), tint: tint, interactive: interactive) } else { content }
         }
     }
 

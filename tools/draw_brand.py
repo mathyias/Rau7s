@@ -3,7 +3,7 @@
     python3 tools/draw_brand.py path/to/Archivo[wdth,wght].ttf
 
 The sign is a T with a step: its right arm stands higher than the left one, the place somebody has just climbed to.
-Without that arm it is a 7, an L turned half a circle: the sign of our tags.
+The same T is the sign of our tags.
 """
 import json
 import sys
@@ -91,8 +91,7 @@ if __name__ == "__main__":
     logo, edges, height = wordmark(sys.argv[1])
     print("letters", edges, "height", height)
     template = {"properties": {"template-rendering-intent": "template"}}
-    for name, picture in [("Wordmark", logo), ("TrendMark", sign(512, [SEVEN, ARM], PAPER, None, 1)),
-                          ("TagMark", sign(512, [[(x, y - STEP) for x, y in SEVEN]], PAPER, None, 1))]:
+    for name, picture in [("Wordmark", logo), ("TrendMark", sign(512, [SEVEN, ARM], PAPER, None, 1))]:
         folder = CATALOG / f"{name}.imageset"
         catalog(folder, images=[dict(idiom="universal", filename=name + ".png", scale="1x")], **template)
         picture.save(folder / (name + ".png"), optimize=True)

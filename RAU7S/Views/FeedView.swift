@@ -67,6 +67,77 @@ private struct ProfileTabIcon {
     }
 }
 
+/// The menu of the Duo, under the thumb: one tile of glass like the buttons of the app, with the chosen place on the
+/// colour of the sign. In the feed the name stands on top of it.
+private struct SideMenu: View {
+    static let width: CGFloat = 54
+    @EnvironmentObject private var store: SocialStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Binding var selected: SectionTab
+    let logo: Bool
+    let requests: Int
+    @Namespace private var place
+
+    var body: some View {
+        VStack(spacing: 4) {
+            if logo {
+                Wordmark()
+                    .frame(width: 72, height: 18)
+                    .rotationEffect(.degrees(-90))
+                    .frame(width: 18, height: 72)
+                    .foregroundStyle(Color.textPrimary)
+                    .padding(.top, 8).padding(.bottom, 4)
+                    .transition(.opacity)
+                    .accessibilityHidden(true)
+            }
+            item(.feed, "house.fill", "Feed")
+            item(.discover, "magnifyingglass", "Odkrywaj", count: requests)
+            item(.create, "plus", "Utwórz")
+            item(.messages, "bubble.left.fill", "Wiadomości", count: store.unreadMessages)
+            item(.profile, nil, "Profil", count: store.notifications.unreadCount)
+        }
+        .padding(5)
+        .frame(width: Self.width)
+        .liquidGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .animation(reduceMotion ? nil : .snappy(duration: 0.28), value: selected)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.28), value: logo)
+        .sensoryFeedback(.selection, trigger: selected)
+    }
+
+    private func item(_ tab: SectionTab, _ symbol: String?, _ title: LocalizedStringKey, count: Int = 0) -> some View {
+        let on = selected == tab
+        return Button { selected = tab } label: {
+            ZStack {
+                if on {
+                    RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.brand)
+                        .matchedGeometryEffect(id: "place", in: place)
+                }
+                if let symbol {
+                    Image(systemName: symbol).font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(on ? Color.white : Color.textPrimary)
+                } else {
+                    Avatar(person: store.viewer, size: on ? 32 : 30)
+                }
+            }
+            .frame(width: 44, height: 44)
+            .overlay(alignment: .topTrailing) {
+                if count > 0 {
+                    Text(min(count, 99), format: .number).font(.system(size: 11, weight: .heavy)).monospacedDigit()
+                        .foregroundStyle(on ? Color.brand : .white)
+                        .padding(.horizontal, 5).frame(minWidth: 17, minHeight: 17)
+                        .background(on ? Color.white : Color.brand, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .offset(x: 3, y: -3)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RailPress())
+        .accessibilityLabel(title)
+        .accessibilityValue(count > 0 ? "\(count)" : "")
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
 struct FeedView: View {
     @EnvironmentObject private var store: SocialStore
     @State private var selected = SectionTab.feed
@@ -99,22 +170,27 @@ struct FeedView: View {
         })
     }
 
+    /// How wide the column of the system at the trailing edge is, where the Duo has its clock. The menu stands in it.
+    @State private var column: CGFloat = 0
+
     var body: some View {
         let requests = store.people.filter { store.relation(to: $0) == .incoming }.count
-        // The system tab bar: the system places it, keeps it clear of the home indicator and of the
-        // Duo status strip, and adapts it to the fold, so nothing is measured or drawn by hand here.
+        // On the Duo the menu is our own (SideMenu); other iPhones have the tab bar of the system.
+        let bar: Visibility = column > 0 ? .hidden : .automatic
         TabView(selection: tabSelection) {
             NavigationStack(path: $homePath) {
                 Timeline(friendsOnly: $friendsOnly, homeTaps: homeTaps)
                     .id(timelineID)
                     .navigationDestination(for: Route.self, destination: destination)
             }
+            .toolbar(bar, for: .tabBar)
             .tabItem { Label("Feed", systemImage: "house") }
             .tag(SectionTab.feed)
 
             NavigationStack(path: $discoverPath) {
                 FriendsView().navigationDestination(for: Route.self, destination: destination)
             }
+            .toolbar(bar, for: .tabBar)
             .tabItem { Label("Odkrywaj", systemImage: "magnifyingglass") }
             .badge(requests)
             .tag(SectionTab.discover)
@@ -126,6 +202,7 @@ struct FeedView: View {
             NavigationStack(path: $messagesPath) {
                 MessagesView().navigationDestination(for: Route.self, destination: destination)
             }
+            .toolbar(bar, for: .tabBar)
             .tabItem { Label("Wiadomości", systemImage: "bubble.left") }
             .badge(store.unreadMessages)
             .tag(SectionTab.messages)
@@ -134,6 +211,7 @@ struct FeedView: View {
                 ProfileView(person: store.viewer)
                     .navigationDestination(for: Route.self, destination: destination)
             }
+            .toolbar(bar, for: .tabBar)
             .tabItem {
                 if let profileIcon {
                     Label { Text("Profil") } icon: { Image(uiImage: selected == .profile ? profileIcon.ring : profileIcon.plain) }
@@ -153,6 +231,16 @@ struct FeedView: View {
             profileIcon = ProfileTabIcon(data: data)
         }
         .tint(Color.ink)
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.trailing } action: { column = $0 >= 40 ? $0 : 0 }
+        .overlay {
+            if column > 0 {
+                SideMenu(selected: tabSelection, logo: selected == .feed && homePath.isEmpty, requests: requests)
+                    // In the middle of the clock above it.
+                    .padding(.trailing, max(6, column * 0.59 - SideMenu.width / 2)).padding(.bottom, 22)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .ignoresSafeArea()
+            }
+        }
         .background(Color.canvas.ignoresSafeArea())
         .fullScreenCover(isPresented: $store.cameraPresented) {
             CameraView { photo in
@@ -300,13 +388,16 @@ struct FeedView: View {
     }
 
     @ViewBuilder private func destination(_ route: Route) -> some View {
-        switch route {
-        case .profile(let person): ProfileView(person: person)
-        case .post(let id): PostCardPage(id: id)
-        case .comments(let id): PostDetail(id: id)
-        case .chat(let person): ChatView(person: person)
-        case .newMessage: NewMessageView()
+        Group {
+            switch route {
+            case .profile(let person): ProfileView(person: person)
+            case .post(let id): PostCardPage(id: id)
+            case .comments(let id): PostDetail(id: id)
+            case .chat(let person): ChatView(person: person)
+            case .newMessage: NewMessageView()
+            }
         }
+        .backTile()
     }
 }
 
@@ -370,7 +461,6 @@ private struct Timeline: View {
                 }
             }
         }
-        .overlay(alignment: .bottomTrailing) { sideLogo }
         .background(Color.canvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: friendsOnly) { _, _ in startOver() }
@@ -485,28 +575,7 @@ private struct Timeline: View {
         }
     }
 
-    /// Stands upright in the system column, just above the tab menu. It is anchored to the menu rather than to
-    /// the top, so a media player or call in the strip above (which makes the strip taller) never runs into it.
-    private var sideLogo: some View {
-        GeometryReader { g in
-            let inset = g.safeAreaInsets.trailing
-            if prefersTrailingControls(g.safeAreaInsets, size: g.size) && inset >= 40 {
-                // Standing on a capsule of glass like the menu's.
-                Wordmark()
-                    .frame(width: 72, height: 18)
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: 18, height: 72)
-                    .foregroundStyle(Color.textPrimary)
-                    .padding(.horizontal, 16).padding(.vertical, 12)
-                    .liquidGlass(Capsule())
-                    .position(x: g.size.width + inset * 0.41, y: g.size.height * 0.60 - 64)
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    /// On Duo the wordmark leaves the top (which is cramped) and stands above the system menu.
+    /// On Duo the wordmark leaves the top (which is cramped) and stands above the menu.
     private func header(side: Bool, topInset: CGFloat) -> some View {
         HStack(spacing: 10) {
             if !side { Wordmark().frame(width: 72, height: 18).padding(.trailing, 4) }
@@ -568,6 +637,8 @@ private struct Timeline: View {
                 if focus.index == index, !focus.motion.moving { MediaLoader.prefetch([film]) }
             }
         }
+        // What is said about the next posts is there before they are.
+        store.warmComments((index + 1...index + 3).filter { list.indices.contains($0) }.map { list[$0].id })
         MediaLoader.prefetch(far.filter { !near.contains($0) }.compactMap { store.preview(list[$0]) })
     }
 
@@ -669,7 +740,7 @@ private struct HeaderIsland: View {
                     .lineLimit(1)
                     .padding(.horizontal, 14)
                     .frame(minHeight: 40)
-                    .liquidGlass(Capsule())
+                    .liquidGlass(Tile())
                     .transition(.asymmetric(
                         insertion: .scale(scale: 0.3, anchor: .trailing).combined(with: .opacity),
                         removal: .scale(scale: 0.3, anchor: .trailing).combined(with: .opacity)))
@@ -726,7 +797,7 @@ private struct UploadPill: View {
             .foregroundStyle(Color.textPrimary)
             .padding(.horizontal, compact ? 9 : 12)
             .frame(minHeight: 40)
-            .liquidGlass(Capsule())
+            .liquidGlass(Tile())
             .transition(.opacity.combined(with: .scale(scale: 0.9)))
             .animation(.easeOut(duration: 0.2), value: upload)
             .accessibilityElement(children: .contain)

@@ -106,7 +106,7 @@ struct MentionSuggestions: View {
                                 }
                                 .padding(.leading, 6).padding(.trailing, 12)
                                 .frame(minHeight: 36)
-                                .background(Color.surface, in: Capsule())
+                                .background(Color.surface, in: Tile())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Oznacz \(store.handle(person))")
@@ -130,10 +130,9 @@ struct TagDot: View {
     var body: some View {
         TagMark(height: size * 0.42)
             .foregroundStyle(lit ? Color.white : Color.textPrimary)
-            // It comes down as the L it is made of and turns over into the 7.
-            .rotationEffect(.degrees(lit && !reduceMotion ? 360 : 0))
+            .scaleEffect(lit && !reduceMotion ? 1.12 : 1)
             .frame(width: size, height: size)
-            .liquidGlass(Circle(), tint: lit ? Color.brand : nil, interactive: true)
+            .liquidGlass(Tile(), tint: lit ? Color.brand : nil, interactive: true)
             .animation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.6), value: lit)
             .accessibilityHidden(true)
     }
@@ -150,7 +149,7 @@ struct TagButton: View {
             text = word == "" ? Tags.removingTrailingMarker(from: text) : Tags.insertingMarker(into: text)
         } label: {
             TagDot(lit: word != nil)
-                .contentShape(Circle())
+                .contentShape(Tile())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Dodaj znacznik")
@@ -178,8 +177,8 @@ struct MentionButton: View {
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(lit ? Color.white : Color.brand)
                 .frame(width: 36, height: 36)
-                .liquidGlass(Circle(), tint: lit ? Color.brand : nil, interactive: true)
-                .contentShape(Circle())
+                .liquidGlass(Tile(), tint: lit ? Color.brand : nil, interactive: true)
+                .contentShape(Tile())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Oznacz osobę")
@@ -213,7 +212,7 @@ struct TagSuggestions: View {
                                 }
                                 .foregroundStyle(Color.textPrimary)
                                 .padding(.horizontal, 12).frame(minHeight: 40)
-                                .background(Color.surface, in: Capsule())
+                                .background(Color.surface, in: Tile())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(item.name)
@@ -257,7 +256,7 @@ struct TagHeader: View {
     }
 }
 
-/// One tag in a list: the seven of the logo, the tag and how many times it has been used.
+/// One tag in a list: our sign, the tag and how many times it has been used.
 struct TagRow: View {
     let item: TagUsage
     let open: () -> Void

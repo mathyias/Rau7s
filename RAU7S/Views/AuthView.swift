@@ -57,8 +57,8 @@ struct AuthView: View {
                             } label: {
                                 Text("Utwórz konto").font(.headline)
                                     .frame(maxWidth: .infinity, minHeight: 50)
-                                    .background(Color.surface, in: Capsule())
-                                    .overlay { Capsule().strokeBorder(Color.hairline) }
+                                    .background(Color.surface, in: Tile())
+                                    .overlay { Tile().strokeBorder(Color.hairline) }
                             }
                             .buttonStyle(.plain)
                             appleButton
@@ -117,7 +117,7 @@ struct AuthView: View {
         }
         .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
         .frame(height: 50)
-        .clipShape(Capsule())
+        .clipShape(Tile())
         .disabled(isWorking)
     }
 
