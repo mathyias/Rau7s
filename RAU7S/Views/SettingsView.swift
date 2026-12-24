@@ -2,15 +2,16 @@ import FirebaseAuth
 import SwiftUI
 import UIKit
 
-/// A coloured tile with an icon, like the rows of the system settings.
+/// The sign of a row on a small tile.
 private struct SettingsTile: View {
     let icon: String
 
     var body: some View {
         Image(systemName: icon)
-            .font(.system(size: 15, weight: .semibold))
+            .font(.system(size: 15, weight: .bold))
             .foregroundStyle(Color.textPrimary)
-            .frame(width: 30, height: 30)
+            .frame(width: 34, height: 34)
+            .background(Color.ink.opacity(0.08), in: Tile())
             .accessibilityHidden(true)
     }
 }
@@ -69,20 +70,14 @@ struct SettingsView: View {
     @State private var signingOut = false
     @State private var message: String?
 
-    private var profileEditor: some View {
-        let me = store.viewer
-        return ProfileEditor(name: store.name(me), handle: String(store.handle(me).dropFirst()),
-                             bio: store.bio(me), avatarPostID: store.avatarPostID(me))
-    }
-
     /// Everything below the person: the areas, help, sign out.
     @ViewBuilder private var areas: some View {
         Section {
             NavigationLink { AccountSettings() } label: {
-                SettingsRow(icon: "person.crop.circle", title: "Konto", detail: "Dane, hasło, usunięcie konta")
+                SettingsRow(icon: "person.crop.circle", title: "Konto", detail: "Nick, e-mail i hasło")
             }
             NavigationLink { PrivacySettings() } label: {
-                SettingsRow(icon: "lock.shield", title: "Prywatność", detail: "Zaproszenia, wiadomości, zablokowani")
+                SettingsRow(icon: "lock.shield", title: "Prywatność", detail: "Kto może Cię zapraszać i pisać")
             }
             NavigationLink { NotificationSettings() } label: {
                 SettingsRow(icon: "bell.badge", title: "Powiadomienia")
@@ -94,7 +89,7 @@ struct SettingsView: View {
         .listRowBackground(Color.surface)
         Section {
             NavigationLink { HelpCenter() } label: {
-                SettingsRow(icon: "questionmark.circle", title: "Centrum pomocy", detail: "Pytania i odpowiedzi")
+                SettingsRow(icon: "questionmark.circle", title: "Pomoc", detail: "Odpowiedzi i kontakt")
             }
             NavigationLink { AboutView() } label: {
                 SettingsRow(icon: "info.circle", title: "O aplikacji", value: appVersion)
@@ -112,19 +107,13 @@ struct SettingsView: View {
             if proxy.size.width >= 630 {
                 // Unfolded: two flat segments. The person on the left, the areas on the right.
                 TwoSegments(leftWidth: min(340, proxy.size.width * 0.32)) {
-                    NavigationLink { profileEditor } label: {
-                        VStack(spacing: 10) {
-                            Avatar(person: store.viewer, size: 96)
-                            Text(store.name(store.viewer)).font(.title3.weight(.semibold))
-                            Text(store.nick(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary)
-                            Text("Edytuj profil i zdjęcie").font(.footnote.weight(.semibold)).foregroundStyle(Color.brand)
-                                .padding(.top, 4)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 36).padding(.horizontal, 18)
-                        .contentShape(Rectangle())
+                    VStack(spacing: 10) {
+                        Avatar(person: store.viewer, size: 96)
+                        Text(store.name(store.viewer)).font(.display(20)).multilineTextAlignment(.center)
+                        Text(store.nick(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary)
                     }
-                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 36).padding(.horizontal, 18)
                 } right: {
                     List { areas }
                         .scrollContentBackground(.hidden)
@@ -132,20 +121,18 @@ struct SettingsView: View {
                 }
             } else {
                 List {
+                    // Whose settings these are. The picture and the name are changed on the profile.
                     Section {
-                        NavigationLink { profileEditor } label: {
-                            HStack(spacing: 14) {
-                                Avatar(person: store.viewer, size: 56)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(store.name(store.viewer)).font(.headline)
-                                    Text(store.nick(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary)
-                                    Text("Edytuj profil i zdjęcie").font(.caption).foregroundStyle(Color.brand)
-                                }
+                        HStack(spacing: 14) {
+                            Avatar(person: store.viewer, size: 56)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(store.name(store.viewer)).font(.display(18)).lineLimit(1).minimumScaleFactor(0.7)
+                                Text(store.nick(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary)
                             }
-                            .padding(.vertical, 4)
                         }
+                        .accessibilityElement(children: .combine)
                     }
-                    .listRowBackground(Color.surface)
+                    .listRowBackground(Color.clear)
                     areas
                 }
                 .scrollContentBackground(.hidden)
@@ -168,8 +155,8 @@ struct SettingsView: View {
     }
 }
 
-/// Sign-in data, password and deleting the account.
-private struct AccountSettings: View {
+/// The nick, what the person signs in with, and deleting the account.
+struct AccountSettings: View {
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var store: SocialStore
     @State private var message: String?
@@ -179,31 +166,13 @@ private struct AccountSettings: View {
 
     private var email: String { Auth.auth().currentUser?.email ?? "" }
 
-    private var nameDetail: LocalizedStringKey {
-        if let unlock = store.handleUnlocks {
-            return "Nazwę użytkownika zmienisz od \(unlock.formatted(date: .long, time: .omitted))."
-        }
-        return "Nazwę zmienisz w każdej chwili, nazwę użytkownika raz na 30 dni."
-    }
-
     var body: some View {
         List {
             Section {
-                NavigationLink {
-                    let me = store.viewer
-                    ProfileEditor(name: store.name(me), handle: String(store.handle(me).dropFirst()),
-                                  bio: store.bio(me), avatarPostID: store.avatarPostID(me))
-                } label: {
-                    SettingsRow(icon: "person.crop.circle", title: "Edytuj profil i zdjęcie",
-                                detail: "Zdjęcie, nazwa i opis")
+                NavigationLink { NickEditor(nick: String(store.handle(store.viewer).dropFirst())) } label: {
+                    SettingsRow(icon: "at", title: "Nick", value: store.nick(store.viewer))
                 }
-                SettingsRow(icon: "textformat", title: "Nazwa", detail: nameDetail,
-                            value: store.name(store.viewer))
-                SettingsRow(icon: "at", title: "Uchwyt", value: store.nick(store.viewer))
                 if !email.isEmpty { SettingsRow(icon: "envelope", title: "E-mail", value: email) }
-            } header: { Text("Dane") }
-            .listRowBackground(Color.surface)
-            Section {
                 Button {
                     Task { await resetPassword() }
                 } label: {
@@ -213,7 +182,7 @@ private struct AccountSettings: View {
                     }
                 }
                 .disabled(email.isEmpty || sendingReset)
-            } header: { Text("Bezpieczeństwo") }
+            }
             .listRowBackground(Color.surface)
             Section {
                 Button("Usuń konto", role: .destructive) { deleting = true }
@@ -256,32 +225,91 @@ private struct AccountSettings: View {
     }
 }
 
-/// Who may invite and write, who is blocked, and what is visible to whom.
-/// Light, dark or automatic. The language needs no setting: the app always uses the iPhone's language.
-private struct AppearanceSettings: View {
-    @AppStorage(Appearance.storageKey) private var appearance = Appearance.system.rawValue
+/// The nick on a page of its own. It changes once in 30 days, so the page says from when.
+private struct NickEditor: View {
+    @EnvironmentObject private var store: SocialStore
+    @Environment(\.dismiss) private var dismiss
+    @State var nick: String
+    @State private var saving = false
+    @State private var error: String?
+
+    private var locked: Bool { store.handleUnlocks != nil }
+    private var changed: Bool { "@" + normalizedHandle(nick) != store.handle(store.viewer) }
 
     var body: some View {
         List {
             Section {
-                ForEach(Appearance.allCases) { item in
-                    Button {
-                        appearance = item.rawValue
-                    } label: {
-                        HStack(spacing: 12) {
-                            SettingsTile(icon: item.symbol)
-                            Text(item.title).foregroundStyle(Color.textPrimary)
-                            Spacer()
-                            if appearance == item.rawValue {
-                                Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.brand)
-                            }
-                        }
+                TextField("Nick", text: $nick)
+                    .font(.title3.weight(.semibold))
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .submitLabel(.done)
+                    .disabled(locked || saving)
+                    .foregroundStyle(locked ? Color.textSecondary : Color.textPrimary)
+            } footer: {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let unlock = store.handleUnlocks {
+                        Label("Następna zmiana od \(unlock.formatted(date: .long, time: .omitted)).", systemImage: "lock")
                     }
+                    Text("Po nicku ludzie Cię znajdują i oznaczają. Zmienisz go raz na 30 dni. Użyj do 30 znaków: liter a–z, cyfr, kropek i podkreśleń.")
                 }
+            }
+            .listRowBackground(Color.surface)
+        }
+        .settingsPage("Nick")
+        .rail {
+            if saving {
+                RailBusy()
+            } else {
+                Button(action: save) { RailLabel("Zapisz", "checkmark") }.disabled(locked || !changed)
+            }
+        }
+        .alert("Nie udało się zmienić nicku", isPresented: Binding(
+            get: { error != nil }, set: { if !$0 { error = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(error ?? "") }
+    }
+
+    private func save() {
+        let new = normalizedHandle(nick), me = store.viewer
+        guard !saving else { return }
+        guard validCloudHandle(new) else {
+            error = String(localized: "Użyj od 1 do 30 liter a–z, cyfr, kropek lub podkreśleń.")
+            return
+        }
+        saving = true
+        Task {
+            defer { saving = false }
+            do {
+                // Everything else on the profile stays as it is.
+                try await store.updateProfile(name: store.name(me), handle: new, bio: store.bio(me),
+                                              avatarPostID: store.avatarPostID(me),
+                                              keepAvatarFile: store.avatarFile(me) != nil && store.avatarPostID(me) == nil)
+                dismiss()
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
+/// Light, dark or automatic. The language needs no setting: the app always uses the iPhone's language.
+struct AppearanceSettings: View {
+    /// The page keeps the choice itself and writes it down: read back from the settings while the whole app was changing its
+    /// colours, the mark stayed on the old one.
+    @State private var chosen = Appearance(rawValue: UserDefaults.standard.string(forKey: Appearance.storageKey) ?? "") ?? .system
+
+    var body: some View {
+        List {
+            Section {
+                HStack(spacing: 10) {
+                    ForEach(Appearance.allCases) { item in choice(item) }
+                }
+                .padding(.vertical, 6)
             } footer: {
                 Text("Automatyczny zmienia wygląd razem z iPhone'em.")
             }
-            .listRowBackground(Color.surface)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
             Section {
                 Button("Zmień język w ustawieniach iPhone'a") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
@@ -292,9 +320,57 @@ private struct AppearanceSettings: View {
             .listRowBackground(Color.surface)
         }
         .settingsPage("Wygląd")
+        .sensoryFeedback(.selection, trigger: chosen)
+    }
+
+    /// A small page of the app in that look; the chosen one has a frame and a tick.
+    private func choice(_ item: Appearance) -> some View {
+        let on = chosen == item
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        return Button {
+            chosen = item
+            UserDefaults.standard.set(item.rawValue, forKey: Appearance.storageKey)
+        } label: {
+            VStack(spacing: 10) {
+                HStack(spacing: 0) {
+                    if item != .dark { sample(paper: .white, ink: .black) }
+                    if item != .light { sample(paper: .black, ink: .white) }
+                }
+                .frame(height: 96)
+                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.ink.opacity(0.18), lineWidth: 1) }
+                Text(item.title).font(.footnote.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6)
+                    .foregroundStyle(Color.textPrimary)
+                Image(systemName: on ? "checkmark.square.fill" : "square").font(.title3)
+                    .foregroundStyle(on ? Color.brand : Color.textSecondary)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity)
+            .background(Color.surface, in: shape)
+            .overlay { shape.strokeBorder(on ? Color.brand : .clear, lineWidth: 2) }
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(item.title))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func sample(paper: Color, ink: Color) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            RoundedRectangle(cornerRadius: 5, style: .continuous).fill(ink.opacity(0.22)).frame(height: 42)
+            Capsule().fill(ink.opacity(0.75)).frame(height: 5)
+            HStack(spacing: 5) {
+                Capsule().fill(ink.opacity(0.35)).frame(height: 5)
+                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color.brand).frame(width: 12, height: 12)
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(paper)
     }
 }
 
+/// Who may invite and write, who is blocked, and what is visible to whom.
 private struct PrivacySettings: View {
     @EnvironmentObject private var store: SocialStore
     @State private var saving = false
@@ -440,8 +516,8 @@ private struct HelpCenter: View {
                      answer: "Trafia do zespołu, który je sprawdza. Posty łamiące zasady są usuwane.")
         ]),
         ("Konto", [
-            Question(title: "Jak zmienić nazwę lub zdjęcie profilowe?",
-                     answer: "Ustawienia → Edytuj profil. Nazwę profilu zmienisz w każdej chwili, a nazwę użytkownika raz na 30 dni. Zdjęcie profilowe wybierasz z galerii albo ze swoich postów i możesz je przyciąć."),
+            Question(title: "Jak zmienić zdjęcie, nazwę albo nick?",
+                     answer: "Zdjęcie, nazwę i opis zmienisz na swoim profilu: stuknij ołówek po prawej. Nick zmienisz w Ustawienia → Konto → Nick, raz na 30 dni."),
             Question(title: "Jak zmienić hasło?",
                      answer: "Ustawienia → Konto → Zmień hasło. Wyślemy link na Twój e-mail."),
             Question(title: "Jak usunąć konto?",
@@ -479,7 +555,7 @@ private struct HelpCenter: View {
             }
             .listRowBackground(Color.surface)
         }
-        .settingsPage("Centrum pomocy")
+        .settingsPage("Pomoc")
     }
 }
 
@@ -556,7 +632,7 @@ private struct AboutView: View {
             Section {
                 VStack(spacing: 10) {
                     Wordmark().frame(width: 120, height: 30).foregroundStyle(Color.textPrimary)
-                    Text("Zdjęcia z chwilą sprzed i po.")
+                    Text(verbatim: "Who’s Trendy?")
                         .font(.subheadline).foregroundStyle(Color.textSecondary)
                 }
                 .frame(maxWidth: .infinity)

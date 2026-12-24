@@ -111,10 +111,20 @@ struct TourPage: View {
         switch name {
         case "settings": NavigationStack { SettingsView() }
         case "notifications": NavigationStack { NotificationsView() }
+        case "account": NavigationStack { AccountSettings() }
+        case "appearance": NavigationStack { AppearanceSettings() }
+        case "editprofile": NavigationStack { EditorPage() }
         default: EmptyView()
         }
     }
 
-    static func covers(_ name: String?) -> Bool { name == "settings" || name == "notifications" }
+    static func covers(_ name: String?) -> Bool { ["settings", "notifications", "account", "appearance", "editprofile"].contains(name) }
+
+    private struct EditorPage: View {
+        @EnvironmentObject private var store: SocialStore
+        var body: some View {
+            ProfileEditor(name: store.name(store.viewer), bio: store.bio(store.viewer), avatarPostID: store.avatarPostID(store.viewer))
+        }
+    }
 }
 #endif

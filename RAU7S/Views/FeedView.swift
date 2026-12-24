@@ -116,7 +116,7 @@ private struct SideMenu: View {
                     Image(systemName: symbol).font(.system(size: 20, weight: .bold))
                         .foregroundStyle(on ? Color.white : Color.textPrimary)
                 } else {
-                    Avatar(person: store.viewer, size: on ? 32 : 30)
+                    Avatar(person: store.viewer, size: on ? 40 : 32)
                 }
             }
             .frame(width: 44, height: 44)

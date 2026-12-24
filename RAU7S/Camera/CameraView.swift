@@ -135,12 +135,12 @@ struct CameraView: View {
     /// Everything but the shutter, under the thumb. The way out is the lowest, as on every page.
     @ViewBuilder private var tiles: some View {
         Button { showsGrid.toggle() } label: {
-            Image(systemName: "grid").foregroundStyle(showsGrid ? Color.yellow : Color.white)
+            Image(systemName: "grid").foregroundStyle(showsGrid ? Color.brand : Color.white)
         }
         .accessibilityLabel(showsGrid ? LocalizedStringKey("Ukryj siatkę") : LocalizedStringKey("Pokaż siatkę"))
         Button { timer = timer == 0 ? 3 : timer == 3 ? 10 : 0 } label: {
             Image(systemName: timer == 0 ? "timer" : timer == 3 ? "3.circle.fill" : "10.circle.fill")
-                .foregroundStyle(timer == 0 ? Color.white : Color.yellow)
+                .foregroundStyle(timer == 0 ? Color.white : Color.brand)
         }
         .accessibilityLabel("Samowyzwalacz")
         .accessibilityValue(timer == 0 ? LocalizedStringKey("Wył.") : LocalizedStringKey("\(timer) s"))
@@ -215,8 +215,8 @@ struct CameraView: View {
             mode("Zdjęcie", films: false)
             mode("Film", films: true)
         }
-        .padding(3)
-        .background(.black.opacity(0.45), in: Tile())
+        .padding(4)
+        .liquidGlass(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .opacity(resting ? 1 : 0)
         .allowsHitTesting(resting)
         .animation(.easeOut(duration: 0.15), value: resting)
@@ -226,10 +226,10 @@ struct CameraView: View {
     private func mode(_ title: LocalizedStringKey, films: Bool) -> some View {
         let on = camera.takesFilms == films
         return Button { withAnimation(.snappy(duration: 0.2)) { camera.take(films: films) } } label: {
-            Text(title).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                .foregroundStyle(on ? .black : .white)
-                .padding(.horizontal, 10).frame(minWidth: 58).frame(height: 32)
-                .background(.white.opacity(on ? 1 : 0), in: Tile())
+            Text(title).font(.display(12)).lineLimit(1).minimumScaleFactor(0.7)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 8).frame(minWidth: 58).frame(height: 34)
+                .background(on ? Color.brand : .clear, in: Tile())
                 .contentShape(Tile())
         }
         .buttonStyle(.plain)
@@ -250,13 +250,13 @@ struct CameraView: View {
         TimelineView(.periodic(from: filmStart, by: 1)) { context in
             let seconds = min(FilmLimits.longest, max(0, context.date.timeIntervalSince(filmStart)).rounded())
             HStack(spacing: 7) {
-                Circle().fill(.red).frame(width: 8, height: 8)
+                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color.brand).frame(width: 10, height: 10)
                 Text(verbatim: Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond)))
                     .monospacedDigit()
             }
-            .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 13).frame(height: 32)
-            .background(.black.opacity(0.5), in: Tile())
+            .font(.display(15))
+            .padding(.horizontal, 13).frame(height: 36)
+            .liquidGlass(Tile())
         }
     }
 
@@ -269,16 +269,15 @@ struct CameraView: View {
     }
 
     private var zoomRow: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 2) {
             ForEach([1, 2, 3], id: \.self) { step in
                 let on = Int(camera.zoom) == step || (step == 3 && camera.zoom >= 3)
                 Button { withAnimation(.snappy) { camera.zoom(to: CGFloat(step)) } } label: {
                     // The chosen one says exactly how close it is, also after a pinch.
                     Text(verbatim: on ? "\(Double(camera.zoom).formatted(.number.precision(.fractionLength(0...1))))×" : "\(step)")
                         .font(.footnote.weight(.bold)).monospacedDigit()
-                        .foregroundStyle(on ? Color.yellow : Color.white)
-                        .frame(width: on ? 44 : 36, height: on ? 44 : 36)
-                        .background(.black.opacity(on ? 0.55 : 0.38), in: Tile())
+                        .frame(width: 40, height: 32)
+                        .background(on ? Color.brand : .clear, in: Tile())
                         .contentShape(Tile())
                 }
                 .buttonStyle(.plain)
@@ -286,7 +285,8 @@ struct CameraView: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .frame(height: 44)
+        .padding(4)
+        .liquidGlass(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     /// Whom the post will challenge, when it is an answer.
@@ -351,7 +351,7 @@ struct CameraView: View {
                     .overlay {
                         if let countdown {
                             Text(countdown, format: .number)
-                                .font(.system(size: 120, weight: .bold, design: .rounded)).monospacedDigit()
+                                .font(.display(120)).monospacedDigit()
                                 .contentTransition(.numericText(countsDown: true))
                                 .shadow(color: .black.opacity(0.5), radius: 12)
                         }
@@ -500,8 +500,8 @@ private final class PreviewView: UIView {
     }
 }
 
-/// A ring with a disc inside; the disc gives a little under the finger. While the moment after the shutter is recorded,
-/// the ring fills up, so it is clear that the phone should stay where it is for a breath longer.
+/// A frame with a square inside, the shape of everything in the app; the square gives a little under the finger. While the moment after the shutter is recorded,
+/// the frame fills up, so it is clear that the phone should stay where it is for a breath longer.
 private struct ShutterStyle: ButtonStyle {
     let enabled: Bool
     let counting: Bool
@@ -511,18 +511,18 @@ private struct ShutterStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         ZStack {
-            Circle().strokeBorder(.white.opacity(recorded > 0 ? 0.3 : enabled ? 0.95 : 0.4), lineWidth: 4)
-            Circle().inset(by: 2)
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .strokeBorder(.white.opacity(recorded > 0 ? 0.3 : enabled ? 0.95 : 0.4), lineWidth: 4)
+            RoundedRectangle(cornerRadius: 24, style: .continuous).inset(by: 2)
                 .trim(from: 0, to: recorded)
-                .stroke(filming ? Color.red : Color.brand, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            RoundedRectangle(cornerRadius: counting || filming ? 8 : 34, style: .continuous)
-                .fill((films ? Color.red : Color.white).opacity(enabled ? 1 : 0.3))
+                .stroke(Color.brand, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+            RoundedRectangle(cornerRadius: counting || filming ? 8 : 18, style: .continuous)
+                .fill((films ? Color.brand : Color.white).opacity(enabled ? 1 : 0.3))
                 .padding(counting || filming ? 26 : 9)
                 .scaleEffect(configuration.isPressed || recorded > 0 ? 0.88 : 1)
         }
         .frame(width: 84, height: 84)
-        .contentShape(Circle())
+        .contentShape(Rectangle())
         .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
         .animation(.snappy, value: counting)
         .animation(.snappy, value: filming)

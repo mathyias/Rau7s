@@ -1,13 +1,12 @@
 import SwiftUI
 
 private enum StudioTool: String, CaseIterable, Identifiable {
-    case look, adjust, text, stickers, draw, music
+    case text, stickers, draw, music, look
     var id: String { rawValue }
 
     var title: LocalizedStringKey {
         switch self {
         case .look: "Filtry"
-        case .adjust: "Dopracuj"
         case .text: "Tekst"
         case .stickers: "Naklejki"
         case .draw: "Rysuj"
@@ -18,7 +17,6 @@ private enum StudioTool: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .look: "camera.filters"
-        case .adjust: "slider.horizontal.3"
         case .text: "textformat"
         case .stickers: "face.smiling"
         case .draw: "scribble.variable"
@@ -30,7 +28,6 @@ private enum StudioTool: String, CaseIterable, Identifiable {
     var height: CGFloat {
         switch self {
         case .look: 122
-        case .adjust: 196
         case .text: 0
         case .stickers: 206
         case .draw: 0
@@ -39,7 +36,7 @@ private enum StudioTool: String, CaseIterable, Identifiable {
     }
 }
 
-/// The studio: the photo with everything that can be put on it, then the caption.
+/// The studio, one page: the photo, what can be put on it, the caption and the way out to everybody.
 @MainActor
 struct PhotoEditor: View {
     let shot: CapturedShot
@@ -62,7 +59,8 @@ struct PhotoEditor: View {
     @State private var music: PostMusic?
     /// The words being written: a new sticker, or one that is on the photo already.
     @State private var composing: Sticker?
-    @State private var captioning = false
+    /// The sliders instead of the looks.
+    @State private var tuning = false
     @State private var caption = ""
     @State private var writing = false
     /// The sound the film was taken with. A song takes its place.
@@ -115,7 +113,7 @@ struct PhotoEditor: View {
                 }
             }
             .animation(.snappy(duration: 0.28), value: tool)
-            .animation(.snappy(duration: 0.28), value: captioning)
+            .animation(.snappy(duration: 0.28), value: writing)
             .background(Color.black.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
         }
@@ -156,74 +154,124 @@ struct PhotoEditor: View {
     }
 
     private var sidePanel: some View {
-        VStack(spacing: 0) {
-            if captioning {
-                captionPanel
-            } else {
+        VStack(spacing: 12) {
+            captionBox(lines: 5).padding(.horizontal, 14)
+            if !writing {
+                Rectangle().fill(.white.opacity(0.12)).frame(height: 1)
                 panel(tool ?? .look, wide: true).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 dock(current: tool ?? .look)
             }
         }
-        .padding(.vertical, 12)
+        .padding(.top, 14).padding(.bottom, writing ? 14 : 8)
         .background(Color(white: 0.09), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 
-    /// One step back: out of the caption, or out of the studio.
-    @ViewBuilder private var back: some View {
-        if captioning {
-            Button { writing = false; captioning = false } label: { Image(systemName: "chevron.left") }
-                .accessibilityLabel("Wstecz")
-        } else {
-            Button {
-                if untouched { leave() } else { leaving = true }
-            } label: { Image(systemName: shot.imported ? "xmark" : "arrow.counterclockwise") }
-            .accessibilityLabel(shot.imported ? LocalizedStringKey("Anuluj") : shot.film == nil
-                                ? LocalizedStringKey("Powtórz zdjęcie") : LocalizedStringKey("Nagraj od nowa"))
-        }
+    private var back: some View {
+        Button {
+            if untouched { leave() } else { leaving = true }
+        } label: { Image(systemName: shot.imported ? "xmark" : "arrow.counterclockwise") }
+        .accessibilityLabel(shot.imported ? LocalizedStringKey("Anuluj") : shot.film == nil
+                            ? LocalizedStringKey("Powtórz zdjęcie") : LocalizedStringKey("Nagraj od nowa"))
     }
 
     @ViewBuilder private var next: some View {
         if saving {
             RailBusy()
-        } else if captioning {
-            Button(action: save) { RailLabel("Opublikuj", "arrow.up") }
         } else {
-            Button { selected = nil; captioning = true } label: { RailLabel("Dalej", "arrow.right") }
+            Button(action: save) { RailLabel("Opublikuj", "arrow.up") }
         }
     }
 
+    /// Folded: the tools stand under the thumb, in the column of the clock, and the caption with the way out is one line
+    /// below the photo. Whatever is opened takes their place and gives it back with its tick.
     private func bottomTools(room: CGFloat) -> some View {
-        VStack(spacing: 6) {
-            if composing == nil {
-                HStack(spacing: Rail.gap) {
-                    back
-                    next
-                }
-                .railTiles()
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.trailing, Rail.middle(column) - Rail.width / 2 - 8)
-            }
-            if captioning {
-                captionPanel.frame(height: min(writing ? 220 : 250, room * 0.6))
-                    .modifier(Plate())
+        let edge = Rail.middle(column) - Rail.width / 2 - 8
+        return VStack(alignment: .trailing, spacing: Rail.gap) {
+            if writing {
+                captionBox(lines: 3).padding(12).modifier(Plate())
             } else if tool == .draw {
                 // Drawing has the photo to itself: only the pens stay, low on the screen, with a tick to leave them.
                 pens(wide: false).padding(.vertical, 10).modifier(Plate())
-            } else {
-                if let tool, tool.height > 0 {
-                    panel(tool, wide: false)
-                        .padding(.vertical, 10)
-                        .frame(height: min(tool.height + 20, room * 0.5))
-                        .modifier(Plate())
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if let tool, tool.height > 0 {
+                VStack(spacing: 10) {
+                    HStack {
+                        if tool == .look { lookSwitch } else { Text(tool.title).font(.display(15)) }
+                        Spacer(minLength: 8)
+                        tick { self.tool = nil }
+                    }
+                    .padding(.horizontal, 14)
+                    panel(tool, wide: false).frame(maxHeight: .infinity, alignment: .top)
                 }
-                dock(current: tool).modifier(Plate())
+                .padding(.vertical, 10)
+                .frame(height: min((tool == .look && tuning ? 196 : tool.height) + 68, room * 0.6))
+                .modifier(Plate())
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if composing == nil {
+                VStack(spacing: Rail.gap) {
+                    ForEach(StudioTool.allCases) { item in
+                        Button { open(item) } label: {
+                            VStack(spacing: 3) {
+                                Image(systemName: item.symbol).font(.system(size: 17, weight: .semibold)).frame(height: 20)
+                                Text(item.title).font(.system(size: 9.5, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
+                            }
+                            .padding(.horizontal, 3)
+                            .overlay(alignment: .topTrailing) {
+                                if marked(item) { Circle().fill(Color.brand).frame(width: 7, height: 7).offset(x: 2, y: -2) }
+                            }
+                        }
+                    }
+                    back
+                }
+                .railTiles()
+                .padding(.trailing, edge)
+                HStack(spacing: Rail.gap) {
+                    captionLine
+                    next.railTiles()
+                }
+                .padding(.trailing, edge)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.horizontal, 8).padding(.bottom, 6)
     }
 
-    private var untouched: Bool { art.isEmpty && music == nil && adjustments == PhotoAdjustments() }
+    private func open(_ item: StudioTool) {
+        selected = nil
+        if item == .text { composing = Sticker(content: .text("", .bold, ink: 0, plate: false)); return }
+        // The open one tapped again folds away.
+        tool = tool == item ? nil : item
+    }
+
+    /// Closes what is open.
+    private func tick(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "checkmark").font(.subheadline.weight(.bold))
+                .frame(width: 48, height: 38)
+                .background(Color.brand, in: Tile())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Gotowe")
+    }
+
+    /// Ready looks, or the photo set by hand.
+    private var lookSwitch: some View {
+        HStack(spacing: 6) {
+            ForEach([false, true], id: \.self) { hand in
+                Button { withAnimation(.snappy(duration: 0.2)) { tuning = hand } } label: {
+                    Text(hand ? LocalizedStringKey("Dopracuj") : LocalizedStringKey("Filtry"))
+                        .font(.footnote.weight(.bold)).lineLimit(1)
+                        .foregroundStyle(tuning == hand ? .black : .white)
+                        .padding(.horizontal, 14).frame(height: 34)
+                        .background(.white.opacity(tuning == hand ? 1 : 0.12), in: Tile())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(tuning == hand ? .isSelected : [])
+            }
+        }
+    }
+
+    private var untouched: Bool { caption.isEmpty && art.isEmpty && music == nil && adjustments == PhotoAdjustments() }
 
     private func leave() {
         shot.film?.discard()
@@ -234,13 +282,13 @@ struct PhotoEditor: View {
     // MARK: The photo
 
     private func canvas(wide: Bool) -> some View {
-        let covered = !wide && (captioning || tool != nil)
+        let covered = !wide && (writing || tool != nil)
         return StudioCanvas(image: preview ?? shot.photo, art: $art, selected: $selected, busy: $busy,
-                     pen: tool == .draw && !captioning ? (brush: brush, ink: ink, width: CGFloat(width)) : nil,
-                     editable: !captioning, moving: {
+                     pen: tool == .draw && !writing ? (brush: brush, ink: ink, width: CGFloat(width)) : nil,
+                     editable: !writing, moving: {
             if let film = shot.film {
                 StudioFilm(film: film, adjustments: adjustments,
-                           heard: keepsSound && music == nil && !captioning && composing == nil,
+                           heard: keepsSound && music == nil && composing == nil,
                            paused: saving)
             }
         }) { sticker in
@@ -258,7 +306,7 @@ struct PhotoEditor: View {
             }
         }
         .overlay(alignment: .bottomLeading) {
-            if let film = shot.film, film.sound, music == nil, !busy, !covered, tool != .draw || captioning {
+            if let film = shot.film, film.sound, music == nil, !busy, !covered, tool != .draw {
                 Button { keepsSound.toggle() } label: {
                     Image(systemName: keepsSound ? "speaker.wave.2.fill" : "speaker.slash.fill")
                         .font(.footnote.weight(.semibold))
@@ -273,6 +321,22 @@ struct PhotoEditor: View {
                 .accessibilityLabel(keepsSound ? LocalizedStringKey("Usuń dźwięk z filmu") : LocalizedStringKey("Zostaw dźwięk filmu"))
             }
         }
+        .overlay(alignment: .topLeading) {
+            if let target = store.challengeTarget, !busy, !covered {
+                Label("Trenduj z \(store.nick(target.author))", systemImage: "arrow.up.forward")
+                    .font(.footnote.weight(.semibold)).lineLimit(1)
+                    .padding(.horizontal, 12).frame(height: 32)
+                    .background(.black.opacity(0.5), in: Tile())
+                    .padding(14)
+                    .allowsHitTesting(false)
+            }
+        }
+        .overlay {
+            // While the caption is written a tap on the photo puts the keyboard away.
+            if writing {
+                Color.clear.contentShape(Rectangle()).onTapGesture { writing = false }.accessibilityHidden(true)
+            }
+        }
         .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: wide ? 0 : 26, bottomTrailingRadius: wide ? 0 : 26, style: .continuous))
     }
 
@@ -282,12 +346,7 @@ struct PhotoEditor: View {
         HStack(spacing: 0) {
             ForEach(StudioTool.allCases) { item in
                 let on = current == item
-                Button {
-                    selected = nil
-                    if item == .text { composing = Sticker(content: .text("", .bold, ink: 0, plate: false)); return }
-                    // The open one tapped again folds away, and the photo gets the whole room.
-                    tool = on ? nil : item
-                } label: {
+                Button { open(item) } label: {
                     VStack(spacing: 4) {
                         Image(systemName: item.symbol).font(.system(size: 19, weight: .medium)).frame(height: 24)
                         Text(item.title).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
@@ -308,14 +367,10 @@ struct PhotoEditor: View {
         .sensoryFeedback(.selection, trigger: tool)
     }
 
-    /// A blue dot says which tools have left something on the photo.
+    /// A dot says which tools have left something on the photo.
     private func marked(_ item: StudioTool) -> Bool {
         switch item {
-        case .look: return adjustments.look != .original
-        case .adjust:
-            var plain = PhotoAdjustments()
-            plain.look = adjustments.look
-            return adjustments != plain
+        case .look: return adjustments != PhotoAdjustments()
         case .text: return art.stickers.contains { if case .text = $0.content { return true } else { return false } }
         case .stickers: return art.stickers.contains { if case .text = $0.content { return false } else { return true } }
         case .draw: return !art.strokes.isEmpty
@@ -325,8 +380,11 @@ struct PhotoEditor: View {
 
     @ViewBuilder private func panel(_ tool: StudioTool, wide: Bool) -> some View {
         switch tool {
-        case .look: looks(wide: wide)
-        case .adjust: sliders
+        case .look:
+            VStack(spacing: 10) {
+                if wide { lookSwitch.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16) }
+                if tuning { sliders } else { looks(wide: wide) }
+            }
         case .stickers: stickerShelf
         case .draw: pens(wide: true)
         case .music: SongPicker(music: $music).padding(.top, 6)
@@ -352,6 +410,13 @@ struct PhotoEditor: View {
         }
     }
 
+    /// Something is set by hand.
+    private var tuned: Bool {
+        var plain = PhotoAdjustments()
+        plain.look = adjustments.look
+        return adjustments != plain
+    }
+
     private var sliders: some View {
         ScrollView {
             VStack(spacing: 6) {
@@ -362,7 +427,7 @@ struct PhotoEditor: View {
                 slider("Poświata", "sparkles", \.glow, 0...1)
                 slider("Winieta", "circle.dashed", \.vignette, 0...1)
                 slider("Ziarno", "circle.grid.3x3", \.grain, 0...1)
-                if marked(.adjust) {
+                if tuned {
                     Button("Przywróć") {
                         var plain = PhotoAdjustments()
                         plain.look = adjustments.look
@@ -471,12 +536,7 @@ struct PhotoEditor: View {
                 .accessibilityLabel("Usuń rysunek")
                 .disabled(art.strokes.isEmpty).opacity(art.strokes.isEmpty ? 0.35 : 1)
                 if !wide {
-                    Button { tool = nil } label: {
-                        Image(systemName: "checkmark").font(.subheadline.weight(.bold))
-                            .frame(width: 44, height: 38)
-                            .background(Color.brand, in: Tile())
-                    }
-                    .accessibilityLabel("Gotowe")
+                    tick { tool = nil }
                 }
             }
             .buttonStyle(.plain)
@@ -513,36 +573,56 @@ struct PhotoEditor: View {
 
     // MARK: The caption
 
-    private var captionPanel: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                HStack(alignment: .bottom, spacing: 8) {
-                    MentionButton(text: $caption).padding(.bottom, 4)
-                    TagButton(text: $caption).padding(.bottom, 4)
-                    TagField(placeholder: "Dodaj opis…", text: $caption, focused: $writing)
-                        .padding(.horizontal, 14).padding(.vertical, 2)
-                        .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                }
-                MentionSuggestions(text: $caption)
-                TagSuggestions(text: $caption)
-                if !writing {
-                    Group {
-                        if let target = store.challengeTarget {
-                            Label("Trendujesz z \(store.nick(target.author)). Twój post stanie w tym trendzie i powalczy o 1. miejsce.",
-                                  systemImage: "arrow.up.forward")
-                        } else {
-                            Label("Post jest publiczny. Każdy może go potrendować, a wtedy powstaje trend.", systemImage: "globe")
-                        }
+    /// The caption at rest, folded: one line under the photo. A tap opens the keyboard.
+    private var captionLine: some View {
+        Button { selected = nil; writing = true } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "pencil").font(.subheadline.weight(.bold))
+                if caption.isEmpty { Text("Dodaj opis…").foregroundStyle(.white.opacity(0.7)) }
+                else { MentionText(caption, linked: false) }
+            }
+            .font(.subheadline).lineLimit(1)
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, alignment: .leading).frame(height: Rail.height)
+            .liquidGlass(Tile())
+            .contentShape(Tile())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Dodaj opis…")
+        .accessibilityValue(caption)
+    }
+
+    /// Where the caption is written. While the keyboard is up, the tick puts it away and the post can go out at once.
+    private func captionBox(lines: Int) -> some View {
+        VStack(spacing: 10) {
+            if writing {
+                MentionSuggestions(text: $caption).padding(.horizontal, -12)
+                TagSuggestions(text: $caption).padding(.horizontal, -12)
+            }
+            TagField(placeholder: "Dodaj opis…", text: $caption, focused: $writing, maxLines: lines)
+                .padding(.horizontal, 14).padding(.vertical, 2)
+                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            HStack(spacing: 8) {
+                MentionButton(text: $caption)
+                TagButton(text: $caption)
+                Spacer(minLength: 0)
+                if writing {
+                    Button { writing = false } label: {
+                        Image(systemName: "keyboard.chevron.compact.down").font(.subheadline.weight(.semibold))
+                            .frame(width: 48, height: 38)
+                            .background(.white.opacity(0.14), in: Tile())
                     }
-                    .font(.footnote)
-                    .foregroundStyle(.white.opacity(0.7))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Schowaj klawiaturę")
+                    Button(action: save) {
+                        Text("Opublikuj").font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+                            .padding(.horizontal, 16).frame(height: 38)
+                            .background(Color.brand, in: Tile())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 16).padding(.vertical, 8)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollDismissesKeyboard(.interactively)
     }
 
     private func save() {
@@ -586,17 +666,17 @@ struct PhotoEditor: View {
         }
         if shot.film == nil, let song = SongBook.all.first { music = PostMusic(song: song.id, start: song.start) }
         switch screen {
-        case "studio-adjust": tool = .adjust; adjustments.light = 0.3; adjustments.warmth = 0.5; adjustments.grain = 0.4
+        case "studio-adjust": tool = .look; tuning = true; adjustments.light = 0.3; adjustments.warmth = 0.5; adjustments.grain = 0.4
         case "studio-stickers": tool = .stickers
         case "studio-draw": tool = .draw
         case "film-studio-look": tool = .look; adjustments.look = .noir
-        case "film-studio-caption": captioning = true
+        case "film-studio-caption": writing = true
         case "studio-look": tool = .look
         case "studio-songs": tool = .music; music = nil
         case "studio-music":
             tool = .music
             if let song = SongBook.all.first { MusicPlayer.shared.play(song, from: song.start, for: SongPicker.owner) }
-        case "studio-caption": captioning = true
+        case "studio-caption": writing = true
         case "studio-text": composing = art.stickers[1]
         default: break
         }

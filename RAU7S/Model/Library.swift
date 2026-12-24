@@ -157,11 +157,11 @@ enum LibraryError: LocalizedError {
         case .incomplete: String(localized: "Nie udało się zapisać ujęcia. Zrób zdjęcie ponownie.")
         case .name: String(localized: "Nazwa musi zawierać od 1 do 50 znaków.")
         case .handle: String(localized: "Użyj od 1 do 30 liter, cyfr, kropek lub znaków podkreślenia.")
-        case .duplicate: String(localized: "Ta nazwa użytkownika jest już zajęta.")
+        case .duplicate: String(localized: "Ten nick jest już zajęty.")
         case .bio: String(localized: "Skróć biogram do 160 znaków.")
         case .message: String(localized: "Wiadomość może mieć do 2000 znaków.")
         case .handleLocked(let date):
-            String(localized: "Nazwę użytkownika możesz zmienić raz na 30 dni. Następna zmiana będzie możliwa \(date.formatted(date: .long, time: .omitted)).")
+            String(localized: "Nick możesz zmienić raz na 30 dni. Następna zmiana będzie możliwa \(date.formatted(date: .long, time: .omitted)).")
         }
     }
 }

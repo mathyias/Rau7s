@@ -2081,46 +2081,6 @@
         }
       }
     },
-    "Nazwa użytkownika": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Benutzername"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Username"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nombre de usuario"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nom d'utilisateur"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nome utente"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nazwa użytkownika"
-          }
-        }
-      }
-    },
     "Zapisz profil": {
       "localizations": {
         "de": {
@@ -2681,46 +2641,6 @@
         }
       }
     },
-    "Ta nazwa użytkownika jest już zajęta.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dieser Benutzername ist bereits vergeben."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This username is already taken."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Este nombre de usuario ya está en uso."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ce nom d'utilisateur est déjà pris."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Questo nome utente è già in uso."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ta nazwa użytkownika jest już zajęta."
-          }
-        }
-      }
-    },
     "Skróć biogram do 160 znaków.": {
       "localizations": {
         "de": {
@@ -2797,46 +2717,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wiadomość może mieć do 2000 znaków."
-          }
-        }
-      }
-    },
-    "Nazwę możesz zmienić raz na 30 dni. Następna zmiana będzie możliwa %@.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du kannst deinen Namen einmal alle 30 Tage ändern. Die nächste Änderung ist %@ möglich."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can change your name once every 30 days. The next change will be possible %@."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puedes cambiar tu nombre una vez cada 30 días. El próximo cambio será posible %@."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu peux changer ton nom une fois tous les 30 jours. Le prochain changement sera possible %@."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puoi cambiare il nome una volta ogni 30 giorni. La prossima modifica sarà possibile %@."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nazwę możesz zmienić raz na 30 dni. Następna zmiana będzie możliwa %@."
           }
         }
       }
@@ -4361,46 +4241,6 @@
         }
       }
     },
-    "Nazwa profilu": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Profilname"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Profile name"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nombre del perfil"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nom du profil"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nome del profilo"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nazwa profilu"
-          }
-        }
-      }
-    },
     "Imię lub pseudonim": {
       "localizations": {
         "de": {
@@ -4597,86 +4437,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Powtórz hasło"
-          }
-        }
-      }
-    },
-    "Nazwa profilu musi zawierać od 1 do 50 znaków.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Profilname muss 1 bis 50 Zeichen lang sein."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The profile name must be 1 to 50 characters."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El nombre del perfil debe tener de 1 a 50 caracteres."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le nom du profil doit contenir de 1 à 50 caractères."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il nome del profilo deve avere da 1 a 50 caratteri."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nazwa profilu musi zawierać od 1 do 50 znaków."
-          }
-        }
-      }
-    },
-    "Wybierz inną nazwę użytkownika. Użyj od 1 do 30 liter a–z, cyfr, kropek lub podkreśleń.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wähle einen anderen Benutzernamen. Verwende 1 bis 30 Buchstaben a–z, Ziffern, Punkte oder Unterstriche."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a different username. Use 1 to 30 letters a–z, digits, dots or underscores."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige otro nombre de usuario. Usa de 1 a 30 letras a–z, números, puntos o guiones bajos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisis un autre nom d'utilisateur. Utilise de 1 à 30 lettres a–z, chiffres, points ou tirets bas."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scegli un altro nome utente. Usa da 1 a 30 lettere a–z, cifre, punti o trattini bassi."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wybierz inną nazwę użytkownika. Użyj od 1 do 30 liter a–z, cyfr, kropek lub podkreśleń."
           }
         }
       }
@@ -6477,46 +6237,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Brak wyników"
-          }
-        }
-      }
-    },
-    "Spróbuj innej nazwy lub nazwy użytkownika.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Versuche einen anderen Namen oder Benutzernamen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Try a different name or username."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prueba con otro nombre o nombre de usuario."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Essaie un autre nom ou nom d'utilisateur."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prova un altro nome o nome utente."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spróbuj innej nazwy lub nazwy użytkownika."
           }
         }
       }
@@ -8361,46 +8081,6 @@
         }
       }
     },
-    "Edytuj profil i zdjęcie": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Profil und Foto bearbeiten"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit profile and photo"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Editar perfil y foto"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modifier le profil et la photo"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modifica profilo e foto"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edytuj profil i zdjęcie"
-          }
-        }
-      }
-    },
     "Konto": {
       "localizations": {
         "de": {
@@ -8441,46 +8121,6 @@
         }
       }
     },
-    "Dane, hasło, usunięcie konta": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Daten, Passwort, Konto löschen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Details, password, account deletion"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Datos, contraseña, eliminar cuenta"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Données, mot de passe, suppression du compte"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dati, password, eliminazione account"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dane, hasło, usunięcie konta"
-          }
-        }
-      }
-    },
     "Prywatność": {
       "localizations": {
         "de": {
@@ -8517,46 +8157,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Prywatność"
-          }
-        }
-      }
-    },
-    "Zaproszenia, wiadomości, zablokowani": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Einladungen, Nachrichten, Blockierte"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Invitations, messages, blocked"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Invitaciones, mensajes, bloqueados"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Invitations, messages, bloqués"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inviti, messaggi, bloccati"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zaproszenia, wiadomości, zablokowani"
           }
         }
       }
@@ -8637,86 +8237,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jasny, ciemny lub automatyczny"
-          }
-        }
-      }
-    },
-    "Centrum pomocy": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hilfecenter"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Help Center"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Centro de ayuda"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Centre d'aide"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Centro assistenza"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Centrum pomocy"
-          }
-        }
-      }
-    },
-    "Pytania i odpowiedzi": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fragen und Antworten"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Questions and answers"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preguntas y respuestas"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Questions et réponses"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Domande e risposte"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pytania i odpowiedzi"
           }
         }
       }
@@ -8881,46 +8401,6 @@
         }
       }
     },
-    "Nazwę możesz zmienić raz na 30 dni.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du kannst den Namen einmal alle 30 Tage ändern."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can change the name once every 30 days."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puedes cambiar el nombre una vez cada 30 días."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu peux changer le nom une fois tous les 30 jours."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puoi cambiare il nome una volta ogni 30 giorni."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nazwę możesz zmienić raz na 30 dni."
-          }
-        }
-      }
-    },
     "Zdjęcie profilowe wybierasz ze swoich postów.": {
       "localizations": {
         "de": {
@@ -8957,126 +8437,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zdjęcie profilowe wybierasz ze swoich postów."
-          }
-        }
-      }
-    },
-    "Nazwa": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nombre"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nom"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nome"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nazwa"
-          }
-        }
-      }
-    },
-    "Uchwyt": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Handle"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Handle"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Identificador"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Identifiant"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Handle"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uchwyt"
-          }
-        }
-      }
-    },
-    "Dane": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Daten"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Details"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Datos"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Données"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dati"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dane"
           }
         }
       }
@@ -9157,46 +8517,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wyślemy link na Twój e-mail."
-          }
-        }
-      }
-    },
-    "Bezpieczeństwo": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sicherheit"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Security"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seguridad"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sécurité"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sicurezza"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bezpieczeństwo"
           }
         }
       }
@@ -10877,86 +10197,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trafia do zespołu, który je sprawdza. Posty łamiące zasady są usuwane."
-          }
-        }
-      }
-    },
-    "Jak zmienić nazwę lub zdjęcie profilowe?": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wie ändere ich Namen oder Profilbild?"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "How do I change my name or profile photo?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Cómo cambio mi nombre o foto de perfil?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comment changer mon nom ou ma photo de profil ?"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Come cambio nome o foto profilo?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jak zmienić nazwę lub zdjęcie profilowe?"
-          }
-        }
-      }
-    },
-    "Ustawienia → Edytuj profil. Nazwę profilu zmienisz raz na 30 dni. Zdjęcie profilowe wybierasz ze swoich postów.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Einstellungen → Profil bearbeiten. Den Profilnamen kannst du einmal alle 30 Tage ändern. Das Profilbild wählst du aus deinen Beiträgen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Settings → Edit profile. You can change the profile name once every 30 days. You pick the profile photo from your posts."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajustes → Editar perfil. El nombre del perfil se cambia una vez cada 30 días. La foto de perfil se elige entre tus publicaciones."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réglages → Modifier le profil. Le nom du profil se change une fois tous les 30 jours. La photo de profil se choisit parmi tes posts."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Impostazioni → Modifica profilo. Il nome del profilo si cambia una volta ogni 30 giorni. La foto profilo si sceglie tra i tuoi post."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ustawienia → Edytuj profil. Nazwę profilu zmienisz raz na 30 dni. Zdjęcie profilowe wybierasz ze swoich postów."
           }
         }
       }
@@ -13361,46 +12601,6 @@
         }
       }
     },
-    "Nazwę zmienisz raz na 30 dni. Następna zmiana: %@.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Den Namen kannst du einmal alle 30 Tage ändern. Nächste Änderung: %@."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can change the name once every 30 days. Next change: %@."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El nombre se cambia una vez cada 30 días. Próximo cambio: %@."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le nom se change une fois tous les 30 jours. Prochain changement : %@."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il nome si cambia una volta ogni 30 giorni. Prossima modifica: %@."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nazwę zmienisz raz na 30 dni. Następna zmiana: %@."
-          }
-        }
-      }
-    },
     "O mnie": {
       "localizations": {
         "de": {
@@ -13477,46 +12677,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Napisz coś o sobie. Oznacz znajomych przez @."
-          }
-        }
-      }
-    },
-    "Nazwa profilu może mieć 50 znaków. W nazwie użytkownika użyj do 30 znaków: liter a–z, cyfr, kropek i podkreśleń.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Profilname darf 50 Zeichen haben. Für den Benutzernamen verwende bis zu 30 Zeichen: Buchstaben a–z, Ziffern, Punkte und Unterstriche."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The profile name can be 50 characters. For the username use up to 30 characters: letters a–z, digits, dots and underscores."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El nombre del perfil puede tener 50 caracteres. Para el nombre de usuario usa hasta 30: letras a–z, números, puntos y guiones bajos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le nom du profil peut contenir 50 caractères. Pour le nom d'utilisateur, utilise jusqu'à 30 caractères : lettres a–z, chiffres, points et tirets bas."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il nome del profilo può avere 50 caratteri. Per il nome utente usa fino a 30 caratteri: lettere a–z, cifre, punti e trattini bassi."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nazwa profilu może mieć 50 znaków. W nazwie użytkownika użyj do 30 znaków: liter a–z, cyfr, kropek i podkreśleń."
           }
         }
       }
@@ -15201,246 +14361,6 @@
         }
       }
     },
-    "Nazwę użytkownika możesz zmienić raz na 30 dni. Następna zmiana będzie możliwa %@.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du kannst deinen Benutzernamen einmal alle 30 Tage ändern. Die nächste Änderung ist ab %@ möglich."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can change your username once every 30 days. The next change is possible on %@."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puedes cambiar tu nombre de usuario una vez cada 30 días. El próximo cambio será posible el %@."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu peux changer ton nom d'utilisateur une fois tous les 30 jours. Le prochain changement sera possible le %@."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puoi cambiare il nome utente una volta ogni 30 giorni. Il prossimo cambio sarà possibile dal %@."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nazwę użytkownika możesz zmienić raz na 30 dni. Następna zmiana będzie możliwa %@."
-          }
-        }
-      }
-    },
-    "Nazwę użytkownika zmienisz raz na 30 dni. Następna zmiana: %@.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du kannst deinen Benutzernamen einmal alle 30 Tage ändern. Nächste Änderung: %@."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can change your username once every 30 days. Next change: %@."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puedes cambiar tu nombre de usuario una vez cada 30 días. Próximo cambio: %@."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu peux changer ton nom d'utilisateur une fois tous les 30 jours. Prochain changement : %@."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puoi cambiare il nome utente una volta ogni 30 giorni. Prossimo cambio: %@."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nazwę użytkownika zmienisz raz na 30 dni. Następna zmiana: %@."
-          }
-        }
-      }
-    },
-    "Nazwę profilu możesz zmieniać w każdej chwili (do 50 znaków). Nazwę użytkownika zmienisz raz na 30 dni: użyj do 30 znaków, liter a–z, cyfr, kropek i podkreśleń.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Den Profilnamen kannst du jederzeit ändern (bis 50 Zeichen). Der Benutzername ändert sich einmal alle 30 Tage: bis 30 Zeichen, Buchstaben a–z, Ziffern, Punkte und Unterstriche."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can change the profile name at any time (up to 50 characters). The username changes once every 30 days: use up to 30 characters, letters a–z, digits, dots and underscores."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puedes cambiar el nombre del perfil en cualquier momento (hasta 50 caracteres). El nombre de usuario cambia una vez cada 30 días: hasta 30 caracteres, letras a–z, cifras, puntos y guiones bajos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu peux changer le nom du profil à tout moment (50 caractères max.). Le nom d'utilisateur change une fois tous les 30 jours : 30 caractères max., lettres a–z, chiffres, points et tirets bas."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puoi cambiare il nome del profilo in qualsiasi momento (fino a 50 caratteri). Il nome utente cambia una volta ogni 30 giorni: fino a 30 caratteri, lettere a–z, cifre, punti e trattini bassi."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nazwę profilu możesz zmieniać w każdej chwili (do 50 znaków). Nazwę użytkownika zmienisz raz na 30 dni: użyj do 30 znaków, liter a–z, cyfr, kropek i podkreśleń."
-          }
-        }
-      }
-    },
-    "Nazwę użytkownika zmienisz od %@.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du kannst den Benutzernamen ab %@ ändern."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can change your username from %@."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Podrás cambiar tu nombre de usuario a partir del %@."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu pourras changer ton nom d'utilisateur à partir du %@."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Potrai cambiare il nome utente dal %@."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nazwę użytkownika zmienisz od %@."
-          }
-        }
-      }
-    },
-    "Nazwę zmienisz w każdej chwili, nazwę użytkownika raz na 30 dni.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Den Namen kannst du jederzeit ändern, den Benutzernamen einmal alle 30 Tage."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can change the name at any time, the username once every 30 days."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puedes cambiar el nombre en cualquier momento y el nombre de usuario una vez cada 30 días."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu peux changer le nom à tout moment, le nom d'utilisateur une fois tous les 30 jours."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puoi cambiare il nome in qualsiasi momento, il nome utente una volta ogni 30 giorni."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nazwę zmienisz w każdej chwili, nazwę użytkownika raz na 30 dni."
-          }
-        }
-      }
-    },
-    "Ustawienia → Edytuj profil. Nazwę profilu zmienisz w każdej chwili, a nazwę użytkownika raz na 30 dni. Zdjęcie profilowe wybierasz z galerii albo ze swoich postów i możesz je przyciąć.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Einstellungen → Profil bearbeiten. Den Profilnamen kannst du jederzeit ändern, den Benutzernamen einmal alle 30 Tage. Das Profilbild wählst du aus der Galerie oder aus deinen Beiträgen und kannst es zuschneiden."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Settings → Edit profile. You can change the profile name at any time and the username once every 30 days. You choose the profile picture from the gallery or from your posts, and you can crop it."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajustes → Editar perfil. Puedes cambiar el nombre del perfil en cualquier momento y el nombre de usuario una vez cada 30 días. Eliges la foto de perfil de la galería o de tus publicaciones, y puedes recortarla."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réglages → Modifier le profil. Tu peux changer le nom du profil à tout moment et le nom d'utilisateur une fois tous les 30 jours. Tu choisis la photo de profil dans la galerie ou dans tes posts, et tu peux la recadrer."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Impostazioni → Modifica profilo. Puoi cambiare il nome del profilo in qualsiasi momento e il nome utente una volta ogni 30 giorni. Scegli la foto profilo dalla galleria o dai tuoi post e puoi ritagliarla."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ustawienia → Edytuj profil. Nazwę profilu zmienisz w każdej chwili, a nazwę użytkownika raz na 30 dni. Zdjęcie profilowe wybierasz z galerii albo ze swoich postów i możesz je przyciąć."
-          }
-        }
-      }
-    },
     "Zdjęcie profilowe": {
       "localizations": {
         "de": {
@@ -16481,46 +15401,6 @@
         }
       }
     },
-    "Zdjęcie, nazwa i opis": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto, Name und Beschreibung"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Photo, name and bio"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto, nombre y descripción"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Photo, nom et description"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto, nome e descrizione"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zdjęcie, nazwa i opis"
-          }
-        }
-      }
-    },
     "Rozmowa została odrzucona.": {
       "localizations": {
         "de": {
@@ -17281,166 +16161,6 @@
         }
       }
     },
-    "Chwila sprzed i po zdjęciu publikuje się razem z nim, bez dźwięku. Widzą ją tylko znajomi.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Moment vor und nach dem Foto wird mitveröffentlicht, ohne Ton. Nur Freunde sehen ihn."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The moment before and after the photo is published with it, without sound. Only friends can see it."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El momento anterior y posterior a la foto se publica con ella, sin sonido. Solo lo ven tus amigos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le moment avant et après la photo est publié avec elle, sans son. Seuls tes amis le voient."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il momento prima e dopo la foto viene pubblicato insieme, senza audio. Lo vedono solo gli amici."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chwila sprzed i po zdjęciu publikuje się razem z nim, bez dźwięku. Widzą ją tylko znajomi."
-          }
-        }
-      }
-    },
-    "Naciśnij migawkę raz. Zdjęcie zobaczą wszyscy, a chwilę sprzed i po nim tylko znajomi.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Drück einmal auf den Auslöser. Das Foto sehen alle, den Moment davor und danach nur Freunde."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Press the shutter once. Everyone sees the photo, only friends see the moment around it."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pulsa el disparador una vez. La foto la ven todos; el momento de antes y después, solo tus amigos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Appuie une fois sur le déclencheur. Tout le monde voit la photo, seuls tes amis voient le moment autour."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Premi l’otturatore una volta. La foto la vedono tutti, il momento prima e dopo solo gli amici."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Naciśnij migawkę raz. Zdjęcie zobaczą wszyscy, a chwilę sprzed i po nim tylko znajomi."
-          }
-        }
-      }
-    },
-    "Każde nowe zdjęcie z aparatu pojawi się tu z chwilą sprzed i po nim.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jedes neue Foto aus der Kamera erscheint hier mit dem Moment davor und danach."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Every new photo from the camera appears here with the moment before and after it."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cada foto nueva de la cámara aparece aquí con el momento de antes y después."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chaque nouvelle photo de l’appareil apparaît ici avec le moment avant et après."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ogni nuova foto della fotocamera appare qui con il momento prima e dopo."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Każde nowe zdjęcie z aparatu pojawi się tu z chwilą sprzed i po nim."
-          }
-        }
-      }
-    },
-    "Po wzajemnej akceptacji zaproszenia znajomi widzą chwilę sprzed i po zdjęciu. Usunięcie znajomego odbiera ten dostęp.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nach angenommener Einladung sehen Freunde den Moment vor und nach dem Foto. Entfernst du jemanden, endet dieser Zugriff."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Once an invitation is accepted, friends see the moment before and after a photo. Removing a friend takes this access away."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Al aceptar la invitación, los amigos ven el momento anterior y posterior a la foto. Al eliminar a un amigo pierde ese acceso."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Une fois l’invitation acceptée, les amis voient le moment avant et après la photo. Retirer un ami supprime cet accès."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Accettato l’invito, gli amici vedono il momento prima e dopo la foto. Rimuovendo un amico, l’accesso finisce."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Po wzajemnej akceptacji zaproszenia znajomi widzą chwilę sprzed i po zdjęciu. Usunięcie znajomego odbiera ten dostęp."
-          }
-        }
-      }
-    },
     "Jedno zdjęcie. Cała chwila.": {
       "localizations": {
         "de": {
@@ -17557,46 +16277,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nie. Nagranie jest częścią zdjęcia. Możesz usunąć cały post razem z nagraniem."
-          }
-        }
-      }
-    },
-    "Zdjęcia z chwilą sprzed i po.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotos mit dem Moment davor und danach."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Photos with the moment before and after."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotos con el momento de antes y después."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Des photos avec le moment avant et après."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto con il momento prima e dopo."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zdjęcia z chwilą sprzed i po."
           }
         }
       }
@@ -20117,46 +18797,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Film i to, co do niego dodasz, zniknie."
-          }
-        }
-      }
-    },
-    "Film zobaczą wszyscy. Chwilę sprzed i po nim, bez dźwięku, widzą tylko znajomi.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das Video sehen alle. Den Moment davor und danach, ohne Ton, sehen nur Freunde."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Everyone can see the video. The silent moment before and after it is only for friends."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todos verán el vídeo. El momento anterior y posterior, sin sonido, solo lo ven tus amigos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tout le monde verra la vidéo. Le moment avant et après, sans son, est réservé aux amis."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il video lo vedono tutti. Il momento prima e dopo, senza audio, lo vedono solo gli amici."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Film zobaczą wszyscy. Chwilę sprzed i po nim, bez dźwięku, widzą tylko znajomi."
           }
         }
       }
@@ -23677,6 +22317,686 @@
           "stringUnit": {
             "state": "translated",
             "value": "Utwory z Audius należą do ich autorów. Wykonawca jest podpisany na poście, a link do całego utworu znajdziesz w menu posta. Muzyka płynie prosto z Audius, więc serwis widzi adres IP urządzenia i to, czego szukasz."
+          }
+        }
+      }
+    },
+    "Schowaj klawiaturę": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide keyboard"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tastatur ausblenden"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer le clavier"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar teclado"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi tastiera"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schowaj klawiaturę"
+          }
+        }
+      }
+    },
+    "Nick, e-mail i hasło": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Username, email and password"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzername, E-Mail und Passwort"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pseudo, e-mail et mot de passe"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuario, correo y contraseña"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome utente, e-mail e password"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nick, e-mail i hasło"
+          }
+        }
+      }
+    },
+    "Kto może Cię zapraszać i pisać": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who can invite and message you"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer dich einladen und dir schreiben darf"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qui peut t’inviter et t’écrire"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién puede invitarte y escribirte"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chi può invitarti e scriverti"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kto może Cię zapraszać i pisać"
+          }
+        }
+      }
+    },
+    "Pomoc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Help"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hilfe"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aide"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayuda"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aiuto"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pomoc"
+          }
+        }
+      }
+    },
+    "Odpowiedzi i kontakt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answers and contact"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antworten und Kontakt"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réponses et contact"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Respuestas y contacto"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risposte e contatti"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odpowiedzi i kontakt"
+          }
+        }
+      }
+    },
+    "Nick": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Username"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzername"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pseudo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuario"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome utente"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nick"
+          }
+        }
+      }
+    },
+    "Następna zmiana od %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next change from %@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nächste Änderung ab %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prochain changement à partir du %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próximo cambio a partir del %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prossima modifica dal %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Następna zmiana od %@."
+          }
+        }
+      }
+    },
+    "Po nicku ludzie Cię znajdują i oznaczają. Zmienisz go raz na 30 dni. Użyj do 30 znaków: liter a–z, cyfr, kropek i podkreśleń.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People find and tag you by your username. You can change it once every 30 days. Use up to 30 characters: letters a–z, digits, dots and underscores."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Über den Nutzernamen findet und markiert man dich. Du kannst ihn alle 30 Tage ändern. Bis zu 30 Zeichen: Buchstaben a–z, Ziffern, Punkte und Unterstriche."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On te trouve et on t’identifie grâce à ton pseudo. Tu peux le changer une fois tous les 30 jours. 30 caractères maximum : lettres a–z, chiffres, points et tirets bas."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La gente te encuentra y te etiqueta por tu usuario. Puedes cambiarlo una vez cada 30 días. Usa hasta 30 caracteres: letras a–z, números, puntos y guiones bajos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le persone ti trovano e ti taggano con il nome utente. Puoi cambiarlo una volta ogni 30 giorni. Usa fino a 30 caratteri: lettere a–z, cifre, punti e trattini bassi."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Po nicku ludzie Cię znajdują i oznaczają. Zmienisz go raz na 30 dni. Użyj do 30 znaków: liter a–z, cyfr, kropek i podkreśleń."
+          }
+        }
+      }
+    },
+    "Nie udało się zmienić nicku": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t change the username"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzername konnte nicht geändert werden"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de changer le pseudo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo cambiar el usuario"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile cambiare il nome utente"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się zmienić nicku"
+          }
+        }
+      }
+    },
+    "Nazwa wyświetlana": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Display name"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anzeigename"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom affiché"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre visible"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome visualizzato"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nazwa wyświetlana"
+          }
+        }
+      }
+    },
+    "Nick zmienisz w Ustawienia → Konto.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change your username in Settings → Account."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Nutzernamen änderst du unter Einstellungen → Konto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change ton pseudo dans Réglages → Compte."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia tu usuario en Ajustes → Cuenta."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia il nome utente in Impostazioni → Account."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nick zmienisz w Ustawienia → Konto."
+          }
+        }
+      }
+    },
+    "Jak zmienić zdjęcie, nazwę albo nick?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How do I change my photo, name or username?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie ändere ich Foto, Namen oder Nutzernamen?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comment changer ma photo, mon nom ou mon pseudo ?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cómo cambio mi foto, nombre o usuario?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Come cambio foto, nome o nome utente?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jak zmienić zdjęcie, nazwę albo nick?"
+          }
+        }
+      }
+    },
+    "Zdjęcie, nazwę i opis zmienisz na swoim profilu: stuknij ołówek po prawej. Nick zmienisz w Ustawienia → Konto → Nick, raz na 30 dni.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change your photo, name and bio on your profile: tap the pencil on the right. Change your username in Settings → Account → Username, once every 30 days."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto, Namen und Beschreibung änderst du in deinem Profil: Tippe rechts auf den Stift. Den Nutzernamen änderst du unter Einstellungen → Konto → Nutzername, alle 30 Tage."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change ta photo, ton nom et ta bio sur ton profil : touche le crayon à droite. Change ton pseudo dans Réglages → Compte → Pseudo, une fois tous les 30 jours."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia tu foto, nombre y biografía en tu perfil: toca el lápiz de la derecha. Cambia tu usuario en Ajustes → Cuenta → Usuario, una vez cada 30 días."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia foto, nome e bio sul tuo profilo: tocca la matita a destra. Cambia il nome utente in Impostazioni → Account → Nome utente, una volta ogni 30 giorni."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zdjęcie, nazwę i opis zmienisz na swoim profilu: stuknij ołówek po prawej. Nick zmienisz w Ustawienia → Konto → Nick, raz na 30 dni."
+          }
+        }
+      }
+    },
+    "Wybierz inny nick. Użyj od 1 do 30 liter a–z, cyfr, kropek lub podkreśleń.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a different username. Use 1 to 30 letters a–z, digits, dots or underscores."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle einen anderen Nutzernamen. 1 bis 30 Zeichen: Buchstaben a–z, Ziffern, Punkte oder Unterstriche."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisis un autre pseudo : 1 à 30 lettres a–z, chiffres, points ou tirets bas."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige otro usuario. Usa de 1 a 30 letras a–z, números, puntos o guiones bajos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli un altro nome utente. Usa da 1 a 30 lettere a–z, cifre, punti o trattini bassi."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybierz inny nick. Użyj od 1 do 30 liter a–z, cyfr, kropek lub podkreśleń."
+          }
+        }
+      }
+    },
+    "Spróbuj innej nazwy lub nicku.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try a different name or username."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versuche einen anderen Namen oder Nutzernamen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essaie un autre nom ou pseudo."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prueba con otro nombre o usuario."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prova un altro nome o nome utente."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spróbuj innej nazwy lub nicku."
+          }
+        }
+      }
+    },
+    "Ten nick jest już zajęty.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This username is already taken."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Nutzername ist schon vergeben."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce pseudo est déjà pris."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este usuario ya está en uso."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo nome utente è già in uso."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten nick jest już zajęty."
+          }
+        }
+      }
+    },
+    "Nick możesz zmienić raz na 30 dni. Następna zmiana będzie możliwa %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can change your username once every 30 days. The next change is possible on %@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst deinen Nutzernamen alle 30 Tage ändern. Die nächste Änderung ist am %@ möglich."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu peux changer de pseudo une fois tous les 30 jours. Prochain changement possible le %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes cambiar tu usuario una vez cada 30 días. El próximo cambio será posible el %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puoi cambiare il nome utente una volta ogni 30 giorni. Prossima modifica possibile il %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nick możesz zmienić raz na 30 dni. Następna zmiana będzie możliwa %@."
           }
         }
       }

@@ -173,7 +173,7 @@ struct AuthView: View {
     }
 
     @ViewBuilder private var profileFields: some View {
-        entry("Nazwa profilu") {
+        entry("Nazwa wyświetlana") {
             TextField("Imię lub pseudonim", text: $name)
                 .textContentType(.name)
                 .textInputAutocapitalization(.words)
@@ -181,10 +181,10 @@ struct AuthView: View {
                 .submitLabel(.next)
                 .onSubmit { focus = .handle }
         }
-        entry("Nazwa użytkownika") {
+        entry("Nick") {
             HStack(spacing: 2) {
                 Text("@").foregroundStyle(.secondary).accessibilityHidden(true)
-                TextField("Nazwa użytkownika", text: $handle)
+                TextField("Nick", text: $handle)
                     .textInputAutocapitalization(.never)
                     .keyboardType(.asciiCapable)
                     .autocorrectionDisabled()
@@ -261,11 +261,11 @@ struct AuthView: View {
         let username = normalizedHandle(handle)
         if mode == .register {
             guard (1...50).contains(displayName.count) else {
-                problem = String(localized: "Nazwa profilu musi zawierać od 1 do 50 znaków.")
+                problem = String(localized: "Nazwa musi zawierać od 1 do 50 znaków.")
                 return
             }
             guard validCloudHandle(username) else {
-                problem = String(localized: "Wybierz inną nazwę użytkownika. Użyj od 1 do 30 liter a–z, cyfr, kropek lub podkreśleń.")
+                problem = String(localized: "Wybierz inny nick. Użyj od 1 do 30 liter a–z, cyfr, kropek lub podkreśleń.")
                 return
             }
         }

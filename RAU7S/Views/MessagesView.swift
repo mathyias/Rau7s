@@ -58,19 +58,29 @@ struct MessagesView: View {
         Task { do { try await messaging.delete(thread.id) } catch { problem = CloudFailure.describe(error) } }
     }
 
-    /// The actions on a conversation: swipe and long press give the same ones.
-    @ViewBuilder private func actions(_ thread: MessageThread) -> some View {
-        // The colours are named: a swipe action takes the accent of the page, which is light, and then neither its icon
-        // nor its word can be read.
+    /// The actions on a conversation: swipe and long press give the same ones. Swiped, they are signs alone, so that they
+    /// take little of the row.
+    @ViewBuilder private func actions(_ thread: MessageThread, words: Bool) -> some View {
+        // The colours are named: a swipe action takes the accent of the page, which is light, and then the sign cannot
+        // be seen.
         if filter == .hidden {
-            Button { unhide(thread) } label: { Label("Przywróć", systemImage: "tray.and.arrow.up").labelStyle(.titleAndIcon) }
+            action("Przywróć", "tray.and.arrow.up.fill", words) { unhide(thread) }
                 .tint(Color(red: 0.0, green: 0.45, blue: 0.85))
         } else {
-            Button { hide(thread) } label: { Label("Ukryj", systemImage: "eye.slash").labelStyle(.titleAndIcon) }
+            action("Ukryj", "eye.slash.fill", words) { hide(thread) }
                 .tint(Color(red: 0.36, green: 0.38, blue: 0.45))
         }
-        Button { deleting = thread } label: { Label("Usuń", systemImage: "trash").labelStyle(.titleAndIcon) }
+        action("Usuń", "trash.fill", words) { deleting = thread }
             .tint(Color(red: 0.86, green: 0.18, blue: 0.22))
+    }
+
+    @ViewBuilder private func action(_ title: LocalizedStringKey, _ symbol: String, _ words: Bool,
+                                     run: @escaping () -> Void) -> some View {
+        if words {
+            Button(action: run) { Label(title, systemImage: symbol) }
+        } else {
+            Button(action: run) { Image(systemName: symbol) }.accessibilityLabel(title)
+        }
     }
 
     private func conversationRow(_ thread: MessageThread, open: @escaping () -> Void, wideRow: Bool) -> some View {
@@ -90,8 +100,8 @@ struct MessagesView: View {
         .alignmentGuide(.listRowSeparatorLeading) { _ in 68 }
         .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) { actions(thread) }
-        .contextMenu { actions(thread) }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) { actions(thread, words: false) }
+        .contextMenu { actions(thread, words: true) }
     }
 
     var body: some View {
@@ -330,7 +340,7 @@ struct NewMessageView: View {
                 if candidates.isEmpty {
                     ContentUnavailableView(query.isEmpty ? LocalizedStringKey("Brak osób") : LocalizedStringKey("Brak wyników"),
                                            systemImage: "person.crop.circle.badge.questionmark",
-                                           description: Text("Spróbuj innej nazwy lub nazwy użytkownika."))
+                                           description: Text("Spróbuj innej nazwy lub nicku."))
                 }
             }
         }
