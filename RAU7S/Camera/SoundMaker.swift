@@ -139,10 +139,9 @@ struct SoundMaker: View {
                 .padding(20)
             }
             .background(Color.canvas)
-            .navigationTitle("Twój dźwięk")
-            .navigationBarTitleDisplayMode(.inline)
+            .centeredTitle("Twój dźwięk")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Anuluj") { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) { Button("Anuluj") { dismiss() } }
             }
         }
         .foregroundStyle(Color.textPrimary)
