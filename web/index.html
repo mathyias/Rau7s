@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Who’s Trendy? | Trendy</title>
+<title>Who’s Trendy? Beat the Post.</title>
 <meta name="description" content="You post a video or a photo. Anyone can answer with their own. Whoever collects more takes first place.">
 <meta property="og:title" content="Who’s Trendy?">
 <meta property="og:description" content="You post a video or a photo. Anyone can answer with their own. Whoever collects more takes first place.">
@@ -85,7 +85,7 @@
 </div>
 
 <section class="cta">
-  <div class="wrap"><h2 data-i18n="cta.title">Show what you can do.</h2><div class="buttons" id="buttons2"></div></div>
+  <div class="wrap"><h2 data-i18n="cta.title">Beat the Post.</h2><div class="buttons" id="buttons2"></div></div>
 </section>
 
 <div class="wrap">
@@ -102,7 +102,7 @@
   const c = window.TRENDY || {};
   document.addEventListener('site-lang', (e) => {
     const T = window.SITE_I18N.T, say = (key) => T[e.detail][key] ?? T.en[key];
-    document.title = say('hero.title') + ' | Trendy';
+    document.title = 'Who’s Trendy? Beat the Post.';
     document.querySelectorAll('[data-alt]').forEach((img) => { img.alt = say(img.dataset.alt); });
     for (const id of ['buttons', 'buttons2']) {
       const add = (tag, key, href) => {
