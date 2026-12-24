@@ -12,6 +12,9 @@ enum Tags {
 
     static func isMarker(_ character: Character) -> Bool { character == marker || character == legacyMarker }
 
+    /// The text without the marks, for places that show it as one line of plain words.
+    static func plain(_ text: String) -> String { text.filter { !isMarker($0) } }
+
     /// Letters, digits and "_" make up a word; the marker itself never does.
     private static func isWordCharacter(_ character: Character) -> Bool {
         !isMarker(character) && (character.isLetter || character.isNumber || character == "_")
