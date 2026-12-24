@@ -1,38 +1,23 @@
 import SwiftUI
 
+/// The conversation about one post. Unfolded, the post stands beside it.
 struct PostDetail: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The post whose comments this page has asked for.
     @State private var listening: String?
-    @State private var focus = FeedFocus()
     let id: String
-    let jumpToComments: Bool
-    /// The friend's photo of a shared moment has no page of its own: it is shown in the post it belongs to.
-    private var root: String { store.library.root(of: id) }
 
     var body: some View {
         Group {
-            if let post = store.library.post(root) {
+            if let post = store.library.post(id) {
                 GeometryReader { proxy in
-                    let wide = proxy.size.width >= 630 && !typeSize.isAccessibilitySize
-                    if wide {
-                        let panel = min(420, proxy.size.width * 0.44)
-                        HStack(spacing: 0) {
-                            ScrollView { content(post, width: proxy.size.width - panel - 1, room: proxy.size.height, rounded: true) }
-                                .scrollBounceBehavior(.basedOnSize)
-                            Rectangle().fill(Color.hairline).frame(width: 1).ignoresSafeArea(.container, edges: .vertical)
-                            DiscussionPanel(post: post) { EmptyView() }.frame(width: panel)
-                        }
+                    if proxy.size.width >= 630, !typeSize.isAccessibilitySize {
+                        PostCardPage(id: id)
                     } else {
-                        DiscussionPanel(post: post, jumpToComments: jumpToComments) {
-                            // Opened from the picture, the page begins with the whole picture (two fingers zoom it); opened
-                            // from the comments, with one line that reminds what they are about.
-                            if jumpToComments || typeSize.isAccessibilitySize { summary(post) }
-                            else { content(post, width: proxy.size.width, room: .infinity, rounded: false) }
-                        }
-                        .centeredTitle("Post")
+                        DiscussionPanel(post: post, jumpToComments: true) { summary(post) }
+                            .centeredTitle("Komentarze")
                     }
                 }
             } else {
@@ -45,21 +30,11 @@ struct PostDetail: View {
         .toolbar(.visible, for: .navigationBar)
         // The page listens to the comments itself: a post in the feed lets go of them when it leaves the screen, and
         // a comment that is added or deleted here has to show at once, not after the page is opened again.
-        .onAppear { listening = root; store.showComments(root) }
-        .onChange(of: root) { _, new in
-            if let listening { store.hideComments(listening) }
-            listening = new
-            store.showComments(new)
-        }
+        .onAppear { listening = id; store.showComments(id) }
         .onDisappear {
             if let listening { store.hideComments(listening) }
             listening = nil
         }
-    }
-
-    private func content(_ post: Post, width: CGFloat, room: CGFloat, rounded: Bool) -> some View {
-        PostContent(post: post, style: .detail, media: min((width - (rounded ? 32 : 0)) * 1.25, max(260, room - 118)),
-                    answer: store.library.answer(to: post), key: focus.key, rounded: rounded)
     }
 
     /// The post in one line: the conversation is the point, the picture only reminds what it is about.
@@ -67,12 +42,12 @@ struct PostDetail: View {
         HStack(alignment: .center, spacing: 12) {
             Photo(url: store.preview(post), maxSide: 240)
                 .frame(width: 44, height: 55)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(store.nick(post.author)).font(.subheadline.weight(.semibold))
                 if !post.caption.isEmpty {
-                    MentionText(post.caption).font(.subheadline).lineLimit(2)
+                    MentionText(post.caption).font(.subheadline).lineLimit(6)
                         .foregroundStyle(Color.textSecondary)
                 }
             }
@@ -85,20 +60,22 @@ struct PostDetail: View {
     }
 }
 
-/// A post opened from a grid of pictures: as it stands in the feed, and under it the older ones of the same person, to go
-/// on scrolling.
+/// A post opened from anywhere: its trend with this contender in view, and under it the older posts of the same person, to
+/// go on scrolling. Unfolded, the conversation stands beside it.
 struct PostCardPage: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     let id: String
     @State private var focus = FeedFocus()
+    /// Counted up to put the cursor in the comment field beside the post.
+    @State private var writes = 0
 
     private var posts: [Post] {
-        let root = store.library.root(of: id)
-        guard let first = store.library.post(root) else { return [] }
-        let others = store.feedPosts.filter { $0.author == first.author && $0.id != root }
-        return [first] + others.filter { ($0.published ?? .distantPast) <= (first.published ?? .distantFuture) }
+        let library = store.library
+        guard let opened = library.post(id), let first = library.post(library.root(of: id)) else { return [] }
+        let others = store.feedPosts.filter { $0.author == opened.author && $0.id != first.id }
+        return [first] + others.filter { ($0.published ?? .distantPast) <= (opened.published ?? .distantFuture) }
     }
 
     var body: some View {
@@ -106,24 +83,38 @@ struct PostCardPage: View {
         GeometryReader { proxy in
             if posts.isEmpty {
                 Color.clear.onAppear { dismiss() }
-            } else if proxy.size.width >= 630, !typeSize.isAccessibilitySize {
-                // Unfolded: the post with its comments beside it, as everywhere else.
-                PostDetail(id: id, jumpToComments: false)
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        PostRows(posts: posts, focus: focus, width: proxy.size.width, room: proxy.size.height + 40)
+                let wide = proxy.size.width >= 630 && !typeSize.isAccessibilitySize
+                let panel = wide ? min(420, proxy.size.width * 0.44) : 0
+                HStack(spacing: 0) {
+                    pages(posts, size: CGSize(width: proxy.size.width - (wide ? panel + 1 : 0), height: proxy.size.height), wide: wide)
+                    if wide {
+                        Rectangle().fill(Color.hairline).frame(width: 1).ignoresSafeArea(.container, edges: .vertical)
+                        ConversationPane(focus: focus, writes: writes).frame(width: panel)
                     }
                 }
-                .scrollIndicators(.hidden)
-                .modifier(FeedTracking(focus: focus))
-                .centeredTitle("Posty")
             }
         }
         .background(Color.canvas.ignoresSafeArea())
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .onChange(of: posts.map(\.id), initial: true) { _, ids in focus.order = ids }
         .onAppear { focus.settle() }
         .onDisappear { focus.leave() }
+    }
+
+    private func pages(_ posts: [Post], size: CGSize, wide: Bool) -> some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                PostPages(posts: posts, focus: focus, size: size, beside: wide, zoom: true, first: id) { writes += 1 }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollIndicators(.hidden)
+        .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
+        .modifier(FeedTracking(focus: focus))
+        .clipped()
+        .frame(width: size.width, height: size.height)
     }
 }

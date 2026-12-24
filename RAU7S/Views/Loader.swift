@@ -14,7 +14,7 @@ struct RaulsLoader: View {
             .task {
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .milliseconds(380))
-                    step = (step + 1) % 5
+                    step = LetterDot.after(step)
                 }
             }
             .allowsHitTesting(false)
@@ -35,19 +35,5 @@ struct PatientLoader: View {
             try? await Task.sleep(for: .seconds(0.9))
             if !Task.isCancelled { withAnimation(.easeOut(duration: 0.25)) { waited = true } }
         }
-    }
-}
-
-/// The sign of a photo that carries its moment: our own name, small.
-struct RaulsBadge: View {
-    var height: CGFloat = 10
-
-    var body: some View {
-        Wordmark()
-            .frame(width: height * 4, height: height)
-            .padding(.horizontal, height * 0.9).padding(.vertical, height * 0.65)
-            .background(.black.opacity(0.42), in: Capsule())
-            .overlay { Capsule().strokeBorder(.white.opacity(0.28), lineWidth: 0.8) }
-            .foregroundStyle(.white)
     }
 }

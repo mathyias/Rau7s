@@ -17,9 +17,9 @@ final class SocialStore: ObservableObject {
     @Published private(set) var lastPublished: String?
     /// The film of the upload once it is made, so that a second try only sends it.
     private var renderedFilm: RenderedFilm?
-    private var pendingUpload: (photo: NewPhoto, partner: Person?, joint: Post?)?
-    /// The shared moment the camera has been opened for, when it is an answer to a friend.
-    @Published private(set) var jointTarget: Post?
+    private var pendingUpload: (photo: NewPhoto, challenge: Post?)?
+    /// The post the camera has been opened to challenge.
+    @Published private(set) var challengeTarget: Post?
     private let liveUpload = LiveUpload()
     private var cloud: FirebaseLibrary
     let messaging: Messaging
@@ -28,7 +28,7 @@ final class SocialStore: ObservableObject {
 
     init(cloud: FirebaseLibrary) {
         self.cloud = cloud
-        library = Library(viewer: cloud.viewer, profiles: [:], posts: [], edges: [:], allowedBy: [])
+        library = Library(viewer: cloud.viewer, profiles: [:], posts: [], edges: [:])
         messaging = Messaging(me: cloud.viewer)
         // Views read conversations through the store, so they refresh when messaging changes.
         notifications = Notifications(me: cloud.viewer)
@@ -46,13 +46,11 @@ final class SocialStore: ObservableObject {
 
     var posts: [Post] { library.posts.filter { !hiddenPosts.contains($0.id) } }
 
-    /// The posts of the feed and of Discover, where a shared moment is one post.
+    /// The pages of the feed and of Discover, where a trend is one page.
     var feedPosts: [Post] { library.feed.filter { !hiddenPosts.contains($0.id) } }
-    /// Today's moment as friends and the viewer caught it.
-    var momentPosts: [Post] {
-        let today = DailyMoment.key(for: Date())
-        return feedPosts.filter { $0.moment == today && ($0.author == viewer || relation(to: $0.author) == .friend) }
-    }
+    /// The posts of the trend a post belongs to, the leader first; of an ordinary post only itself.
+    func trend(of id: String) -> [Post] { library.trend(of: id).filter { !hiddenPosts.contains($0.id) } }
+    var trends: [Post] { library.trends.filter { !hiddenPosts.contains($0.id) } }
     var friends: [Person] { people.filter { $0 != viewer && relation(to: $0) == .friend } }
 
     private var hiddenKey: String { "hidden-posts-" + cloud.viewer.id }
@@ -98,7 +96,7 @@ final class SocialStore: ObservableObject {
         cloud = replacement
         loading = true
         syncError = nil
-        library = Library(viewer: viewer, profiles: [:], posts: [], edges: [:], allowedBy: [])
+        library = Library(viewer: viewer, profiles: [:], posts: [], edges: [:])
         replacement.start(self)
     }
 
@@ -138,8 +136,6 @@ final class SocialStore: ObservableObject {
     /// The small file when the post has one: quick to fetch, used for grids and as a first look.
     func preview(_ post: Post) -> URL? { cloud.previewURL(post) }
     func filmFile(_ post: Post) -> URL? { cloud.filmURL(post) }
-    func live(_ post: Post) -> URL? { cloud.liveURL(post) }
-    func film(_ post: Post) -> [URL] { cloud.frames(post) }
     func relation(to person: Person) -> Relation { library.relation(to: person) }
 
     private func apply(_ remote: @escaping @MainActor (FirebaseLibrary) async throws -> Void) {
@@ -191,16 +187,6 @@ final class SocialStore: ObservableObject {
         apply { try await $0.like(value, id: id) }
     }
 
-    /// Follows the stamps on a post's frames; the returned closure stops it.
-    func watchStamps(on id: String, _ handler: @escaping @MainActor ([FrameStamp]) -> Void) -> () -> Void {
-        let registration = cloud.observeStamps(on: id, handler)
-        return { registration.remove() }
-    }
-
-    func setStamp(_ stamp: Stamp?, on slot: FrameSlot, post id: String) {
-        apply { try await $0.stamp(stamp, on: slot, post: id) }
-    }
-
     func tagSuggestions(prefix: String) async -> [TagUsage] { await cloud.tagSuggestions(prefix: prefix) }
     func tagList(prefix: String, limit: Int) async -> [TagUsage] { await cloud.tagList(prefix: prefix, limit: limit) }
     func tagCount(_ tag: String) async -> Int { await cloud.tagCount(tag) }
@@ -235,14 +221,14 @@ final class SocialStore: ObservableObject {
         }
     }
 
-    /// The camera for the other half of a friend's shared moment.
-    func answerJoint(_ post: Post) {
+    /// The camera for an answer that competes with a post.
+    func challenge(_ post: Post) {
         openCamera()
-        if cameraPresented { jointTarget = post }
+        if cameraPresented { challengeTarget = library.post(library.root(of: post.id)) ?? post }
     }
 
     func openCamera() {
-        jointTarget = nil
+        challengeTarget = nil
         if let upload, upload.failure == nil, !upload.finished {
             problem = String(localized: "Poczekaj, aż zakończy się publikowanie poprzedniego zdjęcia.")
             return
@@ -253,8 +239,8 @@ final class SocialStore: ObservableObject {
     /// Returns at once: the files go up in the background while the person keeps browsing. Progress shows
     /// in the app and in the Dynamic Island; a failure keeps the photo in memory so it can be retried.
     func startPublish(_ photo: NewPhoto) {
-        pendingUpload = (photo, jointTarget == nil ? photo.partner : nil, jointTarget)
-        jointTarget = nil
+        pendingUpload = (photo, challengeTarget)
+        challengeTarget = nil
         renderedFilm = nil
         runUpload()
     }
@@ -276,7 +262,7 @@ final class SocialStore: ObservableObject {
         grant.begin()
         let cloud = self.cloud
         // The post being answered can be gone by now; the photo then goes out as an ordinary one.
-        let answered = job.joint.flatMap { library.post($0.id) }
+        let answered = job.challenge.flatMap { library.post($0.id) }
         Task {
             defer { grant.end() }
             let thumb = await PhotoProcessor.shared.thumbnail(from: job.photo.main)
@@ -288,15 +274,15 @@ final class SocialStore: ObservableObject {
                         Task { @MainActor [weak self] in self?.report(value * 0.35) }
                     }
                 }
-                let id = try await cloud.publish(main: job.photo.main, live: job.photo.live, thumb: thumb, film: renderedFilm,
+                let id = try await cloud.publish(main: job.photo.main, thumb: thumb, film: renderedFilm,
                                                  caption: job.photo.caption, music: job.photo.music,
-                                                 partner: job.partner, joint: answered) { value in
+                                                 challenge: answered?.id) { value in
                     Task { @MainActor [weak self] in self?.report(making + value * (1 - making)) }
                 }
                 job.photo.film?.film.discard()
                 pendingUpload = nil
                 renderedFilm = nil
-                lastPublished = answered?.id ?? id
+                lastPublished = id
                 upload = UploadState(progress: 1, finished: true)
                 liveUpload.finish(success: true)
                 try? await Task.sleep(for: .seconds(2.5))
@@ -342,7 +328,7 @@ private final class BackgroundGrant {
     private var identifier = UIBackgroundTaskIdentifier.invalid
 
     func begin() {
-        identifier = UIApplication.shared.beginBackgroundTask(withName: "RAULS publish") { [weak self] in self?.end() }
+        identifier = UIApplication.shared.beginBackgroundTask(withName: "Trendy publish") { [weak self] in self?.end() }
     }
 
     func end() {

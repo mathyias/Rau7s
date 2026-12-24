@@ -3,7 +3,8 @@
 // the whole thread. Used by the trigger in index.js and by the one-off backfill in backfill.js.
 async function refreshCommentPreview(db, postId) {
   const ref = db.doc(`posts/${postId}`);
-  if (!(await ref.get()).exists) return false;
+  const snapshot = await ref.get();
+  if (!snapshot.exists) return false;
   const comments = ref.collection('comments');
   const total = (await comments.count().get()).data().count;
   const rows = (await comments.orderBy('created', 'desc').limit(60).get()).docs
@@ -17,7 +18,11 @@ async function refreshCommentPreview(db, postId) {
       created: row.created ?? null, likes: likes(row),
     });
   }
-  await ref.update({ commentCount: total, commentPreview: [...chosen.values()] });
+  // How many other people have written here: one part of the place in a trend (the score in Library.swift and trends.js).
+  const author = snapshot.get('author');
+  const writers = (await comments.select('author').limit(2000).get()).docs.map((doc) => doc.get('author'));
+  const talkers = new Set(writers.filter((uid) => uid !== author)).size;
+  await ref.update({ commentCount: total, commentPreview: [...chosen.values()], talkers });
   return true;
 }
 

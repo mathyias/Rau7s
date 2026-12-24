@@ -39,8 +39,7 @@ private enum StudioTool: String, CaseIterable, Identifiable {
     }
 }
 
-/// The studio: the photo with everything that can be put on it, then the caption. The recording around the shutter
-/// stays exactly as it was taken.
+/// The studio: the photo with everything that can be put on it, then the caption.
 @MainActor
 struct PhotoEditor: View {
     let shot: CapturedShot
@@ -65,11 +64,6 @@ struct PhotoEditor: View {
     @State private var captioning = false
     @State private var caption = ""
     @State private var writing = false
-    /// The friend asked to add their photo of the same moment.
-    @State private var partner: Person?
-    @State private var playing = false
-    /// What is drawn and stuck on, as one picture, while the whole film is looked at.
-    @State private var finished: CGImage?
     /// The sound the film was taken with. A song takes its place.
     @State private var keepsSound = true
     @State private var leaving = false
@@ -213,7 +207,6 @@ struct PhotoEditor: View {
     private var untouched: Bool { art.isEmpty && music == nil && adjustments == PhotoAdjustments() }
 
     private func leave() {
-        shot.recording.cancel()
         shot.film?.discard()
         MusicPlayer.shared.stop(for: SongPicker.owner)
         retake()
@@ -225,11 +218,11 @@ struct PhotoEditor: View {
         let covered = !wide && (captioning || tool != nil)
         return StudioCanvas(image: preview ?? shot.photo, art: $art, selected: $selected, busy: $busy,
                      pen: tool == .draw && !captioning ? (brush: brush, ink: ink, width: CGFloat(width)) : nil,
-                     editable: !captioning && !playing, moving: {
+                     editable: !captioning, moving: {
             if let film = shot.film {
                 StudioFilm(film: film, adjustments: adjustments,
                            heard: keepsSound && music == nil && !captioning && composing == nil,
-                           paused: playing || saving)
+                           paused: saving)
             }
         }) { sticker in
             if case .text = sticker.content { composing = sticker }
@@ -245,35 +238,8 @@ struct PhotoEditor: View {
                 .allowsHitTesting(false)
             }
         }
-        .overlay {
-            if playing { LivePlayer(source: .recording(shot.recording), film: shot.film.map {
-                    LivePlayer.Middle(url: $0.url, sound: keepsSound && music == nil && $0.sound, studio: true,
-                                      adjustments: adjustments, overlay: finished)
-                }) { playing = false } }
-        }
-        .overlay(alignment: .bottomLeading) {
-            // Out of the way while something is being drawn, and not under the plate of a tool.
-            if !playing, !busy, !covered, tool != .draw || captioning {
-                Button {
-                    finished = shot.film == nil ? nil : art.rendered(over: shot.photo)
-                    playing = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "play.fill").font(.caption2)
-                        Wordmark().frame(width: 40, height: 10)
-                    }
-                    .padding(.horizontal, 12).frame(height: 32)
-                    .background(.black.opacity(0.5), in: Capsule())
-                    .overlay { Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 0.8) }
-                    .padding(12)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Odtwórz moment")
-            }
-        }
         .overlay(alignment: .bottomTrailing) {
-            if let film = shot.film, film.sound, music == nil, !playing, !busy, !covered, tool != .draw || captioning {
+            if let film = shot.film, film.sound, music == nil, !busy, !covered, tool != .draw || captioning {
                 Button { keepsSound.toggle() } label: {
                     Image(systemName: keepsSound ? "speaker.wave.2.fill" : "speaker.slash.fill")
                         .font(.footnote.weight(.semibold))
@@ -541,15 +507,16 @@ struct PhotoEditor: View {
                 MentionSuggestions(text: $caption)
                 TagSuggestions(text: $caption)
                 if !writing {
-                    sharedMoment
-                    HStack(alignment: .top, spacing: 10) {
-                        Wordmark().frame(width: 40, height: 16)
-                        Text(shot.film == nil
-                             ? LocalizedStringKey("Chwila sprzed i po zdjęciu publikuje się razem z nim, bez dźwięku. Widzą ją tylko znajomi.")
-                             : LocalizedStringKey("Film zobaczą wszyscy. Chwilę sprzed i po nim, bez dźwięku, widzą tylko znajomi."))
+                    Group {
+                        if let target = store.challengeTarget {
+                            Label("Rzucasz wyzwanie: \(store.nick(target.author)). Twój post stanie w tym trendzie i powalczy o 1. miejsce.",
+                                  systemImage: "arrow.up.forward")
+                        } else {
+                            Label("Post jest publiczny. Każdy może rzucić mu wyzwanie, a wtedy powstaje trend.", systemImage: "globe")
+                        }
                     }
                     .font(.footnote)
-                    .foregroundStyle(.white.opacity(0.65))
+                    .foregroundStyle(.white.opacity(0.7))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -557,44 +524,6 @@ struct PhotoEditor: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
-    }
-
-    /// A shared moment: one friend is asked to add a photo of the same moment, and the two become one post.
-    @ViewBuilder private var sharedMoment: some View {
-        if let target = store.jointTarget {
-            Label("Twoje zdjęcie dołączy do posta: \(store.nick(target.author))", systemImage: "person.2.fill")
-                .font(.footnote.weight(.semibold))
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else if !store.friends.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                Menu {
-                    ForEach(store.friends, id: \.self) { person in
-                        Button(store.name(person)) { partner = person }
-                    }
-                    if partner != nil {
-                        Divider()
-                        Button("Bez wspólnego momentu") { partner = nil }
-                    }
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "person.2.fill")
-                        Text("Wspólny moment").fontWeight(.semibold)
-                        Spacer(minLength: 8)
-                        Text(partner.map { store.name($0) } ?? String(localized: "Wybierz")).lineLimit(1)
-                            .foregroundStyle(.white.opacity(partner == nil ? 0.6 : 1))
-                        Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.6))
-                    }
-                    .font(.subheadline)
-                    .padding(.horizontal, 14).frame(minHeight: 44)
-                    .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                if partner != nil {
-                    Text("Ta osoba dostanie powiadomienie i ma 15 minut na swoje zdjęcie. Pokażemy oba w jednym poście.")
-                        .font(.footnote).foregroundStyle(.white.opacity(0.65))
-                }
-            }
-        }
     }
 
     private func save() {
@@ -606,11 +535,7 @@ struct PhotoEditor: View {
             do {
                 let overlay = art.rendered(over: shot.photo)
                 let main = try await PhotoProcessor.shared.encode(shot.photo, settings: adjustments, overlay: overlay)
-                // Nearly always written by now; if not, this is the only place that waits for it.
-                let recording = try await shot.recording.value
-                publish(NewPhoto(main: main, live: recording,
-                                 caption: caption.trimmingCharacters(in: .whitespacesAndNewlines),
-                                 partner: partner, music: music,
+                publish(NewPhoto(main: main, caption: caption.trimmingCharacters(in: .whitespacesAndNewlines), music: music,
                                  film: shot.film.map {
                                      FilmRecipe(film: $0, adjustments: adjustments, overlay: overlay,
                                                 keepsSound: keepsSound && music == nil)
@@ -647,8 +572,6 @@ struct PhotoEditor: View {
         case "studio-draw": tool = .draw
         case "film-studio-look": tool = .look; adjustments.look = .noir
         case "film-studio-caption": captioning = true
-        case "film-studio-moment":
-            Task { while !Task.isCancelled { finished = finished ?? art.rendered(over: shot.photo); playing = true; try? await Task.sleep(for: .milliseconds(200)) } }
         case "studio-look": tool = .look
         case "studio-songs": tool = .music; music = nil
         case "studio-music":

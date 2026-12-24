@@ -64,15 +64,8 @@ struct FilmPlayer: View {
     let post: Post
     let film: PostFilm
     let url: URL
-    let fill: Bool
-    /// The post whose card this is: the film's own, or the one it answers in a shared moment. Only the first one is heard.
-    let card: String
-    /// The card on the page it is on, as FilmStage calls it.
+    /// The post on the page it is on, as FilmStage calls it.
     let key: String
-    /// On a page of its own it does not wait for the feed to stop at it.
-    let alone: Bool
-    /// The moment before and after is being looked at.
-    let held: Bool
 
     @ObservedObject private var stage = FilmStage.shared
     @Environment(\.scenePhase) private var scene
@@ -83,14 +76,14 @@ struct FilmPlayer: View {
     @State private var visible = false
 
     private var active: Bool {
-        visible && !stage.covered && scene == .active && (alone || stage.current == key)
+        visible && !stage.covered && scene == .active && stage.current == key
     }
-    private var heard: Bool { stage.loud && film.sound && post.music == nil && card == post.id }
+    private var heard: Bool { stage.loud && film.sound && post.music == nil }
 
     var body: some View {
         ZStack {
             if let loop {
-                PlayerSurface(player: loop.player, fill: fill) { showing = true }
+                PlayerSurface(player: loop.player) { showing = true }
                     .opacity(showing ? 1 : 0)
             }
             if active, !showing, !failed { PatientLoader() }
@@ -113,10 +106,7 @@ struct FilmPlayer: View {
             if !Task.isCancelled { begin() }
         }
         .onChange(of: active) { _, now in if !now { loop?.player.pause() } }
-        .onChange(of: held) { _, now in
-            if now { loop?.player.pause() } else if active { begin() }
-        }
-        .onChange(of: heard) { if active, !held { begin() } }
+        .onChange(of: heard) { if active { begin() } }
     }
 
     private func load() async {
@@ -140,12 +130,12 @@ struct FilmPlayer: View {
     }
 
     private func begin() {
-        guard let loop, active, !held else { return }
+        guard let loop, active else { return }
         if heard { Speaker.loud() } else { Speaker.quiet() }
         loop.player.isMuted = !heard
         loop.player.play()
         // A song belongs to the film as its sound does, so it is heard together with the others.
-        if stage.loud, card == post.id, let music = post.music, let song = SongBook.song(music.song) {
+        if stage.loud, let music = post.music, let song = SongBook.song(music.song) {
             MusicPlayer.shared.play(song, from: music.start, for: post.id)
         }
     }
@@ -178,7 +168,7 @@ struct SharedFilm: Transferable {
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .mpeg4Movie) { film in
             let data = try await MediaLoader.data(film.url)
-            let file = FileManager.default.temporaryDirectory.appendingPathComponent("RAULS-\(UUID().uuidString).mp4")
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("Trendy-\(UUID().uuidString).mp4")
             try data.write(to: file)
             return SentTransferredFile(file)
         }
@@ -198,7 +188,7 @@ struct StudioFilm: View {
     var body: some View {
         ZStack {
             if let loop {
-                PlayerSurface(player: loop.player, fill: true) { showing = true }.opacity(showing ? 1 : 0)
+                PlayerSurface(player: loop.player) { showing = true }.opacity(showing ? 1 : 0)
             }
         }
         .allowsHitTesting(false)
@@ -231,5 +221,31 @@ struct StudioFilm: View {
         if heard { Speaker.loud() } else { Speaker.quiet() }
         player.isMuted = !heard
         player.play()
+    }
+}
+
+/// Draws a player, and says when its first picture stands ready.
+struct PlayerSurface: UIViewRepresentable {
+    let player: AVPlayer
+    let ready: () -> Void
+
+    func makeUIView(context: Context) -> Surface {
+        let view = Surface()
+        view.isUserInteractionEnabled = false
+        view.playerLayer.player = player
+        view.playerLayer.videoGravity = .resizeAspectFill
+        view.watch = view.playerLayer.observe(\.isReadyForDisplay, options: [.initial, .new]) { layer, _ in
+            guard layer.isReadyForDisplay else { return }
+            DispatchQueue.main.async(execute: ready)
+        }
+        return view
+    }
+
+    func updateUIView(_ view: Surface, context: Context) {}
+
+    final class Surface: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+        var watch: NSKeyValueObservation?
     }
 }

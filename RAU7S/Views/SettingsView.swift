@@ -218,7 +218,7 @@ private struct AccountSettings: View {
                 Button("Usuń konto", role: .destructive) { deleting = true }
                     .disabled(deletingNow)
             } footer: {
-                Text("Usunięcie konta kasuje Twoje zdjęcia i nagrania RAULS, komentarze, znajomych i wiadomości. Tego nie można cofnąć.")
+                Text("Usunięcie konta kasuje Twoje zdjęcia i filmy, komentarze, znajomych i wiadomości. Tego nie można cofnąć.")
             }
             .listRowBackground(Color.surface)
         }
@@ -234,7 +234,7 @@ private struct AccountSettings: View {
             }
             Button("Anuluj", role: .cancel) {}
         } message: {
-            Text("Zdjęcia, nagrania RAULS, komentarze, znajomi i wiadomości zostaną skasowane.")
+            Text("Zdjęcia, filmy, komentarze, znajomi i wiadomości zostaną skasowane.")
         }
         .alert("Konto", isPresented: Binding(
             get: { message != nil }, set: { if !$0 { message = nil } }
@@ -286,7 +286,7 @@ private struct AppearanceSettings: View {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                 }
             } footer: {
-                Text("RAULS zawsze używa języka ustawionego w iPhonie.")
+                Text("Trendy zawsze używa języka ustawionego w iPhonie.")
             }
             .listRowBackground(Color.surface)
         }
@@ -336,14 +336,9 @@ private struct PrivacySettings: View {
             } header: { Text("Blokowanie") }
             .listRowBackground(Color.surface)
             Section {
-                SettingsRow(icon: "photo", title: "Zdjęcie główne", detail: "Widzą je wszyscy.")
-                SettingsRow(icon: "play.square.stack", title: "Nagranie RAULS",
-                            detail: "Tylko znajomi, po obustronnej akceptacji zaproszenia.")
-                SettingsRow(icon: "person.fill.xmark", title: "Usunięcie znajomego",
-                            detail: "Od razu odbiera mu dostęp do nagrań RAULS.")
-            } header: { Text("Kto co widzi") } footer: {
-                Text("Nagrania RAULS nie można wyłączyć ani usunąć osobno od zdjęcia.")
-            }
+                SettingsRow(icon: "globe", title: "Posty i trendy", detail: "Widzą je wszyscy. Każdy może rzucić im wyzwanie.")
+                SettingsRow(icon: "bookmark", title: "Zapisane posty", detail: "Widzisz je tylko Ty.")
+            } header: { Text("Kto co widzi") }
             .listRowBackground(Color.surface)
         }
         .settingsPage("Prywatność")
@@ -375,19 +370,9 @@ private struct PrivacySettings: View {
 
 private struct NotificationSettings: View {
     @ObservedObject private var push = PushCenter.shared
-    @AppStorage(PushCenter.momentKey) private var moments = true
 
     var body: some View {
         List {
-            if push.allowed {
-                Section {
-                    Toggle(isOn: $moments) {
-                        SettingsRow(icon: "sun.max", title: "Moment dnia", detail: "Raz dziennie, o innej porze.")
-                    }
-                }
-                .listRowBackground(Color.surface)
-                .onChange(of: moments) { _, _ in Task { await push.scheduleMoments() } }
-            }
             Section {
                 if push.allowed {
                     SettingsRow(icon: "bell.badge", title: "Powiadomienia", value: String(localized: "Włączone"))
@@ -405,7 +390,7 @@ private struct NotificationSettings: View {
                     }
                 }
             } footer: {
-                Text("Dostaniesz powiadomienie, gdy ktoś do Ciebie napisze, zaprosi Cię, skomentuje lub polubi Twoje zdjęcie albo Cię oznaczy.")
+                Text("Dostaniesz powiadomienie, gdy ktoś do Ciebie napisze, zaprosi Cię, skomentuje lub polubi Twój post, rzuci Ci wyzwanie, przejmie Twoje miejsce w trendzie albo Cię oznaczy.")
             }
             .listRowBackground(Color.surface)
         }
@@ -423,27 +408,23 @@ private struct HelpCenter: View {
     }
 
     private let sections: [(LocalizedStringKey, [Question])] = [
-        ("Momenty RAULS", [
-            Question(title: "Czym jest RAULS?",
-                     answer: "Aparat nagrywa półtorej sekundy przed zdjęciem i półtorej po nim, a przy filmie dwie i pół sekundy przed i po, bez dźwięku. Nagrania nie da się edytować. Pokazuje, co naprawdę działo się wokół ujęcia. Starsze posty mają zamiast nagrania pięć klatek."),
-            Question(title: "Jak obejrzeć moment?",
-                     answer: "Przytrzymaj zdjęcie albo film w feedzie lub stuknij logo RAULS przy autorze. Film zobaczysz w dłuższej wersji, razem z chwilą przed nim i po nim. Pasek pokazuje, ile jeszcze zostało. Działa przy Twoich postach i postach znajomych."),
-            Question(title: "Co to jest Moment dnia?",
-                     answer: "Raz dziennie wszyscy dostają sygnał w tej samej chwili, każdego dnia o innej porze. Zdjęcie opublikowane w ciągu dwóch godzin trafia do Momentu dnia, który widzisz po stuknięciu słońca nad feedem."),
-            Question(title: "Co to jest Wspólny moment?",
-                     answer: "Przy publikacji wybierz znajomego. Dostanie powiadomienie i ma 15 minut na swoje zdjęcie. Oba pokażą się w jednym poście. Nagranie RAULS każdego zdjęcia widzą tylko znajomi jego autora."),
-            Question(title: "Kto widzi nagranie RAULS?",
-                     answer: "Tylko Ty i znajomi, którzy zaakceptowali zaproszenie. Pozostali widzą wyłącznie zdjęcie główne. Gdy usuniesz znajomego, od razu traci dostęp do nagrań."),
+        ("Trendy", [
+            Question(title: "Skąd biorą się trendy?",
+                     answer: "Wrzucasz zwykły post. Gdy ktoś rzuci mu wyzwanie i odpowie swoim zdjęciem albo filmem, z obu postów robi się trend. Kolejne odpowiedzi dołączają do niego."),
+            Question(title: "Jak rzucić wyzwanie?",
+                     answer: "Stuknij „Wyzwij” obok posta i zrób swoje zdjęcie albo film. Twój post stanie w tym samym trendzie. Między postami trendu przechodzisz przesunięciem w bok albo stuknięciem miniatury na drabince."),
+            Question(title: "Kto jest na 1. miejscu?",
+                     answer: "Post, który zebrał najwięcej polubień i komentujących osób. Jedna osoba liczy się raz za polubienie i raz za komentowanie, a własne się nie liczą. Nie ma limitu czasu, więc każdy post można przebić."),
+            Question(title: "Kto zaczął trend?",
+                     answer: "Autor pierwszego posta. Podpis „Start trendu” zostaje przy nim także wtedy, gdy straci prowadzenie."),
             Question(title: "Czy mogę dodać zdjęcie z galerii?",
-                     answer: "Nie. Każde zdjęcie powstaje w aparacie RAULS, bo tylko wtedy ma chwilę sprzed i po."),
-            Question(title: "Czy mogę usunąć nagranie RAULS albo go nie publikować?",
-                     answer: "Nie. Nagranie jest częścią zdjęcia. Możesz usunąć cały post razem z nagraniem."),
+                     answer: "Nie. Posty powstają w aparacie aplikacji."),
             Question(title: "Jak publikuje się w tle?",
                      answer: "Po stuknięciu „Opublikuj” aparat się zamyka, a wysyłka trwa dalej. Postęp widać obok zakładek feedu i w aktywności na żywo na ekranie blokady.")
         ]),
         ("Znajomi i wiadomości", [
             Question(title: "Jak dodać znajomego?",
-                     answer: "Wejdź w Odkrywaj, wyszukaj osobę i stuknij „Zaproś”. Gdy zaakceptuje, zobaczycie nawzajem swoje momenty RAULS."),
+                     answer: "Wejdź w Odkrywaj, wyszukaj osobę i stuknij „Zaproś”. Gdy zaakceptuje, jej posty znajdziesz w zakładce Znajomi."),
             Question(title: "Jak oznaczyć znajomego?",
                      answer: "Wpisz @ w opisie, komentarzu albo opisie profilu i wybierz osobę z podpowiedzi. Oznaczenie jest podświetlone, a stuknięcie otwiera profil."),
             Question(title: "Dlaczego nie mogę napisać do tej osoby?",
@@ -453,7 +434,7 @@ private struct HelpCenter: View {
         ]),
         ("Zgłaszanie i bezpieczeństwo", [
             Question(title: "Jak zgłosić post?",
-                     answer: "Stuknij „…” przy poście, wybierz „Zgłoś post” i podaj powód. Zgłoszenie jest anonimowe, a post znika z Twojego feedu."),
+                     answer: "Stuknij „…” obok posta, wybierz „Zgłoś post” i podaj powód. Zgłoszenie jest anonimowe, a post znika z Twojego feedu."),
             Question(title: "Co się dzieje ze zgłoszeniem?",
                      answer: "Trafia do zespołu, który je sprawdza. Posty łamiące zasady są usuwane.")
         ]),
@@ -463,9 +444,9 @@ private struct HelpCenter: View {
             Question(title: "Jak zmienić hasło?",
                      answer: "Ustawienia → Konto → Zmień hasło. Wyślemy link na Twój e-mail."),
             Question(title: "Jak usunąć konto?",
-                     answer: "Ustawienia → Konto → Usuń konto. Zdjęcia, nagrania RAULS, komentarze, znajomi i wiadomości zostaną skasowane. Tego nie można cofnąć."),
+                     answer: "Ustawienia → Konto → Usuń konto. Zdjęcia, filmy, komentarze, znajomi i wiadomości zostaną skasowane. Tego nie można cofnąć."),
             Question(title: "Powiadomienia nie przychodzą.",
-                     answer: "Sprawdź Ustawienia → Powiadomienia w RAULS oraz ustawienia iPhone'a: Ustawienia → RAULS → Powiadomienia. Upewnij się też, że tryb skupienia ich nie wycisza.")
+                     answer: "Sprawdź Ustawienia → Powiadomienia w Trendy oraz ustawienia iPhone'a: Ustawienia → Trendy → Powiadomienia. Upewnij się też, że tryb skupienia ich nie wycisza.")
         ])
     ]
 

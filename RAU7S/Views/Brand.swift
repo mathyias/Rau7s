@@ -14,8 +14,23 @@ extension Color {
 
 struct Wordmark: View {
     var body: some View {
-        Image("Wordmark").renderingMode(.template).resizable().scaledToFit().accessibilityLabel("RAULS")
+        Image("Wordmark").renderingMode(.template).resizable().scaledToFit().accessibilityLabel("Trendy")
     }
+}
+
+/// The sign of the app: the T whose right arm has climbed one step above the left.
+struct TrendMark: View {
+    var height: CGFloat = 24
+
+    var body: some View {
+        Image("TrendMark").renderingMode(.template).resizable().scaledToFit()
+            .frame(width: height, height: height).accessibilityHidden(true)
+    }
+}
+
+extension Font {
+    /// The voice of the app: wide and heavy, for names, numbers and what a post says.
+    static func display(_ size: CGFloat) -> Font { .system(size: size, weight: .heavy).width(.expanded) }
 }
 
 struct Avatar: View {
@@ -38,10 +53,12 @@ struct Avatar: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(Circle())
-        .overlay { Circle().strokeBorder(.primary.opacity(0.1), lineWidth: 0.5) }
+        .clipShape(Self.shape(size))
         .accessibilityHidden(true)
     }
+
+    /// People are squares here, with corners that grow with the picture.
+    static func shape(_ size: CGFloat) -> RoundedRectangle { RoundedRectangle(cornerRadius: size * 0.27, style: .continuous) }
 
     private var color: Color {
         let sum = person.rawValue.unicodeScalars.reduce(0) { ($0 * 31 + Int($1.value)) % 9973 }
@@ -223,25 +240,22 @@ struct Skeleton: View {
 struct FeedSkeleton: View {
     var body: some View {
         GeometryReader { proxy in
-            VStack(alignment: .leading, spacing: 14) {
-                ForEach(0..<2, id: \.self) { _ in
-                    HStack(spacing: 10) {
-                        Circle().fill(Color.ink.opacity(0.08)).frame(width: 36, height: 36)
-                        VStack(alignment: .leading, spacing: 6) {
-                            Capsule().fill(Color.ink.opacity(0.1)).frame(width: 120, height: 11)
-                            Capsule().fill(Color.ink.opacity(0.06)).frame(width: 64, height: 9)
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                    Skeleton().frame(height: max(240, min(proxy.size.width * 1.25, proxy.size.height - 118)))
-                    VStack(alignment: .leading, spacing: 9) {
-                        Capsule().fill(Color.ink.opacity(0.1)).frame(width: 220, height: 11)
-                        Capsule().fill(Color.ink.opacity(0.06)).frame(width: 150, height: 11)
-                    }
-                    .padding(.horizontal, 16).padding(.bottom, 18)
+            let spine: CGFloat = proxy.size.width >= 420 ? 76 : 66
+            let width = max(1, proxy.size.width - spine)
+            HStack(alignment: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Skeleton().frame(width: width, height: max(1, min(width * 1.25, proxy.size.height - 96)))
+                    Capsule().fill(Color.ink.opacity(0.1)).frame(width: width * 0.7, height: 14).padding(.leading, 14)
+                    Capsule().fill(Color.ink.opacity(0.06)).frame(width: 110, height: 10).padding(.leading, 14)
                 }
+                VStack(spacing: 14) {
+                    RoundedRectangle(cornerRadius: 11).fill(Color.ink.opacity(0.1)).frame(width: 42, height: 42)
+                    Spacer()
+                    ForEach(0..<2, id: \.self) { _ in Circle().fill(Color.ink.opacity(0.08)).frame(width: 26, height: 26) }
+                    Rectangle().fill(Color.ink.opacity(0.1)).frame(height: 72)
+                }
+                .padding(.top, 12).frame(width: spine, height: proxy.size.height)
             }
-            .padding(.top, 8)
         }
         .clipped()
         .accessibilityElement(children: .ignore)
@@ -348,32 +362,6 @@ extension Photo {
     }
 }
 
-// Reuse the public photo already displayed in this post. Sharing an Image
-// avoids both a second download and exporting a Firebase Storage URL.
-struct PhotoShareButton: View {
-    let url: URL
-    let rendered: (url: URL, image: Image)?
-
-    var body: some View {
-        if let rendered, rendered.url == url,
-           (url.isFileURL || url.lastPathComponent.hasPrefix("public_")) &&
-           !url.lastPathComponent.hasPrefix("frame") {
-            ShareLink(item: rendered.image, preview: SharePreview("Zdjęcie RAULS", image: rendered.image)) {
-                shareIcon
-            }
-        } else if rendered == nil {
-            // The picture is still being drawn: the button stands there already, dimmed.
-            shareIcon.opacity(0.4)
-        } else {
-            Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
-        }
-    }
-
-    private var shareIcon: some View {
-        Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44)
-    }
-}
-
 struct SocialError: ViewModifier {
     @EnvironmentObject private var store: SocialStore
     func body(content: Content) -> some View {
@@ -386,13 +374,13 @@ struct SocialError: ViewModifier {
 }
 
 extension Color {
-    /// A given like, everywhere the same red.
-    static let liked = Color(red: 0.85, green: 0.25, blue: 0.29)
-    /// The one accent, for primary actions, tags and what is new: ultramarine, a little lighter on black. Everything
+    /// A given like, in the colour of everything that counts.
+    static let liked = brand
+    /// The one accent, for primary actions, the first place, likes and tags: signal red. Everything
     /// else is black, white and the greys between them, so the colour on the screen comes from the pictures.
-    static let brand = adaptive(dark: UIColor(red: 0.36, green: 0.45, blue: 1, alpha: 1),
-                                light: UIColor(red: 0.18, green: 0.27, blue: 0.96, alpha: 1))
-    /// A tagged person stands out in green, apart from a tag of ours, which is in the accent blue.
+    static let brand = adaptive(dark: UIColor(red: 0.95, green: 0.27, blue: 0.08, alpha: 1),
+                                light: UIColor(red: 0.88, green: 0.21, blue: 0.03, alpha: 1))
+    /// A tagged person stands out in green, apart from a tag of ours, which is in the accent colour.
     static let mention = Color(red: 0.25, green: 0.78, blue: 0.55)
     /// Text and line tiers that follow the appearance: white on graphite, black on the light canvas.
     static let textPrimary = adaptive(dark: UIColor(white: 1, alpha: 0.94), light: UIColor(white: 0, alpha: 0.90))
@@ -406,7 +394,7 @@ extension Color {
     }
 }
 
-/// The one switch of the app: words in a capsule of glass, and under the chosen one a soft plate that glides to it.
+/// The one switch of the app: large words, the chosen one in full ink. Where they share a width, a bar glides under it.
 struct GlassTabs<Value: Hashable>: View {
     struct Item: Identifiable {
         let value: Value
@@ -424,7 +412,7 @@ struct GlassTabs<Value: Hashable>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: stretched ? 0 : 14) {
             ForEach(items) { item in
                 let on = item.value == selected
                 Button { withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { pick(item.value) } } label: {
@@ -436,21 +424,20 @@ struct GlassTabs<Value: Hashable>: View {
                                 .background(Color.brand, in: Capsule())
                         }
                     }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(on ? Color.textPrimary : Color.textSecondary)
-                    .padding(.horizontal, 14)
-                    .frame(maxWidth: stretched ? .infinity : nil, minHeight: 34)
-                    .background {
-                        if on { Capsule().fill(Color.ink.opacity(0.13)).matchedGeometryEffect(id: "plate", in: plate) }
+                    .font(.display(stretched ? 14 : 18)).minimumScaleFactor(0.7)
+                    .foregroundStyle(on ? Color.textPrimary : Color.textSecondary.opacity(0.75))
+                    .frame(maxWidth: stretched ? .infinity : nil, minHeight: 40)
+                    .overlay(alignment: .bottom) {
+                        if on, stretched {
+                            Rectangle().fill(Color.brand).frame(height: 3).matchedGeometryEffect(id: "plate", in: plate)
+                        }
                     }
-                    .contentShape(Capsule())
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(3)
-        .liquidGlass(Capsule())
     }
 }
 
@@ -475,26 +462,6 @@ extension View {
 
 }
 
-/// A glass look that costs next to nothing: a translucent dark fill with a soft light on top and a thin bright
-/// edge, and no blur and no sampling of what lies behind. For the buttons that every page of the feed carries;
-/// the real Liquid Glass on several pages at once slowed the swipe.
-private struct LightGlass<S: InsettableShape>: ViewModifier {
-    let shape: S
-
-    func body(content: Content) -> some View {
-        content
-            .background {
-                shape.fill(Color.black.opacity(0.28))
-                    .overlay { shape.fill(LinearGradient(colors: [Color.white.opacity(0.2), Color.white.opacity(0.04)],
-                                                         startPoint: .top, endPoint: .bottom)) }
-            }
-            .overlay {
-                shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.5), Color.white.opacity(0.1)],
-                                                  startPoint: .top, endPoint: .bottom), lineWidth: 0.8)
-            }
-    }
-}
-
 /// A button that gives a little under the finger, in place of the touch response of interactive glass.
 struct RailPress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -502,10 +469,6 @@ struct RailPress: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.9 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
-}
-
-extension View {
-    func lightGlass<S: InsettableShape>(_ shape: S) -> some View { modifier(LightGlass(shape: shape)) }
 }
 
 /// Glass shapes that sit close together share one sampling area, as the system asks for. Before iOS 26 it is a no-op.
@@ -535,12 +498,12 @@ struct PrimaryButton: ButtonStyle {
             .padding(.horizontal, 18)
             .frame(minHeight: 44)
             .foregroundStyle(.white)
-            .liquidGlass(Capsule(), tint: Color.brand, interactive: true)
+            .background(Color.brand.opacity(configuration.isPressed ? 0.75 : 1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .opacity(enabled ? 1 : 0.42)
     }
 }
 
-/// Secondary action: a quiet surface capsule next to the primary one.
+/// Secondary action: a quiet block next to the primary one.
 struct SoftButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
@@ -549,93 +512,61 @@ struct SoftButton: ButtonStyle {
             .padding(.horizontal, 18)
             .frame(minHeight: 44)
             .foregroundStyle(Color.primary)
-            .liquidGlass(Capsule(), interactive: true)
+            .background(Color.ink.opacity(configuration.isPressed ? 0.2 : 0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .opacity(enabled ? 1 : 0.42)
     }
 }
 
-/// Opening screen. The logo stands exactly where the system launch image put it, so nothing jumps;
-/// then a soft light passes over the letters and a thin line fills while the session is restored.
-/// The launch screen. The wordmark builds itself letter by letter; the 7 first stands there as an L and then
-/// turns over into the 7 (in the logo the 7 is an L turned half a circle). The picture is the real wordmark,
-/// cut into its letters, so the last frame is exactly the logo.
+/// The launch screen. The name builds itself letter by letter, and last of all the right arm of the T climbs its step:
+/// somebody has just taken the first place. The picture is the real wordmark, cut into its letters, so the last frame is
+/// exactly the logo.
 struct LaunchMark: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var lettersIn = false
-    @State private var sevenIn = false
-    @State private var turned = false
-    @State private var settled = false
+    @State private var shown = false
+    @State private var climbed = false
+    private let width: CGFloat = 280
 
-    // Column ranges of the letters inside Wordmark.png (1600 pt wide): R, A+U, 7, S.
-    private let width: CGFloat = 300
-    private let r: ClosedRange<CGFloat> = 0.0...0.2037
-    private let au: ClosedRange<CGFloat> = 0.2037...0.6250
-    private let seven: ClosedRange<CGFloat> = 0.6250...0.7937
-    private let s: ClosedRange<CGFloat> = 0.7937...1.0
-    private var sevenCenter: CGFloat { 1134 / 1600 }
-
-    private func letters(_ range: ClosedRange<CGFloat>) -> some View {
-        Image("Wordmark").renderingMode(.template).resizable().scaledToFit()
-            .frame(width: width)
+    private func part(_ span: ClosedRange<CGFloat>) -> some View {
+        Image("Wordmark").renderingMode(.template).resizable().scaledToFit().frame(width: width)
             .mask(alignment: .leading) {
-                Rectangle()
-                    .frame(width: width * (range.upperBound - range.lowerBound))
-                    .offset(x: width * range.lowerBound)
+                Rectangle().frame(width: width * (span.upperBound - span.lowerBound)).offset(x: width * span.lowerBound)
             }
-    }
-
-    private func rise(_ delay: Double) -> Animation { .spring(response: 0.7, dampingFraction: 0.78).delay(delay) }
-
-    /// One letter of the name: it climbs in from below out of a blur, one after the other.
-    private func letter(_ range: ClosedRange<CGFloat>, delay: Double) -> some View {
-        letters(range)
-            .opacity(lettersIn ? 1 : 0)
-            .offset(y: lettersIn ? 0 : 22)
-            .animation(rise(delay), value: lettersIn)
     }
 
     var body: some View {
         ZStack {
             Color.canvas.ignoresSafeArea()
-            logo
-                .foregroundStyle(Color.textPrimary)
-                // One flattened layer: the letters move as a picture instead of being redrawn every frame.
-                .compositingGroup()
-                // Once the L has become the 7 the whole mark breathes out and settles, tracking tightening a little.
-                .scaleEffect(x: settled ? 1 : 1.07, y: settled ? 1 : 1.07)
-                .animation(.spring(response: 0.9, dampingFraction: 0.62), value: settled)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("RAULS")
-                .accessibilityIdentifier("launch-mark")
+            ZStack {
+                ForEach(LetterDot.spans.indices, id: \.self) { index in
+                    let span = LetterDot.spans[index]
+                    Group {
+                        if index == 0 {
+                            // The stem with its left arm, and the right arm by itself.
+                            part(span.lowerBound...LetterDot.stem)
+                            part(LetterDot.stem...span.upperBound)
+                                .offset(y: climbed ? 0 : width * 0.019)
+                                .foregroundStyle(climbed ? Color.brand : Color.textPrimary)
+                        } else {
+                            part(span)
+                        }
+                    }
+                    .opacity(shown ? 1 : 0)
+                    .offset(y: shown ? 0 : 26)
+                    .animation(.spring(response: 0.6, dampingFraction: 0.8).delay(Double(index) * 0.07), value: shown)
+                }
+            }
+            .foregroundStyle(Color.textPrimary)
+            .frame(width: width, height: width / 4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Trendy")
+            .accessibilityIdentifier("launch-mark")
         }
         .task {
-            if reduceMotion {
-                lettersIn = true; sevenIn = true; turned = true; settled = true
-                return
-            }
-            // R, A, U, S climb in, then the L falls in upside down and turns into the 7.
-            lettersIn = true
-            try? await Task.sleep(for: .milliseconds(450))
-            withAnimation(.spring(response: 0.55, dampingFraction: 0.7)) { sevenIn = true }
-            try? await Task.sleep(for: .milliseconds(650))
-            withAnimation(.spring(response: 0.85, dampingFraction: 0.55)) { turned = true }
-            try? await Task.sleep(for: .milliseconds(320))
-            settled = true
+            if reduceMotion { shown = true; climbed = true; return }
+            shown = true
+            try? await Task.sleep(for: .milliseconds(850))
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.5)) { climbed = true }
         }
-    }
-
-    private var logo: some View {
-        ZStack {
-            letter(r, delay: 0.0)
-            letter(au, delay: 0.1)
-            letter(s, delay: 0.2)
-            letters(seven)
-                .rotationEffect(.degrees(turned ? 0 : 180), anchor: UnitPoint(x: sevenCenter, y: 0.5))
-                .opacity(sevenIn ? 1 : 0)
-                .scaleEffect(sevenIn ? 1 : 0.6, anchor: UnitPoint(x: sevenCenter, y: 0.5))
-                .offset(y: sevenIn ? 0 : -26)
-        }
-        .frame(width: width, height: width / 4)
     }
 }
 
@@ -693,21 +624,13 @@ extension View {
 }
 
 
-/// The 7 of the logo on its own, turned by `turn`: 0 is the 7, 1 is the L it comes from (half a circle round).
-struct SevenMark: View {
-    var height: CGFloat = 26
-    var turn: Double = 0
+/// The sign of our tags: the T without its right arm, a 7 made of an L turned half a circle.
+struct TagMark: View {
+    var height: CGFloat = 20
 
     var body: some View {
-        // The wordmark is four times as wide as it is high; the 7 is the column between 62.5% and 79.4% of it.
-        let whole = height * 4
-        Image("Wordmark").renderingMode(.template).resizable().scaledToFit()
-            .frame(width: whole, height: height)
-            .offset(x: -(1134 / 1600 - 0.5) * whole)
-            .frame(width: height * 0.675, height: height)
-            .clipped()
-            .rotationEffect(.degrees(180 * turn))
-            .accessibilityHidden(true)
+        Image("TagMark").renderingMode(.template).resizable().scaledToFit()
+            .frame(width: height, height: height).accessibilityHidden(true)
     }
 }
 
@@ -745,7 +668,7 @@ struct SearchField: View {
     var body: some View {
         HStack(spacing: 6) {
             if tag {
-                LetterDot(index: 3, size: 24, ink: Color.brand, letterScale: 0.6, glass: false)
+                TagMark(height: 15).foregroundStyle(Color.brand)
             } else {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.textSecondary)
             }
@@ -799,9 +722,9 @@ struct TwoSegments<Left: View, Right: View>: View {
 }
 
 /// The loader of the feed: a dot of system glass, and in it the letters of the name one at a time. Each comes in, goes,
-/// and the next takes its place; the 7 begins as the L it is made of and turns over into the 7.
+/// and the next takes its place.
 struct LetterDot: View {
-    /// 0...4: R, A, U, 7, S.
+    /// 0...5: T, R, E, N, D, Y.
     var index: Int
     var size: CGFloat = 46
     /// The glass can be tinted and can answer the finger (the tag button is such a dot).
@@ -813,14 +736,17 @@ struct LetterDot: View {
     var glass = true
 
     /// Where each letter lies in the picture of the name (0...1 of its width), cut where the gaps between them are.
-    private static let spans: [ClosedRange<CGFloat>] = [
-        0.0...0.2037, 0.2037...0.424, 0.424...0.625, 0.625...0.7937, 0.7937...1.0,
+    static let spans: [ClosedRange<CGFloat>] = [
+        0.0...0.160, 0.160...0.329, 0.329...0.490, 0.490...0.670, 0.670...0.841, 0.841...1.0,
     ]
+    /// Where the right arm of the T begins.
+    static let stem: CGFloat = 0.0968
+    static func after(_ index: Int) -> Int { (index + 1) % spans.count }
 
     var body: some View {
-        let i = min(4, max(0, index))
+        let i = min(Self.spans.count - 1, max(0, index))
         ZStack {
-            Letter(span: Self.spans[i], seven: i == 3, ink: ink)
+            Letter(span: Self.spans[i], ink: ink)
                 .scaleEffect(letterScale)
                 .id(i)
                 .transition(.asymmetric(
@@ -846,10 +772,8 @@ struct LetterDot: View {
 
     private struct Letter: View {
         let span: ClosedRange<CGFloat>
-        let seven: Bool
         let ink: Color
-        @State private var turned = false
-        private let width: CGFloat = 76
+        private let width: CGFloat = 92
 
         var body: some View {
             let mid = (span.lowerBound + span.upperBound) / 2
@@ -862,12 +786,7 @@ struct LetterDot: View {
                 }
                 .offset(x: width * (0.5 - mid))
                 .frame(width: 30, height: 30)
-                .rotationEffect(.degrees(seven && !turned ? 180 : 0))
                 .foregroundStyle(ink)
-                .onAppear {
-                    guard seven else { return }
-                    withAnimation(.spring(response: 0.45, dampingFraction: 0.6).delay(0.05)) { turned = true }
-                }
         }
     }
 }

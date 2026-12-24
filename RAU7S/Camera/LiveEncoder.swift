@@ -1,21 +1,30 @@
 import AVFoundation
 
-/// A finished take: the photo of the shutter, and the recording around it as an MP4 without sound. The recording is
-/// still being written while the photo is already on screen, so nobody waits for it.
+/// What the camera gives the studio: the photo of the shutter, or a film with its first picture.
 struct CapturedShot: Sendable {
     let photo: CGImage
-    let recording: Task<Data, Error>
-    /// The film, when it is one. The photo is then its first picture, and the recording is what was before and after it.
     var film: FilmFile?
 }
 
-/// The raw frames of a take on their way from the camera to the encoder; nobody writes to them any more.
-struct LiveTake: @unchecked Sendable {
-    let samples: [LiveBuffer<CVPixelBuffer>.Sample]
+/// How long a film may be, in seconds.
+enum FilmLimits {
+    static let shortest = 1.0
+    static let longest = 15.0
 }
 
+/// Raw frames on their way to the encoder; nobody writes to them any more.
+struct LiveTake: @unchecked Sendable {
+    struct Sample {
+        let frame: CVPixelBuffer
+        let time: Double
+    }
+
+    let samples: [Sample]
+}
+
+/// Makes a film out of single pictures, for the simulator, which has no camera.
 enum LiveEncoder {
-    static func encode(_ take: LiveTake, as format: VideoFormat = .moment) async throws -> Data {
+    static func encode(_ take: LiveTake, as format: VideoFormat) async throws -> Data {
         guard let start = take.samples.first?.time else { throw LibraryError.incomplete }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("take-\(UUID().uuidString).mp4")
         defer { try? FileManager.default.removeItem(at: url) }

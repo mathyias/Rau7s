@@ -1021,74 +1021,6 @@
         }
       }
     },
-    "Klatki zostają bez zmian.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frames stay unchanged."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Frames bleiben unverändert."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les images restent inchangées."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los fotogramas no se modifican."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I fotogrammi restano invariati."
-          }
-        }
-      }
-    },
-    "Surowe klatki przed i po zapisują się razem ze zdjęciem. Widzą je tylko znajomi.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Raw frames from before and after are saved with the photo. Only friends can see them."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die unbearbeiteten Frames davor und danach werden mit dem Foto gesichert. Nur Freunde sehen sie."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les images brutes d'avant et d'après sont enregistrées avec la photo. Seuls tes amis les voient."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los fotogramas sin editar de antes y después se guardan con la foto. Solo los amigos los ven."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I fotogrammi grezzi di prima e dopo vengono salvati con la foto. Solo gli amici possono vederli."
-          }
-        }
-      }
-    },
     "Obecne": {
       "localizations": {
         "en": {
@@ -4217,40 +4149,6 @@
         }
       }
     },
-    "Zdjęcie RAULS": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RAULS photo"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RAULS-Foto"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Photo RAULS"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto RAULS"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto RAULS"
-          }
-        }
-      }
-    },
     "Biblioteka": {
       "localizations": {
         "en": {
@@ -4863,40 +4761,6 @@
         }
       }
     },
-    "Klatka %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frame %lld"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frame %lld"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Image %lld"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotograma %lld"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotogramma %lld"
-          }
-        }
-      }
-    },
     "Twoje pierwsze ujęcie": {
       "localizations": {
         "en": {
@@ -4927,40 +4791,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il tuo primo scatto"
-          }
-        }
-      }
-    },
-    "Naciśnij migawkę raz. Zdjęcie zobaczą wszyscy, a cztery sąsiednie klatki możesz pokazać znajomym.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Press the shutter once. Everyone sees the photo, and the four neighbouring frames can be shown to friends."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Drücke einmal den Auslöser. Das Foto sehen alle, die vier benachbarten Frames kannst du Freunden zeigen."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Appuie une fois sur le déclencheur. Tout le monde voit la photo, et les quatre images voisines peuvent être montrées à tes amis."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pulsa el disparador una vez. Todos ven la foto y los cuatro fotogramas vecinos puedes mostrarlos a tus amigos."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Premi una volta l'otturatore. La foto la vedono tutti, i quattro fotogrammi vicini puoi mostrarli agli amici."
           }
         }
       }
@@ -6291,40 +6121,6 @@
         }
       }
     },
-    "Usunąć zdjęcie i wszystkie jego klatki?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete the photo and all its frames?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto und alle Frames löschen?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supprimer la photo et toutes ses images ?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Eliminar la foto y todos sus fotogramas?"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminare la foto e tutti i suoi fotogrammi?"
-          }
-        }
-      }
-    },
     "Usuń post": {
       "localizations": {
         "en": {
@@ -6506,7 +6302,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aus Gesichert entfernen"
+            "value": "Aus Gespeichert entfernen"
           }
         },
         "fr": {
@@ -6733,40 +6529,6 @@
         }
       }
     },
-    "Publiczne zdjęcie główne, klatka 0": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Public main photo, frame 0"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Öffentliches Hauptfoto, Frame 0"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Photo principale publique, image 0"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto principal pública, fotograma 0"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto principale pubblica, fotogramma 0"
-          }
-        }
-      }
-    },
     "Edytuj post": {
       "localizations": {
         "en": {
@@ -6846,7 +6608,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beitragsoptionen"
+            "value": "Post-Optionen"
           }
         },
         "fr": {
@@ -6858,7 +6620,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opciones de la publicación"
+            "value": "Opciones del post"
           }
         },
         "it": {
@@ -8093,40 +7855,6 @@
         }
       }
     },
-    "Usunięcie konta kasuje Twoje zdjęcia z klatkami RAULS, komentarze, znajomych i wiadomości. Tego nie można cofnąć.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deleting your account removes your photos with RAULS frames, comments, friends and messages. This can't be undone."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das Löschen deines Kontos entfernt deine Fotos mit RAULS-Frames, Kommentare, Freunde und Nachrichten. Das lässt sich nicht rückgängig machen."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La suppression du compte efface tes photos avec leurs images RAULS, commentaires, amis et messages. Action irréversible."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminar tu cuenta borra tus fotos con fotogramas RAULS, comentarios, amigos y mensajes. No se puede deshacer."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminare l'account cancella le tue foto con i fotogrammi RAULS, i commenti, gli amici e i messaggi. L'operazione non si può annullare."
-          }
-        }
-      }
-    },
     "Usunąć konto na stałe?": {
       "localizations": {
         "en": {
@@ -8191,40 +7919,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Elimina account e tutti i dati"
-          }
-        }
-      }
-    },
-    "Zdjęcia, klatki RAULS, komentarze, znajomi i wiadomości zostaną skasowane.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Photos, RAULS frames, comments, friends and messages will be erased."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotos, RAULS-Frames, Kommentare, Freunde und Nachrichten werden gelöscht."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les photos, images RAULS, commentaires, amis et messages seront effacés."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se borrarán fotos, fotogramas RAULS, comentarios, amigos y mensajes."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto, fotogrammi RAULS, commenti, amici e messaggi verranno cancellati."
           }
         }
       }
@@ -8327,40 +8021,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cambia lingua nelle impostazioni dell'iPhone"
-          }
-        }
-      }
-    },
-    "RAULS zawsze używa języka ustawionego w iPhonie.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RAULS always uses the language set on your iPhone."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RAULS verwendet immer die auf deinem iPhone eingestellte Sprache."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RAULS utilise toujours la langue réglée sur ton iPhone."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RAULS siempre usa el idioma configurado en tu iPhone."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RAULS usa sempre la lingua impostata sull'iPhone."
           }
         }
       }
@@ -8705,40 +8365,6 @@
         }
       }
     },
-    "Klatki RAULS": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RAULS frames"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RAULS-Frames"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Images RAULS"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotogramas RAULS"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotogrammi RAULS"
-          }
-        }
-      }
-    },
     "Tylko znajomi, po obustronnej akceptacji zaproszenia.": {
       "localizations": {
         "en": {
@@ -8871,40 +8497,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chi vede cosa"
-          }
-        }
-      }
-    },
-    "Zestawu klatek RAULS nie można wyłączyć ani usunąć po zrobieniu zdjęcia.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The RAULS frame set can't be turned off or removed after taking the photo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das RAULS-Frame-Set lässt sich nach der Aufnahme weder ausschalten noch entfernen."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'ensemble d'images RAULS ne peut être ni désactivé ni supprimé après la prise."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El conjunto de fotogramas RAULS no se puede desactivar ni eliminar tras hacer la foto."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il set di fotogrammi RAULS non può essere disattivato né rimosso dopo lo scatto."
           }
         }
       }
@@ -9079,142 +8671,6 @@
         }
       }
     },
-    "Zdjęcia i klatki RAULS": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Photos and RAULS frames"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotos und RAULS-Frames"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Photos et images RAULS"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotos y fotogramas RAULS"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto e fotogrammi RAULS"
-          }
-        }
-      }
-    },
-    "Czym są klatki RAULS?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "What are RAULS frames?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Was sind RAULS-Frames?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Que sont les images RAULS ?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Qué son los fotogramas RAULS?"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cosa sono i fotogrammi RAULS?"
-          }
-        }
-      }
-    },
-    "Aparat zapisuje surowe klatki z chwili tuż przed i tuż po zdjęciu: −2, −1, zdjęcie główne, +1 i +2. Klatki nie są edytowane ani wybierane. Pokazują, co działo się wokół jednego momentu.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The camera saves raw frames from just before and just after the photo: −2, −1, the main photo, +1 and +2. Frames are never edited or picked. They show what was happening around a single moment."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Kamera speichert unbearbeitete Frames kurz vor und kurz nach dem Foto: −2, −1, Hauptfoto, +1 und +2. Die Frames werden weder bearbeitet noch ausgewählt. Sie zeigen, was rund um einen Moment geschah."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'appareil enregistre des images brutes juste avant et juste après la photo : −2, −1, photo principale, +1 et +2. Elles ne sont ni retouchées ni triées. Elles montrent ce qui se passait autour d'un instant."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La cámara guarda fotogramas sin editar justo antes y después de la foto: −2, −1, la foto principal, +1 y +2. No se editan ni se eligen. Muestran lo que ocurría en torno a un instante."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La fotocamera salva fotogrammi grezzi subito prima e subito dopo lo scatto: −2, −1, foto principale, +1 e +2. I fotogrammi non vengono modificati né scelti. Mostrano cosa accadeva attorno a un istante."
-          }
-        }
-      }
-    },
-    "Kto widzi klatki?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Who sees the frames?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wer sieht die Frames?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qui voit les images ?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Quién ve los fotogramas?"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chi vede i fotogrammi?"
-          }
-        }
-      }
-    },
     "Tylko Ty i znajomi, którzy zaakceptowali zaproszenie. Pozostali widzą wyłącznie zdjęcie główne. Gdy usuniesz znajomego, od razu traci dostęp do klatek.": {
       "localizations": {
         "en": {
@@ -9279,108 +8735,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Posso aggiungere una foto dalla galleria?"
-          }
-        }
-      }
-    },
-    "Nie. Każde zdjęcie powstaje w aparacie RAULS, bo tylko wtedy ma klatki sprzed i po.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No. Every photo is taken in the RAULS camera, because only then does it have frames from before and after."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nein. Jedes Foto entsteht in der RAULS-Kamera, denn nur dann hat es Frames davor und danach."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non. Chaque photo est prise avec l'appareil RAULS, car c'est le seul moyen d'avoir des images d'avant et d'après."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No. Cada foto se hace con la cámara de RAULS, porque solo así tiene fotogramas de antes y después."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No. Ogni foto nasce nella fotocamera RAULS, perché solo così ha i fotogrammi di prima e dopo."
-          }
-        }
-      }
-    },
-    "Czy mogę usunąć klatki albo ich nie publikować?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Can I delete the frames or not publish them?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kann ich die Frames löschen oder nicht veröffentlichen?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puis-je supprimer les images ou ne pas les publier ?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Puedo eliminar los fotogramas o no publicarlos?"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Posso eliminare i fotogrammi o non pubblicarli?"
-          }
-        }
-      }
-    },
-    "Nie. Klatki są częścią zdjęcia. Możesz usunąć cały post razem z klatkami.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No. The frames are part of the photo. You can delete the whole post together with its frames."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nein. Die Frames gehören zum Foto. Du kannst den ganzen Beitrag samt Frames löschen."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non. Les images font partie de la photo. Tu peux supprimer tout le post avec ses images."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No. Los fotogramas forman parte de la foto. Puedes eliminar toda la publicación con sus fotogramas."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No. I fotogrammi fanno parte della foto. Puoi eliminare l'intero post insieme ai fotogrammi."
           }
         }
       }
@@ -9517,40 +8871,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Come aggiungo un amico?"
-          }
-        }
-      }
-    },
-    "Wejdź w Odkrywaj, wyszukaj osobę i stuknij „Zaproś”. Gdy zaakceptuje, zobaczycie nawzajem klatki RAULS.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Go to Explore, find the person and tap “Invite”. Once they accept, you'll see each other's RAULS frames."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Öffne „Entdecken“, suche die Person und tippe auf „Einladen“. Nach dem Annehmen seht ihr gegenseitig eure RAULS-Frames."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Va dans Explorer, cherche la personne et touche « Inviter ». Une fois acceptée, vous verrez mutuellement vos images RAULS."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ve a Explorar, busca a la persona y toca «Invitar». Cuando acepte, os veréis los fotogramas RAULS."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vai in Esplora, cerca la persona e tocca «Invita». Quando accetta, vedrete a vicenda i fotogrammi RAULS."
           }
         }
       }
@@ -10099,40 +9419,6 @@
         }
       }
     },
-    "Ustawienia → Konto → Usuń konto. Zdjęcia, klatki, komentarze, znajomi i wiadomości zostaną skasowane. Tego nie można cofnąć.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Settings → Account → Delete account. Photos, frames, comments, friends and messages will be erased. This can't be undone."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Einstellungen → Konto → Konto löschen. Fotos, Frames, Kommentare, Freunde und Nachrichten werden gelöscht. Das lässt sich nicht rückgängig machen."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réglages → Compte → Supprimer le compte. Photos, images, commentaires, amis et messages seront effacés. Action irréversible."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajustes → Cuenta → Eliminar cuenta. Se borrarán fotos, fotogramas, comentarios, amigos y mensajes. No se puede deshacer."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Impostazioni → Account → Elimina account. Foto, fotogrammi, commenti, amici e messaggi verranno cancellati. L'operazione non si può annullare."
-          }
-        }
-      }
-    },
     "Powiadomienia nie przychodzą.": {
       "localizations": {
         "en": {
@@ -10163,40 +9449,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Le notifiche non arrivano."
-          }
-        }
-      }
-    },
-    "Sprawdź Ustawienia → Powiadomienia w RAULS oraz ustawienia iPhone'a: Ustawienia → RAULS → Powiadomienia. Upewnij się też, że tryb skupienia ich nie wycisza.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check Settings → Notifications in RAULS and iPhone Settings → RAULS → Notifications. Also make sure a Focus isn't silencing them."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prüfe Einstellungen → Mitteilungen in RAULS sowie iPhone-Einstellungen → RAULS → Mitteilungen. Stelle außerdem sicher, dass ein Fokus sie nicht stummschaltet."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vérifie Réglages → Notifications dans RAULS et les réglages de l'iPhone : Réglages → RAULS → Notifications. Assure-toi aussi qu'un mode de concentration ne les coupe pas."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Revisa Ajustes → Notificaciones en RAULS y los ajustes del iPhone: Ajustes → RAULS → Notificaciones. Comprueba también que un modo de concentración no las silencie."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Controlla Impostazioni → Notifiche in RAULS e le impostazioni dell'iPhone: Impostazioni → RAULS → Notifiche. Verifica anche che una modalità Focus non le silenzi."
           }
         }
       }
@@ -10537,40 +9789,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Invia al team"
-          }
-        }
-      }
-    },
-    "Zdjęcia z klatkami sprzed i po.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Photos with frames from before and after."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotos mit Frames davor und danach."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Des photos avec les images d'avant et d'après."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotos con fotogramas de antes y después."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto con fotogrammi di prima e dopo."
           }
         }
       }
@@ -10983,40 +10201,6 @@
         }
       }
     },
-    "Gdy inne osoby dołączą do RAULS, znajdziesz je tutaj.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "When other people join RAULS, you'll find them here."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wenn andere Personen RAULS beitreten, findest du sie hier."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quand d'autres personnes rejoindront RAULS, tu les trouveras ici."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cuando otras personas se unan a RAULS, las encontrarás aquí."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quando altre persone si uniranno a RAULS, le troverai qui."
-          }
-        }
-      }
-    },
     "Nikt nie pasuje do „%@”.": {
       "localizations": {
         "en": {
@@ -11085,40 +10269,6 @@
         }
       }
     },
-    "Osoby w RAULS": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "People on RAULS"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Personen auf RAULS"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Personnes sur RAULS"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Personas en RAULS"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Persone su RAULS"
-          }
-        }
-      }
-    },
     "Twoi znajomi": {
       "localizations": {
         "en": {
@@ -11183,40 +10333,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inviti inviati"
-          }
-        }
-      }
-    },
-    "Po wzajemnej akceptacji zaproszenia znajomi widzą klatki przed i po. Usunięcie znajomego odbiera ten dostęp.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "After the invitation is accepted by both, friends see the before and after frames. Removing a friend takes that access away."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nach beidseitigem Annehmen der Einladung sehen Freunde die Frames davor und danach. Entfernst du einen Freund, entfällt dieser Zugriff."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Après acceptation mutuelle, les amis voient les images d'avant et d'après. Retirer un ami supprime cet accès."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tras la aceptación mutua, los amigos ven los fotogramas de antes y después. Eliminar a un amigo quita ese acceso."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dopo l'accettazione reciproca, gli amici vedono i fotogrammi di prima e dopo. Rimuovere un amico toglie quell'accesso."
           }
         }
       }
@@ -11523,40 +10639,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rimuovere %@ dagli amici?"
-          }
-        }
-      }
-    },
-    "Oboje stracicie dostęp do swoich klisz RAULS.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You'll both lose access to each other's RAULS frames."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ihr verliert beide den Zugriff auf die RAULS-Frames des anderen."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vous perdrez tous deux l'accès aux images RAULS de l'autre."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ambos perderéis el acceso a los fotogramas RAULS del otro."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entrambi perderete l'accesso ai fotogrammi RAULS dell'altro."
           }
         }
       }
@@ -12033,40 +11115,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nessun fotogramma da mostrare"
-          }
-        }
-      }
-    },
-    "Klatki sprzed i po zdjęciu pojawią się tu, gdy będą dostępne.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frames from before and after the photo will appear here when available."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frames vor und nach dem Foto erscheinen hier, sobald sie verfügbar sind."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les images d'avant et d'après la photo apparaîtront ici dès qu'elles seront disponibles."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los fotogramas de antes y después de la foto aparecerán aquí cuando estén disponibles."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I fotogrammi di prima e dopo la foto compariranno qui quando saranno disponibili."
           }
         }
       }
@@ -13771,40 +12819,6 @@
         }
       }
     },
-    "Zmieniasz tylko opis. Zdjęcie i klatki zostają bez zmian.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You only change the caption. The photo and the frames stay as they are."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du änderst nur die Beschreibung. Foto und Bilder bleiben unverändert."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu ne modifies que la légende. La photo et les images restent inchangées."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solo cambias la descripción. La foto y los fotogramas quedan igual."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modifichi solo la didascalia. La foto e i fotogrammi restano invariati."
-          }
-        }
-      }
-    },
     "Z galerii": {
       "localizations": {
         "en": {
@@ -15199,74 +14213,6 @@
         }
       }
     },
-    "Wspólny moment: %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shared moment: %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gemeinsamer Moment: %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moment partagé : %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Momento compartido: %@"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Momento condiviso: %@"
-          }
-        }
-      }
-    },
-    "Moment dnia, do %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moment of the day, until %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moment des Tages, bis %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moment du jour, jusqu’à %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Momento del día, hasta las %@"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Momento del giorno, fino alle %@"
-          }
-        }
-      }
-    },
     "Twoje zdjęcie dołączy do posta: %@": {
       "localizations": {
         "en": {
@@ -15297,74 +14243,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "La tua foto si unirà al post di %@"
-          }
-        }
-      }
-    },
-    "Bez wspólnego momentu": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No shared moment"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kein gemeinsamer Moment"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sans moment partagé"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sin momento compartido"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nessun momento condiviso"
-          }
-        }
-      }
-    },
-    "Wspólny moment": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shared moment"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gemeinsamer Moment"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moment partagé"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Momento compartido"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Momento condiviso"
           }
         }
       }
@@ -15433,40 +14311,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Questa persona riceve una notifica e ha 15 minuti per la sua foto. Entrambe appaiono in un solo post."
-          }
-        }
-      }
-    },
-    "Moment dnia": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moment of the day"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moment des Tages"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moment du jour"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Momento del día"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Momento del giorno"
           }
         }
       }
@@ -15603,40 +14447,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Una volta al giorno tutti ricevono un segnale nello stesso momento. Scatta una foto e guarda cosa fanno i tuoi amici."
-          }
-        }
-      }
-    },
-    "Odtwórz moment": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Play the moment"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moment abspielen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lire le moment"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reproducir el momento"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Riproduci il momento"
           }
         }
       }
@@ -15845,176 +14655,6 @@
         }
       }
     },
-    "Jak obejrzeć moment?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "How do I watch a moment?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wie sehe ich einen Moment an?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comment voir un moment ?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Cómo veo un momento?"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Come guardo un momento?"
-          }
-        }
-      }
-    },
-    "Co to jest Moment dnia?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "What is the Moment of the day?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Was ist der Moment des Tages?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qu’est-ce que le Moment du jour ?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Qué es el Momento del día?"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cos’è il Momento del giorno?"
-          }
-        }
-      }
-    },
-    "Raz dziennie wszyscy dostają sygnał w tej samej chwili, każdego dnia o innej porze. Zdjęcie opublikowane w ciągu dwóch godzin trafia do Momentu dnia, który widzisz po stuknięciu słońca nad feedem.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Once a day everyone gets a signal at the same moment, at a different time each day. A photo published within two hours joins the Moment of the day, which opens with the sun above the feed."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Einmal am Tag bekommen alle gleichzeitig ein Signal, jeden Tag zu anderer Zeit. Ein Foto, das innerhalb von zwei Stunden erscheint, kommt in den Moment des Tages. Du öffnest ihn mit der Sonne über dem Feed."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Une fois par jour, tout le monde reçoit un signal au même instant, à une heure différente chaque jour. Une photo publiée dans les deux heures rejoint le Moment du jour, que tu ouvres avec le soleil au-dessus du fil."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una vez al día todos reciben un aviso a la vez, cada día a una hora distinta. Una foto publicada en las dos horas siguientes entra en el Momento del día, que se abre con el sol sobre el feed."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una volta al giorno tutti ricevono un segnale insieme, ogni giorno a un’ora diversa. Una foto pubblicata entro due ore entra nel Momento del giorno, che si apre con il sole sopra il feed."
-          }
-        }
-      }
-    },
-    "Co to jest Wspólny moment?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "What is a Shared moment?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Was ist ein gemeinsamer Moment?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qu’est-ce qu’un Moment partagé ?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Qué es un Momento compartido?"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cos’è un Momento condiviso?"
-          }
-        }
-      }
-    },
-    "Przy publikacji wybierz znajomego. Dostanie powiadomienie i ma 15 minut na swoje zdjęcie. Oba pokażą się w jednym poście. Klatki każdego zdjęcia widzą tylko znajomi jego autora.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a friend when you publish. They get a notification and have 15 minutes to add their photo. Both appear in one post. The frames of each photo are visible only to its author’s friends."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wähle beim Veröffentlichen einen Freund. Die Person wird benachrichtigt und hat 15 Minuten für ihr Foto. Beide erscheinen in einem Beitrag. Die Bilder jedes Fotos sehen nur die Freunde seines Autors."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisis un ami en publiant. Il reçoit une notification et a 15 minutes pour sa photo. Les deux apparaissent dans une seule publication. Les images de chaque photo ne sont visibles que par les amis de son auteur."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige a un amigo al publicar. Recibe un aviso y tiene 15 minutos para su foto. Las dos aparecen en una publicación. Los fotogramas de cada foto solo los ven los amigos de su autor."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scegli un amico quando pubblichi. Riceve una notifica e ha 15 minuti per la sua foto. Entrambe appaiono in un solo post. I fotogrammi di ogni foto li vedono solo gli amici del suo autore."
-          }
-        }
-      }
-    },
     "Nie udało się zapisać ujęcia. Zrób zdjęcie ponownie.": {
       "localizations": {
         "en": {
@@ -16083,40 +14723,6 @@
         }
       }
     },
-    "Usunąć zdjęcie razem z jego nagraniem RAULS?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete the photo and its RAULS recording?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto samt RAULS-Aufnahme löschen?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supprimer la photo et sa séquence RAULS ?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Eliminar la foto y su grabación RAULS?"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminare la foto e la sua registrazione RAULS?"
-          }
-        }
-      }
-    },
     "Naciśnij migawkę raz. Zdjęcie zobaczą wszyscy, a chwilę sprzed i po nim tylko znajomi.": {
       "localizations": {
         "en": {
@@ -16147,40 +14753,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Premi l’otturatore una volta. La foto la vedono tutti, il momento prima e dopo solo gli amici."
-          }
-        }
-      }
-    },
-    "Brak momentów RAULS": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No RAULS moments"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine RAULS-Momente"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun moment RAULS"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No hay momentos RAULS"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nessun momento RAULS"
           }
         }
       }
@@ -16287,346 +14859,6 @@
         }
       }
     },
-    "Zmieniasz tylko opis. Zdjęcie i nagranie RAULS zostają bez zmian.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You only change the caption. The photo and its RAULS recording stay as they are."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du änderst nur die Beschreibung. Foto und RAULS-Aufnahme bleiben unverändert."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu ne modifies que la légende. La photo et sa séquence RAULS restent inchangées."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solo cambias la descripción. La foto y su grabación RAULS no cambian."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modifichi solo la descrizione. La foto e la registrazione RAULS restano invariate."
-          }
-        }
-      }
-    },
-    "Usunięcie konta kasuje Twoje zdjęcia i nagrania RAULS, komentarze, znajomych i wiadomości. Tego nie można cofnąć.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deleting your account erases your photos and RAULS recordings, comments, friends and messages. This cannot be undone."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das Löschen des Kontos entfernt deine Fotos und RAULS-Aufnahmen, Kommentare, Freunde und Nachrichten. Das lässt sich nicht rückgängig machen."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supprimer ton compte efface tes photos et séquences RAULS, commentaires, amis et messages. C’est irréversible."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Al eliminar la cuenta se borran tus fotos y grabaciones RAULS, comentarios, amigos y mensajes. No se puede deshacer."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminando l’account cancelli foto e registrazioni RAULS, commenti, amici e messaggi. Non si può annullare."
-          }
-        }
-      }
-    },
-    "Zdjęcia, nagrania RAULS, komentarze, znajomi i wiadomości zostaną skasowane.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Photos, RAULS recordings, comments, friends and messages will be erased."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fotos, RAULS-Aufnahmen, Kommentare, Freunde und Nachrichten werden gelöscht."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les photos, séquences RAULS, commentaires, amis et messages seront effacés."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se borrarán fotos, grabaciones RAULS, comentarios, amigos y mensajes."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto, registrazioni RAULS, commenti, amici e messaggi verranno cancellati."
-          }
-        }
-      }
-    },
-    "Nagranie RAULS": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RAULS recording"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RAULS-Aufnahme"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Séquence RAULS"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grabación RAULS"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registrazione RAULS"
-          }
-        }
-      }
-    },
-    "Od razu odbiera mu dostęp do nagrań RAULS.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Takes away their access to RAULS recordings at once."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entzieht sofort den Zugriff auf RAULS-Aufnahmen."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lui retire aussitôt l’accès aux séquences RAULS."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le quita al instante el acceso a las grabaciones RAULS."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toglie subito l’accesso alle registrazioni RAULS."
-          }
-        }
-      }
-    },
-    "Nagrania RAULS nie można wyłączyć ani usunąć osobno od zdjęcia.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The RAULS recording cannot be turned off or deleted apart from the photo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die RAULS-Aufnahme lässt sich nicht abschalten oder getrennt vom Foto löschen."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La séquence RAULS ne peut être ni désactivée ni supprimée séparément de la photo."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La grabación RAULS no se puede desactivar ni eliminar por separado de la foto."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La registrazione RAULS non si può disattivare né eliminare separatamente dalla foto."
-          }
-        }
-      }
-    },
-    "Momenty RAULS": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RAULS moments"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RAULS-Momente"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moments RAULS"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Momentos RAULS"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Momenti RAULS"
-          }
-        }
-      }
-    },
-    "Czym jest RAULS?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "What is RAULS?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Was ist RAULS?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qu’est-ce que RAULS ?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Qué es RAULS?"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cos’è RAULS?"
-          }
-        }
-      }
-    },
-    "Przy publikacji wybierz znajomego. Dostanie powiadomienie i ma 15 minut na swoje zdjęcie. Oba pokażą się w jednym poście. Nagranie RAULS każdego zdjęcia widzą tylko znajomi jego autora.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a friend when you publish. They get a notification and have 15 minutes to add their photo. Both appear in one post. The RAULS recording of each photo is visible only to its author’s friends."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wähle beim Veröffentlichen einen Freund. Die Person wird benachrichtigt und hat 15 Minuten für ihr Foto. Beide erscheinen in einem Beitrag. Die RAULS-Aufnahme jedes Fotos sehen nur die Freunde seines Autors."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisis un ami en publiant. Il reçoit une notification et a 15 minutes pour sa photo. Les deux apparaissent dans une seule publication. La séquence RAULS de chaque photo n’est visible que par les amis de son auteur."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige a un amigo al publicar. Recibe un aviso y tiene 15 minutos para su foto. Las dos aparecen en una publicación. La grabación RAULS de cada foto solo la ven los amigos de su autor."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scegli un amico quando pubblichi. Riceve una notifica e ha 15 minuti per la sua foto. Entrambe appaiono in un solo post. La registrazione RAULS di ogni foto la vedono solo gli amici del suo autore."
-          }
-        }
-      }
-    },
-    "Kto widzi nagranie RAULS?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Who sees the RAULS recording?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wer sieht die RAULS-Aufnahme?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qui voit la séquence RAULS ?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Quién ve la grabación RAULS?"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chi vede la registrazione RAULS?"
-          }
-        }
-      }
-    },
     "Tylko Ty i znajomi, którzy zaakceptowali zaproszenie. Pozostali widzą wyłącznie zdjęcie główne. Gdy usuniesz znajomego, od razu traci dostęp do nagrań.": {
       "localizations": {
         "en": {
@@ -16661,74 +14893,6 @@
         }
       }
     },
-    "Nie. Każde zdjęcie powstaje w aparacie RAULS, bo tylko wtedy ma chwilę sprzed i po.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No. Every photo is taken with the RAULS camera, because only then does it have the moment before and after."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nein. Jedes Foto entsteht in der RAULS-Kamera, denn nur dann hat es den Moment davor und danach."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non. Chaque photo est prise avec l’appareil RAULS, car c’est ainsi qu’elle garde le moment avant et après."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No. Cada foto se hace con la cámara RAULS, porque solo así tiene el momento de antes y después."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No. Ogni foto nasce nella fotocamera RAULS, perché solo così ha il momento prima e dopo."
-          }
-        }
-      }
-    },
-    "Czy mogę usunąć nagranie RAULS albo go nie publikować?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Can I delete the RAULS recording or not publish it?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kann ich die RAULS-Aufnahme löschen oder nicht veröffentlichen?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puis-je supprimer la séquence RAULS ou ne pas la publier ?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Puedo eliminar la grabación RAULS o no publicarla?"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Posso eliminare la registrazione RAULS o non pubblicarla?"
-          }
-        }
-      }
-    },
     "Nie. Nagranie jest częścią zdjęcia. Możesz usunąć cały post razem z nagraniem.": {
       "localizations": {
         "en": {
@@ -16759,74 +14923,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "No. La registrazione fa parte della foto. Puoi eliminare l’intero post insieme a essa."
-          }
-        }
-      }
-    },
-    "Wejdź w Odkrywaj, wyszukaj osobę i stuknij „Zaproś”. Gdy zaakceptuje, zobaczycie nawzajem swoje momenty RAULS.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Discover, find the person and tap “Invite”. Once they accept, you see each other’s RAULS photos."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Öffne Entdecken, suche die Person und tippe auf „Einladen“. Nimmt sie an, seht ihr gegenseitig eure RAULS-Fotos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvre Découvrir, cherche la personne et touche « Inviter ». Quand elle accepte, vous voyez vos photos RAULS respectives."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre Descubrir, busca a la persona y toca «Invitar». Cuando acepte, veréis vuestras fotos RAULS."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apri Scopri, cerca la persona e tocca “Invita”. Quando accetta, vedrete le vostre foto RAULS a vicenda."
-          }
-        }
-      }
-    },
-    "Ustawienia → Konto → Usuń konto. Zdjęcia, nagrania RAULS, komentarze, znajomi i wiadomości zostaną skasowane. Tego nie można cofnąć.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Settings → Account → Delete account. Photos, RAULS recordings, comments, friends and messages will be erased. This cannot be undone."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Einstellungen → Konto → Konto löschen. Fotos, RAULS-Aufnahmen, Kommentare, Freunde und Nachrichten werden gelöscht. Das lässt sich nicht rückgängig machen."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réglages → Compte → Supprimer le compte. Photos, séquences RAULS, commentaires, amis et messages seront effacés. C’est irréversible."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajustes → Cuenta → Eliminar cuenta. Se borrarán fotos, grabaciones RAULS, comentarios, amigos y mensajes. No se puede deshacer."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Impostazioni → Account → Elimina account. Foto, registrazioni RAULS, commenti, amici e messaggi verranno cancellati. Non si può annullare."
           }
         }
       }
@@ -19109,40 +17205,6 @@
         }
       }
     },
-    "Usunąć film razem z jego nagraniem RAULS?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete the video together with its RAULS recording?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Video samt RAULS-Aufnahme löschen?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supprimer la vidéo et sa séquence RAULS ?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Eliminar el vídeo junto con su grabación RAULS?"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminare il video insieme alla registrazione RAULS?"
-          }
-        }
-      }
-    },
     "Udostępnij film": {
       "localizations": {
         "en": {
@@ -19173,40 +17235,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Condividi il video"
-          }
-        }
-      }
-    },
-    "Film RAULS": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RAULS video"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RAULS-Video"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vidéo RAULS"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vídeo de RAULS"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Video RAULS"
           }
         }
       }
@@ -19347,40 +17375,6 @@
         }
       }
     },
-    "Przytrzymaj zdjęcie albo film w feedzie lub stuknij logo RAULS przy autorze. Film zobaczysz w dłuższej wersji, razem z chwilą przed nim i po nim. Pasek pokazuje, ile jeszcze zostało. Działa przy Twoich postach i postach znajomych.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hold a photo or a video in the feed, or tap the RAULS logo next to the author. A video plays in its longer version, together with the moment before and after it. The bar shows how much is left. It works for your posts and your friends’ posts."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Halte ein Foto oder Video im Feed gedrückt oder tippe auf das RAULS-Logo neben dem Namen. Ein Video siehst du in der längeren Version, zusammen mit dem Moment davor und danach. Der Balken zeigt, wie viel noch übrig ist. Das geht bei deinen Beiträgen und denen deiner Freunde."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maintiens une photo ou une vidéo dans le fil, ou touche le logo RAULS près de l’auteur. La vidéo passe en version longue, avec le moment d’avant et d’après. La barre indique combien il en reste. Cela marche pour tes publications et celles de tes amis."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mantén pulsada una foto o un vídeo en el feed, o toca el logo de RAULS junto al autor. El vídeo se ve en su versión larga, con el momento anterior y posterior. La barra muestra cuánto queda. Funciona con tus publicaciones y las de tus amigos."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tieni premuta una foto o un video nel feed, oppure tocca il logo RAULS accanto all’autore. Il video si vede nella versione lunga, con il momento prima e dopo. La barra mostra quanto manca. Funziona con i tuoi post e con quelli degli amici."
-          }
-        }
-      }
-    },
     "Jesteś na bieżąco": {
       "localizations": {
         "en": {
@@ -19513,6 +17507,1774 @@
           "stringUnit": {
             "state": "translated",
             "value": "Post"
+          }
+        }
+      }
+    },
+    "Wyzwanie dla %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Challenge to %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herausforderung an %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Défi à %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reto a %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sfida a %@"
+          }
+        }
+      }
+    },
+    "Rzucasz wyzwanie: %@. Twój post stanie w tym trendzie i powalczy o 1. miejsce.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re challenging %@. Your post joins this trend and competes for 1st place."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du forderst %@ heraus. Dein Post kommt in diesen Trend und kämpft um Platz 1."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu défies %@. Ton post rejoint cette tendance et vise la 1re place."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retas a %@. Tu post entra en esta tendencia y compite por el 1.er puesto."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sfidi %@. Il tuo post entra in questo trend e punta al 1º posto."
+          }
+        }
+      }
+    },
+    "Post jest publiczny. Każdy może rzucić mu wyzwanie, a wtedy powstaje trend.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The post is public. Anyone can challenge it, and then it becomes a trend."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Post ist öffentlich. Jeder kann ihn herausfordern, dann wird daraus ein Trend."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le post est public. Tout le monde peut le défier, et il devient alors une tendance."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El post es público. Cualquiera puede retarlo y entonces nace una tendencia."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il post è pubblico. Chiunque può sfidarlo e allora nasce un trend."
+          }
+        }
+      }
+    },
+    "%@ rzuca Ci wyzwanie": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is challenging you"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ fordert dich heraus"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ te lance un défi"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ te lanza un reto"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ti lancia una sfida"
+          }
+        }
+      }
+    },
+    "%@ przejmuje 1. miejsce w trendzie": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ took 1st place in the trend"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ übernimmt Platz 1 im Trend"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ prend la 1re place de la tendance"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ se lleva el 1.er puesto de la tendencia"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ conquista il 1º posto nel trend"
+          }
+        }
+      }
+    },
+    "Prowadzi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leading"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Führt"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En tête"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lidera"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In testa"
+          }
+        }
+      }
+    },
+    "Start trendu": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Started it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trendstart"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Origine"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicio"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Origine"
+          }
+        }
+      }
+    },
+    "z %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "of %lld"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "von %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sur %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "de %lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "di %lld"
+          }
+        }
+      }
+    },
+    "Miejsce %lld z %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Place %lld of %lld"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Platz %lld von %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Place %lld sur %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puesto %lld de %lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posto %lld di %lld"
+          }
+        }
+      }
+    },
+    "Pokaż post: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show post: %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post anzeigen: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher le post : %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver post: %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra post: %@"
+          }
+        }
+      }
+    },
+    "Wyzwij": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Challenge"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fordern"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Défier"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retar"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sfida"
+          }
+        }
+      }
+    },
+    "Rzuć wyzwanie": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Throw a challenge"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herausfordern"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lancer un défi"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lanzar un reto"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lancia una sfida"
+          }
+        }
+      }
+    },
+    "Odpowiedz swoim zdjęciem albo filmem i powalcz o miejsce w trendzie": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answer with your own photo or video and compete for a place in the trend"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antworte mit deinem Foto oder Video und kämpfe um einen Platz im Trend"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réponds avec ta photo ou ta vidéo et vise une place dans la tendance"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Responde con tu foto o vídeo y compite por un puesto en la tendencia"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rispondi con la tua foto o il tuo video e punta a un posto nel trend"
+          }
+        }
+      }
+    },
+    "Film z Trendy": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video from Trendy"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video aus Trendy"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vidéo de Trendy"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vídeo de Trendy"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video da Trendy"
+          }
+        }
+      }
+    },
+    "Zdjęcie z Trendy": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo from Trendy"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto aus Trendy"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo de Trendy"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto de Trendy"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto da Trendy"
+          }
+        }
+      }
+    },
+    "Usunąć ten post?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this post?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diesen Post löschen?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer ce post ?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar este post?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminare questo post?"
+          }
+        }
+      }
+    },
+    "Tu zaczynają się trendy": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is where trends start"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hier beginnen Trends"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les tendances commencent ici"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquí empiezan las tendencias"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I trend iniziano qui"
+          }
+        }
+      }
+    },
+    "Wrzuć zdjęcie albo film. Gdy ktoś odpowie swoim, z posta zrobi się trend.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post a photo or a video. When someone answers with their own, it becomes a trend."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poste ein Foto oder Video. Antwortet jemand mit seinem eigenen, wird daraus ein Trend."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publie une photo ou une vidéo. Quand quelqu’un répond avec la sienne, elle devient une tendance."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sube una foto o un vídeo. Cuando alguien responda con el suyo, nacerá una tendencia."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pubblica una foto o un video. Quando qualcuno risponde con il suo, diventa un trend."
+          }
+        }
+      }
+    },
+    "Na topie": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On top"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ganz oben"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Au top"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En lo más alto"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al top"
+          }
+        }
+      }
+    },
+    "Prowadzi %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is leading"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ führt"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ est en tête"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lidera %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In testa %@"
+          }
+        }
+      }
+    },
+    "Postów w trendzie: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posts in the trend: %lld"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posts im Trend: %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posts dans la tendance : %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posts en la tendencia: %lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post nel trend: %lld"
+          }
+        }
+      }
+    },
+    "Poznaj innych": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meet others"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andere entdecken"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Découvre d’autres personnes"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conoce a otros"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scopri altre persone"
+          }
+        }
+      }
+    },
+    "Gdy inne osoby dołączą, znajdziesz je tutaj.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When other people join, you'll find them here."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn andere beitreten, findest du sie hier."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand d’autres personnes arriveront, tu les trouveras ici."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando se unan otras personas, las encontrarás aquí."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando altre persone si uniranno, le troverai qui."
+          }
+        }
+      }
+    },
+    "Znikniecie z listy swoich znajomych. Możecie zaprosić się ponownie.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You'll disappear from each other's friends. You can invite each other again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ihr verschwindet aus euren Freundeslisten. Ihr könnt euch wieder einladen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous disparaîtrez de vos listes d’amis. Vous pourrez vous réinviter."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desapareceréis de vuestras listas de amigos. Podéis volver a invitaros."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sparirete dalle rispettive liste di amici. Potrete invitarvi di nuovo."
+          }
+        }
+      }
+    },
+    "Trendy": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trends"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trends"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tendances"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tendencias"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trend"
+          }
+        }
+      }
+    },
+    "1. miejsca": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1st places"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erste Plätze"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1res places"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primeros"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primi posti"
+          }
+        }
+      }
+    },
+    "Usunięcie konta kasuje Twoje zdjęcia i filmy, komentarze, znajomych i wiadomości. Tego nie można cofnąć.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleting your account erases your photos and videos, comments, friends and messages. This cannot be undone."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim Löschen des Kontos werden deine Fotos und Videos, Kommentare, Freunde und Nachrichten gelöscht. Das lässt sich nicht rückgängig machen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer ton compte efface tes photos et vidéos, commentaires, amis et messages. C’est irréversible."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al eliminar tu cuenta se borran tus fotos y vídeos, comentarios, amigos y mensajes. No se puede deshacer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminando l’account si cancellano foto e video, commenti, amici e messaggi. Non si può annullare."
+          }
+        }
+      }
+    },
+    "Zdjęcia, filmy, komentarze, znajomi i wiadomości zostaną skasowane.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos, videos, comments, friends and messages will be erased."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos, Videos, Kommentare, Freunde und Nachrichten werden gelöscht."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les photos, vidéos, commentaires, amis et messages seront effacés."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se borrarán fotos, vídeos, comentarios, amigos y mensajes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto, video, commenti, amici e messaggi saranno cancellati."
+          }
+        }
+      }
+    },
+    "Ustawienia → Konto → Usuń konto. Zdjęcia, filmy, komentarze, znajomi i wiadomości zostaną skasowane. Tego nie można cofnąć.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings → Account → Delete account. Photos, videos, comments, friends and messages will be erased. This cannot be undone."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einstellungen → Konto → Konto löschen. Fotos, Videos, Kommentare, Freunde und Nachrichten werden gelöscht. Das lässt sich nicht rückgängig machen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages → Compte → Supprimer le compte. Les photos, vidéos, commentaires, amis et messages seront effacés. C’est irréversible."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes → Cuenta → Eliminar cuenta. Se borrarán fotos, vídeos, comentarios, amigos y mensajes. No se puede deshacer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impostazioni → Account → Elimina account. Foto, video, commenti, amici e messaggi saranno cancellati. Non si può annullare."
+          }
+        }
+      }
+    },
+    "Trendy zawsze używa języka ustawionego w iPhonie.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trendy always uses the language set on your iPhone."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trendy nutzt immer die Sprache deines iPhones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trendy utilise toujours la langue de ton iPhone."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trendy usa siempre el idioma de tu iPhone."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trendy usa sempre la lingua del tuo iPhone."
+          }
+        }
+      }
+    },
+    "Sprawdź Ustawienia → Powiadomienia w Trendy oraz ustawienia iPhone'a: Ustawienia → Trendy → Powiadomienia. Upewnij się też, że tryb skupienia ich nie wycisza.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check Settings → Notifications in Trendy and iPhone Settings → Trendy → Notifications. Also make sure a Focus isn't silencing them."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfe Einstellungen → Mitteilungen in Trendy und die iPhone-Einstellungen → Trendy → Mitteilungen. Achte auch darauf, dass kein Fokus sie stummschaltet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifie Réglages → Notifications dans Trendy et Réglages de l’iPhone → Trendy → Notifications. Assure-toi aussi qu’un mode de concentration ne les coupe pas."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa Ajustes → Notificaciones en Trendy y Ajustes del iPhone → Trendy → Notificaciones. Comprueba también que ningún modo de concentración las silencie."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controlla Impostazioni → Notifiche in Trendy e Impostazioni iPhone → Trendy → Notifiche. Verifica anche che una Full Immersion non le silenzi."
+          }
+        }
+      }
+    },
+    "Wejdź w Odkrywaj, wyszukaj osobę i stuknij „Zaproś”. Gdy zaakceptuje, jej posty znajdziesz w zakładce Znajomi.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Discover, find the person and tap “Invite”. Once they accept, you’ll find their posts under Friends."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne Entdecken, suche die Person und tippe auf „Einladen“. Nimmt sie an, findest du ihre Posts unter Freunde."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre Découvrir, cherche la personne et touche « Inviter ». Une fois acceptée, tu trouveras ses posts dans Amis."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Descubrir, busca a la persona y toca «Invitar». Cuando acepte, verás sus posts en Amigos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri Scopri, cerca la persona e tocca «Invita». Quando accetta, troverai i suoi post in Amici."
+          }
+        }
+      }
+    },
+    "Stuknij „…” obok posta, wybierz „Zgłoś post” i podaj powód. Zgłoszenie jest anonimowe, a post znika z Twojego feedu.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “…” beside the post, choose “Report post” and give a reason. The report is anonymous and the post disappears from your feed."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tippe neben dem Post auf „…“, wähle „Post melden“ und gib einen Grund an. Die Meldung ist anonym und der Post verschwindet aus deinem Feed."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touche « … » à côté du post, choisis « Signaler le post » et indique une raison. Le signalement est anonyme et le post disparaît de ton fil."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca «…» junto al post, elige «Denunciar post» e indica el motivo. La denuncia es anónima y el post desaparece de tu feed."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocca «…» accanto al post, scegli «Segnala post» e indica il motivo. La segnalazione è anonima e il post sparisce dal tuo feed."
+          }
+        }
+      }
+    },
+    "Dostaniesz powiadomienie, gdy ktoś do Ciebie napisze, zaprosi Cię, skomentuje lub polubi Twój post, rzuci Ci wyzwanie, przejmie Twoje miejsce w trendzie albo Cię oznaczy.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ll be notified when someone writes to you, invites you, comments on or likes your post, challenges you, takes your place in a trend or tags you."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bekommst eine Mitteilung, wenn dir jemand schreibt, dich einlädt, deinen Post kommentiert oder mag, dich herausfordert, deinen Platz im Trend übernimmt oder dich markiert."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu reçois une notification quand quelqu’un t’écrit, t’invite, commente ou aime ton post, te défie, prend ta place dans une tendance ou te mentionne."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recibirás un aviso cuando alguien te escriba, te invite, comente tu post o le guste, te rete, te quite el puesto en una tendencia o te etiquete."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riceverai una notifica quando qualcuno ti scrive, ti invita, commenta il tuo post o mette mi piace, ti sfida, prende il tuo posto in un trend o ti tagga."
+          }
+        }
+      }
+    },
+    "Posty i trendy": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posts and trends"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posts und Trends"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posts et tendances"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posts y tendencias"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post e trend"
+          }
+        }
+      }
+    },
+    "Widzą je wszyscy. Każdy może rzucić im wyzwanie.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone can see them. Anyone can challenge them."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle können sie sehen. Jeder kann sie herausfordern."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout le monde les voit. Tout le monde peut les défier."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los ve todo el mundo. Cualquiera puede retarlos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Li vedono tutti. Chiunque può sfidarli."
+          }
+        }
+      }
+    },
+    "Zapisane posty": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved posts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gespeicherte Posts"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posts enregistrés"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posts guardados"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post salvati"
+          }
+        }
+      }
+    },
+    "Widzisz je tylko Ty.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only you can see them."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur du siehst sie."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toi seul les vois."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo los ves tú."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Li vedi solo tu."
+          }
+        }
+      }
+    },
+    "Skąd biorą się trendy?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where do trends come from?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie entstehen Trends?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D’où viennent les tendances ?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿De dónde salen las tendencias?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Come nascono i trend?"
+          }
+        }
+      }
+    },
+    "Wrzucasz zwykły post. Gdy ktoś rzuci mu wyzwanie i odpowie swoim zdjęciem albo filmem, z obu postów robi się trend. Kolejne odpowiedzi dołączają do niego.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You publish an ordinary post. When someone challenges it and answers with their own photo or video, the two become a trend. Further answers join it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du veröffentlichst einen normalen Post. Fordert ihn jemand mit eigenem Foto oder Video heraus, wird aus beiden ein Trend. Weitere Antworten kommen dazu."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu publies un post normal. Quand quelqu’un le défie avec sa photo ou sa vidéo, les deux deviennent une tendance. Les réponses suivantes la rejoignent."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicas un post normal. Cuando alguien lo reta y responde con su foto o vídeo, los dos forman una tendencia. Las demás respuestas se suman."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pubblichi un normale post. Quando qualcuno lo sfida e risponde con la sua foto o il suo video, i due diventano un trend. Le altre risposte si aggiungono."
+          }
+        }
+      }
+    },
+    "Jak rzucić wyzwanie?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How do I throw a challenge?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie fordere ich jemanden heraus?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comment lancer un défi ?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cómo lanzo un reto?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Come lancio una sfida?"
+          }
+        }
+      }
+    },
+    "Stuknij „Wyzwij” obok posta i zrób swoje zdjęcie albo film. Twój post stanie w tym samym trendzie. Między postami trendu przechodzisz przesunięciem w bok albo stuknięciem miniatury na drabince.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “Challenge” beside the post and take your own photo or video. Your post joins the same trend. Move between the posts of a trend by swiping sideways or tapping a small picture on the ladder."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tippe neben dem Post auf „Fordern“ und nimm dein Foto oder Video auf. Dein Post kommt in denselben Trend. Zwischen den Posts wechselst du durch seitliches Wischen oder Tippen auf ein kleines Bild der Leiter."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touche « Défier » à côté du post et prends ta photo ou ta vidéo. Ton post rejoint la même tendance. Passe d’un post à l’autre en balayant sur le côté ou en touchant une miniature de l’échelle."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca «Retar» junto al post y haz tu foto o vídeo. Tu post entra en la misma tendencia. Cambia entre sus posts deslizando de lado o tocando una miniatura de la escalera."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocca «Sfida» accanto al post e scatta la tua foto o gira il tuo video. Il tuo post entra nello stesso trend. Passa da un post all’altro scorrendo di lato o toccando una miniatura della scala."
+          }
+        }
+      }
+    },
+    "Kto jest na 1. miejscu?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who is in 1st place?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer steht auf Platz 1?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qui est à la 1re place ?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Quién está en el 1.er puesto?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chi è al 1º posto?"
+          }
+        }
+      }
+    },
+    "Post, który zebrał najwięcej polubień i komentujących osób. Jedna osoba liczy się raz za polubienie i raz za komentowanie, a własne się nie liczą. Nie ma limitu czasu, więc każdy post można przebić.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The post with the most likes and people commenting. One person counts once for a like and once for commenting, and your own don’t count. There is no time limit, so any post can be beaten."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Post mit den meisten Likes und Kommentierenden. Eine Person zählt einmal fürs Liken und einmal fürs Kommentieren, eigene zählen nicht. Es gibt kein Zeitlimit, also ist jeder Post zu schlagen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le post qui réunit le plus de j’aime et de personnes qui commentent. Une personne compte une fois pour un j’aime et une fois pour ses commentaires, les tiens ne comptent pas. Sans limite de temps, tout post peut être battu."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El post con más me gusta y personas que comentan. Cada persona cuenta una vez por el me gusta y otra por comentar, y los propios no cuentan. No hay límite de tiempo, así que cualquier post se puede superar."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il post con più mi piace e persone che commentano. Ogni persona conta una volta per il mi piace e una per i commenti, i propri non contano. Non c’è limite di tempo, quindi ogni post si può battere."
+          }
+        }
+      }
+    },
+    "Kto zaczął trend?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who started the trend?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer hat den Trend gestartet?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qui a lancé la tendance ?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Quién empezó la tendencia?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chi ha iniziato il trend?"
+          }
+        }
+      }
+    },
+    "Autor pierwszego posta. Podpis „Start trendu” zostaje przy nim także wtedy, gdy straci prowadzenie.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The author of the first post. The “Started it” label stays with them even after they lose the lead."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer den ersten Post gemacht hat. Das Zeichen „Trendstart“ bleibt, auch wenn die Führung verloren geht."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’auteur du premier post. La mention « Origine » lui reste même s’il perd la tête."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El autor del primer post. La etiqueta «Inicio» se queda aunque pierda el liderato."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’autore del primo post. L’etichetta «Origine» resta anche se perde il primo posto."
+          }
+        }
+      }
+    },
+    "Nie. Posty powstają w aparacie aplikacji.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No. Posts are made with the app’s camera."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nein. Posts entstehen mit der Kamera der App."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non. Les posts sont faits avec l’appareil photo de l’app."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No. Los posts se hacen con la cámara de la app."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No. I post si creano con la fotocamera dell’app."
+          }
+        }
+      }
+    },
+    "Zmieniasz tylko opis. Zdjęcie albo film zostaje bez zmian.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You only change the caption. The photo or video stays as it is."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du änderst nur die Beschreibung. Foto oder Video bleibt unverändert."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu ne modifies que la légende. La photo ou la vidéo reste telle quelle."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo cambias la descripción. La foto o el vídeo no cambia."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifichi solo la descrizione. La foto o il video resta com’è."
+          }
+        }
+      }
+    },
+    "Udostępnij": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teilen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partager"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartir"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Condividi"
+          }
+        }
+      }
+    },
+    "Edytuj opis": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit caption"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beschreibung bearbeiten"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifier la légende"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar descripción"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifica descrizione"
+          }
+        }
+      }
+    },
+    "Otwórz aparat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open camera"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kamera öffnen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir l’appareil photo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir la cámara"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri fotocamera"
+          }
+        }
+      }
+    },
+    "Zdjęcie: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo: %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo : %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto: %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto: %@"
           }
         }
       }

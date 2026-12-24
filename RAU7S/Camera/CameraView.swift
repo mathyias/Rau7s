@@ -4,9 +4,7 @@ import AVFoundation
 /// Everything that goes out with a new post.
 struct NewPhoto {
     let main: Data
-    let live: Data
     let caption: String
-    let partner: Person?
     let music: PostMusic?
     /// Set when the post is a film: `main` is then its first picture, and the film itself is made on the way up.
     var film: FilmRecipe?
@@ -25,7 +23,7 @@ struct CameraView: View {
     /// The seconds left before the self-timer takes the photo.
     @State private var countdown: Int?
     @State private var counting: Task<Void, Never>?
-    /// 0...1: how much of the moment after the shutter is recorded. It runs round the shutter.
+    /// 0...1: how much of the longest film is taken. It runs round the shutter.
     @State private var recorded: CGFloat = 0
     @State private var flash = false
     @State private var pinchStart: CGFloat?
@@ -94,17 +92,13 @@ struct CameraView: View {
             case .film:
                 filmStart = Date()
                 withAnimation(.linear(duration: FilmLimits.longest)) { recorded = 1 }
-            case .after:
-                // The same ring as after a photo: hold still for a breath longer.
-                Task { withAnimation(.linear(duration: MomentSpan.film.tail)) { recorded = 1 } }
-            case nil: break
+            case .after, nil: break
             }
         }
         .onChange(of: isCapturing) { _, now in
-            guard now else { recorded = 0; return }
+            guard now else { return }
             flash = true
             withAnimation(.easeOut(duration: 0.3)) { flash = false }
-            withAnimation(.linear(duration: MomentSpan.photo.tail)) { recorded = 1 }
         }
         #if DEBUG
         .onChange(of: canShoot, initial: true) { _, ready in
@@ -167,8 +161,6 @@ struct CameraView: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    /// The moment after a photo or a film is being recorded.
-    private var aftermath: Bool { isCapturing || filming == .after }
     private var resting: Bool { !isCapturing && filming == nil && countdown == nil }
 
     private enum Filming { case film, after }
@@ -222,12 +214,10 @@ struct CameraView: View {
         .frame(height: 44)
     }
 
-    /// What the photo is for, when it is for something: a friend's shared moment, or the moment of the day.
+    /// Whom the post will challenge, when it is an answer.
     @ViewBuilder private var occasion: some View {
-        if let target = store.jointTarget {
-            occasionLabel(Text("Wspólny moment: \(store.nick(target.author))"), "person.2.fill")
-        } else if let end = DailyMoment.end(ifOnAt: Date()) {
-            occasionLabel(Text("Moment dnia, do \(end.formatted(date: .omitted, time: .shortened))"), "sun.max.fill")
+        if let target = store.challengeTarget {
+            occasionLabel(Text("Wyzwanie dla \(store.nick(target.author))"), "arrow.up.forward")
         }
     }
 
@@ -273,15 +263,6 @@ struct CameraView: View {
                 PhotoFrame(size: photo).fill(.black.opacity(0.42), style: FillStyle(eoFill: true)).allowsHitTesting(false)
                 Color.clear
                     .overlay { if showsGrid { grid } }
-                    .overlay(alignment: .bottomLeading) {
-                        // Lit while the moment after the shutter is still being recorded.
-                        RaulsBadge(height: 11)
-                            .opacity(aftermath ? 1 : 0.6)
-                            .scaleEffect(aftermath ? 1.12 : 1, anchor: .bottomLeading)
-                            .animation(.snappy, value: aftermath)
-                            .padding(16)
-                            .accessibilityHidden(true)
-                    }
                     .overlay(alignment: .top) {
                         // Under the buttons at the top of an ordinary iPhone.
                         if filming == .film {

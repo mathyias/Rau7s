@@ -174,7 +174,7 @@ struct NotificationsView: View {
         case "message", "request": return .chat(from)
         case "comment", "reply": return item.post.map { Route.comments($0) } ?? Route.profile(from)
         case "mention": return item.post.map { Route.post($0) } ?? Route.profile(from)
-        case "like", "stamp", "joint", "joined": return item.post.map { Route.post($0) } ?? Route.profile(from)
+        case "like", "stamp", "joint", "joined", "challenge", "takeover": return item.post.map { Route.post($0) } ?? Route.profile(from)
         default: return .profile(from)
         }
     }
@@ -192,6 +192,8 @@ struct NotificationsView: View {
         case "stamp": return String(localized: "Reakcja na klatkę od \(who)")
         case "joint": return String(localized: "Wspólny moment: \(who) czeka na Twoje zdjęcie")
         case "joined": return String(localized: "\(who) dodaje zdjęcie do wspólnego momentu")
+        case "challenge": return String(localized: "\(who) rzuca Ci wyzwanie")
+        case "takeover": return String(localized: "\(who) przejmuje 1. miejsce w trendzie")
         case "mention": return String(localized: "Oznaczenie od \(who)")
         default: return who
         }

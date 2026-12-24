@@ -91,7 +91,7 @@ struct Post: Identifiable, Codable, Equatable {
     var savedBy: Set<Person>?
     /// New posts carry a small preview file next to the full photo; older posts only have the full one.
     var hasThumb = false
-    /// The moment around the photo is a recording. Older posts have four single frames instead.
+    /// Posts from the time of the recordings have one in Storage; it goes when they are deleted.
     var hasLive = false
     var music: PostMusic?
     var film: PostFilm?
@@ -102,14 +102,13 @@ struct Post: Identifiable, Codable, Equatable {
     /// True once the whole thread has come. From then on the thread itself is what counts, so a comment that has
     /// just been added or deleted shows at once, without waiting for the server to refresh the preview.
     var commentsLoaded = false
-    /// A shared moment: the friend asked to add their own photo of it.
-    var partner: Person?
-    /// Set on the friend's photo: the post it answers. The two are shown as one.
-    var joint: String?
-    /// The day, as 20261222, when the photo was taken for the moment of the day.
-    var moment: Int?
-    /// Until when the friend can add their photo.
-    var jointDeadline: Date? { partner == nil ? nil : published?.addingTimeInterval(15 * 60) }
+    /// Set on an answer to somebody's post: the post it challenges. The two are then a trend, and so is everything that
+    /// is thrown in after them. It always names the first post, never another answer.
+    var challenge: String?
+    /// How many people other than the author have written under the post, as the server counts them.
+    var talkers: Int?
+    /// Posts from before the recordings were given up have files to delete along with them.
+    var hasFrames = false
     var commentsCount: Int { commentsLoaded ? comments.count : max(comments.count, commentTotal ?? 0) }
     /// The comments a card shows: the whole thread once it is loaded, the preview from the post until then.
     var previewSource: [Comment] { commentsLoaded || !comments.isEmpty ? topLevelComments : (previewComments ?? []) }
@@ -120,6 +119,20 @@ struct Post: Identifiable, Codable, Equatable {
     var likeCount: Int { likes + (likedBy?.count ?? 0) }
     func liked(by person: Person) -> Bool { likedBy?.contains(person) == true }
     func saved(by person: Person) -> Bool { savedBy?.contains(person) == true }
+
+    /// What decides the place in a trend: every other person counts once for a heart and once for writing something.
+    var score: Int {
+        let hearts = (likedBy ?? []).subtracting([author]).count + likes
+        let writers = commentsLoaded ? Set(comments.map(\.author)).subtracting([author]).count : 0
+        return hearts + (commentsLoaded ? writers : talkers ?? 0)
+    }
+
+    /// The better one stands first; of two equal ones the one that was there first.
+    static func ranks(_ a: Post, before b: Post) -> Bool {
+        if a.score != b.score { return a.score > b.score }
+        let (x, y) = (a.published ?? .distantFuture, b.published ?? .distantFuture)
+        return x == y ? a.id < b.id : x < y
+    }
 }
 
 enum LibraryError: LocalizedError {
@@ -152,16 +165,16 @@ private struct Link: Hashable {
 struct Library {
     let viewer: Person
     private(set) var posts: [Post]
+    private var places: [String: Int] = [:]
+    /// Everything that hangs together, by the first post, best first. An ordinary post is alone in its group.
+    private var groups: [String: [Post]] = [:]
     private var profiles: [Person: ProfileData] = [:]
     private var relationships: [Link: Relation] = [:]
-    /// Friendships the other side has not confirmed yet give no film access.
-    private var excluded: Set<Link> = []
-
     /// People the viewer blocked. Their posts and comments are left out of every list.
     private(set) var blocked: Set<Person> = []
 
     init(viewer: Person, profiles: [Person: ProfileData], posts: [Post],
-         edges: [Person: Relation], allowedBy: Set<Person>, blocked: Set<Person> = []) {
+         edges: [Person: Relation], blocked: Set<Person> = []) {
         self.viewer = viewer
         self.profiles = profiles
         self.blocked = blocked
@@ -171,9 +184,10 @@ struct Library {
             post.previewComments = item.previewComments?.filter { !blocked.contains($0.author) }
             return post
         }
+        for (place, post) in self.posts.enumerated() { places[post.id] = place }
+        groups = Dictionary(grouping: self.posts) { root(of: $0.id) }.mapValues { $0.sorted(by: Post.ranks) }
         for (person, state) in edges where person != viewer {
             connect(state, to: person)
-            if !allowedBy.contains(person) { excluded.insert(Link(from: person, to: viewer)) }
         }
     }
 
@@ -181,22 +195,31 @@ struct Library {
     var blockedPeople: [Person] { blocked.sorted { profile($0).handle < profile($1).handle } }
 
     func profile(_ person: Person) -> ProfileData { profiles[person] ?? person.placeholderProfile }
-    func post(_ id: String) -> Post? { posts.first { $0.id == id } }
-    /// The friend's photo of a shared moment: the first one the asked person added.
-    func answer(to post: Post) -> Post? {
-        guard let partner = post.partner else { return nil }
-        return posts.filter { $0.joint == post.id && $0.author == partner }
-            .min { ($0.published ?? .distantFuture) < ($1.published ?? .distantFuture) }
-    }
-
-    /// The post that shows this one: for the friend's photo of a shared moment the post it belongs to.
+    func post(_ id: String) -> Post? { places[id].map { posts[$0] } }
+    /// The post a trend began with. A post that challenges nobody, or one whose first post is gone, stands for itself.
     func root(of id: String) -> String {
-        guard let joint = post(id)?.joint, let root = post(joint), answer(to: root)?.id == id else { return id }
-        return joint
+        guard let first = post(id)?.challenge, post(first) != nil else { return id }
+        return first
     }
 
-    /// The posts of the feed: a shared moment is one post, not two.
-    var feed: [Post] { posts.filter { $0.joint == nil || root(of: $0.id) == $0.id } }
+    /// The posts of one trend, the leader first.
+    func trend(of id: String) -> [Post] { groups[root(of: id)] ?? [] }
+
+    /// The feed has one page for every post nobody has challenged and one for every trend, which comes up again with
+    /// every new answer.
+    var feed: [Post] {
+        posts.filter { root(of: $0.id) == $0.id }.map { ($0, newest(in: $0.id)) }.sorted { $0.1 > $1.1 }.map(\.0)
+    }
+
+    /// The first posts of all trends, the one with the most going on first.
+    var trends: [Post] {
+        posts.filter { (groups[$0.id]?.count ?? 0) > 1 }.map { ($0, heat($0.id)) }
+            .sorted { $0.1 == $1.1 ? ($0.0.published ?? .distantPast) > ($1.0.published ?? .distantPast) : $0.1 > $1.1 }
+            .map(\.0)
+    }
+
+    private func newest(in id: String) -> Date { groups[id]?.compactMap(\.published).max() ?? .distantPast }
+    private func heat(_ id: String) -> Int { groups[id]?.reduce(0) { $0 + $1.score + 2 } ?? 0 }
 
     func relation(to person: Person) -> Relation { relationships[Link(from: viewer, to: person)] ?? .stranger }
 
@@ -204,12 +227,5 @@ struct Library {
         let link = Link(from: viewer, to: person)
         relationships[link] = relation
         relationships[link.reversed] = relation == .sent ? .incoming : (relation == .incoming ? .sent : relation)
-    }
-
-    func canViewFilm(of id: String) -> Bool {
-        guard let post = post(id) else { return false }
-        if viewer == post.author { return true }
-        // Accepting an invitation unlocks the film for both sides; removing the friend locks it again.
-        return relation(to: post.author) == .friend && !excluded.contains(Link(from: post.author, to: viewer))
     }
 }
