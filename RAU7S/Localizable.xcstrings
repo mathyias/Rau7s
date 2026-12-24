@@ -23400,6 +23400,286 @@
           }
         }
       }
+    },
+    "Z aplikacji": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the app"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In der App"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans l’app"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En la app"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nell’app"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z aplikacji"
+          }
+        }
+      }
+    },
+    "Nie udało się wczytać muzyki. Sprawdź internet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load the music. Check your internet connection."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musik konnte nicht geladen werden. Prüfe deine Internetverbindung."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de charger la musique. Vérifie ta connexion."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo cargar la música. Comprueba tu conexión."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile caricare la musica. Controlla la connessione."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się wczytać muzyki. Sprawdź internet."
+          }
+        }
+      }
+    },
+    "Cały utwór na Audius": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full song on Audius"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ganzer Song auf Audius"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titre complet sur Audius"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canción completa en Audius"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brano completo su Audius"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cały utwór na Audius"
+          }
+        }
+      }
+    },
+    "Strona autora": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Artist’s page"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seite des Künstlers"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page de l’artiste"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Página del artista"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pagina dell’artista"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strona autora"
+          }
+        }
+      }
+    },
+    "Prywatność w Audius": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audius privacy policy"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datenschutz bei Audius"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confidentialité sur Audius"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacidad en Audius"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy su Audius"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prywatność w Audius"
+          }
+        }
+      }
+    },
+    "Warunki API Audius": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audius API terms"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audius-API-Bedingungen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conditions de l’API Audius"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Condiciones de la API de Audius"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termini dell’API Audius"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warunki API Audius"
+          }
+        }
+      }
+    },
+    "Utwory z Audius należą do ich autorów. Wykonawca jest podpisany na poście, a link do całego utworu znajdziesz w menu posta. Muzyka płynie prosto z Audius, więc serwis widzi adres IP urządzenia i to, czego szukasz.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Songs from Audius belong to their creators. The artist is named on the post, and the post menu links to the full song. Music streams straight from Audius, so the service sees your device’s IP address and what you search for."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Songs von Audius gehören ihren Urhebern. Der Künstler steht auf dem Post, im Menü des Posts ist der Link zum ganzen Song. Die Musik kommt direkt von Audius, daher sieht der Dienst die IP-Adresse deines Geräts und deine Suche."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les titres d’Audius appartiennent à leurs auteurs. L’artiste est indiqué sur le post et le menu du post mène au titre complet. La musique vient directement d’Audius : le service voit l’adresse IP de ton appareil et tes recherches."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las canciones de Audius pertenecen a sus autores. El artista aparece en la publicación y su menú enlaza a la canción completa. La música llega directamente de Audius, así que el servicio ve la dirección IP de tu dispositivo y lo que buscas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I brani di Audius appartengono ai loro autori. L’artista è indicato sul post e il menu del post porta al brano completo. La musica arriva direttamente da Audius, quindi il servizio vede l’indirizzo IP del dispositivo e ciò che cerchi."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utwory z Audius należą do ich autorów. Wykonawca jest podpisany na poście, a link do całego utworu znajdziesz w menu posta. Muzyka płynie prosto z Audius, więc serwis widzi adres IP urządzenia i to, czego szukasz."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

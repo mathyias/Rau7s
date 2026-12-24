@@ -279,6 +279,14 @@ try {
   for (const bad of ['crazyglue', { song: 'crazyglue' }, { ...music, song: '../x' }, { ...music, start: -1 },
     { ...music, start: '3' }, { ...music, words: 1 }, { ...music, more: 1 }])
     await assertFails(newPost(alice, randomUUID().toUpperCase(), { music: bad }));
+  // A song of Audius carries its name and its page there.
+  const track = { song: 'Y5XAmJm', start: 64, words: false, title: 'Paper Planes', artist: 'Someone',
+    link: '/someone/paper-planes', length: 213 };
+  await assertSucceeds(newPost(alice, randomUUID().toUpperCase(), { music: track }));
+  for (const bad of [{ ...track, link: 'https://example.com' }, { ...track, link: '//example.com' }, { ...track, link: '/a b' },
+    { ...track, length: 5000 }, { ...track, title: '' }, { ...track, title: 'x'.repeat(300) }, { ...track, song: '../x' },
+    { ...track, more: 1 }, { song: 'Y5XAmJm', start: 1, words: false }, { ...music, title: 'x' }])
+    await assertFails(newPost(alice, randomUUID().toUpperCase(), { music: bad }));
   await assertFails(updateDoc(post(bob), { likedBy: ['charlie'] }));
   await assertSucceeds(updateDoc(post(bob), { likedBy: arrayUnion('bob') }));
   await assertFails(updateDoc(post(charlie), { likedBy: arrayRemove('bob') }));

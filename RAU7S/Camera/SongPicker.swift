@@ -11,9 +11,15 @@ struct SongPicker: View {
     @State private var browsing = false
     /// The kind of songs shown; nil for all of them.
     @State private var kind: String?
+    /// Songs of Audius, or the ones that come with the app.
+    @State private var online = true
+    @State private var genre: String?
+    @State private var found: [Song]?
+    @State private var failed = false
+    @State private var attempt = 0
 
     var body: some View {
-        if let music, let song = SongBook.song(music.song), !browsing {
+        if let music, let song = SongBook.song(music), !browsing {
             fragment(song, music)
         } else {
             list
@@ -39,30 +45,88 @@ struct SongPicker: View {
             .padding(.horizontal, 16)
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
-                    chip("Wszystkie", nil)
-                    ForEach(Song.kinds, id: \.self) { chip(Self.mood($0), $0) }
+                    // Where the songs come from, then what kind they are.
+                    chip(Text(verbatim: "Audius"), online) { online = true }
+                    chip(Text("Z aplikacji"), !online) { online = false }
+                    Rectangle().fill(.white.opacity(0.25)).frame(width: 1, height: 20).padding(.horizontal, 4)
+                    if online {
+                        chip(Text("Na topie"), genre == nil) { genre = nil }
+                        ForEach(Audius.genres, id: \.self) { name in
+                            chip(Self.genre(name), genre == name) { genre = name }
+                        }
+                    } else {
+                        chip(Text("Wszystkie"), kind == nil) { kind = nil }
+                        ForEach(Song.kinds, id: \.self) { name in chip(Text(Self.mood(name)), kind == name) { kind = name } }
+                    }
                 }
                 .padding(.horizontal, 16)
             }
             .scrollIndicators(.hidden)
-            ScrollView {
-                LazyVStack(spacing: 2) {
-                    let found = SongBook.all.filter { (kind == nil || $0.mood == kind) && $0.matches(query) }
-                    ForEach(found) { row($0) }
-                    if found.isEmpty {
-                        Text("Brak takiej piosenki").font(.subheadline).foregroundStyle(.white.opacity(0.6)).padding(.top, 20)
-                    }
+            if online, failed {
+                VStack(spacing: 10) {
+                    Text("Nie udało się wczytać muzyki. Sprawdź internet.")
+                        .font(.subheadline).foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center)
+                    Button("Spróbuj ponownie") { attempt += 1 }.font(.subheadline.weight(.semibold))
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 24).frame(maxHeight: .infinity)
+            } else if online, found == nil {
+                RaulsLoader(size: 30, ink: .white).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                songs(online ? found ?? [] : SongBook.all.filter { (kind == nil || $0.mood == kind) && $0.matches(query) })
             }
-            .scrollDismissesKeyboard(.interactively)
+        }
+        .task(id: Search(online: online, words: query.trimmingCharacters(in: .whitespacesAndNewlines), genre: genre,
+                         attempt: attempt)) { await search() }
+    }
+
+    private struct Search: Equatable {
+        let online: Bool
+        let words: String
+        let genre: String?
+        let attempt: Int
+    }
+
+    private func search() async {
+        guard online else { return }
+        let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        // While somebody types nothing is asked for yet.
+        if !words.isEmpty { try? await Task.sleep(for: .milliseconds(400)) }
+        guard !Task.isCancelled else { return }
+        failed = false
+        found = nil
+        do {
+            let songs = try await Audius.songs(words, genre: genre)
+            if !Task.isCancelled { found = songs }
+        } catch {
+            if !Task.isCancelled { failed = true }
         }
     }
 
-    private func chip(_ title: LocalizedStringKey, _ value: String?) -> some View {
-        let chosen = kind == value
-        return Button { kind = value } label: {
-            Text(title).font(.footnote.weight(.semibold))
+    private func songs(_ list: [Song]) -> some View {
+        ScrollView {
+            LazyVStack(spacing: 2) {
+                ForEach(list) { row($0) }
+                if list.isEmpty {
+                    Text("Brak takiej piosenki").font(.subheadline).foregroundStyle(.white.opacity(0.6)).padding(.top, 20)
+                }
+            }
+            .padding(.horizontal, 12)
+        }
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private static func genre(_ name: String) -> Text {
+        switch name {
+        case "Hip-Hop/Rap": Text(verbatim: "Hip-hop")
+        case "R&B/Soul": Text(verbatim: "R&B")
+        case "Electronic": Text("Elektronika")
+        default: Text(verbatim: name)
+        }
+    }
+
+    private func chip(_ title: Text, _ chosen: Bool, choose: @escaping () -> Void) -> some View {
+        Button(action: choose) {
+            title.font(.footnote.weight(.semibold))
                 .foregroundStyle(chosen ? .black : .white)
                 .padding(.horizontal, 12).frame(height: 32)
                 .background(.white.opacity(chosen ? 1 : 0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -84,7 +148,7 @@ struct SongPicker: View {
             }
             .accessibilityLabel(playing ? LocalizedStringKey("Zatrzymaj muzykę") : LocalizedStringKey("Odtwórz muzykę"))
             Button {
-                music = PostMusic(song: song.id, start: song.start, words: music?.words ?? true)
+                music = PostMusic(song)
                 browsing = false
                 player.play(song, from: song.start, for: Self.owner)
             } label: {
@@ -99,7 +163,7 @@ struct SongPicker: View {
                         Image(systemName: "quote.bubble").font(.caption).foregroundStyle(.white.opacity(0.6))
                             .accessibilityLabel("Z tekstem")
                     }
-                    if kind == nil {
+                    if !online, kind == nil {
                         Text(Self.mood(song.mood)).font(.caption).foregroundStyle(.white.opacity(0.6))
                     }
                     Image(systemName: music?.song == song.id ? "checkmark.circle.fill" : "plus.circle").font(.title3)
@@ -153,6 +217,13 @@ struct SongPicker: View {
             }
             .frame(height: 54)
             if song.lines.isEmpty {
+                if let page = URL(string: song.link) {
+                    Link(destination: page) {
+                        Label(song.online ? LocalizedStringKey("Cały utwór na Audius") : LocalizedStringKey("Strona autora"),
+                              systemImage: "arrow.up.right")
+                            .font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.8))
+                    }
+                }
                 Spacer(minLength: 0)
             } else {
                 Toggle("Tekst piosenki na zdjęciu", isOn: Binding(
@@ -193,10 +264,11 @@ private struct FragmentPicker: View {
             let edge = (proxy.size.width - frame) / 2
             ZStack(alignment: .leading) {
                 HStack(spacing: 0) {
-                    ForEach(song.levels.indices, id: \.self) { index in
+                    // How loud an online song is nobody knows beforehand: its bars are all alike.
+                    ForEach(0..<max(1, song.online ? Int(song.length) : song.levels.count), id: \.self) { index in
                         let inside = Double(index) >= start - 0.5 && Double(index) < start + Song.clip - 0.5
                         Capsule().fill(.white.opacity(inside ? 1 : 0.32))
-                            .frame(width: second * 0.5, height: max(5, 36 * song.levels[index]))
+                            .frame(width: second * 0.5, height: max(5, 36 * (song.levels.indices.contains(index) ? song.levels[index] : 0.45)))
                             .frame(width: second)
                     }
                 }

@@ -109,6 +109,10 @@ final class FirebaseLibrary {
             if let music = data["music"] as? [String: Any], let song = music["song"] as? String,
                let start = (music["start"] as? NSNumber)?.doubleValue {
                 post.music = PostMusic(song: song, start: start, words: music["words"] as? Bool ?? true)
+                if let title = music["title"] as? String, let artist = music["artist"] as? String,
+                   let link = music["link"] as? String, let length = (music["length"] as? NSNumber)?.doubleValue {
+                    post.music?.track = OnlineTrack(title: title, artist: artist, link: link, length: length)
+                }
             }
             #if DEBUG
             if ScreenTour.reel { post.film = PostFilm(length: 3, sound: true) }

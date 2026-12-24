@@ -12,7 +12,7 @@ struct Song: Codable, Identifiable, Equatable, Sendable {
     let id: String
     let title: String
     let artist: String
-    /// One of `kinds`.
+    /// One of `kinds`, or `audius`.
     let mood: String
     let link: String
     /// What its author lets others do with it, as a short name: CC BY 4.0, CC BY 3.0 or CC0.
@@ -55,4 +55,46 @@ struct Song: Codable, Identifiable, Equatable, Sendable {
         guard !wanted.isEmpty else { return true }
         return ([title, artist] + lines.map(\.text)).contains { $0.localizedStandardContains(wanted) }
     }
+}
+
+/// Songs of Audius, whose artists let apps play them, whole or in part, under the Open Music License.
+extension Song {
+    static let audius = "audius"
+    var online: Bool { mood == Song.audius }
+
+    init(id: String, track: OnlineTrack) {
+        // Without the loudness of the song the fragment offered first lies past the beginning, where songs get going.
+        self.init(id: id, title: track.title, artist: track.artist, mood: Song.audius, link: "https://audius.co" + track.link,
+                  license: "Open Music License", length: track.length,
+                  start: track.length > 60 ? (track.length * 0.3).rounded() : 0, levels: [], lines: [])
+    }
+
+    /// Reads one song of an answer of Audius. Nil for what cannot be played here or should not be: songs for sale, sets
+    /// that last for hours, songs marked explicit, those whose author forbids commercial use or changes, and versions of
+    /// somebody else's song.
+    init?(audius item: [String: Any]) {
+        func yes(_ key: String) -> Bool { item[key] as? Bool == true }
+        func text(_ key: String) -> String? { (item[key] as? String).flatMap { $0.isEmpty ? nil : $0 } }
+        guard let id = text("id"), id.count <= 40, id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }),
+              let title = text("title")?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty,
+              let user = item["user"] as? [String: Any], user["is_deactivated"] as? Bool != true,
+              let artist = (user["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !artist.isEmpty,
+              let link = text("permalink"), link.hasPrefix("/"), !link.hasPrefix("//"), link.count <= 300, !link.contains(where: \.isWhitespace),
+              let length = (item["duration"] as? NSNumber)?.doubleValue, length >= Song.clip, length <= 900,
+              yes("is_streamable"), !yes("is_stream_gated"), !yes("is_unlisted"), !yes("is_delete"),
+              (item["access"] as? [String: Any])?["stream"] as? Bool != false,
+              (item["allowed_api_keys"] as? [Any])?.isEmpty != false,
+              text("parental_warning_type")?.localizedCaseInsensitiveContains("explicit") != true
+                || text("parental_warning_type")?.localizedCaseInsensitiveContains("not") == true,
+              text("license")?.contains("Non") != true, text("license")?.contains("NoDeriv") != true,
+              text("cover_original_artist") == nil, text("cover_original_song_title") == nil,
+              ((item["remix_of"] as? [String: Any])?["tracks"] as? [Any])?.isEmpty != false,
+              title.range(of: Song.borrowed, options: [.regularExpression, .caseInsensitive]) == nil
+        else { return nil }
+        self.init(id: id, track: OnlineTrack(title: String(title.prefix(120)), artist: String(artist.prefix(120)),
+                                                 link: link, length: length))
+    }
+
+    private static let borrowed =
+        #"\b(remix(es)?|rmx|edit|bootleg|flip(ped)?|mash-?up|cover|rework|vip mix|sped up|slowed|nightcore|chopped|dj set|mixtape|unreleased|(wuki)?leak(ed)?|screwed|mix)\b"#
 }

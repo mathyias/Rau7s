@@ -114,7 +114,14 @@ extension FirebaseLibrary {
                 post.film = PostFilm(length: length, sound: film.sound)
             }
             if let music {
-                fields["music"] = ["song": music.song, "start": music.start, "words": music.words] as [String: Any]
+                var song: [String: Any] = ["song": music.song, "start": music.start, "words": music.words]
+                if let track = music.track {
+                    song["title"] = track.title
+                    song["artist"] = track.artist
+                    song["link"] = track.link
+                    song["length"] = track.length
+                }
+                fields["music"] = song
                 post.music = music
             }
             if let challenge {

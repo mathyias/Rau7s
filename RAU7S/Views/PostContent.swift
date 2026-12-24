@@ -45,7 +45,7 @@ struct PostPage: View {
     private var mine: Bool { post.author == store.viewer }
     private var liked: Bool { post.liked(by: store.viewer) }
     private var saved: Bool { post.saved(by: store.viewer) }
-    private var song: Song? { post.music.flatMap { SongBook.song($0.song) } }
+    private var song: Song? { post.music.flatMap { SongBook.song($0) } }
 
     /// Room for the spine, a little more on the unfolded screen.
     private var spine: CGFloat { size.width >= 420 ? 76 : 66 }
@@ -398,6 +398,9 @@ struct PostPage: View {
                 ShareLink(item: shareImage.image, preview: SharePreview("Zdjęcie z Trendy", image: shareImage.image)) {
                     Label("Udostępnij", systemImage: "square.and.arrow.up")
                 }
+            }
+            if let song, song.online, let page = URL(string: song.link) {
+                Link(destination: page) { Label("Cały utwór na Audius", systemImage: "music.note") }
             }
             Divider()
             if mine {

@@ -11,5 +11,5 @@ swiftc -swift-version 5 -warnings-as-errors RAU7S/Model/Tags.swift Tests/TagsTes
 "$temp/tags"
 swiftc -swift-version 5 -warnings-as-errors RAU7S/Model/Library.swift RAU7S/Model/Handle.swift RAU7S/Model/CommentOrder.swift Tests/CommentOrderTests.swift -o "$temp/order"
 "$temp/order"
-swiftc -swift-version 5 -warnings-as-errors RAU7S/Model/Song.swift Tests/SongTests.swift -o "$temp/song"
+swiftc -swift-version 5 -warnings-as-errors RAU7S/Model/Library.swift RAU7S/Model/Handle.swift RAU7S/Model/Song.swift Tests/SongTests.swift -o "$temp/song"
 "$temp/song"
