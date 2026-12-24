@@ -1,6 +1,6 @@
 # Trendy
 
-![Logo Trendy](RAU7S/Assets.xcassets/Wordmark.imageset/Wordmark.png)
+<img src="web/icon.png" width="96" alt="Logo Trendy">
 
 Aplikacja społecznościowa na iPhone’a i iPada, projektowana najpierw pod **iPhone Duo**. Wrzucasz zdjęcie albo film, a każdy może odpowiedzieć swoim. Wtedy z posta sam robi się trend i zaczyna się walka o pierwsze miejsce.
 
