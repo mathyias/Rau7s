@@ -3,118 +3,120 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RAULS — zdjęcia z chwilą sprzed i po</title>
-<meta name="description" content="RAULS: zdjęcia, które pokazują też chwilę przed i po migawce. Photos with the moment before and after. iPhone.">
-<meta name="theme-color" content="#0b0b0d">
+<title>Trendy: wrzuć post, przebij resztę</title>
+<meta name="description" content="Trendy na iPhone'a: wrzucasz film albo zdjęcie, a każdy może odpowiedzieć swoim. Post, który zbierze więcej, wchodzi na pierwsze miejsce.">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="/icon.png">
 <link rel="apple-touch-icon" href="/icon.png">
+<link rel="preload" href="/fonts/archivo-expanded.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div class="wrap rel">
-  <div class="glow"></div>
+<div class="wrap">
   <header class="top">
-    <img src="/wordmark.png" alt="RAU7S">
+    <img src="/wordmark.png" alt="Trendy">
     <nav><a href="/support.html" data-i18n="nav.support">Wsparcie</a><a href="/privacy.html" data-i18n="nav.privacy">Prywatność</a><select id="lang" class="lang" aria-label="Language"></select></nav>
   </header>
 
   <section class="hero">
     <div>
-      <h1 data-i18n="hero.title">Zdjęcie to nie jeden moment.</h1>
-      <p data-i18n="hero.text">Aparat RAULS nagrywa chwilę tuż przed i tuż po migawce.</p>
+      <h1 data-i18n="hero.title">Wrzuć. Wyzwij. Prowadź.</h1>
+      <p data-i18n="hero.text">Wrzucasz film albo zdjęcie. Każdy może odpowiedzieć swoim. Kto zbierze więcej, wchodzi na pierwsze miejsce.</p>
       <div class="buttons" id="buttons"></div>
     </div>
-    <div class="hero-phones">
-      <div class="phone back float" data-screen="explore" style="animation-delay:-2s"></div>
-      <div class="phone front float" data-screen="feed" data-set="coast"></div>
-    </div>
+    <div class="shot tall"><img src="/img/shots/trend-fold.jpg" width="900" height="1278" alt="" data-alt="alt.trend"></div>
   </section>
+</div>
 
-  <section class="duo3d" id="duo3d" aria-label="iPhone Duo">
-    <div class="pin">
-      <h2 class="d3title" data-i18n="d.title">Zbudowany dla Duo</h2>
-      <div class="scene" id="scene">
-        <div class="floor"></div>
-        <div class="dev" id="dev">
-          <div class="leaf l" id="leafL">
-            <div class="face front shots l"><i style="background-image:url(/img/shots/feed-open.jpg)" class="on"></i><i style="background-image:url(/img/shots/explore-open.jpg)"></i><i style="background-image:url(/img/shots/comments-open.jpg)"></i></div>
-            <div class="face back metal"><img src="/wordmark.png" alt=""></div>
-          </div>
-          <div class="leaf r" id="leafR">
-            <div class="face front shots r"><i style="background-image:url(/img/shots/feed-open.jpg)" class="on"></i><i style="background-image:url(/img/shots/explore-open.jpg)"></i><i style="background-image:url(/img/shots/comments-open.jpg)"></i></div>
-            <div class="face back outer shots o"><i class="on" style="background-image:url(/img/shots/feed-fold.jpg)"></i></div>
-          </div>
+<section class="duo3d" id="duo3d" aria-label="iPhone Duo">
+  <div class="pin">
+    <h2 class="d3title" data-i18n="d.title">Zrobione pod iPhone'a Duo</h2>
+    <div class="scene" id="scene">
+      <div class="dev" id="dev">
+        <div class="leaf l" id="leafL">
+          <div class="face front shots l"><i style="background-image:url(/img/shots/trend-open.jpg)" class="on"></i><i style="background-image:url(/img/shots/discover-open.jpg)"></i></div>
+          <div class="face back metal"><img src="/icon.png" alt=""></div>
+        </div>
+        <div class="leaf r" id="leafR">
+          <div class="face front shots r"><i style="background-image:url(/img/shots/trend-open.jpg)" class="on"></i><i style="background-image:url(/img/shots/discover-open.jpg)"></i></div>
+          <div class="face back shots o"><i class="on" style="background-image:url(/img/shots/trend-fold.jpg)"></i></div>
         </div>
       </div>
-      <div class="caps">
-        <div class="cap3 on"><h3 data-i18n="d0.t"></h3><p data-i18n="d0.p"></p></div>
-        <div class="cap3"><h3 data-i18n="d1.t"></h3><p data-i18n="d1.p"></p></div>
-        <div class="cap3"><h3 data-i18n="d2.t"></h3><p data-i18n="d2.p"></p></div>
-        <div class="cap3"><h3 data-i18n="d3.t"></h3><p data-i18n="d3.p"></p></div>
-        <div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
-      </div>
+    </div>
+    <div class="caps">
+      <div class="cap3 on"><h3 data-i18n="d0.t"></h3><p data-i18n="d0.p"></p></div>
+      <div class="cap3"><h3 data-i18n="d1.t"></h3><p data-i18n="d1.p"></p></div>
+      <div class="cap3"><h3 data-i18n="d2.t"></h3><p data-i18n="d2.p"></p></div>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">
+  <section class="how">
+    <h2 data-i18n="how.title">Tak powstaje trend</h2>
+    <div class="step reveal">
+      <div><h3 data-i18n="s1.title"></h3><p data-i18n="s1.text"></p></div>
+      <div class="shot"><img src="/img/shots/challenge-fold.jpg" width="900" height="1278" loading="lazy" alt="" data-alt="alt.challenge"></div>
+    </div>
+    <div class="step reveal">
+      <div><h3 data-i18n="s2.title"></h3><p data-i18n="s2.text"></p></div>
+      <div class="shot"><img src="/img/shots/discover-fold.jpg" width="900" height="1278" loading="lazy" alt="" data-alt="alt.discover"></div>
+    </div>
+    <div class="step wide reveal">
+      <div><h3 data-i18n="s3.title"></h3><p data-i18n="s3.text"></p></div>
+      <div class="shot"><img src="/img/shots/trend-open.jpg" width="1800" height="1267" loading="lazy" alt="" data-alt="alt.comments"></div>
     </div>
   </section>
 
-  <section class="steps">
-    <h2 class="section" data-i18n="how.title">Jak to działa</h2>
-
-    <div class="step reveal"><div class="copy"><span class="n">1</span><h3 data-i18n="s1.title"></h3><p data-i18n="s1.text"></p></div>
-      <div class="stage"><div class="phone float" data-screen="camera"></div></div></div>
-
-    <div class="step flip reveal"><div class="copy"><span class="n">2</span><h3 data-i18n="s2.title"></h3><p data-i18n="s2.text"></p></div>
-      <div class="stage"><div class="phone float" data-screen="swipe"></div></div></div>
-
-    <div class="step reveal"><div class="copy"><span class="n">3</span><h3 data-i18n="s3.title"></h3><p data-i18n="s3.text"></p></div>
-      <div class="stage"><div class="phone float" data-screen="rauls"></div></div></div>
-
-    <div class="step flip reveal"><div class="copy"><span class="n">4</span><h3 data-i18n="s4.title"></h3><p data-i18n="s4.text"></p></div>
-      <div class="stage"><div class="phone float" data-screen="comments"></div></div></div>
-
-    <div class="step reveal"><div class="copy"><span class="n">5</span><h3 data-i18n="s5.title"></h3><p data-i18n="s5.text"></p></div>
-      <div class="stage"><div class="phone float" data-screen="privacy"></div></div></div>
+  <section class="rules reveal">
+    <h2 data-i18n="r.title">Zasady</h2>
+    <dl>
+      <div><dt data-i18n="r1.t"></dt><dd data-i18n="r1.p"></dd></div>
+      <div><dt data-i18n="r2.t"></dt><dd data-i18n="r2.p"></dd></div>
+      <div><dt data-i18n="r3.t"></dt><dd data-i18n="r3.p"></dd></div>
+      <div><dt data-i18n="r4.t"></dt><dd data-i18n="r4.p"></dd></div>
+    </dl>
   </section>
+</div>
 
-  <section class="layers3d" id="layers3d">
-    <div class="copy"><h2 data-i18n="l.title"></h2><p data-i18n="l.text"></p></div>
-    <div class="lscene" id="lscene"><div class="lstack" id="lstack"></div></div>
-  </section>
+<section class="cta">
+  <div class="wrap"><h2 data-i18n="cta.title"></h2><div class="buttons" id="buttons2"></div></div>
+</section>
 
-  <section class="cards reveal">
-    <div class="card2"><h3 data-i18n="f1.title"></h3><p data-i18n="f1.text"></p></div>
-    <div class="card2"><h3 data-i18n="f2.title"></h3><p data-i18n="f2.text"></p></div>
-    <div class="card2"><h3 data-i18n="f3.title"></h3><p data-i18n="f3.text"></p></div>
-    <div class="card2"><h3 data-i18n="f4.title"></h3><p data-i18n="f4.text"></p></div>
-  </section>
-
-  <section class="cta reveal">
-    <h2 data-i18n="cta.title"></h2><p data-i18n="cta.text"></p>
-    <div class="buttons" id="buttons2"></div>
-  </section>
-
+<div class="wrap">
   <footer>
-    <div>© <span id="year"></span> RAULS</div>
-    <div><a href="/support.html" data-i18n="foot.support"></a><a href="/privacy.html" data-i18n="foot.privacy"></a></div>
+    <div>© <span id="year"></span> Trendy</div>
+    <div><a href="/support.html" data-i18n="nav.support"></a><a href="/privacy.html" data-i18n="foot.privacy"></a></div>
   </footer>
 </div>
 <script src="/config.js"></script>
 <script src="/i18n.js"></script>
-<script src="/phones.js"></script>
 <script src="/3d.js"></script>
 <script>
   document.getElementById('year').textContent = new Date().getFullYear();
-  const c = window.RAULS || {};
-  function buttons() {
-    const lang = document.documentElement.lang, T = window.RAULS_I18N.T;
-    const label = (k) => (T[lang] && T[lang][k]) || T.en[k];
+  const c = window.TRENDY || {};
+  document.addEventListener('site-lang', (e) => {
+    const T = window.SITE_I18N.T, say = (key) => T[e.detail][key] ?? T.en[key];
+    document.title = 'Trendy: ' + say('hero.tag');
+    document.querySelectorAll('[data-alt]').forEach((img) => { img.alt = say(img.dataset.alt); });
     for (const id of ['buttons', 'buttons2']) {
-      const box = document.getElementById(id); box.replaceChildren();
-      const add = (href, key, ghost) => { const a = document.createElement('a'); a.className = 'btn' + (ghost ? ' ghost' : ''); a.href = href; a.textContent = label(key); box.appendChild(a); };
-      if (c.appStoreUrl) add(c.appStoreUrl, 'cta.appstore');
-      if (c.testflightUrl) add(c.testflightUrl, 'cta.testflight', !!c.appStoreUrl);
+      const add = (tag, key, href) => {
+        const node = document.createElement(tag); node.className = tag === 'a' ? 'btn' : 'soon'; node.textContent = say(key);
+        if (href) node.href = href;
+        document.getElementById(id).append(node);
+      };
+      document.getElementById(id).replaceChildren();
+      if (c.appStoreUrl) add('a', 'cta.appstore', c.appStoreUrl);
+      if (c.testflightUrl) add('a', 'cta.testflight', c.testflightUrl);
+      if (!c.appStoreUrl && !c.testflightUrl) add('span', 'cta.soon');
     }
-  }
-  document.addEventListener('rauls-lang', buttons);
+  });
+  // What is below the first screen comes in once.
+  const seen = new IntersectionObserver((rows) => rows.forEach((row) => {
+    if (row.isIntersecting) { row.target.classList.add('in'); seen.unobserve(row.target); }
+  }), { threshold: 0.12 });
+  document.documentElement.classList.add('js');
+  document.querySelectorAll('.reveal').forEach((node) => seen.observe(node));
 </script>
 </body>
 </html>
