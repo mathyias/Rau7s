@@ -1,7 +1,7 @@
 name: TEMP demo content
 
 # Temporary helper. Edit .github/seed-stage.txt on this branch: "seed <handle>" fills the Firebase project
-# with clearly marked demo profiles and posts, "clean <handle>" removes them, "none" does nothing.
+# with clearly marked demo profiles and posts, "clean <handle>" removes them, "fresh <handle>" does both, "none" does nothing.
 on:
   push:
     paths:
@@ -14,7 +14,7 @@ permissions:
 jobs:
   demo:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -31,11 +31,12 @@ jobs:
           set -euo pipefail
           read -r stage handle < .github/seed-stage.txt || true
           if [[ "${stage:-none}" == "none" ]]; then echo "Stage is none; nothing to do."; exit 0; fi
-          [[ "${stage}" == "seed" || "${stage}" == "clean" ]] || { echo "Unknown stage ${stage}"; exit 1; }
+          [[ "${stage}" == "seed" || "${stage}" == "clean" || "${stage}" == "fresh" ]] || { echo "Unknown stage ${stage}"; exit 1; }
           [[ "${handle:-}" =~ ^[a-z0-9._]{1,30}$ ]] || { echo "Add your handle after the stage, e.g. seed myhandle"; exit 1; }
-          mkdir -p "$RUNNER_TEMP/seed" && cp tools/seed-demo.mjs "$RUNNER_TEMP/seed/"
+          mkdir -p "$RUNNER_TEMP/seed" && cp tools/seed-demo.mjs tools/seed-posts.mjs tools/preview.js tools/trends.js "$RUNNER_TEMP/seed/"
           cd "$RUNNER_TEMP/seed"
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null; }
           npm init -y >/dev/null
-          npm install --no-audit --no-fund firebase-admin@13 sharp@0.34 >/dev/null
+          npm install --no-audit --no-fund firebase-admin@13 >/dev/null
           cp -r "$GITHUB_WORKSPACE/RAU7S" .
           node seed-demo.mjs "${stage}" "${handle}"

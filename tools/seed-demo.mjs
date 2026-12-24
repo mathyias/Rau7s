@@ -1,17 +1,67 @@
-// Temporary helper: fills the Firebase project with a few clearly marked demo profiles and posts
-// (and removes them again). Every demo document carries demo: true. Usage: node seed-demo.mjs seed|clean <viewer-handle>
-import { readFileSync } from 'node:fs';
+// Temporary helper: fills the Firebase project with clearly marked demo profiles and posts (and removes them again).
+// Every demo document carries demo: true. Usage: node seed-demo.mjs clean|seed|fresh <viewer-handle>, or: cut <folder>
+// to make the pictures and films only. fresh = clean, then seed.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { initializeApp, cert } from 'firebase-admin/app';
-import { getFirestore, Timestamp, FieldValue } from 'firebase-admin/firestore';
-import { getStorage } from 'firebase-admin/storage';
-import sharp from 'sharp';
+import { createRequire } from 'node:module';
+import { people, posts, uidOf } from './seed-posts.mjs';
 
-const [stage, viewerHandle] = process.argv.slice(2);
+const require = createRequire(import.meta.url);
+const [stage, target] = process.argv.slice(2);
+const wait = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000));
+
+async function fetchClip(id, folder) {
+  const file = `${folder}/${id}.mp4`;
+  if (existsSync(file)) return file;
+  for (const size of [1080, 720]) {
+    for (let tries = 0; tries < 6; tries++) {
+      await wait(3);
+      const answer = await fetch(`https://assets.mixkit.co/videos/${id}/${id}-${size}.mp4`, { headers: { 'User-Agent': 'demo-media-fetch/1.0' } });
+      if (answer.status === 429) { await wait(30); continue; }
+      if (!answer.ok) break;
+      writeFileSync(file, Buffer.from(await answer.arrayBuffer()));
+      return file;
+    }
+  }
+  throw new Error(`Clip ${id} could not be fetched`);
+}
+
+// Cuts the 4:5 the app shows. The cover is the first frame, so nothing jumps when the film starts.
+async function cut(folder) {
+  mkdirSync(folder, { recursive: true });
+  for (const post of posts) {
+    const clip = await fetchClip(post.clip, folder);
+    const out = `${folder}/${post.key}`;
+    const x = post.x ?? 0.5, y = post.y ?? 0.5;
+    const frame = `crop='min(iw,ih*0.8)':'min(ih,iw*1.25)':'clip(iw*${x}-ow/2,0,iw-ow)':'clip(ih*${y}-oh/2,0,ih-oh)',scale=1080:1350:flags=lanczos,setsar=1`;
+    const run = (...args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
+    run('-ss', `${post.at}`, '-i', clip, '-frames:v', '1', '-vf', frame, '-q:v', '2', `${out}.jpg`);
+    run('-i', `${out}.jpg`, '-vf', 'scale=576:720:flags=lanczos', '-q:v', '4', `${out}-thumb.jpg`);
+    if (!post.photo) {
+      run('-ss', `${post.at}`, '-t', `${post.length}`, '-i', clip, '-vf', `${frame},fps=30,format=yuv420p`, '-an', '-c:v', 'libx264',
+        '-profile:v', 'high', '-preset', 'medium', '-crf', '21', '-maxrate', '4500k', '-bufsize', '9000k', '-g', '60', '-movflags', '+faststart', `${out}.mp4`);
+      post.seconds = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', `${out}.mp4`]).toString());
+    }
+    console.log(`Cut ${post.key} ${post.seconds ?? 'photo'}`);
+  }
+}
+
+if (stage === 'cut') {
+  await cut(target);
+  process.exit(0);
+}
+
+const { initializeApp, cert } = require('firebase-admin/app');
+const { getFirestore, Timestamp } = require('firebase-admin/firestore');
+const { getStorage } = require('firebase-admin/storage');
+const { refreshCommentPreview } = require('./preview.js');
+const { refreshLeader } = require('./trends.js');
 const project = process.env.FIREBASE_PROJECT_ID;
-const key = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
-initializeApp({ credential: cert(key), projectId: project });
+initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)), projectId: project });
 const db = getFirestore();
+const ago = (hours) => Timestamp.fromMillis(Date.now() - hours * 3600 * 1000);
+const newId = () => randomUUID().toUpperCase();
 
 async function bucket() {
   for (const name of [`${project}.firebasestorage.app`, `${project}.appspot.com`]) {
@@ -23,102 +73,53 @@ async function bucket() {
 }
 
 async function viewerUid() {
-  const snap = await db.doc(`handles/${viewerHandle}`).get();
-  if (!snap.exists) throw new Error(`No account with the handle ${viewerHandle}`);
+  const snap = await db.doc(`handles/${target}`).get();
+  if (!snap.exists) throw new Error('No account with this handle');
   return snap.data().uid;
-}
-
-const people = [
-  { handle: 'ola_n', name: 'Ola Nowak', bio: 'Góry, kawa i dobre światło.', relation: 'friend' },
-  { handle: 'michal_w', name: 'Michał W.', bio: 'Fotografia uliczna. Warszawa.', relation: 'friend' },
-  { handle: 'kasia_89', name: 'Kasia', bio: 'Podróże i spontaniczne decyzje.', relation: 'friend' },
-  { handle: 'krzysiek_p', name: 'Krzysiek P.', bio: 'Rower, las, cisza.', relation: 'invite' },
-  { handle: 'natalia_k', name: 'Natalia K.', bio: '', relation: 'stranger' },
-];
-const uidOf = (handle) => `demo-${handle}`;
-
-const looks = [
-  { set: 'coast', op: 'none' }, { set: 'ridge', op: 'none' },
-  { set: 'coast', op: 'flop' }, { set: 'ridge', op: 'flop' },
-  { set: 'coast', op: 'gray' }, { set: 'ridge', op: 'warm' },
-  { set: 'coast', op: 'cool' }, { set: 'ridge', op: 'gray' },
-];
-const posts = [
-  { by: 'ola_n', look: 1, hours: 2, caption: 'Wieczór nad doliną. Ciszej już nie będzie.', likes: ['michal_w', 'kasia_89', 'natalia_k'] },
-  { by: 'michal_w', look: 0, hours: 5, caption: 'Kawa na plaży zanim zrobi się tłoczno.', likes: ['ola_n', 'kasia_89'] },
-  { by: 'kasia_89', look: 2, hours: 9, caption: 'Spontaniczny weekend, bez planu.', likes: ['ola_n'] },
-  { by: 'natalia_k', look: 4, hours: 14, caption: 'Czerń i biel.', likes: ['michal_w', 'krzysiek_p'] },
-  { by: 'ola_n', look: 5, hours: 26, caption: 'Szlak, który wart był wczesnej pobudki.', likes: ['kasia_89', 'michal_w', 'krzysiek_p', 'natalia_k'] },
-  { by: 'krzysiek_p', look: 3, hours: 31, caption: 'Z roweru.', likes: [] },
-  { by: 'michal_w', look: 6, hours: 50, caption: 'Zimny poranek nad wodą.', likes: ['ola_n'] },
-  { by: 'natalia_k', look: 7, hours: 72, caption: 'Powrót.', likes: ['kasia_89'] },
-];
-const talk = [
-  { post: 0, items: [['michal_w', 'Świetne światło!'], ['kasia_89', 'Gdzie to jest?']],
-    reply: [[1, 'ola_n', 'Dolomity, trzecie przejście z lewej.']] },
-  { post: 1, items: [['ola_n', 'Poproszę taką kawę.']], reply: [] },
-];
-
-async function variant(file, op) {
-  let img = sharp(file).rotate();
-  if (op === 'flop') img = img.flop();
-  if (op === 'gray') img = img.grayscale();
-  if (op === 'warm') img = img.modulate({ saturation: 1.25, hue: -12 });
-  if (op === 'cool') img = img.modulate({ saturation: 1.1, hue: 18 });
-  return img.jpeg({ quality: 88 }).toBuffer();
 }
 
 async function seed() {
   const me = await viewerUid();
   const store = await bucket();
+  await cut('media');
+  const ids = Object.fromEntries(posts.map((post) => [post.key, newId()]));
   for (const p of people) {
     const uid = uidOf(p.handle);
-    await db.doc(`users/${uid}`).set({ name: p.name, handle: p.handle, bio: p.bio, avatarPostID: '', demo: true });
+    const theirs = await db.doc(`handles/${p.handle}`).get();
+    if (theirs.exists && theirs.data().uid !== uid) throw new Error(`The handle of a demo person is taken by somebody`);
+    await db.doc(`users/${uid}`).set({ name: p.name, handle: p.handle, bio: p.bio, avatarPostID: ids[p.face], demo: true });
     await db.doc(`handles/${p.handle}`).set({ uid, demo: true });
-    const mine = db.doc(`users/${me}/edges/${uid}`);
-    const theirs = db.doc(`users/${uid}/edges/${me}`);
-    if (p.relation === 'friend') {
-      await mine.set({ status: 'friend', demo: true });
-      await theirs.set({ status: 'friend', demo: true });
-    } else if (p.relation === 'invite') {
-      await mine.set({ status: 'incoming', demo: true });
-      await theirs.set({ status: 'sent', demo: true });
-    }
+    const sides = { friend: ['friend', 'friend'], invite: ['incoming', 'sent'] }[p.relation];
+    if (!sides) continue;
+    await db.doc(`users/${me}/edges/${uid}`).set({ status: sides[0], demo: true });
+    await db.doc(`users/${uid}/edges/${me}`).set({ status: sides[1], demo: true });
   }
-  const ids = [];
-  for (const [index, spec] of posts.entries()) {
-    const uid = uidOf(spec.by);
-    const id = randomUUID().toUpperCase();
-    const revision = randomUUID().toUpperCase();
-    const look = looks[spec.look];
-    for (let frame = 0; frame < 5; frame++) {
-      const data = await variant(`RAU7S/Samples/${look.set}${frame}.jpg`, look.op);
-      await store.file(`media/${uid}/${id}/frame${frame}.jpg`).save(data, { contentType: 'image/jpeg' });
-      if (frame === 2) {
-        await store.file(`media/${uid}/${id}/public_${revision}.jpg`).save(data, { contentType: 'image/jpeg' });
-      }
+  for (const post of posts) {
+    const uid = uidOf(post.by), id = ids[post.key], revision = newId();
+    const put = (file, name, contentType) => store.upload(`media/${file}`, { destination: `media/${uid}/${id}/${name}`, metadata: { contentType } });
+    const files = [put(`${post.key}.jpg`, `public_${revision}.jpg`, 'image/jpeg'), put(`${post.key}-thumb.jpg`, `thumb_${revision}.jpg`, 'image/jpeg')];
+    if (!post.photo) files.push(put(`${post.key}.mp4`, `film_${revision}.mp4`, 'video/mp4'));
+    await Promise.all(files);
+    const fields = { author: uid, caption: post.caption, revision, thumb: true, published: ago(post.hours), likedBy: post.likes.map(uidOf), demo: true };
+    if (post.to) fields.challenge = ids[post.to];
+    if (!post.photo) fields.film = { length: post.seconds, sound: false };
+    if (post.music) {
+      const song = JSON.parse(readFileSync('RAU7S/Music/songs.json', 'utf8')).find((s) => s.id === post.music[0]);
+      if (song) fields.music = { song: song.id, start: song.start, words: post.music[1] };
     }
-    await db.doc(`posts/${id}`).set({
-      author: uid, caption: spec.caption, revision,
-      published: Timestamp.fromMillis(Date.now() - spec.hours * 3600 * 1000),
-      likedBy: spec.likes.map(uidOf), demo: true,
-    });
-    ids.push(id);
-    console.log(`Post ${index + 1}/${posts.length} by ${spec.by}`);
+    await db.doc(`posts/${id}`).set(fields);
+    // The comments came one after another in the time since the post.
+    const roots = post.talk.map(() => newId());
+    const rows = post.talk.map(([who, text, likes = 0], i) => ({ id: roots[i], who, text, when: post.hours * (0.9 - 0.75 * (i / post.talk.length)),
+      likedBy: people.map((p) => p.handle).filter((h) => h !== who).slice(0, likes).map(uidOf) }));
+    for (const [root, who, text] of post.reply ?? []) rows.push({ id: newId(), who, text, parent: roots[root], when: post.hours * 0.1, likedBy: [] });
+    await Promise.all(rows.map(({ id: comment, who, text, parent, when, likedBy }) => db.doc(`posts/${id}/comments/${comment}`).set({
+      author: uidOf(who), text, created: ago(when), demo: true, ...(parent ? { parent } : {}), ...(likedBy.length ? { likedBy } : {}),
+    })));
+    await refreshCommentPreview(db, id);
+    console.log(`Posted ${post.key}`);
   }
-  for (const thread of talk) {
-    const roots = [];
-    for (const [i, [who, text]] of thread.items.entries()) {
-      const cid = randomUUID().toUpperCase();
-      roots.push(cid);
-      await db.doc(`posts/${ids[thread.post]}/comments/${cid}`).set({
-        author: uidOf(who), text, created: Timestamp.fromMillis(Date.now() - (90 - i * 20) * 60000), demo: true });
-    }
-    for (const [rootIndex, who, text] of thread.reply) {
-      await db.doc(`posts/${ids[thread.post]}/comments/${randomUUID().toUpperCase()}`).set({
-        author: uidOf(who), text, parent: roots[rootIndex], created: Timestamp.fromMillis(Date.now() - 30 * 60000), demo: true });
-    }
-  }
+  for (const root of new Set(posts.map((post) => post.to).filter(Boolean))) await refreshLeader(db, ids[root]);
   console.log('Demo content created.');
 }
 
@@ -129,14 +130,19 @@ async function clean() {
     const uid = uidOf(p.handle);
     const owned = await db.collection('posts').where('author', '==', uid).get();
     for (const post of owned.docs) await db.recursiveDelete(post.ref);
-    await store.deleteFiles({ prefix: `media/${uid}/` }).catch(() => {});
+    await store.deleteFiles({ prefix: `media/${uid}/` });
     await db.recursiveDelete(db.doc(`users/${uid}`));
     await db.doc(`users/${me}/edges/${uid}`).delete();
-    await db.doc(`handles/${p.handle}`).delete();
+    const handle = db.doc(`handles/${p.handle}`);
+    if ((await handle.get()).data()?.uid === uid) await handle.delete();
+    console.log(`Removed ${owned.size} demo posts`);
   }
+  // What real people have posted stays; only its number is written here.
+  const rest = await db.collection('posts').get();
+  console.log(`Posts that are not demo: ${rest.docs.filter((d) => !d.get('demo')).length}`);
   console.log('Demo content removed.');
 }
 
-if (stage === 'seed') await seed();
-else if (stage === 'clean') await clean();
-else throw new Error('Use seed or clean');
+if (stage === 'clean' || stage === 'fresh') await clean();
+if (stage === 'seed' || stage === 'fresh') await seed();
+if (!['clean', 'seed', 'fresh'].includes(stage)) throw new Error('Use clean, seed or fresh');
