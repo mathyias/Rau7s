@@ -55,6 +55,9 @@ struct PostPage: View {
         return CGSize(width: width, height: max(160, min(width * 1.25, size.height - 96)))
     }
 
+    /// There is room under the words for the running comments, so they leave the picture alone.
+    private var under: Bool { !beside && size.height - media.height > 180 }
+
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
@@ -65,6 +68,8 @@ struct PostPage: View {
                     .clipped()
                     .modifier(InView { focus.see(root, $0) })
                 words.frame(width: media.width, alignment: .topLeading)
+                    .layoutPriority(1)
+                if under { foot }
                 Spacer(minLength: 0)
             }
             side.frame(width: spine, height: size.height)
@@ -178,7 +183,7 @@ struct PostPage: View {
     private var talk: some View {
         VStack(alignment: .leading, spacing: 8) {
             if post.music?.words == true { RunningWords(owner: post.id) }
-            if !beside {
+            if !beside, !under {
                 NavigationLink(value: Route.comments(post.id)) {
                     CommentStream(comments: post.previewSource, key: focus.key + post.id)
                 }
@@ -190,6 +195,26 @@ struct PostPage: View {
         .environment(\.colorScheme, .dark)
     }
 
+    /// The same comments under the words, on the folded screen; an invitation while there are none.
+    private var foot: some View {
+        NavigationLink(value: Route.comments(post.id)) {
+            Group {
+                if post.commentsCount == 0 {
+                    Text("Dodaj komentarz…").font(.footnote).foregroundStyle(Color.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                } else {
+                    CommentStream(comments: post.previewSource, key: focus.key + post.id, over: false)
+                }
+            }
+            .padding(.leading, 14).padding(.trailing, 6).padding(.top, 8)
+            .frame(width: media.width, alignment: .topLeading)
+            .frame(maxHeight: .infinity, alignment: .topLeading)
+            .contentShape(Rectangle())
+        }
+        .clipped()
+        .accessibilityLabel(post.commentsCount == 0 ? Text("Dodaj komentarz") : Text("Komentarze, \(post.commentsCount)"))
+    }
+
     // MARK: The words
 
     private var words: some View {
@@ -198,7 +223,7 @@ struct PostPage: View {
                 let text = MentionText(post.caption, linked: beside)
                     .font(.display(size.height - media.height > 150 ? 21 : 17))
                     .foregroundStyle(Color.textPrimary)
-                    .lineLimit(size.height - media.height > 150 ? 4 : 2)
+                    .lineLimit(under ? 3 : size.height - media.height > 150 ? 4 : 2)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if beside { text } else { NavigationLink(value: Route.comments(post.id)) { text } }
@@ -384,6 +409,8 @@ struct CommentStream: View {
     @ObservedObject private var stage = FilmStage.shared
     let comments: [Comment]
     let key: String
+    /// Over the picture, white on a shade; otherwise on the page, in its own colours and two at a time.
+    var over = true
     @State private var shown: [Comment] = []
 
     private struct Run: Equatable {
@@ -401,6 +428,7 @@ struct CommentStream: View {
 
     var body: some View {
         let order = order
+        let most = over ? 3 : 2
         VStack(alignment: .leading, spacing: 7) {
             ForEach(shown) { item in
                 HStack(spacing: 7) {
@@ -415,13 +443,13 @@ struct CommentStream: View {
                 .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
             }
         }
-        .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.7), radius: 3, y: 1)
+        .foregroundStyle(over ? Color.white : Color.textPrimary)
+        .shadow(color: .black.opacity(over ? 0.7 : 0), radius: 3, y: 1)
         .frame(maxWidth: .infinity, minHeight: 1, alignment: .leading)
-        .padding(.top, 44)
+        .padding(.top, over ? 44 : 0)
         .background {
             // The words stay readable on any picture.
-            if !shown.isEmpty {
+            if over, !shown.isEmpty {
                 LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
                     .padding(.horizontal, -12).padding(.bottom, -12)
             }
@@ -431,19 +459,19 @@ struct CommentStream: View {
         .task(id: Run(on: stage.current == key, ids: order.map(\.id))) {
             shown.removeAll { item in !order.contains { $0.id == item.id } }
             guard stage.current == key, !order.isEmpty else { return }
-            if reduceMotion || order.count == 1 { shown = Array(order.prefix(3)); return }
+            if reduceMotion || order.count == 1 { shown = Array(order.prefix(most)); return }
             var next = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(shown.isEmpty ? 0.5 : 2.2))
                 guard !Task.isCancelled else { return }
                 let item = order[next % order.count]
                 next += 1
-                // Three or fewer have all come and stay; more of them go round.
-                if order.count <= 3, next > order.count { return }
+                // As many as fit, or fewer, have all come and stay; more of them go round.
+                if order.count <= most, next > order.count { return }
                 withAnimation(.spring(response: 0.6, dampingFraction: 0.9)) {
                     shown.removeAll { $0.id == item.id }
                     shown.append(item)
-                    if shown.count > 3 { shown.removeFirst() }
+                    if shown.count > most { shown.removeFirst() }
                 }
             }
         }
