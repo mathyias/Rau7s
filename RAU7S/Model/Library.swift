@@ -208,18 +208,34 @@ struct Library {
     /// The feed has one page for every post nobody has challenged and one for every trend, which comes up again with
     /// every new answer.
     var feed: [Post] {
-        posts.filter { root(of: $0.id) == $0.id }.map { ($0, newest(in: $0.id)) }.sorted { $0.1 > $1.1 }.map(\.0)
+        let roots: [Post] = posts.filter { root(of: $0.id) == $0.id }
+        let times: [String: Date] = Dictionary(uniqueKeysWithValues: roots.map { ($0.id, newest(in: $0.id)) })
+        return roots.sorted { (a: Post, b: Post) -> Bool in
+            let x: Date = times[a.id] ?? .distantPast, y: Date = times[b.id] ?? .distantPast
+            return x > y
+        }
     }
 
     /// The first posts of all trends, the one with the most going on first.
     var trends: [Post] {
-        posts.filter { (groups[$0.id]?.count ?? 0) > 1 }.map { ($0, heat($0.id)) }
-            .sorted { $0.1 == $1.1 ? ($0.0.published ?? .distantPast) > ($1.0.published ?? .distantPast) : $0.1 > $1.1 }
-            .map(\.0)
+        let roots: [Post] = posts.filter { (post: Post) -> Bool in
+            guard let group = groups[post.id] else { return false }
+            return group.count > 1
+        }
+        return roots.sorted { (a: Post, b: Post) -> Bool in
+            let x: Int = heat(a.id), y: Int = heat(b.id)
+            if x != y { return x > y }
+            let first: Date = a.published ?? .distantPast, second: Date = b.published ?? .distantPast
+            return first > second
+        }
     }
 
     private func newest(in id: String) -> Date { groups[id]?.compactMap(\.published).max() ?? .distantPast }
-    private func heat(_ id: String) -> Int { groups[id]?.reduce(0) { $0 + $1.score + 2 } ?? 0 }
+    private func heat(_ id: String) -> Int {
+        var sum = 0
+        for post in groups[id] ?? [] { sum += post.score + 2 }
+        return sum
+    }
 
     func relation(to person: Person) -> Relation { relationships[Link(from: viewer, to: person)] ?? .stranger }
 

@@ -392,8 +392,10 @@ struct CommentStream: View {
     }
 
     private var order: [Comment] {
-        comments.sorted {
-            $0.likeCount == $1.likeCount ? ($0.created ?? .distantPast) > ($1.created ?? .distantPast) : $0.likeCount > $1.likeCount
+        comments.sorted { (a: Comment, b: Comment) -> Bool in
+            if a.likeCount != b.likeCount { return a.likeCount > b.likeCount }
+            let first: Date = a.created ?? .distantPast, second: Date = b.created ?? .distantPast
+            return first > second
         }
     }
 
