@@ -569,10 +569,9 @@ private struct AboutView: View {
             .listRowBackground(Color.surface)
             // What the licence of the songs asks for: who made them, the licence, and what was changed.
             Section("Muzyka") {
-                Text("Piosenki: Josh Woodward, licencja Creative Commons BY 4.0. W postach gra 15-sekundowy fragment, z wyrównaną głośnością.")
+                Text("Utwory na wolnych licencjach Creative Commons. W postach gra 15-sekundowy fragment, z wyrównaną głośnością.")
                     .font(.subheadline).foregroundStyle(Color.textSecondary)
-                Link("joshwoodward.com", destination: URL(string: "https://www.joshwoodward.com")!)
-                Link("Licencja CC BY 4.0", destination: URL(string: "https://creativecommons.org/licenses/by/4.0/")!)
+                NavigationLink("Autorzy i licencje") { SongCredits() }
             }
             .listRowBackground(Color.surface)
             Section("Zasady społeczności") {
@@ -616,5 +615,41 @@ struct BlockedView: View {
         .background(Color.canvas.ignoresSafeArea())
         .centeredTitle("Zablokowani")
         .backTile()
+    }
+}
+
+/// Everybody whose music comes with the app, with the licence of every song.
+private struct SongCredits: View {
+    private static let licenses = ["CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
+                                   "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/",
+                                   "CC0": "https://creativecommons.org/publicdomain/zero/1.0/"]
+
+    var body: some View {
+        let artists = Dictionary(grouping: SongBook.all, by: \.artist)
+        List {
+            ForEach(artists.keys.sorted(), id: \.self) { artist in
+                Section {
+                    ForEach(artists[artist] ?? []) { song in
+                        if let page = URL(string: song.link) {
+                            Link(destination: page) {
+                                HStack {
+                                    Text(verbatim: song.title).foregroundStyle(Color.textPrimary)
+                                    Spacer(minLength: 8)
+                                    Text(verbatim: song.license).font(.caption).foregroundStyle(Color.textSecondary)
+                                }
+                            }
+                        }
+                    }
+                } header: { Text(verbatim: artist) }
+            }
+            .listRowBackground(Color.surface)
+            Section("Licencje") {
+                ForEach(Self.licenses.keys.sorted(), id: \.self) { name in
+                    if let page = URL(string: Self.licenses[name] ?? "") { Link(destination: page) { Text(verbatim: name) } }
+                }
+            }
+            .listRowBackground(Color.surface)
+        }
+        .navigationTitle("Autorzy i licencje")
     }
 }
