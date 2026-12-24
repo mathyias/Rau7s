@@ -70,6 +70,18 @@ struct PostMusic: Codable, Equatable, Sendable {
     var song: String
     var start: Double
     var words = true
+    /// What to write about a song that comes from Audius and not with the app.
+    var track: OnlineTrack?
+}
+
+/// A song kept by Audius, as the post remembers it.
+struct OnlineTrack: Codable, Equatable, Sendable {
+    var title: String
+    var artist: String
+    /// Its page there, as a path: "/artist/song".
+    var link: String
+    /// In seconds.
+    var length: Double
 }
 
 /// A post that is a film. The photo of the post is then its first picture.

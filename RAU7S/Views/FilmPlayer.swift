@@ -135,7 +135,7 @@ struct FilmPlayer: View {
         loop.player.isMuted = !heard
         loop.player.play()
         // A song belongs to the film as its sound does, so it is heard together with the others.
-        if stage.loud, let music = post.music, let song = SongBook.song(music.song) {
+        if stage.loud, let music = post.music, let song = SongBook.song(music) {
             MusicPlayer.shared.play(song, from: music.start, for: post.id)
         }
     }

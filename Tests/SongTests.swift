@@ -23,6 +23,22 @@ struct SongTests {
         precondition(song.lines(from: 5).map(\.text) == ["raz", "dwa"])
         precondition(song.clamped(-3) == 0 && song.clamped(99) == 25 && song.clamped(.nan) == 5)
         precondition(song.matches("TYTUŁ") && song.matches("DWA") && song.matches(" ") && !song.matches("xyz"))
+        // What Audius answers.
+        let item: [String: Any] = ["id": "Y5XAmJm", "title": " Paper Planes ", "duration": 213, "permalink": "/someone/paper-planes",
+                                   "user": ["name": "Someone"], "is_streamable": true, "is_stream_gated": false,
+                                   "remix_of": ["tracks": [Any]()], "license": "All rights reserved"]
+        let online = Song(audius: item)
+        precondition(online?.title == "Paper Planes" && online?.online == true && online?.start == 64)
+        precondition(online?.link == "https://audius.co/someone/paper-planes" && !song.online)
+        let refused: [[String: Any]] = [["title": "Hotline (Someone Remix)"], ["duration": 3600], ["is_stream_gated": true],
+                                        ["license": "Attribution-NonCommercial CC BY-NC"], ["permalink": "//x.com"],
+                                        ["is_streamable": false], ["id": "../x"], ["cover_original_artist": "Drake"],
+                                        ["parental_warning_type": "Explicit"], ["remix_of": ["tracks": [["id": 1]]]],
+                                        ["allowed_api_keys": ["a"]], ["user": ["name": ""]]]
+        for change in refused {
+            precondition(Song(audius: item.merging(change) { _, new in new }) == nil, "\(change)")
+        }
+        precondition(Song(audius: item.merging(["title": "Credit"]) { _, new in new }) != nil)
         print("Song tests passed")
     }
 }

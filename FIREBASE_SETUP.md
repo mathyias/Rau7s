@@ -258,10 +258,20 @@ service cloud.firestore {
       // The song of a post: its name in the app, the second its fragment starts at, and whether its words are shown.
       function validMusic() {
         let d = request.resource.data;
-        return !('music' in d) || (d.music is map && d.music.keys().hasOnly(['song', 'start', 'words'])
-          && d.music.keys().hasAll(['song', 'start', 'words']) && d.music.song is string
-          && d.music.song.matches('^[a-z0-9]{1,40}$') && d.music.start is number && d.music.start >= 0
-          && d.music.start < 3600 && d.music.words is bool);
+        return !('music' in d) || (d.music is map && d.music.keys().hasAll(['song', 'start', 'words'])
+          && d.music.song is string && d.music.start is number && d.music.start >= 0 && d.music.start < 3600
+          && d.music.words is bool
+          && ((d.music.keys().hasOnly(['song', 'start', 'words']) && d.music.song.matches('^[a-z0-9]{1,40}$'))
+            || validTrack(d.music)));
+      }
+      // A song of Audius: how the post names it, and its page there as a path, so that it can lead nowhere else.
+      function validTrack(m) {
+        return m.keys().hasOnly(['song', 'start', 'words', 'title', 'artist', 'link', 'length'])
+          && m.keys().hasAll(['title', 'artist', 'link', 'length']) && m.song.matches('^[A-Za-z0-9]{1,40}$')
+          && m.title is string && m.title.size() > 0 && m.title.size() <= 240
+          && m.artist is string && m.artist.size() > 0 && m.artist.size() <= 240
+          && m.link is string && m.link.size() <= 300 && m.link.matches('^/[^/\\s][^\\s]*$')
+          && m.length is number && m.length >= 15 && m.length <= 900;
       }
       // A film: how long it is and whether it has a sound. The film itself is in Storage.
       function validFilm() {
