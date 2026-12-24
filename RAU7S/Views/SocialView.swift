@@ -537,8 +537,7 @@ struct ProfileView: View {
     }
 
     private var editor: some View {
-        ProfileEditor(name: store.name(person), handle: String(store.handle(person).dropFirst()),
-                      bio: store.bio(person), avatarPostID: store.avatarPostID(person))
+        ProfileEditor(name: store.name(person), bio: store.bio(person), avatarPostID: store.avatarPostID(person))
     }
 
     @ViewBuilder private var otherActions: some View {
@@ -677,7 +676,6 @@ struct ProfileEditor: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.dismiss) private var dismiss
     @State var name: String
-    @State var handle: String
     @State var bio: String
     @State var avatarPostID: String?
     @State private var error: String?
@@ -699,9 +697,8 @@ struct ProfileEditor: View {
     /// True when there is a picture to crop or to take away.
     private var hasPicture: Bool { pickedImage != nil || hasFile || avatarPostID != nil }
 
-    init(name: String, handle: String, bio: String, avatarPostID: String?) {
+    init(name: String, bio: String, avatarPostID: String?) {
         _name = State(initialValue: name)
-        _handle = State(initialValue: handle)
         _bio = State(initialValue: bio)
         _avatarPostID = State(initialValue: avatarPostID)
     }
@@ -759,25 +756,9 @@ struct ProfileEditor: View {
             VStack(spacing: 22) {
                 avatarHeader
                 card {
-                    field("Nazwa profilu") {
+                    field("Nazwa wyświetlana") {
                         TextField("Imię i nazwisko", text: $name)
                             .textInputAutocapitalization(.words)
-                    }
-                    Rectangle().fill(Color.hairline).frame(height: 1)
-                    field("Nazwa użytkownika") {
-                        HStack(spacing: 2) {
-                            Text("@").foregroundStyle(Color.textSecondary)
-                            TextField("nazwa", text: $handle)
-                                .autocorrectionDisabled()
-                                .textInputAutocapitalization(.never)
-                                .disabled(store.handleUnlocks != nil)
-                                .opacity(store.handleUnlocks != nil ? 0.55 : 1)
-                        }
-                    }
-                    if let unlock = store.handleUnlocks {
-                        Label("Nazwę użytkownika zmienisz raz na 30 dni. Następna zmiana: \(unlock.formatted(date: .long, time: .omitted)).",
-                              systemImage: "lock")
-                            .font(.caption).foregroundStyle(Color.textSecondary)
                     }
                 }
                 card {
@@ -793,7 +774,7 @@ struct ProfileEditor: View {
                     }
                     MentionSuggestions(text: $bio).padding(.horizontal, -14)
                 }
-                Text("Nazwę profilu możesz zmieniać w każdej chwili (do 50 znaków). Nazwę użytkownika zmienisz raz na 30 dni: użyj do 30 znaków, liter a–z, cyfr, kropek i podkreśleń.")
+                Text("Nick zmienisz w Ustawienia → Konto.")
                     .font(.footnote).foregroundStyle(Color.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -862,7 +843,7 @@ struct ProfileEditor: View {
                             .background(Color.surface, in: Avatar.shape(112))
                     }
                 }
-                                .overlay { if loadingPicture { RaulsLoader(size: 46, ink: .white, glass: true) } }
+                .overlay { if loadingPicture { RaulsLoader(size: 46, ink: .white, glass: true) } }
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: "camera.fill")
                         .font(.footnote.weight(.semibold))
@@ -906,16 +887,12 @@ struct ProfileEditor: View {
 
     private func save() {
         guard !saving else { return }
-        let username = normalizedHandle(handle)
-        if !validCloudHandle(username) {
-            error = String(localized: "Użyj od 1 do 30 liter a–z, cyfr, kropek lub podkreśleń.")
-            return
-        }
         saving = true
         Task {
             defer { saving = false }
             do {
-                try await store.updateProfile(name: name, handle: username, bio: bio, avatarPostID: avatarPostID,
+                try await store.updateProfile(name: name, handle: String(store.handle(store.viewer).dropFirst()), bio: bio,
+                                              avatarPostID: avatarPostID,
                                               avatarUpload: pickedData, keepAvatarFile: hasFile && pickedData == nil)
                 dismiss()
             } catch {

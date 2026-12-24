@@ -200,12 +200,6 @@ struct TextComposer: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            HStack {
-                Button("Anuluj", action: cancel)
-                Spacer()
-                Button { finish() } label: { Text("Gotowe").fontWeight(.semibold) }
-            }
-            .padding(.horizontal, 20).frame(minHeight: 44)
             Spacer(minLength: 0)
             TextField("Napisz coś…", text: $words, axis: .vertical)
                 .font(lettering.font(32))
@@ -236,7 +230,14 @@ struct TextComposer: View {
                 .onChange(of: words) { _, new in if new.count > 160 { words = String(new.prefix(160)) } }
             Spacer(minLength: 0)
             VStack(spacing: 10) {
+                // Both ways out are down here, by the keyboard and the thumb.
                 HStack(spacing: 8) {
+                    Button(action: cancel) {
+                        Image(systemName: "xmark").font(.subheadline.weight(.bold)).frame(width: 44, height: 38)
+                            .background(.white.opacity(0.14), in: Tile())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Anuluj")
                     Button { plate.toggle() } label: {
                         Image(systemName: plate ? "a.square.fill" : "a.square").font(.title3)
                             .frame(width: 40, height: 36)
@@ -259,6 +260,12 @@ struct TextComposer: View {
                         }
                     }
                     .scrollIndicators(.hidden)
+                    Button { finish() } label: {
+                        Image(systemName: "checkmark").font(.subheadline.weight(.bold)).frame(width: 48, height: 38)
+                            .background(Color.brand, in: Tile())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Gotowe")
                 }
                 .padding(.horizontal, 16)
                 InkRow(ink: $ink)

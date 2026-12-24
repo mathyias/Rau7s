@@ -188,7 +188,7 @@ struct CompleteProfileView: View {
             Form {
                 Section("Konto jest utworzone. Uzupełnij profil, aby kontynuować.") {
                     TextField("Imię i nazwisko", text: $name)
-                    TextField("Nazwa użytkownika", text: $handle)
+                    TextField("Nick", text: $handle)
                         .autocorrectionDisabled().textInputAutocapitalization(.never)
                 }
                 Button("Zapisz profil") {
