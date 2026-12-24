@@ -226,7 +226,10 @@ struct GalleryFrame: View {
                         .padding(.trailing, 12)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                 } else {
-                    hints.padding(.leading, 18).padding(.trailing, 10).padding(.bottom, 8)
+                    // The film reaches under it, so the words stand on a ground of their own.
+                    hints.padding(.horizontal, 12).padding(.vertical, 10)
+                        .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .padding(.leading, 10).padding(.trailing, 10).padding(.bottom, 8)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 }
             }
