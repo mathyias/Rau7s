@@ -1,5 +1,5 @@
-// 3D showcase: a book-style iPhone Duo that folds open, turns on its side and stands up as you scroll,
-// plus the five RAULS frames pulled apart in depth. Plain CSS 3D transforms, no libraries.
+// 3D showcase: a book-style iPhone Duo that folds open as you scroll.
+// Plain CSS 3D transforms, no libraries.
 (function () {
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -11,20 +11,16 @@
   const root = document.getElementById('duo3d');
   if (root) {
     const dev = document.getElementById('dev'), leafL = document.getElementById('leafL'), leafR = document.getElementById('leafR');
-    const scene = document.getElementById('scene'), floor = root.querySelector('.floor');
-    const caps = [...root.querySelectorAll('.cap3')], dots = [...root.querySelectorAll('.dots i')];
+    const scene = document.getElementById('scene');
+    const caps = [...root.querySelectorAll('.cap3')];
     // key poses: ry/rx/rz = rotation of the whole device, h = hinge angle (180 folded, 0 flat), sh = slide to centre
     // the folded stack, w/hh = footprint used to fit the device to the screen.
     const K = [
-      { p: 0.00, ry: -38, rx: 12, rz: 0, h: 180, sh: 150, w: 300, hh: 420 },
-      { p: 0.17, ry: 0, rx: 3, rz: 0, h: 180, sh: 150, w: 300, hh: 420 },
-      { p: 0.24, ry: 0, rx: 3, rz: 0, h: 180, sh: 150, w: 300, hh: 420 },
-      { p: 0.44, ry: 0, rx: 0, rz: 0, h: 0, sh: 0, w: 600, hh: 420 },
-      { p: 0.54, ry: 0, rx: 0, rz: 0, h: 0, sh: 0, w: 600, hh: 420 },
-      { p: 0.70, ry: 0, rx: 0, rz: 90, h: 0, sh: 0, w: 420, hh: 600 },
-      { p: 0.78, ry: 0, rx: 0, rz: 90, h: 0, sh: 0, w: 420, hh: 600 },
-      { p: 0.94, ry: -28, rx: 12, rz: 0, h: 98, sh: 0, w: 520, hh: 540 },
-      { p: 1.00, ry: -28, rx: 12, rz: 0, h: 98, sh: 0, w: 520, hh: 540 },
+      { p: 0.00, ry: -34, rx: 10, rz: 0, h: 180, sh: 150, w: 300, hh: 420 },
+      { p: 0.20, ry: 0, rx: 3, rz: 0, h: 180, sh: 150, w: 300, hh: 420 },
+      { p: 0.30, ry: 0, rx: 3, rz: 0, h: 180, sh: 150, w: 300, hh: 420 },
+      { p: 0.58, ry: 0, rx: 0, rz: 0, h: 0, sh: 0, w: 600, hh: 420 },
+      { p: 1.00, ry: 0, rx: 0, rz: 0, h: 0, sh: 0, w: 600, hh: 420 },
     ];
     const pose = (p) => {
       let i = 0;
@@ -59,16 +55,13 @@
       leafR.style.transform = `rotateY(${-s.h}deg)`;
       leafL.style.transform = `translateZ(${-6 * clamp(s.h / 180)}px)`;
       dev.style.setProperty('--sh', clamp(0.5 + ry / 120));
-      floor.style.opacity = 0.85 - clamp(Math.abs(s.rz) / 90) * 0.6;
-      floor.style.transform = `scaleX(${s.w / 600 + 0.35})`;
-      const idx = shown < 0.2 ? 0 : shown < 0.5 ? 1 : shown < 0.76 ? 2 : 3;
+      const idx = shown < 0.36 ? 0 : shown < 0.78 ? 1 : 2;
       if (idx !== active && !reduce) {
         active = idx;
         caps.forEach((c, i) => c.classList.toggle('on', i === idx));
-        // the inner display shows the feed while it opens, Odkrywaj when turned, comments when it stands
+        // the inner display opens on a trend and then shows what is on top
         const shot = Math.max(0, idx - 1);
-        root.querySelectorAll('.shots.l i, .shots.r i').forEach((el, k) => el.classList.toggle('on', k % 3 === shot));
-        dots.forEach((d, i) => d.classList.toggle('on', i === idx));
+        root.querySelectorAll('.shots.l i, .shots.r i').forEach((el, k) => el.classList.toggle('on', k % 2 === shot));
       }
     }
     requestAnimationFrame(frame);
@@ -87,48 +80,5 @@
     const end = () => { dragging = false; last = null; };
     scene.addEventListener('pointerup', end); scene.addEventListener('pointercancel', end);
     scene.addEventListener('pointerleave', () => { dx = 0; dy = 0; });
-  }
-
-  // ---------- five frames in depth ----------
-  const stack = document.getElementById('lstack'), ls = document.getElementById('lscene');
-  if (stack && ls) {
-    const t = (key) => (window.RAULS_I18N?.T[document.documentElement.lang] ?? window.RAULS_I18N?.T.en ?? {})[key] ?? key;
-    const build = () => {
-      const names = ['−1,5 s', '−0,7 s', t('mock.main'), '+0,7 s', '+1,5 s'];
-      stack.replaceChildren(...names.map((n, i) => {
-        const f = document.createElement('figure');
-        f.style.setProperty('--i', i);
-        if (i === 2) f.className = 'main';
-        const img = new Image(); img.src = `img/coast${i}.jpg`; img.alt = '';
-        const c = document.createElement('figcaption'); c.textContent = n;
-        f.append(img, c);
-        return f;
-      }));
-    };
-    build();
-    document.addEventListener('rauls-lang', build);
-    let ry = -30, rx = 8, tRy = -30, tRx = 8, sp = 0.2, drag = false, lx = 0, ly = 0;
-    ls.addEventListener('pointerdown', (e) => { drag = true; lx = e.clientX; ly = e.clientY; ls.setPointerCapture(e.pointerId); });
-    ls.addEventListener('pointermove', (e) => {
-      if (drag) {
-        tRy = clamp(tRy + (e.clientX - lx) * 0.4, -75, 40); tRx = clamp(tRx - (e.clientY - ly) * 0.25, -20, 35);
-        lx = e.clientX; ly = e.clientY;
-      } else if (hover && e.pointerType === 'mouse') {
-        const r = ls.getBoundingClientRect();
-        tRy = -55 + ((e.clientX - r.left) / r.width) * 50; tRx = 22 - ((e.clientY - r.top) / r.height) * 28;
-      }
-    });
-    const stop = () => { drag = false; };
-    ls.addEventListener('pointerup', stop); ls.addEventListener('pointercancel', stop);
-    function loop() {
-      requestAnimationFrame(loop);
-      const r = ls.getBoundingClientRect();
-      if (r.bottom < 0 || r.top > innerHeight) return;
-      // the layers open up as the section scrolls into view
-      const want = reduce ? 1 : 0.15 + 0.85 * clamp((innerHeight - r.top) / (innerHeight * 0.75));
-      sp = lerp(sp, want, 0.12); ry = lerp(ry, tRy, 0.12); rx = lerp(rx, tRx, 0.12);
-      stack.style.setProperty('--ry', ry + 'deg'); stack.style.setProperty('--rx', rx + 'deg'); stack.style.setProperty('--sp', sp);
-    }
-    requestAnimationFrame(loop);
   }
 })();

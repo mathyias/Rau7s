@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>RAULS — zaplecze</title>
-<meta name="theme-color" content="#0b0b0d">
+<title>Trendy: zaplecze</title>
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="/icon.png">
 <link rel="stylesheet" href="/style.css">
 <style>
@@ -77,7 +77,7 @@ function loginView(error = '') {
   };
   password.onkeydown = (e) => { if (e.key === 'Enter') go.click(); };
   app.replaceChildren(el('div', { className: 'login wrap' },
-    el('img', { src: '/wordmark.png', alt: 'RAU7S', style: 'height:26px;margin-bottom:22px' }),
+    el('img', { src: '/wordmark.png', alt: 'Trendy', style: 'height:26px;margin-bottom:22px' }),
     el('div', { className: 'box' }, el('h2', { textContent: 'Zaplecze', style: 'margin-top:0' }),
       email, el('div', { style: 'height:10px' }), password, go, err)));
 }
@@ -93,7 +93,7 @@ async function shell() {
   const out = el('button', { className: 'act ghost', textContent: 'Wyloguj' });
   out.onclick = () => signOut(auth);
   app.replaceChildren(el('div', { className: 'panel' },
-    el('div', { className: 'bar' }, el('img', { src: '/wordmark.png', alt: 'RAU7S' }),
+    el('div', { className: 'bar' }, el('img', { src: '/wordmark.png', alt: 'Trendy' }),
       el('div', { className: 'row' }, el('span', { className: 'who', textContent: `${me.email} · ${me.role === 'admin' ? 'administrator' : 'wsparcie'}` }), out)),
     tabs, body));
   body.append(el('p', { className: 'muted', textContent: 'Wczytywanie…' }));

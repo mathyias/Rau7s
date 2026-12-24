@@ -1,6 +1,6 @@
 name: Firebase hosting
 
-# Publishes web/ (the rau7s.com site and the /admin back office). The service account needs the role
+# Publishes web/ (the whostrendy.com site and the /admin back office). The service account needs the role
 # "Firebase Hosting Admin". On a push to main this only reports a failure in the run summary so a missing
 # role never turns main red; a manual run fails loudly. See FIREBASE_SETUP.md.
 on:

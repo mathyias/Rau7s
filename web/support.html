@@ -1,17 +1,17 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RAULS — Support</title>
-<meta name="theme-color" content="#0b0b0d">
+<title>Support | Trendy</title>
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="/icon.png">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div class="wrap"><header class="top"><a href="/"><img src="/wordmark.png" alt="RAU7S"></a><nav><a href="/privacy.html" data-i18n="nav.privacy">Prywatność</a><select id="lang" class="lang" aria-label="Language"></select></nav></header></div>
+<div class="wrap"><header class="top"><a href="/"><img src="/wordmark.png" alt="Trendy"></a><nav><a href="/privacy.html" data-i18n="nav.privacy">Privacy</a><select id="lang" class="lang" aria-label="Language"></select></nav></header></div>
 <main class="page">
-  <h1 data-i18n="support.title">Wsparcie</h1>
+  <h1 data-i18n="support.title">Support</h1>
   <p data-i18n="support.intro"></p>
   <h2 data-i18n="support.h1"></h2><p data-i18n="support.p1"></p>
   <h2 data-i18n="support.h2"></h2><p data-i18n="support.p2"></p>
@@ -22,7 +22,7 @@
 <script src="/config.js"></script>
 <script src="/i18n.js"></script>
 <script>
-  const mail = (window.RAULS || {}).supportEmail;
+  const mail = (window.TRENDY || {}).supportEmail;
   if (mail) {
     document.getElementById('mail-title').hidden = false;
     const p = document.getElementById('mail'); p.hidden = false;

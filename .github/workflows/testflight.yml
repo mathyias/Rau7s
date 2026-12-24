@@ -5,6 +5,7 @@ on:
     branches: [main]
     # Backend-only changes (rules, functions, docs) ship through their own workflows and need no new build.
     paths-ignore:
+      - web/**
       - functions/**
       - firebase.json
       - firestore.rules
