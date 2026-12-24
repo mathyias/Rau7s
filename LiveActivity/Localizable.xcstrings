@@ -3,22 +3,16 @@
   "strings": {
     "Publikowanie zdjęcia": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Publishing photo"
-          }
-        },
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Foto wird veröffentlicht"
           }
         },
-        "fr": {
+        "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Publication de la photo"
+            "value": "Publishing photo"
           }
         },
         "es": {
@@ -27,32 +21,38 @@
             "value": "Publicando foto"
           }
         },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publication de la photo"
+          }
+        },
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Pubblicazione della foto"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publikowanie zdjęcia"
           }
         }
       }
     },
     "Opublikowano": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Published"
-          }
-        },
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Veröffentlicht"
           }
         },
-        "fr": {
+        "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Publié"
+            "value": "Published"
           }
         },
         "es": {
@@ -61,32 +61,38 @@
             "value": "Publicado"
           }
         },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publié"
+          }
+        },
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Pubblicato"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opublikowano"
           }
         }
       }
     },
     "Nie udało się opublikować": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn't publish"
-          }
-        },
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Veröffentlichung fehlgeschlagen"
           }
         },
-        "fr": {
+        "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Publication impossible"
+            "value": "Couldn't publish"
           }
         },
         "es": {
@@ -95,10 +101,22 @@
             "value": "No se pudo publicar"
           }
         },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publication impossible"
+          }
+        },
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Pubblicazione non riuscita"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się opublikować"
           }
         }
       }

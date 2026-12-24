@@ -13,7 +13,8 @@ initializeApp();
 const db = getFirestore();
 const region = 'europe-west1';
 
-// Push texts by device language (the app stores it on users/{uid}/devices/{token}). Polish is the fallback,
+// Push texts by device language (the app stores it on users/{uid}/devices/{token}). A language the app does not have
+// gets English. Devices without one get Polish,
 // because the devices registered before the language was stored belong to Polish-speaking accounts.
 const TEXT = {
   pl: { challenge: 'Wyzwanie', challengeBody: '{who} rzuca Ci wyzwanie. Zobacz odpowiedź.', takeover: 'Tracisz 1. miejsce', takeoverBody: '{who} prowadzi teraz w trendzie.',
@@ -70,7 +71,8 @@ async function notify(uid, id, fields, push) {
   const apns = { payload: { aps: { sound: 'default', 'thread-id': String(fields.thread || fields.post || fields.type) } } };
   const byLanguage = new Map();
   for (const d of devices.docs) {
-    const lang = TEXT[d.get('lang')] ? d.get('lang') : 'pl';
+    const stored = d.get('lang');
+    const lang = !stored ? 'pl' : TEXT[stored] ? stored : 'en';
     byLanguage.set(lang, [...(byLanguage.get(lang) ?? []), d.id]);
   }
   for (const [lang, tokens] of byLanguage) {
@@ -333,6 +335,6 @@ exports.deleteAccount = onCall({ region }, async (request) => {
   return { deleted: true };
 });
 
-// Back office for rau7s.com/admin (reports, support requests, accounts). See admin.js.
+// Back office for whostrendy.com/admin (reports, support requests, accounts). See admin.js.
 const { onRequest } = require('firebase-functions/v2/https');
 exports.admin = onRequest({ region }, (req, res) => require('./admin').handle(req, res));

@@ -120,7 +120,10 @@ for turn in "folded 0 1" "open 180 3"; do
   posture "$device" "$degrees" "$screen_id" || continue
   [[ "$name" != folded ]] || shoot "$device" "$name-first" feed pl 25 # the first start on a screen takes longer
   for screen in $screens; do
-    for language in $languages; do shoot "$device" "$name-dark" "$screen" "$language" 9; done
+    # The website is in English first; "fallback" is a phone in a language the app does not have, which gets English too.
+    list="$languages"
+    case "$screen" in web-*) list=en ;; fallback) list=ja ;; esac
+    for language in $list; do shoot "$device" "$name-dark" "$screen" "$language" 9; done
   done
   limit 30 xcrun simctl ui "$device" appearance light || true
   for screen in ${TOUR_LIGHT-feed comments profile}; do shoot "$device" "$name-light" "$screen" pl 9; done

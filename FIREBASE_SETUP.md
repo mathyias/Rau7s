@@ -626,7 +626,7 @@ Ekran logowania ma przycisk „Kontynuuj z Apple”. Pierwsze logowanie tworzy k
 
 Aplikacja nazywa się Trendy (nazwa pod ikoną, teksty w aplikacji i w Ustawieniach iPhone'a). Znak graficzny to litera T ze stopniem: prawe ramię stoi wyżej niż lewe. Ten sam znak oznacza znaczniki.
 
-## Strona rau7s.com i zaplecze (admin / wsparcie)
+## Strona whostrendy.com i zaplecze (admin / wsparcie)
 
 Folder `web/` to strona wizytówka (pobranie aplikacji, polityka prywatności, wsparcie) oraz panel `/admin`
 ze zgłoszeniami postów, wiadomościami do wsparcia, wyszukiwarką użytkowników i statystykami. Publikuje go
@@ -644,7 +644,8 @@ Jednorazowo, z telefonu:
 4. **Uprawnienia.** W konsoli Firestore utwórz kolekcję `admins`, dokument o identyfikatorze równym tym UID
    i polu tekstowym `role` równym `admin` (pełny dostęp) albo `support` (zgłoszenia i wsparcie bez usuwania
    postów i blokowania kont). Reguły zabraniają zapisu do `admins` z aplikacji i z internetu.
-5. **Domena rau7s.com.** Firebase → Hosting → Dodaj domenę niestandardową → `rau7s.com` i `www.rau7s.com`.
+5. **Domena whostrendy.com.** Firebase → Hosting → Dodaj domenę niestandardową → `whostrendy.com` i `www.whostrendy.com`
+   (tę drugą jako przekierowanie na pierwszą).
    U rejestratora domeny dodaj rekordy DNS, które pokaże konsola (zwykle `A` i `TXT`), i poczekaj na certyfikat.
    Domena trafia automatycznie na listę autoryzowanych domen logowania.
 6. **Linki.** W `web/config.js` ustaw `testflightUrl` (publiczny link TestFlight) i `supportEmail`, jeśli chcesz je
