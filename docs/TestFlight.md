@@ -1,6 +1,6 @@
-# RAU7S w TestFlight
+# Trendy w TestFlight
 
-Każdy push do `main` uruchamia [workflow TestFlight](../.github/workflows/testflight.yml) na `xcode-27`. Możesz również uruchomić publikację ręcznie w **Actions → TestFlight → Run workflow**, wybierając gałąź `main`. GitHub kolejkuje publikacje. Po udanym przebiegu build znajdziesz w **App Store Connect → RAU7S → TestFlight**. Grupy testerów i ewentualną recenzję zewnętrzną konfigurujesz w App Store Connect.
+Każdy push do `main` uruchamia [workflow TestFlight](../.github/workflows/testflight.yml) na `xcode-27`. Możesz również uruchomić publikację ręcznie w **Actions → TestFlight → Run workflow**, wybierając gałąź `main`. GitHub kolejkuje publikacje. Po udanym przebiegu build znajdziesz w **App Store Connect → Who’s Trendy? → TestFlight**. Grupy testerów i ewentualną recenzję zewnętrzną konfigurujesz w App Store Connect.
 
 ## Pierwsza konfiguracja
 
