@@ -40,4 +40,4 @@ jobs:
           npm install --no-audit --no-fund firebase-admin@13 >/dev/null
           cp -r "$GITHUB_WORKSPACE/RAU7S" .
           node seed-demo.mjs "${stage}" "${handle}"
-# Run again after a failure: change this number. 2
+# Run again after a failure: change this number. 3

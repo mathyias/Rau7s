@@ -126,14 +126,17 @@ async function seed() {
 async function clean() {
   const me = await viewerUid();
   const store = await bucket();
-  for (const p of people) {
-    const uid = uidOf(p.handle);
+  // Also the demo people of an earlier run, whose names may have been others.
+  const marked = (await db.collection('users').where('demo', '==', true).get()).docs.filter((d) => d.id.startsWith('demo-'));
+  const handles = new Set([...people.map((p) => p.handle), ...marked.map((d) => d.id.slice(5))]);
+  for (const name of handles) {
+    const uid = uidOf(name);
     const owned = await db.collection('posts').where('author', '==', uid).get();
     for (const post of owned.docs) await db.recursiveDelete(post.ref);
     await store.deleteFiles({ prefix: `media/${uid}/` });
     await db.recursiveDelete(db.doc(`users/${uid}`));
     await db.doc(`users/${me}/edges/${uid}`).delete();
-    const handle = db.doc(`handles/${p.handle}`);
+    const handle = db.doc(`handles/${name}`);
     if ((await handle.get()).data()?.uid === uid) await handle.delete();
     console.log(`Removed ${owned.size} demo posts`);
   }
