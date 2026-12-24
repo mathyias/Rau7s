@@ -52,19 +52,12 @@ struct CameraView: View {
                     camera.review(shot)
                 }
             } else {
-                Group {
-                    if case .unavailable(let message) = camera.phase {
-                        unavailable(message)
-                    } else {
-                        finder
-                    }
-                }
-                .rail(clear: Rail.low, always: true) { tiles }
+                finder
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .foregroundStyle(.white)
-        .background(Color.black.ignoresSafeArea())
+        .background(Color.canvas.ignoresSafeArea())
         .tint(.white)
         .preferredColorScheme(.dark)
         .onChange(of: scene, initial: true) { _, scene in
@@ -132,31 +125,28 @@ struct CameraView: View {
         picked = nil
     }
 
-    /// Everything but the shutter, under the thumb. The way out is the lowest, as on every page.
+    /// Everything but the shutter, in the column of the menu. The way out is the lowest, as on every page.
     @ViewBuilder private var tiles: some View {
-        Button { showsGrid.toggle() } label: {
-            Image(systemName: "grid").foregroundStyle(showsGrid ? Color.brand : Color.white)
-        }
-        .accessibilityLabel(showsGrid ? LocalizedStringKey("Ukryj siatkę") : LocalizedStringKey("Pokaż siatkę"))
+        Button { showsGrid.toggle() } label: { StageIcon(symbol: "grid", on: showsGrid) }
+            .accessibilityLabel(showsGrid ? LocalizedStringKey("Ukryj siatkę") : LocalizedStringKey("Pokaż siatkę"))
         Button { timer = timer == 0 ? 3 : timer == 3 ? 10 : 0 } label: {
-            Image(systemName: timer == 0 ? "timer" : timer == 3 ? "3.circle.fill" : "10.circle.fill")
-                .foregroundStyle(timer == 0 ? Color.white : Color.brand)
+            StageIcon(symbol: "timer", word: timer == 0 ? nil : "\(timer) s", on: timer > 0)
         }
         .accessibilityLabel("Samowyzwalacz")
         .accessibilityValue(timer == 0 ? LocalizedStringKey("Wył.") : LocalizedStringKey("\(timer) s"))
-        Button { camera.restart(flip: true) } label: { Image(systemName: "arrow.triangle.2.circlepath.camera") }
+        Button { camera.restart(flip: true) } label: { StageIcon(symbol: "arrow.triangle.2.circlepath") }
             .accessibilityLabel("Zmień obiektyw")
             .disabled(!resting)
         if fetching != nil {
-            RailBusy()
+            RaulsLoader(size: 26).frame(width: 44, height: 44)
         } else {
             PhotosPicker(selection: $pickerItem, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current) {
-                Image(systemName: "photo.on.rectangle.angled")
+                StageIcon(symbol: "photo.on.rectangle.angled")
             }
             .accessibilityLabel("Wybierz z galerii")
             .disabled(!resting)
         }
-        Button { dismiss() } label: { Image(systemName: "xmark") }
+        Button { dismiss() } label: { StageIcon(symbol: "xmark") }
             .accessibilityLabel("Zamknij aparat")
     }
 
@@ -185,55 +175,47 @@ struct CameraView: View {
     }
     #endif
 
-    /// The camera's picture fills the whole screen, right under the clock and the controls. The part that becomes the photo
-    /// (4:5, the whole width or the whole height) is bright, the rest a little darker.
+    /// The picture stands where a post has it in the feed, and it is all of the photo: nothing outside it is shown.
     private var finder: some View {
-        GeometryReader { proxy in
-            let wide = proxy.size.width > proxy.size.height * 1.1
-            controls
-                .frame(width: wide ? 132 : nil)
-                .padding(.bottom, wide ? 0 : 14)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: wide ? .trailing : .bottom)
-                .ignoresSafeArea(.container, edges: wide ? [] : .horizontal)
-        }
-        .background { viewfinder.ignoresSafeArea() }
+        Stage { plan, _ in
+            Group {
+                if case .unavailable(let message) = camera.phase { unavailable(message) } else { viewfinder }
+            }
+            .placed(plan.picture).clipped()
+            if plan.wide {
+                VStack(spacing: 0) {
+                    heading.padding(.top, 18)
+                    Spacer(minLength: 12)
+                    shutter
+                    Spacer(minLength: 12)
+                    // As much as the heading takes, so the shutter is in the middle.
+                    Color.clear.frame(height: StagePlan.line)
+                }
+                .padding(.horizontal, 16).padding(.bottom, 18)
+                .placed(plan.panel)
+            } else {
+                heading.padding(.horizontal, 14).placed(plan.header)
+                shutter.placed(CGRect(origin: plan.panel.origin, size: CGSize(width: plan.picture.width, height: plan.panel.height)))
+            }
+        } buttons: { _ in tiles }
     }
 
-    private var controls: some View {
-        VStack(spacing: 18) {
-            #if !targetEnvironment(simulator)
-            zoomRow
-            #endif
-            shutter
-            modes
+    /// Photo or film, in the words of the feed; while a film is taken, how long it is already.
+    private var heading: some View {
+        ZStack(alignment: .leading) {
+            if filming == .film {
+                clock
+            } else {
+                GlassTabs(items: [.init(value: false, title: "Zdjęcie"), .init(value: true, title: "Film")],
+                          selected: camera.takesFilms) { camera.take(films: $0) }
+                    .opacity(resting ? 1 : 0)
+                    .allowsHitTesting(resting)
+                    .animation(.easeOut(duration: 0.15), value: resting)
+            }
         }
-    }
-
-    /// Photo or film. Out of the way while something is being taken.
-    private var modes: some View {
-        HStack(spacing: 2) {
-            mode("Zdjęcie", films: false)
-            mode("Film", films: true)
-        }
-        .padding(4)
-        .liquidGlass(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .opacity(resting ? 1 : 0)
-        .allowsHitTesting(resting)
-        .animation(.easeOut(duration: 0.15), value: resting)
+        .frame(maxWidth: .infinity, minHeight: StagePlan.line, alignment: .leading)
+        .dynamicTypeSize(...DynamicTypeSize.large)
         .sensoryFeedback(.selection, trigger: camera.takesFilms)
-    }
-
-    private func mode(_ title: LocalizedStringKey, films: Bool) -> some View {
-        let on = camera.takesFilms == films
-        return Button { withAnimation(.snappy(duration: 0.2)) { camera.take(films: films) } } label: {
-            Text(title).font(.display(12)).lineLimit(1).minimumScaleFactor(0.7)
-                .foregroundStyle(.white)
-                .padding(.horizontal, 8).frame(minWidth: 58).frame(height: 34)
-                .background(on ? Color.brand : .clear, in: Tile())
-                .contentShape(Tile())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private var resting: Bool { !isCapturing && filming == nil && countdown == nil }
@@ -254,9 +236,7 @@ struct CameraView: View {
                 Text(verbatim: Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond)))
                     .monospacedDigit()
             }
-            .font(.display(15))
-            .padding(.horizontal, 13).frame(height: 36)
-            .liquidGlass(Tile())
+            .font(.display(18))
         }
     }
 
@@ -289,21 +269,6 @@ struct CameraView: View {
         .liquidGlass(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
-    /// Whom the post will challenge, when it is an answer.
-    @ViewBuilder private var occasion: some View {
-        if let target = store.challengeTarget {
-            occasionLabel(Text("Trenduj z \(store.nick(target.author))"), "arrow.up.forward")
-        }
-    }
-
-    private func occasionLabel(_ text: Text, _ icon: String) -> some View {
-        Label { text } icon: { Image(systemName: icon) }
-            .font(.subheadline.weight(.semibold)).lineLimit(1)
-            .padding(.horizontal, 14).frame(minHeight: 36)
-            .liquidGlass(Tile())
-            .padding(12)
-    }
-
     private func unavailable(_ message: String) -> some View {
         ScrollView {
             VStack(spacing: 18) {
@@ -320,63 +285,51 @@ struct CameraView: View {
     }
 
     private var viewfinder: some View {
-        GeometryReader { proxy in
-            let photo = Self.photoSize(in: proxy.size)
-            ZStack {
-                Color(white: 0.06)
-                if let session = camera.previewSession {
-                    // Live picture straight from the capture session: smooth, no per-frame SwiftUI work.
-                    CameraPreview(session: session)
-                } else if let frame = sample {
-                    Color.clear.overlay {
-                        Image(decorative: frame, scale: 1).resizable().scaledToFill()
-                    }
-                    .clipped()
-                } else {
-                    PatientLoader()
+        ZStack {
+            Color.surface
+            if let session = camera.previewSession {
+                // Live picture straight from the capture session: smooth, no per-frame SwiftUI work. The layer fills the
+                // frame from the middle, as the photo is cut.
+                CameraPreview(session: session)
+            } else if let frame = sample {
+                Color.clear.overlay {
+                    Image(decorative: frame, scale: 1).resizable().scaledToFill()
                 }
-                PhotoFrame(size: photo).fill(.black.opacity(0.42), style: FillStyle(eoFill: true)).allowsHitTesting(false)
-                Color.clear
-                    .overlay { if showsGrid { grid } }
-                    .overlay(alignment: .top) {
-                        // Under the buttons at the top of an ordinary iPhone.
-                        if filming == .film {
-                            clock.padding(.top, 56)
-                        } else if resting, camera.silent {
-                            occasionLabel(Text("Bez mikrofonu film będzie niemy"), "mic.slash.fill").padding(.top, 44)
-                        } else if resting {
-                            occasion.padding(.top, 44)
-                        }
-                    }
-                    .overlay {
-                        if let countdown {
-                            Text(countdown, format: .number)
-                                .font(.display(120)).monospacedDigit()
-                                .contentTransition(.numericText(countsDown: true))
-                                .shadow(color: .black.opacity(0.5), radius: 12)
-                        }
-                    }
-                    .frame(width: photo.width, height: photo.height)
-                Color.black.opacity(flash ? 0.7 : 0).allowsHitTesting(false)
+                .clipped()
+            } else {
+                PatientLoader()
             }
-            .contentShape(Rectangle())
-            .gesture(
-                MagnifyGesture()
-                    .onChanged { value in
-                        let start = pinchStart ?? camera.zoom
-                        pinchStart = start
-                        camera.zoom(to: start * value.magnification)
-                    }
-                    .onEnded { _ in pinchStart = nil }
-            )
+            if showsGrid { grid }
+            if let countdown {
+                Text(countdown, format: .number)
+                    .font(.display(120)).monospacedDigit()
+                    .contentTransition(.numericText(countsDown: true))
+                    .shadow(color: .black.opacity(0.5), radius: 12)
+            }
+            Color.black.opacity(flash ? 0.7 : 0).allowsHitTesting(false)
         }
-    }
-
-    /// Where the photo lies in the picture of the camera when that fills the screen: the camera's own picture is longer
-    /// than any screen, so the cut takes the whole width of an upright screen and the whole height of a wide one.
-    private static func photoSize(in screen: CGSize) -> CGSize {
-        let width = min(screen.width, screen.height * 0.8)
-        return CGSize(width: width, height: width * 1.25)
+        .overlay(alignment: .topLeading) {
+            if resting, camera.silent {
+                StageNote(text: Text("Bez mikrofonu film będzie niemy"), symbol: "mic.slash.fill")
+            } else if let target = store.challengeTarget, resting {
+                StageNote(text: Text("Trenduj z \(store.nick(target.author))"), symbol: "arrow.up.forward")
+            }
+        }
+        .overlay(alignment: .bottom) {
+            #if !targetEnvironment(simulator)
+            zoomRow.padding(.bottom, 12)
+            #endif
+        }
+        .contentShape(Rectangle())
+        .gesture(
+            MagnifyGesture()
+                .onChanged { value in
+                    let start = pinchStart ?? camera.zoom
+                    pinchStart = start
+                    camera.zoom(to: start * value.magnification)
+                }
+                .onEnded { _ in pinchStart = nil }
+        )
     }
 
     private var grid: some View {
@@ -443,18 +396,6 @@ struct CameraView: View {
     private var isCapturing: Bool {
         if case .preview(_, _, true) = camera.phase { return true }
         return false
-    }
-}
-
-/// Everything but the photo in the middle.
-private struct PhotoFrame: Shape {
-    let size: CGSize
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path(rect)
-        path.addRect(CGRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2,
-                            width: size.width, height: size.height))
-        return path
     }
 }
 

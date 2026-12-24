@@ -152,9 +152,6 @@ extension View {
         modifier(RailSpot(clear: clear, always: always, tiles: tiles))
     }
 
-    /// The same tiles where a page puts them itself.
-    func railTiles() -> some View { environment(\.onRail, true).buttonStyle(RailTileStyle()) }
-
     /// For every page that is pushed onto another one.
     func backTile(hidden: Bool = false) -> some View { modifier(BackTile(hidden: hidden)) }
 

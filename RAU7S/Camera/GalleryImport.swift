@@ -212,46 +212,33 @@ struct GalleryFrame: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            let inset = proxy.safeAreaInsets
-            let screen = CGSize(width: proxy.size.width + inset.leading + inset.trailing,
-                                height: proxy.size.height + inset.top + inset.bottom)
-            let wide = screen.width > screen.height * 1.1
-            // Where the studio shows it afterwards, so nothing jumps.
-            let width = min(screen.width, screen.height * 0.8)
-            Group {
-                if wide {
+        Stage { plan, _ in
+            picture(plan.picture.width).placed(plan.picture)
+            if plan.wide {
+                VStack(alignment: .leading, spacing: 14) {
+                    title
                     hints
-                        .frame(width: max(160, proxy.size.width + inset.leading - width - 32))
-                        .padding(.trailing, 12)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                } else {
-                    // The film reaches under it, so the words stand on a ground of their own.
-                    hints.padding(.horizontal, 12).padding(.vertical, 10)
-                        .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .padding(.leading, 10).padding(.trailing, 10).padding(.bottom, 8)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    Spacer(minLength: 0)
+                    StageButton(title: "Dalej", busy: working != nil, action: finish)
                 }
-            }
-            .background {
-                GeometryReader { whole in
-                    picture(width)
-                        .position(x: wide ? width / 2 : whole.size.width / 2, y: width * 0.625)
+                .padding(.horizontal, 16).padding(.vertical, 18)
+                .placed(plan.panel)
+            } else {
+                title.padding(.horizontal, 14).placed(plan.header, alignment: .leading)
+                VStack(spacing: 10) {
+                    hints
+                    Spacer(minLength: 0)
+                    StageButton(title: "Dalej", busy: working != nil, action: finish)
                 }
-                .ignoresSafeArea()
+                .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 18)
+                .placed(plan.panel)
             }
-            .rail(clear: Rail.low, always: true) {
-                if working != nil {
-                    RailBusy()
-                } else {
-                    Button(action: finish) { RailLabel("Dalej", "arrow.right") }
-                }
-                Button {
-                    working?.cancel()
-                    cancel()
-                } label: { Image(systemName: "xmark") }
-                .accessibilityLabel("Anuluj")
-            }
+        } buttons: { _ in
+            Button {
+                working?.cancel()
+                cancel()
+            } label: { StageIcon(symbol: "xmark") }
+            .accessibilityLabel("Anuluj")
         }
         .alert("Nie udało się wczytać z galerii", isPresented: Binding(
             get: { error != nil }, set: { if !$0 { error = nil } }
@@ -271,6 +258,15 @@ struct GalleryFrame: View {
         #endif
     }
 
+    private var title: some View {
+        Text("Ustaw kadr").font(.display(18)).lineLimit(1).frame(minHeight: StagePlan.line).accessibilityAddTraits(.isHeader)
+    }
+
+    private var long: Bool {
+        if case .film(let film) = pick { return film.length > FilmLimits.longest }
+        return false
+    }
+
     private func picture(_ width: CGFloat) -> some View {
         let room = shown(zoom)
         return Color.black
@@ -286,7 +282,6 @@ struct GalleryFrame: View {
             }
             .frame(width: width, height: width * 1.25)
             .clipped()
-            .overlay { Rectangle().strokeBorder(.white.opacity(0.3), lineWidth: 0.8) }
             .contentShape(Rectangle())
             .gesture(
                 DragGesture()
@@ -326,9 +321,13 @@ struct GalleryFrame: View {
                     .tint(Color.brand)
                     .accessibilityLabel("Fragment filmu")
             }
-            Text("Przeciągnij i powiększ, by ustawić kadr.")
-                .font(.footnote).foregroundStyle(.white.opacity(0.7))
-                .fixedSize(horizontal: false, vertical: true)
+            // The choice of the part takes its place: below the folded picture there is room for one of them.
+            if !long {
+                Text("Przeciągnij i powiększ, by ustawić kadr.")
+                    .font(.footnote).foregroundStyle(Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
         .disabled(working != nil)
     }

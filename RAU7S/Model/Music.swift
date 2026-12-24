@@ -225,14 +225,13 @@ struct MusicChip: View {
     let song: Song
     let start: Double
     let owner: String
-    /// On a film the song is its sound: turned on here, the next films are heard as well.
-    var film = false
     @ObservedObject private var player = MusicPlayer.shared
 
     var body: some View {
         let playing = player.owner == owner
         Button {
-            if film { FilmStage.shared.loud = !playing }
+            // The song is the sound of the post: turned on here, the next posts are heard as well.
+            FilmStage.shared.loud = !playing
             if playing { player.stop(for: owner) } else { player.play(song, from: start, for: owner) }
         } label: {
             HStack(spacing: 7) {
@@ -251,6 +250,31 @@ struct MusicChip: View {
         .buttonStyle(.plain)
         .accessibilityLabel(playing ? LocalizedStringKey("Zatrzymaj muzykę") : LocalizedStringKey("Odtwórz muzykę"))
         .accessibilityValue("\(song.title), \(song.artist)")
+    }
+}
+
+/// The song of a photo, played as the sound of a film is: once the sound is on, by itself when the feed rests on the post.
+struct PhotoSong: View {
+    let post: Post
+    let music: PostMusic
+    /// The post on the page it is on, as FilmStage calls it.
+    let key: String
+    @ObservedObject private var stage = FilmStage.shared
+    @Environment(\.scenePhase) private var scene
+    @State private var visible = false
+
+    private var heard: Bool { stage.loud && visible && !stage.covered && scene == .active && stage.current == key }
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onAppear { visible = true }
+            .onDisappear { visible = false; MusicPlayer.shared.stop(for: post.id) }
+            .onChange(of: heard, initial: true) { _, on in
+                if !on { MusicPlayer.shared.stop(for: post.id) }
+                else if let song = SongBook.song(music) { MusicPlayer.shared.play(song, from: music.start, for: post.id) }
+            }
     }
 }
 

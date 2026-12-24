@@ -628,30 +628,39 @@ func prefersTrailingControls(_ insets: EdgeInsets, size: CGSize) -> Bool {
 }
 
 /// The name of a page, as a pill of glass in the middle of the bar.
-private struct TitlePill: View {
-    let text: Text
+/// The name of a page in its bar: large words at the leading edge, as the words over the feed, with nothing behind them.
+struct PageTitle<Words: View>: ToolbarContent {
+    @ViewBuilder let words: Words
 
-    var body: some View {
-        text.font(.headline).lineLimit(1)
-            .padding(.horizontal, 16)
-            .frame(minHeight: 34)
-            .liquidGlass(Tile())
+    @ToolbarContentBuilder var body: some ToolbarContent {
+        if #available(iOS 26.0, *) {
+            ToolbarItem(placement: .topBarLeading) { label }.sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .topBarLeading) { label }
+        }
+    }
+
+    private var label: some View {
+        words.font(.display(20)).lineLimit(1).foregroundStyle(Color.textPrimary)
+            .fixedSize()
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
 extension View {
-    /// Every page names itself the same way: a tile of glass with a bold title in the middle of the bar.
+    /// Every page names itself the same way, at the leading edge of the bar.
     func centeredTitle(_ title: LocalizedStringKey) -> some View {
         navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .principal) { TitlePill(text: Text(title)) } }
+            .toolbar { PageTitle { Text(title) } }
     }
 
     /// The same for a title that is not translated, such as a person's name.
     func centeredTitle(verbatim title: String) -> some View {
         navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .principal) { if !title.isEmpty { TitlePill(text: Text(verbatim: title)) } } }
+            .toolbar { if !title.isEmpty { PageTitle { Text(verbatim: title) } } }
     }
 
     /// A bar of controls above a list (a search field, pills) that does not end in a hard edge: the list slides under

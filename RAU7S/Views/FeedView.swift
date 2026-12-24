@@ -200,7 +200,7 @@ struct FeedView: View {
                 .tag(SectionTab.create)
 
             NavigationStack(path: $messagesPath) {
-                MessagesView().navigationDestination(for: Route.self, destination: destination)
+                MessagesView { messagesPath.append(.chat($0)) }.navigationDestination(for: Route.self, destination: destination)
             }
             .toolbar(bar, for: .tabBar)
             .tabItem { Label("Wiadomości", systemImage: "bubble.left") }
@@ -347,7 +347,7 @@ struct FeedView: View {
         case "tags":
             store.pendingSearch = Tags.markerString
             selected = .discover
-        case "messages": selected = .messages
+        case "messages", "messageswipe": selected = .messages
         case "newmessage":
             selected = .messages
             messagesPath = [.newMessage]
