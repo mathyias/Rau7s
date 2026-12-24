@@ -163,7 +163,7 @@ struct FriendsView: View {
                                 .frame(width: 52, height: 65)
                                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(root.caption.isEmpty ? store.nick(root.author) : Tags.plain(root.caption))
+                                Text(root.caption.isEmpty ? store.nick(root.author) : Tags.title(root.caption))
                                     .font(.headline).lineLimit(2)
                                 Text("Prowadzi \(store.nick(leader.author))").foregroundStyle(Color.textSecondary)
                                     .font(.footnote).lineLimit(1)

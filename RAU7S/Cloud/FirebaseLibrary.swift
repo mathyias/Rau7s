@@ -56,10 +56,9 @@ final class FirebaseLibrary {
             #if DEBUG
             if ScreenTour.clean {
                 profiles = profiles.filter { $0.key == cloud.viewer || ScreenTour.shows($0.key.id) }
-                // The test account has a private picture; the website shows one of the demo pictures in its place.
-                let sample = profiles.first { $0.value.handle == "natalia_k" }?.value
-                profiles[cloud.viewer]?.avatarFile = sample?.avatarFile
-                profiles[cloud.viewer]?.avatarPostID = sample?.avatarPostID
+                // The test account has a private picture; the website shows its initials.
+                profiles[cloud.viewer]?.avatarFile = nil
+                profiles[cloud.viewer]?.avatarPostID = nil
             }
             #endif
             cloud.profiles = profiles
@@ -77,10 +76,9 @@ final class FirebaseLibrary {
             // For the pictures: the first posts answer one of them.
             if ScreenTour.clean {
                 cloud.timeline.removeAll { !ScreenTour.shows($0.author.id) }
-                // The answer most people like comes first, and its trend with it.
-                if let best = cloud.timeline.indices.filter({ cloud.timeline[$0].challenge != nil })
-                    .max(by: { (cloud.timeline[$0].likedBy?.count ?? 0) < (cloud.timeline[$1].likedBy?.count ?? 0) }) {
-                    cloud.timeline.insert(cloud.timeline.remove(at: best), at: 0)
+                // The feed begins with a trend: the posts newer than the newest answer are left out.
+                if ScreenTour.screen == "trend", let answer = cloud.timeline.firstIndex(where: { $0.challenge != nil }) {
+                    cloud.timeline.removeFirst(answer)
                 }
             } else if ScreenTour.trend, let root = cloud.timeline.dropFirst(3).first?.id {
                 for index in cloud.timeline.indices {

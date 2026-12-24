@@ -4,6 +4,9 @@ import Foundation
 struct TagsTests {
     static func main() {
         let m = Tags.markerString
+        precondition(Tags.title("Kto lepiej? \(m)latteart") == "Kto lepiej?")
+        precondition(Tags.title("\(m)kawa") == "kawa")
+        precondition(Tags.title("Moja \(m)kawa, rano") == "Moja , rano")
         precondition(Tags.tags(in: "Piękny dzień \(m)Wakacje i \(m)morze!") == ["wakacje", "morze"])
         precondition(Tags.tags(in: "7 dni w 7up, 7wakacje") == [])
         precondition(Tags.tags(in: "\(m)wakacje \(m)Wakacje") == ["wakacje"])

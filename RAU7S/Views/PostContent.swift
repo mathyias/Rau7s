@@ -378,6 +378,7 @@ struct PostPage: View {
                 .contentTransition(.numericText()).animation(.snappy, value: count)
                 .opacity(count > 0 ? 1 : 0) }
         }
+        .padding(.horizontal, trend ? 0 : 6)
         .frame(minWidth: trend ? spine : 42).frame(height: 48)
         .contentShape(Rectangle())
     }
@@ -417,7 +418,7 @@ struct PostPage: View {
         Button { store.challenge(post) } label: {
             VStack(spacing: trend ? 6 : 4) {
                 TrendMark(height: trend ? 24 : 18)
-                Text("Wyzwij").font(.system(size: 12, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6)
+                Text("Wyzwij").font(.system(size: 12, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 5)
             }
             .foregroundStyle(.white)
             .frame(width: spine, height: trend ? 72 : 54)
