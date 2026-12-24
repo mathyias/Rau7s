@@ -157,4 +157,17 @@ if (stage === 'faces') for (const p of people) {
   await db.doc(`users/${uidOf(p.handle)}`).update({ avatarPostID: own.id });
   console.log(`Face ${p.handle}`);
 }
-if (!['clean', 'seed', 'fresh', 'faces'].includes(stage)) throw new Error('Use clean, seed or fresh');
+// Asked for by the owner: the posts of the one account named, with their files. Nobody else's.
+if (stage === 'posts') {
+  const uid = await viewerUid(), store = await bucket();
+  const own = await db.collection('posts').where('author', '==', uid).get();
+  const profile = db.doc(`users/${uid}`), face = (await profile.get()).get('avatarPostID');
+  for (const post of own.docs) {
+    if (face === post.id) await profile.update({ avatarPostID: '' });
+    await db.recursiveDelete(post.ref);
+    await store.deleteFiles({ prefix: `media/${uid}/${post.id}/` });
+  }
+  const rest = (await db.collection('posts').get()).docs;
+  console.log(`Deleted ${own.size} posts; left: ${rest.filter((d) => d.get('demo')).length} demo, ${rest.filter((d) => !d.get('demo')).length} other`);
+}
+if (!['clean', 'seed', 'fresh', 'faces', 'posts'].includes(stage)) throw new Error('Use clean, seed or fresh');
