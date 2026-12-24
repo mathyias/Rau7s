@@ -719,17 +719,17 @@ private struct SongCredits: View {
                 } header: { Text(verbatim: artist) }
             }
             .listRowBackground(Color.surface)
-            // What Audius asks an app for: to name its licence, and to show its privacy policy and terms.
+            // What the service with the online songs asks an app for: its licence, privacy policy and terms.
             Section {
                 Link(destination: URL(string: "https://openaudiofoundation.org/open-music-license.pdf")!) {
                     Text(verbatim: "Open Music License")
                 }
-                Link("Prywatność w Audius", destination: URL(string: "https://audius.co/legal/privacy-policy")!)
-                Link("Warunki API Audius", destination: URL(string: "https://audius.co/documents/ApiTerms.pdf")!)
+                Link("Prywatność", destination: URL(string: "https://audius.co/legal/privacy-policy")!)
+                Link("Warunki korzystania", destination: URL(string: "https://audius.co/documents/ApiTerms.pdf")!)
             } header: {
-                Text(verbatim: "Audius")
+                Text("Muzyka z internetu")
             } footer: {
-                Text("Utwory z Audius należą do ich autorów. Wykonawca jest podpisany na poście, a link do całego utworu znajdziesz w menu posta. Muzyka płynie prosto z Audius, więc serwis widzi adres IP urządzenia i to, czego szukasz.")
+                Text("Utwory należą do ich autorów i grają na licencji Open Music License. Link do całego utworu znajdziesz w menu posta. Muzyka płynie z zewnętrznego serwisu, który widzi adres IP urządzenia i to, czego szukasz.")
             }
             .listRowBackground(Color.surface)
             Section("Licencje") {

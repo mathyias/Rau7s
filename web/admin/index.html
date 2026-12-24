@@ -49,7 +49,7 @@ const el = (tag, props = {}, ...kids) => {
   return node;
 };
 const when = (iso) => iso ? new Date(iso).toLocaleString('pl-PL') : '';
-const reasons = { spam: 'Spam', inappropriate: 'Nieodpowiednie treści', harassment: 'Nękanie', other: 'Inny powód' };
+const reasons = { spam: 'Spam', inappropriate: 'Nieodpowiednie treści', harassment: 'Nękanie', rights: 'Cudza muzyka lub treść', other: 'Inny powód' };
 
 let auth, me = null, tab = 'reports';
 
@@ -115,14 +115,16 @@ async function reports() {
     const act = async (action, ask) => { if (ask && !confirm(ask)) return; try { await api('/reports/' + r.id, { method: 'POST', body: { action } }); shell(); } catch (e) { alert(e.message); } };
     const dismiss = el('button', { className: 'act ghost', textContent: 'Odrzuć zgłoszenie' });
     dismiss.onclick = () => act('dismiss');
-    const remove = el('button', { className: 'act danger', textContent: 'Usuń post' });
-    remove.onclick = () => act('remove', 'Usunąć post i jego zdjęcia? Tego nie można cofnąć.');
+    const remove = el('button', { className: 'act danger', textContent: r.sound ? 'Usuń dźwięk' : 'Usuń post' });
+    remove.onclick = () => act('remove', r.sound ? 'Usunąć ten dźwięk? Posty zostaną bez niego.' : 'Usunąć post i jego zdjęcia? Tego nie można cofnąć.');
     return el('div', { className: 'box' },
-      el('div', { className: 'row' }, el('span', { className: 'pill ' + (r.status === 'open' ? 'open' : 'done'), textContent: r.status === 'open' ? 'otwarte' : r.status === 'removed' ? 'post usunięty' : 'odrzucone' }),
+      el('div', { className: 'row' }, el('span', { className: 'pill ' + (r.status === 'open' ? 'open' : 'done'), textContent: r.status === 'open' ? 'otwarte' : r.status === 'removed' ? (r.sound ? 'dźwięk usunięty' : 'post usunięty') : 'odrzucone' }),
         el('b', { textContent: reasons[r.reason] ?? r.reason }), el('span', { className: 'muted', textContent: when(r.created) })),
       el('p', { className: 'muted', textContent: `Autor: @${r.author.handle} · zgłaszający: @${r.reporter.handle}` }),
       r.image ? el('img', { className: 'thumb', src: r.image, alt: '' }) : null,
-      r.postExists ? el('p', { className: 'msg', textContent: r.caption ? '„' + r.caption + '”' : '(bez opisu)' }) : el('p', { className: 'muted', textContent: 'Post nie istnieje.' }),
+      r.audio ? el('audio', { controls: true, src: r.audio }) : null,
+      r.sound && r.postExists ? el('p', { className: 'muted', textContent: `Dźwięk · posty: ${r.uses}${r.hidden ? ' · ukryty po zgłoszeniach' : ''}` }) : null,
+      r.postExists ? el('p', { className: 'msg', textContent: r.caption ? '„' + r.caption + '”' : '(bez opisu)' }) : el('p', { className: 'muted', textContent: r.sound ? 'Dźwięk nie istnieje.' : 'Post nie istnieje.' }),
       r.status === 'open' ? el('div', { className: 'row' }, dismiss, r.postExists && me.role === 'admin' ? remove : null) : el('p', { className: 'muted', textContent: r.handledBy ? 'Obsłużył: ' + r.handledBy : '' }));
   }));
 }

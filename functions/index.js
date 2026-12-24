@@ -8,6 +8,7 @@ const { onDocumentCreated, onDocumentDeleted, onDocumentUpdated, onDocumentWritt
 
 const { refreshCommentPreview } = require('./preview');
 const { refreshLeader } = require('./trends');
+const sounds = require('./sounds');
 
 initializeApp();
 const db = getFirestore();
@@ -274,6 +275,14 @@ exports.onCommentPreview = onDocumentWritten({ document: 'posts/{post}/comments/
   await refreshCommentPreview(db, event.params.post);
 });
 
+// Sounds people add: how often each is used, hiding those that several people report, and the file of a deleted one.
+exports.onSoundUsed = onDocumentCreated({ document: 'posts/{post}', region }, (event) => sounds.countUse(db, event.data.data(), 1));
+exports.onSoundUnused = onDocumentDeleted({ document: 'posts/{post}', region }, (event) => sounds.countUse(db, event.data.data(), -1));
+exports.onSoundReport = onDocumentCreated({ document: 'reports/{id}', region }, (event) => sounds.weighReports(db, event.data.data()));
+exports.onSoundDelete = onDocumentDeleted({ document: 'sounds/{id}', region }, async (event) => {
+  await getStorage().bucket().file(sounds.file(event.data.get('author'), event.params.id)).delete({ ignoreNotFound: true });
+});
+
 // A stamp on a neighbouring frame (only friends can leave one): the author of the post is told once per stamp.
 const SYMBOLS = { eyes: '👀', laugh: '😂', really: '🤨', fire: '🔥', heart: '❤️' };
 const FRAMES = { m2: '−2', m1: '−1', p1: '+1', p2: '+2' };
@@ -303,8 +312,11 @@ exports.deleteAccount = onCall({ region }, async (request) => {
   // Posts with their comments, and the photo files.
   const posts = await db.collection('posts').where('author', '==', uid).get();
   for (const post of posts.docs) await db.recursiveDelete(post.ref);
+  const own = await db.collection('sounds').where('author', '==', uid).get();
+  for (const sound of own.docs) await sound.ref.delete();
+  await db.doc(`soundQuota/${uid}`).delete();
   // Best effort, but never silent: files left behind have to be visible in the logs.
-  for (const prefix of [`media/${uid}/`, `avatars/${uid}/`]) {
+  for (const prefix of [`media/${uid}/`, `avatars/${uid}/`, `sounds/${uid}/`]) {
     await getStorage().bucket().deleteFiles({ prefix }).catch((error) => console.error('file cleanup failed', prefix, error.message));
   }
 

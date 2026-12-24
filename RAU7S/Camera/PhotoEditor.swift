@@ -56,6 +56,8 @@ struct PhotoEditor: View {
     @State private var ink = 2
     @State private var width = 0.014
     @State private var music: PostMusic?
+    /// A sound of one's own is being made.
+    @State private var making = false
     /// The words being written: a new sticker, or one that is on the photo already.
     @State private var composing: Sticker?
     /// The sliders instead of the looks.
@@ -102,6 +104,10 @@ struct PhotoEditor: View {
             if !Task.isCancelled { preview = image }
         }
         .onDisappear { MusicPlayer.shared.stop(for: SongPicker.owner) }
+        .onAppear {
+            // Somebody came here to use this sound.
+            if store.challengeTarget == nil, music == nil, let offered = store.offeredMusic { play(offered) }
+        }
         #if DEBUG
         .onAppear(perform: pose)
         #endif
@@ -230,7 +236,8 @@ struct PhotoEditor: View {
         }
     }
 
-    private var untouched: Bool { caption.isEmpty && art.isEmpty && music == nil && adjustments == PhotoAdjustments() }
+    private var untouched: Bool { caption.isEmpty && art.isEmpty && (music == nil || music == store.offeredMusic)
+        && adjustments == PhotoAdjustments() }
 
     private func leave() {
         shot.film?.discard()
@@ -247,7 +254,7 @@ struct PhotoEditor: View {
                      editable: !writing, moving: {
             if let film = shot.film {
                 StudioFilm(film: film, adjustments: adjustments,
-                           heard: keepsSound && music == nil && composing == nil,
+                           heard: keepsSound && music == nil && composing == nil && !making,
                            paused: saving)
             }
         }) { sticker in
@@ -282,7 +289,10 @@ struct PhotoEditor: View {
         }
         .overlay(alignment: .topLeading) {
             if let target = store.challengeTarget, !busy, !covered {
-                StageNote(text: Text("Trenduj z \(store.nick(target.author))"), symbol: "arrow.up.forward")
+                VStack(alignment: .leading, spacing: -4) {
+                    StageNote(text: Text("Trenduj z \(store.nick(target.author))"), symbol: "arrow.up.forward")
+                    if let offered = store.offeredMusic, let song = SongBook.song(offered) { sameSong(offered, song) }
+                }
             }
         }
         .overlay {
@@ -292,6 +302,32 @@ struct PhotoEditor: View {
             }
         }
         .clipped()
+    }
+
+    /// The music of the post being answered, to take along or to leave.
+    private func sameSong(_ offered: PostMusic, _ song: Song) -> some View {
+        let taken = music?.song == offered.song
+        return Button {
+            if taken {
+                music = nil
+                MusicPlayer.shared.stop(for: SongPicker.owner)
+            } else { play(offered) }
+        } label: {
+            Label { Text("Do tej nuty: \(song.title)") } icon: { Image(systemName: taken ? "checkmark.square.fill" : "square") }
+                .font(.caption.weight(.bold)).lineLimit(1).foregroundStyle(.white)
+                .padding(.horizontal, 11).frame(height: 32)
+                .background(taken ? Color.brand : .black.opacity(0.5), in: Tile())
+                .overlay { Tile().strokeBorder(.white.opacity(taken ? 0 : 0.3), lineWidth: 0.8) }
+                .padding(.horizontal, 10).padding(.vertical, 10)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(taken ? .isSelected : [])
+    }
+
+    private func play(_ offered: PostMusic) {
+        music = offered
+        if let song = SongBook.song(offered) { MusicPlayer.shared.play(song, from: offered.start, for: SongPicker.owner) }
     }
 
     // MARK: Tools
@@ -316,7 +352,7 @@ struct PhotoEditor: View {
             }
         case .stickers: stickerShelf
         case .draw: pens(wide: true)
-        case .music: SongPicker(music: $music).padding(.top, 6)
+        case .music: SongPicker(music: $music, making: $making).padding(.top, 6)
         case .text: EmptyView()
         }
     }
@@ -604,7 +640,14 @@ struct PhotoEditor: View {
         case "film-studio-look": tool = .look; adjustments.look = .noir
         case "film-studio-caption": writing = true
         case "studio-look": tool = .look
-        case "studio-songs": tool = .music; music = nil
+        case "studio-songs", "studio-sounds": tool = .music; music = nil
+        case "studio-sound-maker": tool = .music; music = nil; making = true
+        case "studio-offer":
+            if let song = SongBook.all.first {
+                let offered = PostMusic(song)
+                store.poseOffer(offered)
+                music = offered
+            }
         case "studio-music":
             tool = .music
             if let song = SongBook.all.first { MusicPlayer.shared.play(song, from: song.start, for: SongPicker.owner) }

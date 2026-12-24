@@ -46,37 +46,37 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mikrofon nagrywa dźwięk filmów. Zdjęcia są zawsze bez dźwięku."
+            "value": "Mikrofon nagrywa dźwięk filmów i dźwięki, które sam dodajesz. Zdjęcia są zawsze bez dźwięku."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The microphone records the sound of your videos. Photos are always silent."
+            "value": "The microphone records the sound of your videos and the sounds you add. Photos are always silent."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Mikrofon nimmt den Ton deiner Videos auf. Fotos sind immer ohne Ton."
+            "value": "Das Mikrofon nimmt den Ton deiner Videos und deine eigenen Sounds auf. Fotos sind immer ohne Ton."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le micro enregistre le son de tes vidéos. Les photos sont toujours sans son."
+            "value": "Le micro enregistre le son de tes vidéos et les sons que tu ajoutes. Les photos sont toujours sans son."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El micrófono graba el sonido de tus vídeos. Las fotos son siempre sin sonido."
+            "value": "El micrófono graba el sonido de tus vídeos y los sonidos que añades. Las fotos son siempre sin sonido."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il microfono registra l’audio dei tuoi video. Le foto sono sempre senza audio."
+            "value": "Il microfono registra l’audio dei tuoi video e i suoni che aggiungi. Le foto sono sempre senza audio."
           }
         }
       }

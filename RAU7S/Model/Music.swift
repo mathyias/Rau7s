@@ -14,6 +14,7 @@ enum SongBook {
 
 extension SongBook {
     static func song(_ music: PostMusic) -> Song? {
+        if let sound = music.sound { return Song(id: music.song, sound: sound) }
         guard let track = music.track else { return song(music.song) }
         return Song(id: music.song, track: track)
     }
@@ -24,7 +25,8 @@ extension PostMusic {
         self.init(song: song.id, start: song.start, words: !song.lines.isEmpty,
                   track: song.online ? OnlineTrack(title: song.title, artist: song.artist,
                                                    link: String(song.link.dropFirst("https://audius.co".count)),
-                                                   length: song.length) : nil)
+                                                   length: song.length) : nil,
+                  sound: song.owner.map { PersonSound(title: song.title, artist: song.artist, owner: $0, length: song.length) })
     }
 }
 
@@ -67,6 +69,13 @@ private enum Voice {
     case stream(AVPlayer)
 
     init?(_ song: Song) {
+        if song.owner != nil {
+            // Loaded beforehand (see MusicPlayer.play). A short sound goes round by itself, without a gap.
+            guard let data = SoundFiles.ready(song.id), let player = try? AVAudioPlayer(data: data) else { return nil }
+            player.numberOfLoops = -1
+            self = .file(player)
+            return
+        }
         guard let url = song.url else { return nil }
         if song.online {
             let item = AVPlayerItem(url: url)
@@ -162,6 +171,22 @@ final class MusicPlayer: ObservableObject {
     func play(_ song: Song, from start: Double, for owner: String) {
         let start = song.clamped(start)
         if self.owner == owner, self.song == song, self.start == start, player?.isPlaying == true { return }
+        if let maker = song.owner, SoundFiles.ready(song.id) == nil {
+            // Already on its way for the same listener.
+            if self.owner == owner, self.song == song, player == nil { return }
+            loop?.cancel()
+            player?.stop()
+            player = nil
+            self.song = song
+            self.start = start
+            self.owner = owner
+            loop = Task {
+                let data = try? await SoundFiles.load(song.id, owner: maker)
+                guard !Task.isCancelled else { return }
+                if data == nil { stop(for: owner) } else { play(song, from: start, for: owner) }
+            }
+            return
+        }
         guard let next = Voice(song) else { return }
         loop?.cancel()
         player?.stop()
@@ -187,7 +212,7 @@ final class MusicPlayer: ObservableObject {
                 // A song that does not come, for want of the net or because its author took it away.
                 waited = next.isWaiting ? waited + 1 : 0
                 guard waited < 150 else { stop(for: owner); return }
-                if place >= start + Song.clip - 0.3 {
+                if song.owner == nil, place >= start + Song.clip - 0.3 {
                     next.volume(0, over: 0.25)
                     try? await Task.sleep(for: .milliseconds(260))
                     guard !Task.isCancelled else { return }

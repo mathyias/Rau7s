@@ -20,6 +20,8 @@ final class SocialStore: ObservableObject {
     private var pendingUpload: (photo: NewPhoto, challenge: Post?)?
     /// The post the camera has been opened to challenge.
     @Published private(set) var challengeTarget: Post?
+    /// The music of the post that is being answered or whose sound somebody wants to use.
+    @Published private(set) var offeredMusic: PostMusic?
     private let liveUpload = LiveUpload()
     private var cloud: FirebaseLibrary
     let messaging: Messaging
@@ -83,6 +85,25 @@ final class SocialStore: ObservableObject {
             problem = CloudFailure.describe(error)
         }
     }
+
+    func sounds(_ order: SoundOrder) async throws -> [Sound] {
+        try await cloud.sounds(order).filter { !isBlocked($0.author) }
+    }
+
+    func addSound(name: String, length: Double, data: Data) async throws -> Sound {
+        try await cloud.addSound(name: name, length: length, data: data)
+    }
+
+    /// True when it worked.
+    func removeSound(_ sound: Sound) async -> Bool {
+        do { try await cloud.removeSound(sound); return true } catch { problem = CloudFailure.describe(error); return false }
+    }
+
+    func report(_ sound: Sound, reason: ReportReason) async -> Bool {
+        do { try await cloud.report(sound: sound, reason: reason.rawValue); return true }
+        catch { problem = CloudFailure.describe(error); return false }
+    }
+
     var viewer: Person { library.viewer }
     var people: [Person] { cloud.people.filter { !library.isBlocked($0) } }
     var blockedPeople: [Person] { library.blockedPeople }
@@ -236,11 +257,27 @@ final class SocialStore: ObservableObject {
     /// The camera for an answer that competes with a post.
     func challenge(_ post: Post) {
         openCamera()
-        if cameraPresented { challengeTarget = library.post(library.root(of: post.id)) ?? post }
+        guard cameraPresented else { return }
+        challengeTarget = library.post(library.root(of: post.id)) ?? post
+        offeredMusic = post.music ?? challengeTarget?.music
     }
+
+    /// The camera for an ordinary post with this music under it.
+    func use(_ music: PostMusic) {
+        openCamera()
+        if cameraPresented { offeredMusic = music }
+    }
+
+    #if DEBUG
+    func poseOffer(_ music: PostMusic) {
+        challengeTarget = posts.first
+        offeredMusic = music
+    }
+    #endif
 
     func openCamera() {
         challengeTarget = nil
+        offeredMusic = nil
         if let upload, upload.failure == nil, !upload.finished {
             problem = String(localized: "Poczekaj, aż zakończy się publikowanie poprzedniego zdjęcia.")
             return
@@ -253,6 +290,7 @@ final class SocialStore: ObservableObject {
     func startPublish(_ photo: NewPhoto) {
         pendingUpload = (photo, challengeTarget)
         challengeTarget = nil
+        offeredMusic = nil
         renderedFilm = nil
         runUpload()
     }
@@ -351,13 +389,14 @@ private final class BackgroundGrant {
 }
 
 enum ReportReason: String, CaseIterable, Identifiable {
-    case spam, inappropriate, harassment, other
+    case spam, inappropriate, harassment, rights, other
     var id: String { rawValue }
     var title: LocalizedStringKey {
         switch self {
         case .spam: "Spam"
         case .inappropriate: "Nieodpowiednie treści"
         case .harassment: "Nękanie lub nienawiść"
+        case .rights: "Cudza muzyka lub treść"
         case .other: "Inny powód"
         }
     }

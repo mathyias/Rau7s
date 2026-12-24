@@ -12,7 +12,7 @@ struct Song: Codable, Identifiable, Equatable, Sendable {
     let id: String
     let title: String
     let artist: String
-    /// One of `kinds`, or `audius`.
+    /// One of `kinds`, `audius` or `people`.
     let mood: String
     let link: String
     /// What its author lets others do with it, as a short name: CC BY 4.0, CC BY 3.0 or CC0.
@@ -23,6 +23,8 @@ struct Song: Codable, Identifiable, Equatable, Sendable {
     /// How loud each second is, 0...1.
     let levels: [Double]
     let lines: [SongLine]
+    /// Who added it, when it is a sound of somebody's own.
+    var owner: String?
 
     /// A post carries fifteen seconds of a song.
     static let clip = 15.0
@@ -61,6 +63,13 @@ struct Song: Codable, Identifiable, Equatable, Sendable {
 extension Song {
     static let audius = "audius"
     var online: Bool { mood == Song.audius }
+
+    static let people = "people"
+
+    init(id: String, sound: PersonSound) {
+        self.init(id: id, title: sound.title, artist: sound.artist, mood: Song.people, link: "", license: "",
+                  length: sound.length, start: 0, levels: [], lines: [], owner: sound.owner)
+    }
 
     init(id: String, track: OnlineTrack) {
         // Without the loudness of the song the fragment offered first lies past the beginning, where songs get going.

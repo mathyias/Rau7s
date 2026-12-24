@@ -456,6 +456,68 @@ try {
   await assertFails(updateDoc(tagDoc(alice), { count: 0 }));
   await assertFails(deleteDoc(tagDoc(alice)));
 
+  // Sounds of one's own: the document with its count for the day first, then the recording.
+  const soundID = () => randomUUID().toUpperCase();
+  const addSound = (who, key, count, since, extra = {}) => {
+    const batch = writeBatch(who.db);
+    batch.set(doc(who.db, 'soundQuota', who.uid), { last: key, count, since });
+    batch.set(doc(who.db, 'sounds', key), {
+      author: who.uid, name: 'Śmiech', length: 4.2, created: serverTimestamp(), uses: 0, hidden: false, ...extra });
+    return batch.commit();
+  };
+  const recording = (who, key, size = 1000, contentType = 'audio/mp4') =>
+    uploadBytes(ref(who.storage, `sounds/bob/${key}.m4a`), new Uint8Array(size), { contentType });
+  const laugh = soundID();
+  await assertFails(setDoc(doc(bob.db, 'sounds', laugh), {
+    author: 'bob', name: 'Śmiech', length: 4.2, created: serverTimestamp(), uses: 0, hidden: false })); // not counted
+  await assertFails(recording(bob, laugh)); // no document yet
+  for (const bad of [{ uses: 5 }, { length: 16 }, { length: 0.2 }, { name: '' }, { name: 'x'.repeat(41) },
+    { author: 'alice' }, { hidden: true }, { more: 1 }])
+    await assertFails(addSound(bob, laugh, 1, serverTimestamp(), bad));
+  await assertFails(addSound(bob, laugh, 0, serverTimestamp()));
+  await assertSucceeds(addSound(bob, laugh, 1, serverTimestamp()));
+  await assertFails(recording(alice, laugh));
+  await assertFails(recording(bob, laugh, 1024 * 1024 + 1));
+  await assertFails(recording(bob, laugh, 1000, 'video/mp4'));
+  await assertSucceeds(recording(bob, laugh));
+  await assertFails(recording(bob, laugh)); // never replaced
+  const listen = (who) => getBytes(ref(who.storage, `sounds/bob/${laugh}.m4a`));
+  await assertSucceeds(listen(alice));
+  await assertFails(listen(guest));
+  await assertFails(updateDoc(doc(bob.db, 'sounds', laugh), { uses: 100 }));
+  await assertFails(deleteDoc(doc(alice.db, 'sounds', laugh)));
+  // Five a day.
+  const quota = doc(bob.db, 'soundQuota/bob');
+  const { since } = (await getDocFromServer(quota)).data();
+  await assertFails(addSound(bob, soundID(), 1, serverTimestamp())); // the day cannot be begun anew
+  await assertFails(setDoc(quota, { last: laugh, count: 2, since }));
+  await assertFails(deleteDoc(quota));
+  for (const count of [2, 3, 4, 5]) await assertSucceeds(addSound(bob, soundID(), count, since));
+  await assertFails(addSound(bob, soundID(), 6, since));
+  await env.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'soundQuota/bob'), { since: Timestamp.fromMillis(Date.now() - 25 * 3600 * 1000) });
+  });
+  await assertSucceeds(addSound(bob, soundID(), 1, serverTimestamp()));
+  // On a post.
+  const own = { song: laugh, start: 0, words: false, title: 'Śmiech', artist: 'bob', owner: 'bob', length: 4.2 };
+  const loud = soundID();
+  await assertSucceeds(newPost(alice, loud, { music: own }));
+  for (const bad of [{ ...own, owner: 'alice' }, { ...own, title: 'Cudze' }, { ...own, length: 5 }, { ...own, start: 1 },
+    { ...own, song: soundID() }, { ...own, link: '/x' }])
+    await assertFails(newPost(alice, soundID(), { music: bad }));
+  // A report, and what happens to a hidden or a deleted sound.
+  const complaint = { sound: laugh, author: 'bob', reporter: 'alice', reason: 'rights', created: serverTimestamp() };
+  await assertSucceeds(setDoc(doc(alice.db, 'reports', soundID()), complaint));
+  await assertFails(setDoc(doc(alice.db, 'reports', soundID()), { ...complaint, post: id }));
+  await assertFails(setDoc(doc(alice.db, 'reports', soundID()), { ...complaint, sound: 'x' }));
+  await env.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'sounds', laugh), { hidden: true });
+  });
+  await assertFails(listen(alice));
+  await assertFails(newPost(alice, soundID(), { music: own }));
+  await assertSucceeds(deleteDoc(doc(bob.db, 'sounds', laugh)));
+  await assertSucceeds(updateDoc(doc(alice.db, 'posts', loud), { caption: 'Bez dźwięku' }));
+
   await assertFails(deleteObject(path(bob, main)));
   await assertFails(deleteDoc(post(bob)));
   await assertSucceeds(deleteDoc(post(alice)));

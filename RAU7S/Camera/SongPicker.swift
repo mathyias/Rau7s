@@ -6,13 +6,20 @@ struct SongPicker: View {
     static let owner = "studio"
 
     @Binding var music: PostMusic?
+    /// A sound is being recorded or tried out: everything else has to be quiet.
+    @Binding var making: Bool
+    @EnvironmentObject private var store: SocialStore
     @ObservedObject private var player = MusicPlayer.shared
     @State private var query = ""
     @State private var browsing = false
     /// The kind of songs shown; nil for all of them.
     @State private var kind: String?
-    /// Songs of Audius, or the ones that come with the app.
-    @State private var online = true
+    private enum Source { case net, people, app }
+    /// Songs from the net, sounds people added, or the songs that come with the app.
+    @State private var source = Source.net
+    private var online: Bool { source == .net }
+    @State private var order = SoundOrder.popular
+    @State private var sounds: [Sound]?
     @State private var genre: String?
     @State private var found: [Song]?
     @State private var failed = false
@@ -46,14 +53,19 @@ struct SongPicker: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
                     // Where the songs come from, then what kind they are.
-                    chip(Text(verbatim: "Audius"), online) { online = true }
-                    chip(Text("Z aplikacji"), !online) { online = false }
+                    chip(Text("Muzyka"), online) { source = .net }
+                    chip(Text("Dźwięki"), source == .people) { source = .people }
+                    chip(Text("Z aplikacji"), source == .app) { source = .app }
                     Rectangle().fill(.white.opacity(0.25)).frame(width: 1, height: 20).padding(.horizontal, 4)
                     if online {
                         chip(Text("Na topie"), genre == nil) { genre = nil }
                         ForEach(Audius.genres, id: \.self) { name in
                             chip(Self.genre(name), genre == name) { genre = name }
                         }
+                    } else if source == .people {
+                        chip(Text("Na topie"), order == .popular) { order = .popular }
+                        chip(Text("Najnowsze"), order == .newest) { order = .newest }
+                        chip(Text("Moje"), order == .mine) { order = .mine }
                     } else {
                         chip(Text("Wszystkie"), kind == nil) { kind = nil }
                         ForEach(Song.kinds, id: \.self) { name in chip(Text(Self.mood(name)), kind == name) { kind = name } }
@@ -62,21 +74,126 @@ struct SongPicker: View {
                 .padding(.horizontal, 16)
             }
             .scrollIndicators(.hidden)
-            if online, failed {
+            if source != .app, failed {
                 VStack(spacing: 10) {
                     Text("Nie udało się wczytać muzyki. Sprawdź internet.")
                         .font(.subheadline).foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center)
                     Button("Spróbuj ponownie") { attempt += 1 }.font(.subheadline.weight(.semibold))
                 }
                 .padding(.horizontal, 24).frame(maxHeight: .infinity)
-            } else if online, found == nil {
+            } else if online ? found == nil : source == .people && sounds == nil {
                 RaulsLoader(size: 30, ink: .white).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if source == .people {
+                shelf(sounds ?? [])
             } else {
                 songs(online ? found ?? [] : SongBook.all.filter { (kind == nil || $0.mood == kind) && $0.matches(query) })
             }
         }
         .task(id: Search(online: online, words: query.trimmingCharacters(in: .whitespacesAndNewlines), genre: genre,
                          attempt: attempt)) { await search() }
+        .task(id: Listing(shown: source == .people, order: order, attempt: attempt)) { await listSounds() }
+        .sheet(isPresented: $making) { SoundMaker { sound in take(song(sound)); order = .mine; attempt += 1 } }
+        #if DEBUG
+        .onAppear { if ScreenTour.screen == "studio-sounds" || ScreenTour.screen == "studio-sound-maker" { source = .people } }
+        #endif
+    }
+
+    private struct Listing: Equatable {
+        let shown: Bool
+        let order: SoundOrder
+        let attempt: Int
+    }
+
+    private func listSounds() async {
+        guard source == .people else { return }
+        failed = false
+        sounds = nil
+        #if DEBUG
+        if ScreenTour.screen == "studio-sounds" {
+            sounds = [("Śmiech w windzie", 5312, 3.0), ("Kot mówi nie", 940, 6.0), ("Beat z garnków", 87, 15.0)].map {
+                Sound(id: $0.0, author: store.viewer, name: $0.0, length: $0.2, uses: $0.1)
+            }
+            return
+        }
+        #endif
+        do {
+            var list = try await store.sounds(order)
+            // Asked for without an order, which would need an index of its own.
+            if order == .mine { list.sort { $0.uses > $1.uses } }
+            if !Task.isCancelled { sounds = list }
+        } catch {
+            if !Task.isCancelled { failed = true }
+        }
+    }
+
+    private func song(_ sound: Sound) -> Song {
+        Song(id: sound.id, sound: PersonSound(title: sound.name, artist: store.nick(sound.author), owner: sound.author.id,
+                                              length: sound.length))
+    }
+
+    private func take(_ song: Song) {
+        music = PostMusic(song)
+        browsing = false
+        player.play(song, from: song.start, for: Self.owner)
+    }
+
+    private func shelf(_ list: [Sound]) -> some View {
+        let wanted = query.trimmingCharacters(in: .whitespaces)
+        let shown = wanted.isEmpty ? list : list.filter {
+            $0.name.localizedStandardContains(wanted) || store.nick($0.author).localizedStandardContains(wanted)
+        }
+        return ScrollView {
+            LazyVStack(spacing: 2) {
+                Button { player.stop(for: Self.owner); making = true } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "plus").font(.subheadline.weight(.bold)).frame(width: 40, height: 40)
+                            .background(Color.brand, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        Text("Dodaj własny dźwięk").font(.subheadline.weight(.semibold))
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 6).frame(height: 52).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                ForEach(shown) { sound in
+                    HStack(spacing: 0) {
+                        row(song(sound), uses: sound.uses)
+                        Menu {
+                            if sound.author == store.viewer {
+                                Button(role: .destructive) { remove(sound) } label: { Label("Usuń dźwięk", systemImage: "trash") }
+                            } else {
+                                Menu {
+                                    ForEach(ReportReason.allCases) { reason in Button(reason.title) { report(sound, reason) } }
+                                } label: { Label("Zgłoś dźwięk", systemImage: "flag") }
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis").font(.subheadline.weight(.semibold))
+                                .frame(width: 36, height: 44).contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Opcje dźwięku")
+                    }
+                }
+                if shown.isEmpty {
+                    Text(wanted.isEmpty ? LocalizedStringKey("Nie ma tu jeszcze dźwięków. Dodaj pierwszy.")
+                         : LocalizedStringKey("Brak takiego dźwięku"))
+                        .font(.subheadline).foregroundStyle(.white.opacity(0.6)).multilineTextAlignment(.center).padding(.top, 14)
+                }
+            }
+            .padding(.horizontal, 12)
+        }
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private func remove(_ sound: Sound) {
+        Task {
+            guard await store.removeSound(sound) else { return }
+            sounds?.removeAll { $0.id == sound.id }
+            player.stop(for: Self.owner)
+            if music?.song == sound.id { music = nil }
+        }
+    }
+
+    private func report(_ sound: Sound, _ reason: ReportReason) {
+        Task { if await store.report(sound, reason: reason) { sounds?.removeAll { $0.id == sound.id } } }
     }
 
     private struct Search: Equatable {
@@ -136,7 +253,7 @@ struct SongPicker: View {
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
-    private func row(_ song: Song) -> some View {
+    private func row(_ song: Song, uses: Int? = nil) -> some View {
         let playing = player.owner == Self.owner && player.song == song
         return HStack(spacing: 12) {
             Button {
@@ -148,14 +265,19 @@ struct SongPicker: View {
             }
             .accessibilityLabel(playing ? LocalizedStringKey("Zatrzymaj muzykę") : LocalizedStringKey("Odtwórz muzykę"))
             Button {
-                music = PostMusic(song)
-                browsing = false
-                player.play(song, from: song.start, for: Self.owner)
+                take(song)
             } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(verbatim: song.title).font(.subheadline.weight(.semibold))
-                        Text(verbatim: song.artist).font(.caption).foregroundStyle(.white.opacity(0.6))
+                        Group {
+                            if let uses, uses > 0 {
+                                Text("\(song.artist) · posty: \(uses.formatted(.number.notation(.compactName)))")
+                            } else {
+                                Text(verbatim: song.artist)
+                            }
+                        }
+                        .font(.caption).foregroundStyle(.white.opacity(0.6))
                     }
                     .lineLimit(1)
                     Spacer(minLength: 8)
@@ -163,7 +285,7 @@ struct SongPicker: View {
                         Image(systemName: "quote.bubble").font(.caption).foregroundStyle(.white.opacity(0.6))
                             .accessibilityLabel("Z tekstem")
                     }
-                    if !online, kind == nil {
+                    if source == .app, kind == nil {
                         Text(Self.mood(song.mood)).font(.caption).foregroundStyle(.white.opacity(0.6))
                     }
                     Image(systemName: music?.song == song.id ? "checkmark.circle.fill" : "plus.circle").font(.title3)
@@ -208,6 +330,10 @@ struct SongPicker: View {
                 .accessibilityLabel("Usuń muzykę")
             }
             .buttonStyle(.plain)
+            if song.owner != nil {
+                Text("Cały dźwięk gra w kółko pod Twoim postem.").font(.caption).foregroundStyle(.white.opacity(0.7))
+                Spacer(minLength: 0)
+            } else {
             Text("Przesuń, żeby wybrać 15 sekund. Od \(Self.clock(music.start)) do \(Self.clock(music.start + Song.clip))")
                 .font(.caption).foregroundStyle(.white.opacity(0.7)).monospacedDigit()
             FragmentPicker(song: song, start: music.start) { start, ended in
@@ -219,7 +345,7 @@ struct SongPicker: View {
             if song.lines.isEmpty {
                 if let page = URL(string: song.link) {
                     Link(destination: page) {
-                        Label(song.online ? LocalizedStringKey("Cały utwór na Audius") : LocalizedStringKey("Strona autora"),
+                        Label(song.online ? LocalizedStringKey("Cały utwór") : LocalizedStringKey("Strona autora"),
                               systemImage: "arrow.up.right")
                             .font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.8))
                     }
@@ -239,6 +365,7 @@ struct SongPicker: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+            }
             }
         }
         .padding(.horizontal, 16)

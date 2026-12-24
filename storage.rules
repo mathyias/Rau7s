@@ -41,5 +41,18 @@ service firebase.storage {
         && request.resource.contentType == 'image/jpeg';
       allow delete: if request.auth != null && request.auth.uid == owner;
     }
+
+    // A sound somebody added. Its document in Firestore comes first, and there are five of those a day at most, so
+    // nothing else can be stored here. A reported and hidden sound falls silent.
+    match /sounds/{owner}/{file} {
+      function entry() {
+        return firestore.get(/databases/(default)/documents/sounds/$(file.split('[.]')[0])).data;
+      }
+      allow get: if request.auth != null && entry().author == owner && !entry().hidden;
+      allow create: if request.auth != null && request.auth.uid == owner
+        && file.matches('^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}[.]m4a$')
+        && request.resource.size > 0 && request.resource.size <= 1024 * 1024
+        && request.resource.contentType == 'audio/mp4' && resource == null && entry().author == owner;
+    }
   }
 }

@@ -22,7 +22,7 @@ struct GalleryFilm {
     let size: CGSize
 }
 
-private struct PickedMovie: Transferable {
+struct PickedMovie: Transferable {
     let url: URL
 
     static var transferRepresentation: some TransferRepresentation {

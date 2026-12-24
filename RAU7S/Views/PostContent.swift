@@ -417,7 +417,10 @@ struct PostPage: View {
                 }
             }
             if let song, song.online, let page = URL(string: song.link) {
-                Link(destination: page) { Label("Cały utwór na Audius", systemImage: "music.note") }
+                Link(destination: page) { Label("Cały utwór", systemImage: "arrow.up.right") }
+            }
+            if let music = post.music, song != nil {
+                Button { store.use(music) } label: { Label("Użyj tego dźwięku", systemImage: "music.note") }
             }
             Divider()
             if mine {
