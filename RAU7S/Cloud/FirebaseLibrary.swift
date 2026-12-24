@@ -56,6 +56,10 @@ final class FirebaseLibrary {
             #if DEBUG
             if ScreenTour.clean {
                 profiles = profiles.filter { $0.key == cloud.viewer || ScreenTour.shows($0.key.id) }
+                // The test account has a private picture; the website shows one of the demo pictures in its place.
+                let sample = profiles.first { $0.value.handle == "natalia_k" }?.value
+                profiles[cloud.viewer]?.avatarFile = sample?.avatarFile
+                profiles[cloud.viewer]?.avatarPostID = sample?.avatarPostID
             }
             #endif
             cloud.profiles = profiles
@@ -71,10 +75,16 @@ final class FirebaseLibrary {
             cloud.timeline = cloud.timelinePosts(rows)
             #if DEBUG
             // For the pictures: the first posts answer one of them.
-            if ScreenTour.clean { cloud.timeline.removeAll { !ScreenTour.shows($0.author.id) } }
-            if ScreenTour.trend, let root = cloud.timeline.dropFirst(3).first?.id {
+            if ScreenTour.clean {
+                cloud.timeline.removeAll { !ScreenTour.shows($0.author.id) }
+                // The answer most people like comes first, and its trend with it.
+                if let best = cloud.timeline.indices.filter({ cloud.timeline[$0].challenge != nil })
+                    .max(by: { cloud.timeline[$0].likedBy.count < cloud.timeline[$1].likedBy.count }) {
+                    cloud.timeline.insert(cloud.timeline.remove(at: best), at: 0)
+                }
+            } else if ScreenTour.trend, let root = cloud.timeline.dropFirst(3).first?.id {
                 for index in cloud.timeline.indices {
-                    cloud.timeline[index].challenge = index < (ScreenTour.clean ? 5 : 7) && cloud.timeline[index].id != root ? root : nil
+                    cloud.timeline[index].challenge = index < 7 && cloud.timeline[index].id != root ? root : nil
                 }
             }
             #endif
@@ -123,7 +133,6 @@ final class FirebaseLibrary {
             #if DEBUG
             if ScreenTour.clean {
                 post.previewComments?.removeAll { !ScreenTour.shows($0.author.id) }
-                post.commentTotal = nil
             }
             #endif
             return post
