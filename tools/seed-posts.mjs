@@ -2,11 +2,11 @@
 // it is fetched by the workflow and never kept in the repository. x and y are the middle of the 4:5 cut (0...1).
 const M = '\u2063';
 export const people = [
-  { handle: 'liv_north', name: 'Liv North', bio: 'Coffee, mountains, good light.', relation: 'friend', face: 'latte-photo' },
+  { handle: 'liv_north', name: 'Liv North', bio: 'Coffee, mountains, good light.', relation: 'friend', face: 'rock' },
   { handle: 'marcus_w', name: 'Marcus Webb', bio: 'Cities after dark.', relation: 'friend', face: 'neon' },
-  { handle: 'katie_89', name: 'Katie', bio: 'Dog, forest, camera.', relation: 'friend', face: 'border' },
+  { handle: 'katie_89', name: 'Katie', bio: 'Dog, forest, camera.', relation: 'friend', face: 'frisbee' },
   { handle: 'chris_p', name: 'Chris P.', bio: 'On a board since 2009.', relation: 'invite', face: 'skate' },
-  { handle: 'nat_moves', name: 'Nat Kim', bio: 'I dance everywhere.', relation: 'friend', face: 'dance-court' },
+  { handle: 'nat_moves', name: 'Nat Kim', bio: 'I dance everywhere.', relation: 'friend', face: 'break' },
   { handle: 'jake_rides', name: 'Jake Fox', bio: 'Surf, dog, repeat.', relation: 'friend', face: 'golden' },
   { handle: 'suzie_eats', name: 'Suzie eats', bio: 'I cook faster than you order.', relation: 'friend', face: 'pasta' },
   { handle: 'theo_brews', name: 'Theo Baker', bio: 'Barista. Portland.', relation: 'stranger', face: 'latte-pour' },

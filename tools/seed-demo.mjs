@@ -148,4 +148,13 @@ async function clean() {
 
 if (stage === 'clean' || stage === 'fresh') await clean();
 if (stage === 'seed' || stage === 'fresh') await seed();
-if (!['clean', 'seed', 'fresh'].includes(stage)) throw new Error('Use clean, seed or fresh');
+// The app only takes a profile picture from the person's own posts.
+if (stage === 'faces') for (const p of people) {
+  const post = posts.find((x) => x.key === p.face);
+  if (post.by !== p.handle) throw new Error(`The face of ${p.handle} is somebody else's post`);
+  const own = (await db.collection('posts').where('author', '==', uidOf(p.handle)).get()).docs.find((d) => d.get('caption') === post.caption);
+  if (!own) throw new Error('Post not found');
+  await db.doc(`users/${uidOf(p.handle)}`).update({ avatarPostID: own.id });
+  console.log(`Face ${p.handle}`);
+}
+if (!['clean', 'seed', 'fresh', 'faces'].includes(stage)) throw new Error('Use clean, seed or fresh');

@@ -31,7 +31,7 @@ jobs:
           set -euo pipefail
           read -r stage handle < .github/seed-stage.txt || true
           if [[ "${stage:-none}" == "none" ]]; then echo "Stage is none; nothing to do."; exit 0; fi
-          [[ "${stage}" == "seed" || "${stage}" == "clean" || "${stage}" == "fresh" ]] || { echo "Unknown stage ${stage}"; exit 1; }
+          [[ "${stage}" == "seed" || "${stage}" == "clean" || "${stage}" == "fresh" || "${stage}" == "faces" ]] || { echo "Unknown stage ${stage}"; exit 1; }
           [[ "${handle:-}" =~ ^[a-z0-9._]{1,30}$ ]] || { echo "Add your handle after the stage, e.g. seed myhandle"; exit 1; }
           mkdir -p "$RUNNER_TEMP/seed" && cp tools/seed-demo.mjs tools/seed-posts.mjs tools/preview.js tools/trends.js "$RUNNER_TEMP/seed/"
           cd "$RUNNER_TEMP/seed"
