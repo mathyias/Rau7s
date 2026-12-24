@@ -79,7 +79,7 @@ final class FirebaseLibrary {
                 cloud.timeline.removeAll { !ScreenTour.shows($0.author.id) }
                 // The answer most people like comes first, and its trend with it.
                 if let best = cloud.timeline.indices.filter({ cloud.timeline[$0].challenge != nil })
-                    .max(by: { cloud.timeline[$0].likedBy.count < cloud.timeline[$1].likedBy.count }) {
+                    .max(by: { (cloud.timeline[$0].likedBy?.count ?? 0) < (cloud.timeline[$1].likedBy?.count ?? 0) }) {
                     cloud.timeline.insert(cloud.timeline.remove(at: best), at: 0)
                 }
             } else if ScreenTour.trend, let root = cloud.timeline.dropFirst(3).first?.id {
