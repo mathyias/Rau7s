@@ -53,6 +53,11 @@ final class FirebaseLibrary {
                     avatarFile: (data["avatarFile"] as? String).flatMap { $0.isEmpty ? nil : $0 }
                 )
             }
+            #if DEBUG
+            if ScreenTour.clean {
+                profiles = profiles.filter { $0.key == cloud.viewer || ScreenTour.shows($0.key.id) }
+            }
+            #endif
             cloud.profiles = profiles
         }
         observe(user.collection("saved")) { cloud, rows in
@@ -66,9 +71,10 @@ final class FirebaseLibrary {
             cloud.timeline = cloud.timelinePosts(rows)
             #if DEBUG
             // For the pictures: the first posts answer one of them.
+            if ScreenTour.clean { cloud.timeline.removeAll { !ScreenTour.shows($0.author.id) } }
             if ScreenTour.trend, let root = cloud.timeline.dropFirst(3).first?.id {
                 for index in cloud.timeline.indices {
-                    cloud.timeline[index].challenge = index < 7 && cloud.timeline[index].id != root ? root : nil
+                    cloud.timeline[index].challenge = index < (ScreenTour.clean ? 5 : 7) && cloud.timeline[index].id != root ? root : nil
                 }
             }
             #endif
@@ -114,6 +120,12 @@ final class FirebaseLibrary {
                                created: (item["created"] as? Timestamp)?.dateValue(), likedBy: nil,
                                likes: item["likes"] as? Int)
             }
+            #if DEBUG
+            if ScreenTour.clean {
+                post.previewComments?.removeAll { !ScreenTour.shows($0.author.id) }
+                post.commentTotal = nil
+            }
+            #endif
             return post
         }
     }
@@ -208,6 +220,9 @@ final class FirebaseLibrary {
                 // A reply whose parent was removed is dropped from the thread.
                 let roots = Set(all.filter { $0.parent == nil }.map(\.id))
                 self.threads[id] = all.filter { $0.parent == nil || roots.contains($0.parent!) }
+                #if DEBUG
+                self.threads[id]?.removeAll { !ScreenTour.shows($0.author.id) }
+                #endif
                 self.emit()
             }
         }

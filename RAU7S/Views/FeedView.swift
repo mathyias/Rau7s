@@ -250,6 +250,7 @@ struct FeedView: View {
                 MusicPlayer.shared.play(song, from: song.start, for: post.id)
             }
         case "trendpost": if let root = store.trends.first { homePath = [.post(store.trend(of: root.id)[1].id)] }
+        case "challenge": if let root = store.trends.first { store.challenge(root) }
         case "post": if let busiest { homePath = [.post(busiest.id)] }
         case "comments": if let busiest { homePath = [.comments(busiest.id)] }
         case "discover": selected = .discover

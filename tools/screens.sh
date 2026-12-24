@@ -77,7 +77,9 @@ shoot() { # device, prefix, screen, language, wait
     capture "$1" "$temp/$name.png" "$display" || rm -f "$temp/$name.png"
   fi
   if [[ -s "$temp/$name.png" ]]; then
-    sips -Z 1100 -s format jpeg -s formatOptions 55 "$temp/$name.png" --out "$temp/$name.jpg" >/dev/null
+    local side=1100 quality=55
+    [[ "$3" != web-* ]] || { side=1800; quality=80; } # these go on the website
+    sips -Z "$side" -s format jpeg -s formatOptions "$quality" "$temp/$name.png" --out "$temp/$name.jpg" >/dev/null
     local iv
     iv=$(openssl rand -hex 16)
     openssl enc -aes-256-cbc -K "$secret" -iv "$iv" -in "$temp/$name.jpg" | openssl base64 -A | fold -w 6000 |
