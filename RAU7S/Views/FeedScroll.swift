@@ -16,6 +16,9 @@ final class FeedFocus: ObservableObject {
     var order: [String] = []
     /// Called when the list has come to rest on another post, with its place.
     var onChange: ((Int) -> Void)?
+    /// Told how long a post was looked at, once the look leaves it.
+    var watched: ((String, Double) -> Void)?
+    private var looked: (id: String, since: Date)?
     private var seen: Set<String> = []
     private var settling: Task<Void, Never>?
 
@@ -27,7 +30,10 @@ final class FeedFocus: ObservableObject {
     func choose(_ id: String, on page: String) {
         guard chosen[page] != id else { return }
         chosen[page] = id
-        if page == current, !motion.moving { FilmStage.shared.show(key + id) }
+        if page == current, !motion.moving {
+            look(at: id)
+            FilmStage.shared.show(key + id)
+        }
     }
 
     func see(_ id: String, _ on: Bool) {
@@ -54,13 +60,22 @@ final class FeedFocus: ObservableObject {
                 current = id
                 onChange?(index)
             }
+            look(at: active ?? id)
             FilmStage.shared.show(key + (active ?? id))
         }
+    }
+
+    func look(at id: String?) {
+        guard id != looked?.id else { return }
+        // Whoever puts the phone down for a while is not watching all that time.
+        if let looked { watched?(looked.id, min(60, Date().timeIntervalSince(looked.since))) }
+        looked = id.map { ($0, Date()) }
     }
 
     /// The page is left. What another page has begun meanwhile is its own.
     func leave() {
         settling?.cancel()
+        look(at: nil)
         MusicPlayer.shared.stop()
         if FilmStage.shared.current?.hasPrefix(key) == true { FilmStage.shared.show(nil) }
     }

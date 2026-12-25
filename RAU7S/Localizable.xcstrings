@@ -26360,6 +26360,86 @@
           }
         }
       }
+    },
+    "Dopasuj do mnie": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personalize it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An mich anpassen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adapter à mes goûts"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adaptar a mí"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adatta a me"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dopasuj do mnie"
+          }
+        }
+      }
+    },
+    "Feed układa się według tego, co oglądasz najdłużej, lubisz i komentujesz. Historia oglądania zostaje na tym telefonie. Po wyłączeniu znika, a posty idą od najnowszych.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The feed follows what you watch longest, like and comment on. Your watch history stays on this phone. Turn this off and it is deleted, and the newest posts come first."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Feed richtet sich danach, was du am längsten ansiehst, magst und kommentierst. Der Verlauf bleibt auf diesem Telefon. Schaltest du das aus, wird er gelöscht und die neuesten Posts kommen zuerst."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fil suit ce que tu regardes le plus longtemps, aimes et commentes. L’historique reste sur ce téléphone. Si tu désactives l’option, il est supprimé et les posts les plus récents passent en premier."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El feed sigue lo que más tiempo miras, te gusta y comentas. El historial se queda en este teléfono. Si lo desactivas, se borra y las publicaciones más nuevas van primero."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il feed segue ciò che guardi più a lungo, ti piace e commenti. La cronologia resta su questo telefono. Se lo disattivi, viene eliminata e i post più recenti vengono prima."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feed układa się według tego, co oglądasz najdłużej, lubisz i komentujesz. Historia oglądania zostaje na tym telefonie. Po wyłączeniu znika, a posty idą od najnowszych."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

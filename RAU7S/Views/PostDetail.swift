@@ -101,7 +101,10 @@ struct PostCardPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .onChange(of: posts.map(\.id), initial: true) { _, ids in focus.order = ids }
-        .onAppear { focus.settle() }
+        .onAppear {
+            focus.watched = { store.watched($0, seconds: $1) }
+            focus.settle()
+        }
         .onDisappear { focus.leave() }
     }
 

@@ -13,3 +13,5 @@ swiftc -swift-version 5 -warnings-as-errors RAU7S/Model/Library.swift RAU7S/Mode
 "$temp/order"
 swiftc -swift-version 5 -warnings-as-errors RAU7S/Model/Library.swift RAU7S/Model/Handle.swift RAU7S/Model/Song.swift Tests/SongTests.swift -o "$temp/song"
 "$temp/song"
+swiftc -swift-version 5 -warnings-as-errors RAU7S/Model/Library.swift RAU7S/Model/Handle.swift RAU7S/Model/Tags.swift RAU7S/Model/Taste.swift Tests/TasteTests.swift -o "$temp/taste"
+"$temp/taste"

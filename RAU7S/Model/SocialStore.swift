@@ -39,6 +39,9 @@ final class SocialStore: ObservableObject {
         messaging.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &forwarding)
         notifications.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &forwarding)
         hiddenPosts = Set(UserDefaults.standard.stringArray(forKey: "hidden-posts-" + cloud.viewer.id) ?? [])
+        suited = !UserDefaults.standard.bool(forKey: "unsuited-" + cloud.viewer.id)
+        taste = UserDefaults.standard.data(forKey: "taste-" + cloud.viewer.id)
+            .flatMap { try? JSONDecoder().decode(Taste.self, from: $0) } ?? Taste()
         messaging.start()
         notifications.start()
         cloud.start(self)
@@ -46,12 +49,41 @@ final class SocialStore: ObservableObject {
 
     /// Posts the viewer reported are hidden for them on this device and never come back.
     @Published private(set) var hiddenPosts: Set<String> = []
+    @Published private(set) var suited = true
+    /// Kept on this phone only. Not published: the feed is arranged anew when it is refreshed, not while it is watched.
+    private var taste = Taste()
     @Published var notice: String?
 
     var posts: [Post] { library.posts.filter { !hiddenPosts.contains($0.id) } }
 
     /// The pages of the feed and of Discover, where a trend is one page.
     var feedPosts: [Post] { library.feed.filter { !hiddenPosts.contains($0.id) } }
+    /// The same pages in the order that suits the viewer, or the newest first if they do not want that.
+    func arranged() -> [String] {
+        #if DEBUG
+        // The pictures of the screens need the same post in the same place every time.
+        if let screen = ScreenTour.screen, screen != "feed" { return feedPosts.map(\.id) }
+        #endif
+        return suited ? taste.arrange(feedPosts, in: library) : feedPosts.map(\.id)
+    }
+
+    func watched(_ id: String, seconds: Double) {
+        guard suited, let post = library.post(id), post.author != viewer else { return }
+        taste.watched(post, seconds: seconds)
+        saveTaste()
+    }
+
+    /// Whether "Dla Ciebie" follows what is watched. Turned off, what the phone knows about it is deleted.
+    func setSuited(_ on: Bool) {
+        UserDefaults.standard.set(!on, forKey: "unsuited-" + viewer.id)
+        taste = Taste()
+        UserDefaults.standard.removeObject(forKey: tasteKey)
+        suited = on
+    }
+
+    private var tasteKey: String { "taste-" + cloud.viewer.id }
+    private func saveTaste() { UserDefaults.standard.set(try? JSONEncoder().encode(taste), forKey: tasteKey) }
+
     /// The posts of the trend a post belongs to, the leader first; of an ordinary post only itself.
     func trend(of id: String) -> [Post] { library.trend(of: id).filter { !hiddenPosts.contains($0.id) } }
     var trends: [Post] { library.trends.filter { !hiddenPosts.contains($0.id) } }
@@ -253,6 +285,10 @@ final class SocialStore: ObservableObject {
             guard cleaned.count <= 3000 else { throw CloudFailure(String(localized: "Skróć komentarz do 3000 znaków.")) }
             try cloud.requireSession()
             try await cloud.comment(cleaned, on: id, parent: parent)
+            if suited, let post = library.post(id), post.author != viewer {
+                taste.add(1.5, for: post)
+                saveTaste()
+            }
             return true
         } catch {
             problem = CloudFailure.describe(error)

@@ -359,7 +359,7 @@ struct AppearanceSettings: View {
 }
 
 /// Who may invite and write, who is blocked, and what is visible to whom.
-private struct PrivacySettings: View {
+struct PrivacySettings: View {
     @EnvironmentObject private var store: SocialStore
     @State private var saving = false
     @State private var message: String?
@@ -404,6 +404,15 @@ private struct PrivacySettings: View {
                 SettingsRow(icon: "globe", title: "Posty i trendy", detail: "Widzą je wszyscy. Każdy może je trendować.")
                 SettingsRow(icon: "bookmark", title: "Zapisane posty", detail: "Widzisz je tylko Ty.")
             } header: { Text("Kto co widzi") }
+            .listRowBackground(Color.surface)
+            Section {
+                Toggle(isOn: Binding(get: { store.suited }, set: { store.setSuited($0) })) {
+                    SettingsRow(icon: "sparkles", title: "Dopasuj do mnie")
+                }
+                .tint(Color.brand)
+            } header: { Text("Dla Ciebie") } footer: {
+                Text("Feed układa się według tego, co oglądasz najdłużej, lubisz i komentujesz. Historia oglądania zostaje na tym telefonie. Po wyłączeniu znika, a posty idą od najnowszych.")
+            }
             .listRowBackground(Color.surface)
         }
         .settingsPage("Prywatność")
