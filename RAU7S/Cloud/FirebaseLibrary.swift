@@ -110,7 +110,10 @@ final class FirebaseLibrary {
                let start = (music["start"] as? NSNumber)?.doubleValue {
                 post.music = PostMusic(song: song, start: start, words: music["words"] as? Bool ?? true)
                 func number(_ key: String) -> Double? { (music[key] as? NSNumber)?.doubleValue }
-                if let x = number("x"), let y = number("y") { (post.music?.x, post.music?.y) = (x, y) }
+                if let x = number("x"), let y = number("y") {
+                    post.music?.x = x
+                    post.music?.y = y
+                }
                 post.music?.style = number("style").flatMap { WordStyle(rawValue: Int($0)) } ?? .line
                 if let title = music["title"] as? String, let artist = music["artist"] as? String, let preview = music["preview"] as? String {
                     post.music?.apple = AppleTrack(title: title, artist: artist, preview: preview,
