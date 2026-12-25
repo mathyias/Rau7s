@@ -14,8 +14,9 @@ Identyfikator aplikacji to **`pl.rauls`**. Ten sam identyfikator musi być w App
 
 1. Otwórz **Build → Authentication → Get started → Sign-in method**.
 2. Kliknij **Add new provider → Email/Password**, włącz pierwszą opcję **Email/Password** i kliknij **Save**. Opcja linków bez hasła nie jest wymagana.
-3. W **Templates → Password reset** sprawdź nazwę nadawcy, język i adres pomocy technicznej. W **Settings → Password policy** możesz wymusić silniejsze hasła. Aplikacja sprawdza minimum sześciu znaków, ostateczną politykę egzekwuje Firebase.
-4. Adres e-mail i hasło obsługuje Firebase Auth. Dokument profilu publicznego nie zawiera tych pól. Po przerwaniu rejestracji zaloguj się ponownie i dokończ profil.
+3. Kliknij **Add new provider → Google**, włącz przełącznik, wybierz adres pomocy i kliknij **Save**. Firebase tworzy wtedy identyfikator klienta iOS. Aplikacja bierze go z `GoogleClientID` w `RAU7S/Info.plist` albo z `CLIENT_ID` w pliku Firebase. Bez niego przycisk Google się nie pokazuje.
+4. W **Templates → Password reset** sprawdź nazwę nadawcy, język i adres pomocy technicznej. W **Settings → Password policy** możesz wymusić silniejsze hasła. Aplikacja sprawdza minimum sześciu znaków, ostateczną politykę egzekwuje Firebase.
+5. Adres e-mail i hasło obsługuje Firebase Auth. Dokument profilu publicznego nie zawiera tych pól. Po przerwaniu rejestracji zaloguj się ponownie i dokończ profil.
 
 ## 3. Baza Firestore
 

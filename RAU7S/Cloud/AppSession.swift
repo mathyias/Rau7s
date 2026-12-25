@@ -13,6 +13,7 @@ struct CloudFailure: LocalizedError {
         if let local = error as? LibraryError { return local.localizedDescription }
         let value = error as NSError
         switch value.code {
+        case 17012: return String(localized: "Ten e-mail ma już konto. Zaloguj się tak jak wcześniej.")
         case 17007: return String(localized: "Ten adres ma już konto. Zaloguj się lub odzyskaj hasło.")
         case 17008: return String(localized: "Podaj prawidłowy adres e-mail.")
         case 17004, 17009, 17011: return String(localized: "Niepoprawny e-mail lub hasło.")
@@ -74,10 +75,13 @@ final class AppSession: ObservableObject {
         }
     }
 
-    private func open(_ uid: String) async throws {
+    private func open(_ uid: String, byHand: Bool = false) async throws {
         let doc = try await Firestore.firestore().collection("users").document(uid).getDocument(source: .server)
         guard Auth.auth().currentUser?.uid == uid else { return }
-        if doc.exists { start(uid) } else { needsProfile = true }
+        if doc.exists {
+            if byHand { enter() }
+            start(uid)
+        } else { needsProfile = true }
     }
 
     private func start(_ uid: String) {
@@ -89,7 +93,7 @@ final class AppSession: ObservableObject {
     func signIn(email: String, password: String) async throws {
         do {
             let result = try await Auth.auth().signIn(withEmail: email, password: password)
-            try await open(result.user.uid)
+            try await open(result.user.uid, byHand: true)
         } catch { throw CloudFailure(CloudFailure.describe(error)) }
     }
 
@@ -99,29 +103,43 @@ final class AppSession: ObservableObject {
         do {
             let credential = OAuthProvider.appleCredential(withIDToken: idToken, rawNonce: rawNonce, fullName: fullName)
             let result = try await Auth.auth().signIn(with: credential)
-            try await open(result.user.uid)
+            try await open(result.user.uid, byHand: true)
         } catch { throw CloudFailure(CloudFailure.describe(error)) }
     }
 
-    func register(name: String, handle: String, email: String, password: String) async throws {
+    /// Google's token becomes a Firebase credential, as Apple's does.
+    func signInWithGoogle(idToken: String, accessToken: String) async throws {
         do {
-            let account = try await Auth.auth().createUser(withEmail: email, password: password)
-            do {
-                try await FirebaseLibrary.saveProfile(uid: account.user.uid, name: name, handle: handle,
-                                                      bio: "", avatarPostID: nil, previous: nil)
-                start(account.user.uid)
-            } catch {
-                // Authentication succeeded. Complete the profile without creating another account.
-                needsProfile = true
-                problem = CloudFailure.describe(error)
-            }
+            let credential = GoogleAuthProvider.credential(withIDToken: idToken, accessToken: accessToken)
+            let result = try await Auth.auth().signIn(with: credential)
+            try await open(result.user.uid, byHand: true)
         } catch { throw CloudFailure(CloudFailure.describe(error)) }
     }
 
-    func complete(name: String, handle: String) async throws {
+    /// Only the account; who the person is they say in SetupView, whichever way they came.
+    func register(email: String, password: String) async throws {
+        do {
+            _ = try await Auth.auth().createUser(withEmail: email, password: password)
+            needsProfile = true
+        } catch { throw CloudFailure(CloudFailure.describe(error)) }
+    }
+
+    func saveNewProfile(name: String, handle: String, bio: String, picture: Data?) async throws {
         guard let uid = Auth.auth().currentUser?.uid else { throw LibraryError.forbidden }
-        try await FirebaseLibrary.saveProfile(uid: uid, name: name, handle: handle,
-                                              bio: "", avatarPostID: nil, previous: nil)
+        try await FirebaseLibrary.saveProfile(uid: uid, name: name, handle: handle, bio: bio, avatarPostID: nil,
+                                              avatarUpload: picture, previous: nil)
+    }
+
+    private func enter() {
+        #if DEBUG
+        if ScreenTour.screen != nil { return }
+        #endif
+        withAnimation(.easeOut(duration: 0.25)) { entering = true }
+    }
+
+    func finishSetup() {
+        guard let uid = Auth.auth().currentUser?.uid else { return }
+        enter()
         start(uid)
     }
 
@@ -171,6 +189,8 @@ final class AppSession: ObservableObject {
 
     /// The name closes over the app (ClosingMark) before anything under it changes.
     @Published var leaving = false
+    /// The name opens out of the T (OpeningMark) while the app is made ready under it.
+    @Published var entering = false
 
     private func cover() async {
         withAnimation(.easeOut(duration: 0.28)) { leaving = true }
@@ -190,44 +210,5 @@ final class AppSession: ObservableObject {
             }
         }
         closeCloud()
-    }
-}
-
-struct CompleteProfileView: View {
-    @EnvironmentObject private var session: AppSession
-    @State private var name = ""
-    @State private var handle = ""
-    @State private var busy = false
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Konto jest utworzone. Uzupełnij profil, aby kontynuować.") {
-                    TextField("Imię i nazwisko", text: $name)
-                    TextField("Nick", text: $handle)
-                        .autocorrectionDisabled().textInputAutocapitalization(.never)
-                }
-                Button("Zapisz profil") {
-                    busy = true
-                    Task {
-                        defer { busy = false }
-                        do { try await session.complete(name: name, handle: handle) }
-                        catch { session.problem = CloudFailure.describe(error) }
-                    }
-                }
-                Button("Wyloguj się", role: .destructive) {
-                    Task {
-                        do { try await session.signOut() } catch { session.problem = CloudFailure.describe(error) }
-                    }
-                }
-            }
-            .centeredTitle("Twój profil")
-            .onAppear {
-                // Sign in with Apple hands over the name only the first time.
-                if name.isEmpty, let known = Auth.auth().currentUser?.displayName { name = known }
-            }
-            .disabled(busy)
-            .overlay { if busy { RaulsLoader(size: 46, glass: true) } }
-        }
     }
 }

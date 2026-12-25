@@ -88,6 +88,9 @@ struct SettingsView: View {
         }
         .listRowBackground(Color.surface)
         Section {
+            NavigationLink { GuidePage() } label: {
+                SettingsRow(icon: "chart.bar.fill", title: "Tak działa Trendy")
+            }
             NavigationLink { HelpCenter() } label: {
                 SettingsRow(icon: "questionmark.circle", title: "Pomoc", detail: "Odpowiedzi i kontakt")
             }
