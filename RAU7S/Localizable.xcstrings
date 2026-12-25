@@ -20881,46 +20881,6 @@
         }
       }
     },
-    "Stuknij „Trenduj” obok posta i dodaj swoje zdjęcie albo film. Twój post stanie w tym samym trendzie. Między postami trendu przechodzisz przesunięciem w bok albo stuknięciem miniatury na drabince.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap “Trend it” beside the post and add your own photo or video. Your post joins the same trend. Move between the posts of a trend by swiping sideways or tapping a small picture on the ladder."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tippe neben dem Post auf „Mittrenden“ und füge dein Foto oder Video hinzu. Dein Post kommt in denselben Trend. Zwischen den Posts wechselst du durch seitliches Wischen oder Tippen auf ein kleines Bild der Leiter."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Touche « Trender » à côté du post et ajoute ta photo ou ta vidéo. Ton post rejoint la même tendance. Passe d’un post à l’autre en balayant sur le côté ou en touchant une miniature de l’échelle."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toca «Trendear» junto a la publicación y añade tu foto o tu vídeo. Tu publicación entra en la misma tendencia. Pasa de una a otra deslizando hacia un lado o tocando una miniatura de la escalera."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tocca «Trenda» accanto al post e aggiungi la tua foto o il tuo video. Il tuo post entra nello stesso trend. Passa da un post all’altro scorrendo di lato o toccando una miniatura della scala."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stuknij „Trenduj” obok posta i dodaj swoje zdjęcie albo film. Twój post stanie w tym samym trendzie. Między postami trendu przechodzisz przesunięciem w bok albo stuknięciem miniatury na drabince."
-          }
-        }
-      }
-    },
     "Tak. Otwórz aparat i stuknij ikonę galerii. Wybierzesz zdjęcie albo film, ustawisz kadr, a z długiego filmu weźmiesz 15 sekund.": {
       "localizations": {
         "en": {
@@ -24841,46 +24801,6 @@
         }
       }
     },
-    "Każdy może odpowiedzieć na post swoim. Tak powstaje trend. Ty też stuknij „Trenduj” pod cudzym postem.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anyone can answer a post with their own. That starts a trend. Tap “Trend it” under someone's post to join in."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jeder kann auf einen Post mit einem eigenen antworten. So entsteht ein Trend. Tippe unter einem Post auf den Trend-Button und mach mit."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chacun peut répondre à un post avec le sien. C’est ainsi que naît une tendance. Touche le bouton sous un post pour participer."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cualquiera puede responder a una publicación con la suya. Así nace una tendencia. Toca el botón bajo una publicación para participar."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chiunque può rispondere a un post con il proprio. Così nasce un trend. Tocca il pulsante sotto un post per partecipare."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Każdy może odpowiedzieć na post swoim. Tak powstaje trend. Ty też stuknij „Trenduj” pod cudzym postem."
-          }
-        }
-      }
-    },
     "Kilka słów o Tobie": {
       "localizations": {
         "en": {
@@ -26317,6 +26237,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "Znajomi szybciej Cię poznają. Możesz też zrobić to później."
+          }
+        }
+      }
+    },
+    "Stuknij pomarańczowy przycisk z T i dodaj swoje zdjęcie albo film. Twój post stanie w tym samym trendzie. Między postami trendu przechodzisz przesunięciem w bok albo stuknięciem miniatury na drabince.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the orange T button and add your own photo or video. Your post joins the same trend. Move between the posts of a trend by swiping sideways or tapping a small picture on the ladder."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tippe auf den orangen T-Button und füge dein Foto oder Video hinzu. Dein Post kommt in denselben Trend. Zwischen den Posts wechselst du durch seitliches Wischen oder Tippen auf ein kleines Bild der Leiter."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touche le bouton orange avec le T et ajoute ta photo ou ta vidéo. Ton post rejoint la même tendance. Passe d’un post à l’autre en balayant sur le côté ou en touchant une miniature de l’échelle."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca el botón naranja con la T y añade tu foto o tu vídeo. Tu publicación entra en la misma tendencia. Pasa de una a otra deslizando hacia un lado o tocando una miniatura de la escalera."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocca il pulsante arancione con la T e aggiungi la tua foto o il tuo video. Il tuo post entra nello stesso trend. Passa da un post all’altro scorrendo di lato o toccando una miniatura della scala."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stuknij pomarańczowy przycisk z T i dodaj swoje zdjęcie albo film. Twój post stanie w tym samym trendzie. Między postami trendu przechodzisz przesunięciem w bok albo stuknięciem miniatury na drabince."
+          }
+        }
+      }
+    },
+    "Każdy może odpowiedzieć na post swoim. Tak powstaje trend. Stuknij pomarańczowe T, żeby dołączyć.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone can answer a post with their own. That starts a trend. Tap the orange T to join in."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeder kann auf einen Post mit einem eigenen antworten. So entsteht ein Trend. Tippe auf das orange T und mach mit."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chacun peut répondre à un post avec le sien. C’est ainsi que naît une tendance. Touche le T orange pour participer."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cualquiera puede responder a una publicación con la suya. Así nace una tendencia. Toca la T naranja para participar."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiunque può rispondere a un post con il proprio. Così nasce un trend. Tocca la T arancione per partecipare."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Każdy może odpowiedzieć na post swoim. Tak powstaje trend. Stuknij pomarańczowe T, żeby dołączyć."
           }
         }
       }
