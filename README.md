@@ -13,7 +13,7 @@ Repozytorium, projekt Xcode i schemat nadal nazywają się `RAU7S`, a Bundle ID 
 - **Feed.** W dół następny post, w trendzie w bok następny rywal. Zakładki „Dla Ciebie” i „Znajomi”. Stuknięcie zdjęcia lub filmu włącza i wyłącza dźwięk posta.
 - **Trend.** Powstaje, gdy ktoś stuknie „Trenduj” i odpowie swoim postem. O miejscu decydują serca i liczba osób, które skomentowały. Własne się nie liczą, a jedna osoba liczy się raz. Nie ma limitu czasu, a podpis „Start trendu” zostaje przy pierwszym poście.
 - **Komentarze** płyną pod postem od najpopularniejszych. Na rozłożonym ekranie cała rozmowa stoi obok.
-- **Aparat i studio.** Zdjęcie 4∶5 albo film do 15 sekund, z aparatu lub galerii. Filtry, tekst, naklejki, rysunek i muzyka.
+- **Aparat i studio.** Zdjęcie 4∶5 albo film do 15 sekund, z aparatu lub galerii (nagrywany do piosenki do 30 sekund). Filtry, tekst, naklejki, rysunek i muzyka.
 - **Dźwięki.** Muzyka z internetu, utwory z aplikacji i dźwięki dodane przez ludzi. Trendując post z muzyką, można wziąć tę samą nutę albo ją pominąć.
 - **Odkrywaj.** Trendy „Na topie”, wyszukiwanie osób i znaczników.
 - **Znajomi, wiadomości, powiadomienia, profil** z zapisanymi postami oraz blokowanie i zgłaszanie.

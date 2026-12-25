@@ -80,6 +80,8 @@ struct PostMusic: Codable, Equatable, Sendable {
     var x = 0.5
     var y = 0.62
     var style = WordStyle.line
+    /// How many seconds of the song go round.
+    var span = 15.0
 }
 
 /// How the words of a song look on the picture.

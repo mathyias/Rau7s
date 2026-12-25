@@ -264,10 +264,10 @@ try {
   await assertFails(newPost(alice, randomUUID().toUpperCase(), { live: 'yes' }));
   // A film: its length and whether it has a sound; it cannot be changed later.
   const reel = randomUUID().toUpperCase();
-  await assertSucceeds(newPost(alice, reel, { live: true, film: { length: 14.9, sound: true } }));
+  await assertSucceeds(newPost(alice, reel, { live: true, film: { length: 29.9, sound: true } }));
   await assertSucceeds(updateDoc(doc(alice.db, 'posts', reel), { caption: 'Film' }));
   await assertFails(updateDoc(doc(alice.db, 'posts', reel), { film: { length: 3, sound: true } }));
-  for (const bad of [true, { length: 5 }, { length: 16, sound: true }, { length: 0, sound: true },
+  for (const bad of [true, { length: 5 }, { length: 31, sound: true }, { length: 0, sound: true },
     { length: '5', sound: true }, { length: 5, sound: 1 }, { length: 5, sound: true, more: 1 }])
     await assertFails(newPost(alice, randomUUID().toUpperCase(), { film: bad }));
   // The song of a post.
@@ -288,15 +288,15 @@ try {
     { ...track, more: 1 }, { song: 'Y5XAmJm', start: 1, words: false }, { ...music, title: 'x' }])
     await assertFails(newPost(alice, randomUUID().toUpperCase(), { music: bad }));
   // A song of Apple: its preview, and the words with their place.
-  const apple = { song: '1499378607', start: 3.5, words: true, title: 'Tytuł', artist: 'Ktoś', x: 0.5, y: 0.6, style: 1,
+  const apple = { song: '1499378607', start: 3.5, words: true, title: 'Tytuł', artist: 'Ktoś', x: 0.5, y: 0.6, style: 1, span: 30,
     preview: 'https://audio-ssl.itunes.apple.com/itunes-assets/a.plus.aac.p.m4a', lyrics: '3.50 raz\n', shift: 45,
     cover: 'https://is1-ssl.mzstatic.com/image/thumb/a.jpg/200x200bb.jpg' };
   const { shift, lyrics, cover, ...bare } = apple;
-  for (const good of [apple, bare, { ...music, x: 0.4, y: 0.4, style: 0 }])
+  for (const good of [apple, bare, { ...music, x: 0.4, y: 0.4, style: 0, span: 5 }])
     await assertSucceeds(newPost(alice, randomUUID().toUpperCase(), { music: good }));
   for (const bad of [{ ...apple, preview: 'https://example.com/a.m4a' }, { ...apple, preview: apple.preview + ' x' },
     { ...apple, preview: 'https://audio-ssl.itunes.apple.com.example.com/a.m4a' }, { ...apple, lyrics: 'x'.repeat(2001) },
-    { ...apple, cover: 'https://example.com/a.jpg' }, { ...apple, x: 2 }, { ...apple, style: 9 }, { ...apple, shift: -1 }, { ...apple, start: 40 }, { ...apple, song: 'abc' },
+    { ...apple, cover: 'https://example.com/a.jpg' }, { ...apple, x: 2 }, { ...apple, style: 9 }, { ...apple, span: 31 }, { ...apple, span: 4 }, { ...music, span: 'x' }, { ...apple, shift: -1 }, { ...apple, start: 40 }, { ...apple, song: 'abc' },
     { ...apple, more: 1 }, { ...music, y: 'x' }])
     await assertFails(newPost(alice, randomUUID().toUpperCase(), { music: bad }));
   // Turned off for everybody: no new post takes such a song, the others go on.

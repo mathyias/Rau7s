@@ -20,8 +20,10 @@ struct SongTests {
                                 SongLine(at: 30, text: "trzy")])
         precondition(song.line(at: 3) == nil && song.line(at: 6)?.text == "raz")
         precondition(song.line(at: 11) == nil && song.line(at: 12)?.text == "dwa")
-        precondition(song.lines(from: 5).map(\.text) == ["raz", "dwa"])
-        precondition(song.clamped(-3) == 0 && song.clamped(99) == 25 && song.clamped(.nan) == 5)
+        precondition(song.lines(from: 5).map(\.text) == ["", "dwa"])
+        precondition(song.clamped(-3) == 0 && song.clamped(99) == 25 && song.clamped(.nan) == 5 && song.clamped(99, span: 30) == 10)
+        precondition(song.fitting(2) == 5 && song.fitting(99) == 30 && song.fitting(.nan) == 15)
+        precondition(song.lines(from: 4.2, span: 10).map(\.text) == ["raz", "", "dwa"] && song.lines(from: 5, span: 7).map(\.text) == [""])
         precondition(song.matches("TYTUŁ") && song.matches("DWA") && song.matches(" ") && !song.matches("xyz"))
         // What Apple answers.
         let link = "https://audio-ssl.itunes.apple.com/itunes-assets/a.plus.aac.p.m4a"
@@ -30,7 +32,7 @@ struct SongTests {
                                    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/a.jpg/100x100bb.jpg"]
         let found = Song(found: item)
         precondition(found?.title == "Paper Planes" && found?.id == "1499378607" && found?.preview == link && found?.online == true)
-        precondition(found?.length == 30 && found?.lastStart == 15 && found?.whole == 200.046 && !song.online)
+        precondition(found?.length == 30 && found?.clamped(99) == 15 && found?.whole == 200.046 && !song.online)
         precondition(found?.cover == "https://is1-ssl.mzstatic.com/image/thumb/a.jpg/200x200bb.jpg")
         precondition(Song.cover("https://example.com/a.jpg") == nil && Song.cover("https://is1-ssl.mzstatic.com.example.com/a.jpg") == nil)
         let refused: [[String: Any]] = [["kind": "music-video"], ["previewUrl": "https://example.com/a.m4a"], ["previewUrl": 1],
@@ -46,10 +48,11 @@ struct SongTests {
         let words = SongLine.read("[ar:Ktoś]\n[00:27.39]I been\n[01:00.96][02:00.5] I said\n[00:50.00]\nbez czasu")
         precondition(words.map(\.at) == [27.39, 50, 60.96, 120.5] && words.map(\.text) == ["I been", "", "I said", "I said"])
         let part = SongLine.fragment(words, shift: 45, start: 2)
-        precondition(part.map(\.text) == ["I been", "", "I said"] && part[0].at == 2 && part[1].at == 5)
-        precondition(SongLine.fragment(words, shift: 45, start: 8).map(\.text) == ["", "I said"])
+        precondition(part.map(\.text) == ["", "I said"] && part[0].at == 5)
+        precondition(SongLine.fragment(words, shift: 45, start: 8).map(\.text) == ["I said"])
+        precondition(SongLine.fragment(words, shift: 45, start: 2, span: 30).count == 2 && SongLine.fragment(words, shift: 45, start: 2, span: 5).count == 1)
         let packed = SongLine.unpack(SongLine.pack(part))
-        precondition(packed.map(\.text) == part.map(\.text) && abs(packed[2].at - 15.96) < 0.01)
+        precondition(packed.map(\.text) == part.map(\.text) && abs(packed[1].at - 15.96) < 0.01)
         precondition(SongLine.pack((0..<200).map { SongLine(at: Double($0), text: "dwadzieścia znaków tu") }).count <= 1500)
         let line = SongLine(at: 10, text: "raz dwa")
         precondition(line.sung(at: 9, next: nil) == 0 && line.sung(at: 11, next: 11) == 1 && line.sung(at: 10.25, next: 10.5) == 0.5)

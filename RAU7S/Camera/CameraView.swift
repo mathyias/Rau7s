@@ -75,9 +75,9 @@ struct CameraView: View {
             switch now {
             case .film:
                 filmStart = Date()
-                withAnimation(.linear(duration: FilmLimits.longest)) { recorded = 1 }
+                withAnimation(.linear(duration: camera.longest)) { recorded = 1 }
                 if let music, let song = SongBook.song(music) {
-                    MusicPlayer.shared.play(song, from: music.start, for: SongPicker.owner, turns: false)
+                    MusicPlayer.shared.play(song, from: music.start, for: SongPicker.owner, span: music.span, turns: false)
                 }
             case .after: MusicPlayer.shared.stop(for: SongPicker.owner)
             case nil:
@@ -95,6 +95,7 @@ struct CameraView: View {
         .onChange(of: canShoot, initial: true) { _, ready in
             if ready, ScreenTour.screen == "film-song", music == nil {
                 music = SongBook.all.first.map { PostMusic($0) }
+                music?.span = 30
                 music?.words = true
                 camera.take(films: true)
                 return
@@ -135,6 +136,7 @@ struct CameraView: View {
             if store.challengeTarget == nil, music == nil, let offered = store.offeredMusic { music = offered }
         }
         .onChange(of: music == nil, initial: true) { _, none in camera.hear(none) }
+        .onChange(of: music?.sound == nil ? music?.span : nil, initial: true) { _, span in camera.limit(span ?? FilmLimits.longest) }
         .task(id: music?.song) {
             guard let music, let song = SongBook.song(music) else { tuned = true; return }
             tuned = false
@@ -283,7 +285,7 @@ struct CameraView: View {
     /// How long the film is already.
     private var clock: some View {
         TimelineView(.periodic(from: filmStart, by: 1)) { context in
-            let seconds = min(FilmLimits.longest, max(0, context.date.timeIntervalSince(filmStart)).rounded())
+            let seconds = min(camera.longest, max(0, context.date.timeIntervalSince(filmStart)).rounded())
             HStack(spacing: 7) {
                 RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color.brand).frame(width: 10, height: 10)
                 Text(verbatim: Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond)))

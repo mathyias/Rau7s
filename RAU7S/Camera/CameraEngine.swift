@@ -43,6 +43,14 @@ final class CameraController: ObservableObject {
         }
     }
 
+    /// When the film ends by itself.
+    private(set) var longest = FilmLimits.longest
+
+    func limit(_ seconds: Double) {
+        longest = seconds
+        worker.limit(seconds)
+    }
+
     func take(films: Bool) {
         guard films != takesFilms else { return }
         takesFilms = films
@@ -120,6 +128,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var wantsPhoto = false
     private lazy var masters = FramePool(.master)
     private var films = false
+    private var longest = FilmLimits.longest
     private var sound = true
     private var soundOutput: AVCaptureAudioDataOutput?
     /// Made ready before the button is pressed.
@@ -184,6 +193,10 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
                 self.configure(position: position)
             }
         }
+    }
+
+    func limit(_ seconds: Double) {
+        queue.async { self.longest = seconds }
     }
 
     func stop() {
@@ -437,7 +450,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         guard let previous, time > previous, time - previous < 1 else { interrupted(); return }
         if let stop = take.stop {
             take.closing = time - stop >= 0.25
-        } else if time - take.start >= FilmLimits.longest || (take.enough && time - take.start >= FilmLimits.shortest) {
+        } else if time - take.start >= longest || (take.enough && time - take.start >= FilmLimits.shortest) {
             take.stop = time
             show(.filming(nil, ending: true))
         } else {

@@ -155,6 +155,7 @@ final class AppSession: ObservableObject {
         } catch {
             throw CloudFailure(CloudFailure.describe(error))
         }
+        await cover()
         try? Auth.auth().signOut()
         closeCloud()
     }
@@ -168,10 +169,25 @@ final class AppSession: ObservableObject {
         MediaLoader.clearDisk()
     }
 
+    /// The name closes over the app (ClosingMark) before anything under it changes.
+    @Published var leaving = false
+
+    private func cover() async {
+        withAnimation(.easeOut(duration: 0.28)) { leaving = true }
+        try? await Task.sleep(for: .milliseconds(320))
+    }
+
+    /// Nobody is signed in any more, so the page under the mark is the one to sign in on.
+    var left: Bool { store == nil && !needsProfile && !restoring }
+
     func signOut() async throws {
+        await cover()
         if configured {
             await PushCenter.shared.forget()
-            try Auth.auth().signOut()
+            do { try Auth.auth().signOut() } catch {
+                withAnimation(.easeOut(duration: 0.28)) { leaving = false }
+                throw error
+            }
         }
         closeCloud()
     }

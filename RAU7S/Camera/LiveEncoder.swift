@@ -12,6 +12,8 @@ struct CapturedShot: Sendable {
 enum FilmLimits {
     static let shortest = 1.0
     static let longest = 15.0
+    /// Taken to a song, a film may be as long as the longest fragment.
+    static let toSong = 30.0
 }
 
 /// Raw frames on their way to the encoder; nobody writes to them any more.

@@ -238,6 +238,7 @@ final class MusicPlayer: ObservableObject {
     @Published private(set) var owner: String?
     private(set) var song: Song?
     private var start = 0.0
+    private var span = Song.clip
     private var player: Voice?
     private var loop: Task<Void, Never>?
     /// Round and round; false while a film is being taken to the song.
@@ -263,23 +264,24 @@ final class MusicPlayer: ObservableObject {
         else { _ = try await AppleMusic.load(song) }
     }
 
-    func play(_ song: Song, from start: Double, for owner: String, turns: Bool = true) {
-        let start = song.clamped(start)
-        if self.owner == owner, self.song?.id == song.id, self.start == start, self.turns == turns, player?.isPlaying == true { return }
+    func play(_ song: Song, from start: Double, for owner: String, span: Double = Song.clip, turns: Bool = true) {
+        let span = song.fitting(span), start = song.clamped(start, span: span)
+        if self.owner == owner, self.song?.id == song.id, self.start == start, self.span == span, self.turns == turns, player?.isPlaying == true { return }
         self.turns = turns
         if song.fetched, SoundFiles.ready(song.id) == nil {
             // Already on its way for the same listener.
-            if self.owner == owner, self.song?.id == song.id, self.start == start, player == nil { return }
+            if self.owner == owner, self.song?.id == song.id, self.start == start, self.span == span, player == nil { return }
             loop?.cancel()
             player?.stop()
             player = nil
             self.song = song
             self.start = start
+            self.span = span
             self.owner = owner
             loop = Task {
                 try? await Self.fetch(song)
                 guard !Task.isCancelled else { return }
-                if SoundFiles.ready(song.id) == nil { stop(for: owner) } else { play(song, from: start, for: owner, turns: turns) }
+                if SoundFiles.ready(song.id) == nil { stop(for: owner) } else { play(song, from: start, for: owner, span: span, turns: turns) }
             }
             return
         }
@@ -296,6 +298,7 @@ final class MusicPlayer: ObservableObject {
         player = next
         self.song = song
         self.start = start
+        self.span = span
         self.owner = owner
         loop = Task {
             var waited = 0
@@ -309,12 +312,13 @@ final class MusicPlayer: ObservableObject {
                 waited = next.isWaiting ? waited + 1 : 0
                 guard waited < 150 else { stop(for: owner); return }
                 if song.owner == nil, let film, film.owner == owner, let player = film.player(), player.rate > 0 {
-                    let wanted = start + max(0, player.currentTime().seconds)
+                    // A film longer than the fragment hears it again from its beginning.
+                    let wanted = start + max(0, player.currentTime().seconds).truncatingRemainder(dividingBy: span)
                     // A streamed song needs a moment after every jump, so it is left alone longer.
                     if wanted.isFinite, abs(place - wanted) > (song.fetched ? 0.12 : 0.6), wanted < song.length { next.seek(wanted) }
                     continue
                 }
-                if song.owner == nil, turns, place >= start + Song.clip - 0.3 {
+                if song.owner == nil, turns, place >= start + span - 0.3 {
                     next.volume(0, over: 0.25)
                     try? await Task.sleep(for: .milliseconds(260))
                     guard !Task.isCancelled else { return }
@@ -372,7 +376,7 @@ struct SongCover: View {
 /// The song of a post on its card: title and performer, and a tap to hear it or to stop it.
 struct MusicChip: View {
     let song: Song
-    let start: Double
+    let music: PostMusic
     let owner: String
     @ObservedObject private var player = MusicPlayer.shared
 
@@ -381,7 +385,7 @@ struct MusicChip: View {
         Button {
             // The song is the sound of the post: turned on here, the next posts are heard as well.
             FilmStage.shared.loud = !playing
-            if playing { player.stop(for: owner) } else { player.play(song, from: start, for: owner) }
+            if playing { player.stop(for: owner) } else { player.play(song, from: music.start, for: owner, span: music.span) }
         } label: {
             HStack(spacing: 7) {
                 if song.cover != nil { SongCover(song: song, size: 20) }
@@ -425,7 +429,7 @@ struct PhotoSong: View {
             .onDisappear { visible = false; MusicPlayer.shared.stop(for: post.id) }
             .onChange(of: heard, initial: true) { _, on in
                 if !on { MusicPlayer.shared.stop(for: post.id) }
-                else if let song = SongBook.song(music) { MusicPlayer.shared.play(song, from: music.start, for: post.id) }
+                else if let song = SongBook.song(music) { MusicPlayer.shared.play(song, from: music.start, for: post.id, span: music.span) }
             }
     }
 }
@@ -441,7 +445,7 @@ struct SongWords: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let lines = SongBook.song(music)?.lines ?? []
+            let lines = SongBook.song(music)?.lines(from: music.start, span: music.span) ?? []
             let size = 25 * min(1.5, proxy.size.width / 340)
             let playing = player.owner == owner
             if playing || place != nil, !lines.isEmpty {
@@ -457,6 +461,8 @@ struct SongWords: View {
                     }
                     .animation(.snappy(duration: 0.22), value: index)
                 }
+                // Another pace is another clock: the old one would go on waiting for its next minute.
+                .id(playing)
                 .frame(width: proxy.size.width * 0.86)
                 .contentShape(Rectangle())
                 .position(x: proxy.size.width * music.x, y: proxy.size.height * music.y)
