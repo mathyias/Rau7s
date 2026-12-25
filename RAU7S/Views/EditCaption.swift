@@ -22,7 +22,7 @@ struct EditCaptionView: View {
                     TagButton(text: $text).padding(.bottom, 4)
                     TagField(placeholder: "Dodaj opis…", text: $text, focused: $writing, maxLines: 8)
                         .padding(.horizontal, 14).padding(.vertical, 2)
-                        .liquidGlass(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .liquidGlass(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 }
                 MentionSuggestions(text: $text)
                 TagSuggestions(text: $text)
@@ -37,9 +37,8 @@ struct EditCaptionView: View {
             }
             .padding(16)
             .background(Color.canvas.ignoresSafeArea())
-            .navigationTitle("Edytuj post")
-            .navigationBarTitleDisplayMode(.inline)
-            .rail(clear: Rail.low) {
+            .centeredTitle("Edytuj post")
+            .rail {
                 if saving {
                     RailBusy()
                 } else {

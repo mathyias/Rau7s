@@ -665,7 +665,7 @@ struct ChatView: View {
                     TextField("Napisz wiadomość", text: $draft, axis: .vertical)
                         .lineLimit(1...5)
                         .padding(.horizontal, 14).padding(.vertical, 10)
-                        .liquidGlass(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .liquidGlass(RoundedRectangle(cornerRadius: 21, style: .continuous))
                     Button(action: send) {
                         Image(systemName: "arrow.up")
                             .font(.headline)

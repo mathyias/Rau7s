@@ -49,7 +49,7 @@ struct SetupView: View {
             }
             .background(Color.canvas.ignoresSafeArea())
             .toolbarBackground(.hidden, for: .navigationBar)
-            .rail(clear: Rail.low) {
+            .rail {
                 if step == .name {
                     Button(action: leave) { Image(systemName: "rectangle.portrait.and.arrow.right") }.accessibilityLabel("Wyloguj się")
                 } else if step == .picture || step == .guide {

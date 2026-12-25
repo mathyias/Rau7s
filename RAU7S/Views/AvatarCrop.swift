@@ -97,14 +97,14 @@ struct AvatarCropView: View {
                 .onChange(of: side, initial: true) { _, value in measured = value }
             }
             .background(Color.black.ignoresSafeArea())
-            .navigationTitle("Przytnij zdjęcie")
-            .navigationBarTitleDisplayMode(.inline)
+            .centeredTitle("Przytnij zdjęcie")
             .toolbarColorScheme(.dark, for: .navigationBar)
-            .rail(clear: Rail.low) {
+            .rail {
                 Button(action: finish) { RailLabel("Gotowe", "checkmark") }
                 Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Anuluj")
             }
         }
+        .measuresRail()
         .preferredColorScheme(.dark)
     }
 

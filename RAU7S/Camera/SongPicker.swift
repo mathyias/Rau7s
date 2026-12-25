@@ -158,7 +158,7 @@ struct SongPicker: View {
                 Button { player.stop(for: Self.owner); making = true } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "plus").font(.subheadline.weight(.bold)).frame(width: 40, height: 40)
-                            .background(Color.brand, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .background(Color.brand, in: Tile())
                         Text("Dodaj własny dźwięk").font(.subheadline.weight(.semibold))
                         Spacer(minLength: 0)
                     }
@@ -246,7 +246,7 @@ struct SongPicker: View {
             title.font(.footnote.weight(.semibold))
                 .foregroundStyle(chosen ? .black : .white)
                 .padding(.horizontal, 12).frame(height: 32)
-                .background(.white.opacity(chosen ? 1 : 0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(.white.opacity(chosen ? 1 : 0.12), in: Tile())
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -269,7 +269,7 @@ struct SongPicker: View {
                 } else {
                     Image(systemName: playing ? "pause.fill" : "play.fill").font(.subheadline)
                         .frame(width: 44, height: 44)
-                        .background(.white.opacity(playing ? 0.26 : 0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .background(.white.opacity(playing ? 0.26 : 0.12), in: Tile())
                 }
             }
             .accessibilityLabel(playing ? LocalizedStringKey("Zatrzymaj muzykę") : LocalizedStringKey("Odtwórz muzykę"))

@@ -679,7 +679,7 @@ struct BlockedView: View {
 }
 
 /// Everybody whose music comes with the app, with the licence of every song.
-private struct SongCredits: View {
+struct SongCredits: View {
     private static let licenses = ["CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
                                    "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/",
                                    "CC0": "https://creativecommons.org/publicdomain/zero/1.0/"]
@@ -719,7 +719,7 @@ private struct SongCredits: View {
             }
             .listRowBackground(Color.surface)
         }
-        .navigationTitle("Autorzy i licencje")
+        .settingsPage("Autorzy i licencje")
     }
 }
 

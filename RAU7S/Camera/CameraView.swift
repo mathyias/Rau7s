@@ -321,7 +321,7 @@ struct CameraView: View {
             }
         }
         .padding(4)
-        .liquidGlass(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .liquidGlass(Tile())
     }
 
     private func unavailable(_ message: String) -> some View {
@@ -509,8 +509,8 @@ private final class PreviewView: UIView {
     }
 }
 
-/// A frame with a square inside, the shape of everything in the app; the square gives a little under the finger. While the moment after the shutter is recorded,
-/// the frame fills up, so it is clear that the phone should stay where it is for a breath longer.
+/// A ring with a circle inside, which gives a little under the finger. While the moment after the shutter is recorded, the
+/// ring fills up, so it is clear that the phone should stay where it is for a breath longer.
 private struct ShutterStyle: ButtonStyle {
     let enabled: Bool
     let counting: Bool
@@ -520,12 +520,13 @@ private struct ShutterStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
+            Circle()
                 .strokeBorder(.white.opacity(recorded > 0 ? 0.3 : enabled ? 0.95 : 0.4), lineWidth: 4)
-            RoundedRectangle(cornerRadius: 24, style: .continuous).inset(by: 2)
+            Circle().inset(by: 2)
                 .trim(from: 0, to: recorded)
                 .stroke(Color.brand, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-            RoundedRectangle(cornerRadius: counting || filming ? 8 : 18, style: .continuous)
+                .rotationEffect(.degrees(-90))
+            RoundedRectangle(cornerRadius: counting || filming ? 8 : 33, style: .circular)
                 .fill((films ? Color.brand : Color.white).opacity(enabled ? 1 : 0.3))
                 .padding(counting || filming ? 26 : 9)
                 .scaleEffect(configuration.isPressed || recorded > 0 ? 0.88 : 1)

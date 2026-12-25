@@ -4,10 +4,13 @@ import SwiftUI
 /// other iPhones, which have no such column, keep them in the bar at the top.
 enum Rail {
     static let width: CGFloat = 54
-    static let height: CGFloat = 48
+    /// Every button in the column is a circle.
+    static let side: CGFloat = 52
     static let gap: CGFloat = 8
-    /// How far the lowest tile is from the bottom of the screen: over the menu, or where there is no menu.
+    /// How far the lowest button is from the bottom of the screen: over the menu, and in the same place on a page
+    /// without one, so the way back never moves.
     static let aboveMenu: CGFloat = 278
+    /// How far the menu itself is.
     static let low: CGFloat = 22
 
     /// From the edge of the screen to the middle of the tiles, which is the middle of the clock and the menu as well.
@@ -39,9 +42,6 @@ private struct RailSpot<Tiles: View>: ViewModifier {
     @Environment(\.railColumn) private var column
     @Environment(\.railBase) private var inherited
     var base: Int?
-    var clear = Rail.aboveMenu
-    /// Also without the column: over a page that has the screen to itself, such as the camera.
-    var always = false
     var shown = true
     var placement = ToolbarItemPlacement.topBarTrailing
     @ViewBuilder let tiles: () -> Tiles
@@ -49,15 +49,15 @@ private struct RailSpot<Tiles: View>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .toolbar {
-                if shown, column == 0, !always {
+                if shown, column == 0 {
                     BarTile(placement: placement) { HStack(spacing: Rail.gap, content: tiles) }
                 }
             }
             .overlay {
-                if shown, column > 0 || always {
+                if shown, column > 0 {
                     GeometryReader { proxy in
                         let bottom = proxy.safeAreaInsets.bottom
-                        let lift = max(clear, bottom + 8) + CGFloat(base ?? inherited) * (Rail.height + Rail.gap)
+                        let lift = max(Rail.aboveMenu, bottom + 8) + CGFloat(base ?? inherited) * (Rail.side + Rail.gap)
                         VStack(spacing: Rail.gap, content: tiles)
                             .environment(\.onRail, true)
                             .buttonStyle(RailTileStyle())
@@ -79,7 +79,7 @@ struct RailTileStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 19, weight: .semibold)).lineLimit(1)
-            .frame(width: Rail.width, height: Rail.height)
+            .frame(width: Rail.side, height: Rail.side)
             .liquidGlass(Tile())
             .contentShape(Tile())
             .opacity(enabled ? 1 : 0.4)
@@ -88,7 +88,8 @@ struct RailTileStyle: ButtonStyle {
     }
 }
 
-/// What the page is there for (save, next, publish): filled, with its word under the sign. In a bar it is the word alone.
+/// What the page is there for (save, next, publish): a filled circle with its sign. In a bar it is
+/// the word.
 struct RailLabel: View {
     @Environment(\.onRail) private var onRail
     let title: LocalizedStringKey
@@ -101,14 +102,11 @@ struct RailLabel: View {
 
     var body: some View {
         if onRail {
-            VStack(spacing: 3) {
-                Image(systemName: symbol).font(.system(size: 16, weight: .bold))
-                Text(title).font(.system(size: 10, weight: .bold)).lineLimit(1).minimumScaleFactor(0.55)
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 3)
-            .frame(width: Rail.width, height: Rail.height)
-            .background(Color.brand, in: Tile())
+            Image(systemName: symbol).font(.system(size: 20, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: Rail.side, height: Rail.side)
+                .background(Color.brand, in: Tile())
+                .accessibilityLabel(title)
         } else {
             Text(title).fontWeight(.semibold)
         }
@@ -121,7 +119,7 @@ struct RailBusy: View {
 
     var body: some View {
         if onRail {
-            RaulsLoader(size: 26).frame(width: Rail.width, height: Rail.height).liquidGlass(Tile())
+            RaulsLoader(size: 26).frame(width: Rail.side, height: Rail.side).liquidGlass(Tile())
         } else {
             RaulsLoader()
         }
@@ -147,9 +145,8 @@ private struct BackTile: ViewModifier {
 
 extension View {
     /// The buttons of a page, from the top down.
-    func rail<Tiles: View>(clear: CGFloat = Rail.aboveMenu, always: Bool = false,
-                           @ViewBuilder _ tiles: @escaping () -> Tiles) -> some View {
-        modifier(RailSpot(clear: clear, always: always, tiles: tiles))
+    func rail<Tiles: View>(@ViewBuilder _ tiles: @escaping () -> Tiles) -> some View {
+        modifier(RailSpot(tiles: tiles))
     }
 
     /// For every page that is pushed onto another one.

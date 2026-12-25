@@ -153,7 +153,7 @@ struct AuthView: View {
             .id(mode)
             .transition(.asymmetric(insertion: .move(edge: mode == .welcome ? .leading : .trailing).combined(with: .opacity), removal: .opacity))
             .toolbarBackground(.hidden, for: .navigationBar)
-            .rail(clear: Rail.low) {
+            .rail {
                 if mode != .welcome {
                     Button { go(mode == .reset ? .signIn : .welcome) } label: { Image(systemName: "chevron.left") }
                         .disabled(working)
