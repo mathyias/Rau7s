@@ -28,6 +28,7 @@ struct PostPage: View {
     /// The speech bubble was tapped where the conversation stands beside.
     var onTalk: (() -> Void)?
 
+    @Environment(\.railColumn) private var column
     @State private var chosen: String?
     /// The post whose conversation this page listens to.
     @State private var listening: String?
@@ -253,7 +254,7 @@ struct PostPage: View {
             .accessibilityLabel("Profil \(store.name(post.author))")
             Spacer(minLength: 6)
             tools
-            if !mine { challenge.padding(.leading, 6) }
+            if !mine, column == 0 { challenge.padding(.leading, 6) } else { Color.clear.frame(width: 6, height: 1) }
         }
         .frame(width: media.width, height: 54)
         .dynamicTypeSize(...DynamicTypeSize.large)
@@ -313,7 +314,7 @@ struct PostPage: View {
             ladder.padding(.top, 6)
             Spacer(minLength: 4)
             tools
-            challenge.padding(.top, 6)
+            if column == 0 { challenge.padding(.top, 6) } else { Color.clear.frame(height: 8) }
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
     }
@@ -335,7 +336,7 @@ struct PostPage: View {
 
     /// The places around this one, as small pictures; the ladder climbs along when somebody overtakes.
     private var ladder: some View {
-        let room = max(2, min(5, Int((size.height - 300) / 46)))
+        let room = max(2, min(5, Int((size.height - (column == 0 ? 300 : 230)) / 46)))
         let start = max(0, min(place - 1 - room / 2, posts.count - room))
         return VStack(spacing: 5) {
             ForEach(Array(posts.dropFirst(start).prefix(room))) { item in
@@ -428,8 +429,8 @@ struct PostPage: View {
         .accessibilityLabel("Opcje posta")
     }
 
-    /// The one filled block of the page: answer this with a post of your own. Square on purpose, flush with the picture,
-    /// while the other buttons are round.
+    /// The one filled block of the page: answer this with a post of your own. Square on purpose, flush with the picture.
+    /// On the Duo it stands over the menu instead (TrendButton).
     private var challenge: some View {
         Button { store.challenge(post) } label: {
             VStack(spacing: trend ? 6 : 4) {

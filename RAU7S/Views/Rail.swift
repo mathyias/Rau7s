@@ -42,6 +42,10 @@ private struct RailSpot<Tiles: View>: ViewModifier {
     @Environment(\.railColumn) private var column
     @Environment(\.railBase) private var inherited
     var base: Int?
+    /// Over something more than the menu.
+    var extra: CGFloat = 0
+    /// Without the column there is no such button: the page has it somewhere else.
+    var columnOnly = false
     var shown = true
     var placement = ToolbarItemPlacement.topBarTrailing
     @ViewBuilder let tiles: () -> Tiles
@@ -49,7 +53,7 @@ private struct RailSpot<Tiles: View>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .toolbar {
-                if shown, column == 0 {
+                if shown, column == 0, !columnOnly {
                     BarTile(placement: placement) { HStack(spacing: Rail.gap, content: tiles) }
                 }
             }
@@ -57,7 +61,7 @@ private struct RailSpot<Tiles: View>: ViewModifier {
                 if shown, column > 0 {
                     GeometryReader { proxy in
                         let bottom = proxy.safeAreaInsets.bottom
-                        let lift = max(Rail.aboveMenu, bottom + 8) + CGFloat(base ?? inherited) * (Rail.side + Rail.gap)
+                        let lift = max(Rail.aboveMenu + extra, bottom + 8) + CGFloat(base ?? inherited) * (Rail.side + Rail.gap)
                         VStack(spacing: Rail.gap, content: tiles)
                             .environment(\.onRail, true)
                             .buttonStyle(RailTileStyle())
@@ -149,11 +153,51 @@ extension View {
         modifier(RailSpot(tiles: tiles))
     }
 
+    /// "Trenduj" for the post that is looked at, over the menu of the Duo. In the feed the menu carries the name as well.
+    func trendButton(_ focus: FeedFocus, inFeed: Bool = false) -> some View {
+        modifier(RailSpot(extra: inFeed ? 88 : 0, columnOnly: true) { TrendButton(focus: focus) })
+    }
+
     /// For every page that is pushed onto another one.
     func backTile(hidden: Bool = false) -> some View { modifier(BackTile(hidden: hidden)) }
 
     /// Tells the pages inside how wide the column of the clock is.
     func measuresRail() -> some View { modifier(RailMeasure()) }
+}
+
+/// The one filled button of the column: answer the post on the screen with one of your own. It stays where it is while the
+/// posts go by, and leaves for the viewer's own.
+private struct TrendButton: View {
+    @EnvironmentObject private var store: SocialStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject var focus: FeedFocus
+
+    var body: some View {
+        let post = focus.active.flatMap { store.library.post($0) }
+        let on = post.map { $0.author != store.viewer } ?? false
+        ZStack {
+            if on, let post {
+                Button { store.challenge(post) } label: {
+                    VStack(spacing: 5) {
+                        TrendMark(height: 21)
+                        Text("Trenduj").font(.system(size: 11, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6)
+                            .padding(.horizontal, 4)
+                    }
+                    .foregroundStyle(.white)
+                    .frame(width: Rail.width, height: 74)
+                    .background(Color.brand, in: Tile())
+                    .contentShape(Tile())
+                }
+                .buttonStyle(RailPress())
+                .accessibilityLabel("Trenduj ten post")
+                .accessibilityHint("Odpowiedz swoim zdjęciem albo filmem i powalcz o miejsce w trendzie")
+                .accessibilityIdentifier("challenge-\(post.id)")
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
+        }
+        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: on)
+        .dynamicTypeSize(...DynamicTypeSize.large)
+    }
 }
 
 private struct RailMeasure: ViewModifier {
