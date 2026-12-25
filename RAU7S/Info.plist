@@ -29,6 +29,8 @@
     <string>$(MARKETING_VERSION)</string>
     <key>CFBundleVersion</key>
     <string>$(CURRENT_PROJECT_VERSION)</string>
+    <key>GoogleClientID</key>
+    <string>600078962729-6f8m1b5fapinbtb13jfjiu0vj3lgr099.apps.googleusercontent.com</string>
     <key>FirebaseAppDelegateProxyEnabled</key>
     <false/>
     <key>NSSupportsLiveActivities</key>
