@@ -750,7 +750,7 @@ Aplikacja nazywa się Trendy (nazwa pod ikoną, teksty w aplikacji i w Ustawieni
 ## Strona whostrendy.com i zaplecze (admin / wsparcie)
 
 Folder `web/` to strona wizytówka (pobranie aplikacji, polityka prywatności, wsparcie) oraz panel `/admin`
-ze zgłoszeniami postów i dźwięków, wiadomościami do wsparcia, wyszukiwarką użytkowników i statystykami. Publikuje go
+ze zgłoszeniami postów i dźwięków, wiadomościami do wsparcia, wyszukiwarką osób, statystykami i wyłącznikiem muzyki Apple. Publikuje go
 workflow **Firebase hosting** po scaleniu zmian w `web/` do `main`. Panel korzysta z funkcji `admin`
 (`functions/admin.js`), którą wdraża workflow **Firebase functions**.
 
