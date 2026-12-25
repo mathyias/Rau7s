@@ -27,7 +27,7 @@ extension EnvironmentValues {
         get { self[RailColumnKey.self] }
         set { self[RailColumnKey.self] = newValue }
     }
-    /// How many tiles stand under those of the page: the way back does.
+    /// How many buttons stand under those of the page: the way back does.
     fileprivate var railBase: Int {
         get { self[RailBaseKey.self] }
         set { self[RailBaseKey.self] = newValue }
@@ -88,8 +88,8 @@ struct RailTileStyle: ButtonStyle {
     }
 }
 
-/// What the page is there for (save, next, publish): a filled circle with its sign. In a bar it is
-/// the word.
+/// What the page is there for (save, next, publish): a filled circle with its sign, read out as its
+/// word. In a bar it is the word itself.
 struct RailLabel: View {
     @Environment(\.onRail) private var onRail
     let title: LocalizedStringKey
