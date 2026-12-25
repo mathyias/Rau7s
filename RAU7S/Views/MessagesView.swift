@@ -16,7 +16,11 @@ private enum Pane: Equatable {
 /// Folded: one list, a chat opens as a page. Unfolded: two segments, the conversations on the left and the open
 /// conversation (or the choice of a person to write to) on the right, as on Instagram.
 struct MessagesView: View {
+    /// Folded: opens a conversation as a page.
+    let open: (Person) -> Void
     @EnvironmentObject private var store: SocialStore
+    /// The row whose tiles are out.
+    @State private var swiped: String?
     private enum Filter { case chats, requests, hidden }
     @State private var filter = Filter.chats
     @State private var search = ""
@@ -26,6 +30,10 @@ struct MessagesView: View {
     @State private var deleting: MessageThread?
     @State private var problem: String?
 
+    private var openChat: Person? {
+        if case .chat(let person) = pane { return person }
+        return nil
+    }
     private var showRequests: Bool { filter == .requests }
     private var messaging: Messaging { store.messaging }
     private var requests: [MessageThread] { messaging.requests.filter { !store.isBlocked($0.other) } }
@@ -58,50 +66,51 @@ struct MessagesView: View {
         Task { do { try await messaging.delete(thread.id) } catch { problem = CloudFailure.describe(error) } }
     }
 
-    /// The actions on a conversation: swipe and long press give the same ones. Swiped, they are signs alone, so that they
-    /// take little of the row.
-    @ViewBuilder private func actions(_ thread: MessageThread, words: Bool) -> some View {
-        // The colours are named: a swipe action takes the accent of the page, which is light, and then the sign cannot
-        // be seen.
+    @ViewBuilder private func menu(_ thread: MessageThread) -> some View {
         if filter == .hidden {
-            action("Przywróć", "tray.and.arrow.up.fill", words) { unhide(thread) }
-                .tint(Color(red: 0.0, green: 0.45, blue: 0.85))
+            Button { unhide(thread) } label: { Label("Przywróć", systemImage: "tray.and.arrow.up") }
         } else {
-            action("Ukryj", "eye.slash.fill", words) { hide(thread) }
-                .tint(Color(red: 0.36, green: 0.38, blue: 0.45))
+            Button { hide(thread) } label: { Label("Ukryj", systemImage: "eye.slash") }
         }
-        action("Usuń", "trash.fill", words) { deleting = thread }
-            .tint(Color(red: 0.86, green: 0.18, blue: 0.22))
+        Button(role: .destructive) { deleting = thread } label: { Label("Usuń", systemImage: "trash") }
     }
 
-    @ViewBuilder private func action(_ title: LocalizedStringKey, _ symbol: String, _ words: Bool,
-                                     run: @escaping () -> Void) -> some View {
-        if words {
-            Button(action: run) { Label(title, systemImage: symbol) }
-        } else {
-            Button(action: run) { Image(systemName: symbol) }.accessibilityLabel(title)
-        }
-    }
-
-    private func conversationRow(_ thread: MessageThread, open: @escaping () -> Void, wideRow: Bool) -> some View {
-        Group {
-            if wideRow {
-                Button(action: open) { ThreadRow(thread: thread) }.buttonStyle(.plain)
-            } else {
-                NavigationLink(value: Route.chat(thread.other)) { ThreadRow(thread: thread) }
-                    .navigationLinkIndicatorVisibility(.hidden)
+    /// The conversations. A swipe to the left opens two tiles at the end of a row; the row only gets narrower by them, so
+    /// it is always clear whose conversation it is.
+    private func list(chosen: Person?, open: @escaping (Person) -> Void) -> some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(rows) { thread in
+                    SwipeRow(id: thread.id, opened: $swiped) { open(thread.other) } content: {
+                        ThreadRow(thread: thread)
+                    } tiles: {
+                        if filter == .hidden {
+                            SwipeTile("Przywróć", "tray.and.arrow.up.fill") { swiped = nil; unhide(thread) }
+                        } else {
+                            SwipeTile("Ukryj", "eye.slash.fill") { swiped = nil; hide(thread) }
+                        }
+                        SwipeTile("Usuń", "trash.fill", destructive: true) { swiped = nil; deleting = thread }
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 4)
+                    .background(chosen == thread.other ? Color.ink.opacity(0.10) : .clear)
+                    .overlay(alignment: .bottom) {
+                        if thread.id != rows.last?.id {
+                            // From the name to the end of the row.
+                            Rectangle().fill(Color.hairline).frame(height: 1).padding(.leading, 84).padding(.trailing, 16)
+                        }
+                    }
+                    .contextMenu { menu(thread) }
+                }
             }
         }
-        .listRowBackground(wideRow && pane == .chat(thread.other) ? Color.ink.opacity(0.10) : Color.clear)
-        .listRowSeparatorTint(Color.hairline)
-        // Only between conversations, from the name to the end of the row.
-        .listRowSeparator(thread.id == rows.first?.id ? .hidden : .automatic, edges: .top)
-        .listRowSeparator(thread.id == rows.last?.id ? .hidden : .automatic, edges: .bottom)
-        .alignmentGuide(.listRowSeparatorLeading) { _ in 68 }
-        .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
-        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) { actions(thread, words: false) }
-        .contextMenu { actions(thread, words: true) }
+        .onChange(of: filter) { swiped = nil }
+        #if DEBUG
+        .task {
+            guard ScreenTour.screen == "messageswipe" else { return }
+            try? await Task.sleep(for: .seconds(2))
+            swiped = rows.first?.id
+        }
+        #endif
     }
 
     var body: some View {
@@ -113,11 +122,7 @@ struct MessagesView: View {
                         if rows.isEmpty {
                             empty(compact: true)
                         } else {
-                            List(rows) { thread in
-                                conversationRow(thread, open: { pane = .chat(thread.other) }, wideRow: true)
-                            }
-                            .listStyle(.plain)
-                            .scrollContentBackground(.hidden)
+                            list(chosen: openChat) { pane = .chat($0) }
                         }
                     }
                     .softHeader {
@@ -191,11 +196,7 @@ struct MessagesView: View {
             if rows.isEmpty {
                 empty(compact: false)
             } else {
-                List(rows) { thread in
-                    conversationRow(thread, open: {}, wideRow: false)
-                }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
+                list(chosen: nil, open: open)
             }
         }
         .softHeader {
@@ -236,6 +237,127 @@ struct MessagesView: View {
             } description: {
                 Text("Napisz do znajomego albo do kogoś z Odkrywaj.")
             }
+        }
+    }
+}
+
+/// A row that makes room for two tiles at its end when it is swiped to the left. Those of the system go over the column of the
+/// clock as well and push the row off the screen, so these are our own.
+private struct SwipeRow<Content: View, Tiles: View>: View {
+    let id: String
+    @Binding var opened: String?
+    let open: () -> Void
+    @ViewBuilder let content: Content
+    @ViewBuilder let tiles: Tiles
+    @State private var drag: CGFloat = 0
+    @State private var dragging = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Two tiles, the gap between them and the one before them.
+    private static var room: CGFloat { 2 * SwipeTile.side + 2 * 8 }
+
+    private var shown: CGFloat { min(Self.room, max(0, (opened == id ? Self.room : 0) - drag)) }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button {
+                guard !dragging else { return }
+                if opened != nil { move { opened = nil } } else { open() }
+            } label: { content.contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity)
+            HStack(spacing: 8) { tiles }
+                .padding(.leading, 8)
+                .frame(width: Self.room)
+                .opacity(shown / Self.room)
+                .frame(width: shown, alignment: .leading)
+                .clipped()
+                .allowsHitTesting(opened == id && !dragging)
+                .accessibilityHidden(true)
+        }
+        .sidePan { distance in
+            dragging = true
+            drag = distance
+        } ended: { speed in
+            let stays = speed < -300 || (speed < 300 && shown > Self.room / 2)
+            move {
+                drag = 0
+                if stays { opened = id } else if opened == id { opened = nil }
+            }
+            // The finger that has just let go is not a tap.
+            Task {
+                try? await Task.sleep(for: .milliseconds(80))
+                dragging = false
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityActions { tiles }
+        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: opened)
+    }
+
+    private func move(_ change: () -> Void) { withAnimation(reduceMotion ? nil : .snappy(duration: 0.25), change) }
+}
+
+private struct SwipeTile: View {
+    static let side: CGFloat = 46
+    let title: LocalizedStringKey
+    let symbol: String
+    let destructive: Bool
+    let run: () -> Void
+
+    init(_ title: LocalizedStringKey, _ symbol: String, destructive: Bool = false, run: @escaping () -> Void) {
+        self.title = title
+        self.symbol = symbol
+        self.destructive = destructive
+        self.run = run
+    }
+
+    var body: some View {
+        Button(action: run) {
+            Image(systemName: symbol).font(.system(size: 17, weight: .bold))
+                .foregroundStyle(destructive ? Color.white : Color.textPrimary)
+                .frame(width: Self.side, height: Self.side)
+                .background(destructive ? Color(red: 0.86, green: 0.18, blue: 0.22) : Color.ink.opacity(0.14), in: Tile())
+                .contentShape(Tile())
+        }
+        .buttonStyle(RailPress())
+        .accessibilityLabel(title)
+    }
+}
+
+private extension View {
+    /// Follows a finger that goes sideways and leaves one that goes up or down to the list.
+    @ViewBuilder func sidePan(moved: @escaping (CGFloat) -> Void, ended: @escaping (CGFloat) -> Void) -> some View {
+        if #available(iOS 18.0, *) { gesture(SidePan(moved: moved, ended: ended)) } else { self }
+    }
+}
+
+@available(iOS 18.0, *)
+private struct SidePan: UIGestureRecognizerRepresentable {
+    let moved: (CGFloat) -> Void
+    let ended: (CGFloat) -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+            guard let pan = gesture as? UIPanGestureRecognizer else { return false }
+            let speed = pan.velocity(in: pan.view)
+            return abs(speed.x) > abs(speed.y) * 1.3
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        switch pan.state {
+        case .began, .changed: moved(pan.translation(in: pan.view).x)
+        case .ended: ended(pan.velocity(in: pan.view).x)
+        case .cancelled, .failed: ended(0)
+        default: break
         }
     }
 }
@@ -639,15 +761,13 @@ private struct ChatChrome<Items: View>: ViewModifier {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     // Who it is with the picture; a tap opens the profile.
-                    ToolbarItem(placement: .principal) {
+                    PageTitle {
                         NavigationLink(value: Route.profile(person)) {
-                            HStack(spacing: 8) {
-                                Avatar(person: person, size: 26)
-                                Text(name).font(.headline).lineLimit(1)
+                            HStack(spacing: 9) {
+                                Avatar(person: person, size: 30)
+                                Text(name)
                             }
-                            .padding(.leading, 5).padding(.trailing, 14)
-                            .frame(minHeight: 36)
-                            .liquidGlass(Tile())
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }

@@ -5,6 +5,8 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { getAuth } = require('firebase-admin/auth');
 const { getStorage } = require('firebase-admin/storage');
 
+const sounds = require('./sounds');
+
 const db = getFirestore();
 
 function send(res, status, body) {
@@ -38,6 +40,14 @@ async function preview(author, post) {
   } catch { return null; }
 }
 
+// The sound itself, so that the moderator can hear what was reported.
+async function recording(owner, id) {
+  try {
+    const [data] = await getStorage().bucket().file(sounds.file(owner, id)).download();
+    return `data:audio/mp4;base64,${data.toString('base64')}`;
+  } catch { return null; }
+}
+
 async function removePost(author, post) {
   await db.recursiveDelete(db.doc(`posts/${post}`));
   await getStorage().bucket().deleteFiles({ prefix: `media/${author}/${post}/` }).catch(() => {});
@@ -63,6 +73,17 @@ const routes = {
     for (const doc of snap.docs) {
       const r = doc.data();
       const status = r.status ?? 'open';
+      if (r.sound) {
+        const sound = (await db.doc(`sounds/${r.sound}`).get()).data();
+        items.push({
+          id: doc.id, status, reason: r.reason, created: iso(r.created), sound: true,
+          author: await profile(r.author), reporter: await profile(r.reporter),
+          caption: sound?.name ?? null, postExists: Boolean(sound), hidden: sound?.hidden === true, uses: sound?.uses ?? 0,
+          image: null, audio: status === 'open' && sound ? await recording(sound.author, r.sound) : null,
+          handledBy: r.handledBy ?? null,
+        });
+        continue;
+      }
       const post = (await db.doc(`posts/${r.post}`).get()).data();
       items.push({
         id: doc.id, status, reason: r.reason, created: iso(r.created), postId: r.post,
@@ -82,9 +103,15 @@ const routes = {
     if (!report) return [404, { error: 'Nie ma takiego zgłoszenia.' }];
     if (body.action === 'remove') {
       if (who.role !== 'admin') return [403, { error: 'Usuwać posty może tylko administrator.' }];
-      await removePost(report.author, report.post);
+      // The file of a sound goes after its document (onSoundDelete).
+      if (report.sound) await db.doc(`sounds/${report.sound}`).delete();
+      else await removePost(report.author, report.post);
       await ref.update({ status: 'removed', handledBy: who.email, handled: FieldValue.serverTimestamp() });
     } else if (body.action === 'dismiss') {
+      if (report.sound) {
+        const sound = db.doc(`sounds/${report.sound}`);
+        if ((await sound.get()).exists) await sound.update({ hidden: false });
+      }
       await ref.update({ status: 'dismissed', handledBy: who.email, handled: FieldValue.serverTimestamp() });
     } else {
       return [400, { error: 'Nieznana akcja.' }];

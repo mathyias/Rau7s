@@ -44,7 +44,6 @@ struct PhotoEditor: View {
     let publish: @MainActor (NewPhoto) -> Void
 
     @EnvironmentObject private var store: SocialStore
-    @Environment(\.railColumn) private var column
     /// Folded, nothing is open at first and the photo has the screen to itself.
     @State private var tool: StudioTool?
     /// Something is being drawn or moved on the photo: everything that lies over it gets out of the way.
@@ -57,6 +56,8 @@ struct PhotoEditor: View {
     @State private var ink = 2
     @State private var width = 0.014
     @State private var music: PostMusic?
+    /// A sound of one's own is being made.
+    @State private var making = false
     /// The words being written: a new sticker, or one that is on the photo already.
     @State private var composing: Sticker?
     /// The sliders instead of the looks.
@@ -71,50 +72,22 @@ struct PhotoEditor: View {
 
     var body: some View {
         NavigationStack {
-            GeometryReader { proxy in
-                let inset = proxy.safeAreaInsets
-                let screen = CGSize(width: proxy.size.width + inset.leading + inset.trailing,
-                                    height: proxy.size.height + inset.top + inset.bottom)
-                let wide = screen.width > screen.height * 1.1
-                // The photo as large as the screen lets it be: edge to edge across the folded one, the whole height of the
-                // unfolded one. The tools lie over it or beside it and never make it smaller.
-                let width = min(screen.width, screen.height * 0.8)
-                Group {
-                    if wide {
-                        sidePanel
-                            .frame(width: min(400, max(240, proxy.size.width + inset.leading - width - 24)))
-                            .padding(12)
-                            // Without the column of the clock the tiles need room of their own.
-                            .padding(.trailing, column > 0 ? 0 : Rail.width)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                            .rail(clear: Rail.low, always: true) {
-                                if composing == nil {
-                                    next
-                                    back
-                                }
-                            }
-                    } else {
-                        bottomTools(room: proxy.size.height)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                            // The strip with the clock ends high above the tools: down here the whole width is theirs.
-                            .ignoresSafeArea(.container, edges: .horizontal)
-                            .opacity(busy ? 0 : 1)
-                            .allowsHitTesting(!busy)
-                            .animation(.easeOut(duration: 0.15), value: busy)
-                    }
+            Stage(buttonsShown: !writing) { plan, covered in
+                canvas(wide: plan.wide).placed(plan.picture)
+                if plan.wide {
+                    sidePanel.placed(plan.panel, alignment: .top)
+                } else {
+                    title.padding(.horizontal, 14).placed(plan.header, alignment: .leading)
+                    below(plan, covered: covered)
+                        .frame(width: writing ? plan.screen.width : plan.panel.width, height: plan.screen.height, alignment: .bottom)
+                        // Something moved on the picture must not go under an open tool.
+                        .opacity(busy && tool != nil ? 0 : 1)
+                        .allowsHitTesting(!busy)
+                        .animation(.easeOut(duration: 0.15), value: busy)
                 }
-                .background {
-                    GeometryReader { whole in
-                        canvas(wide: wide)
-                            .frame(width: width, height: width * 1.25)
-                            .position(x: wide ? width / 2 : whole.size.width / 2, y: width * 0.625)
-                    }
-                    .ignoresSafeArea()
-                }
-            }
+            } buttons: { wide in bar(wide) }
             .animation(.snappy(duration: 0.28), value: tool)
             .animation(.snappy(duration: 0.28), value: writing)
-            .background(Color.black.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
         }
         .overlay {
@@ -131,6 +104,10 @@ struct PhotoEditor: View {
             if !Task.isCancelled { preview = image }
         }
         .onDisappear { MusicPlayer.shared.stop(for: SongPicker.owner) }
+        .onAppear {
+            // Somebody came here to use this sound.
+            if store.challengeTarget == nil, music == nil, let offered = store.offeredMusic { play(offered) }
+        }
         #if DEBUG
         .onAppear(perform: pose)
         #endif
@@ -153,87 +130,77 @@ struct PhotoEditor: View {
         }
     }
 
-    private var sidePanel: some View {
-        VStack(spacing: 12) {
-            captionBox(lines: 5).padding(.horizontal, 14)
-            if !writing {
-                Rectangle().fill(.white.opacity(0.12)).frame(height: 1)
-                panel(tool ?? .look, wide: true).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                dock(current: tool ?? .look)
-            }
-        }
-        .padding(.top, 14).padding(.bottom, writing ? 14 : 8)
-        .background(Color(white: 0.09), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .frame(maxHeight: .infinity, alignment: .top)
+    private var title: some View {
+        Text("Nowy post").font(.display(18)).lineLimit(1).frame(minHeight: StagePlan.line).accessibilityAddTraits(.isHeader)
     }
 
-    private var back: some View {
+    /// Unfolded: the caption, the open tool and the way out, one under another beside the picture.
+    private var sidePanel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            title.padding(.horizontal, 16)
+            captionBox(lines: 5).padding(.horizontal, 16)
+            if !writing {
+                Rectangle().fill(Color.hairline).frame(height: 1)
+                panel(tool ?? .look, wide: true).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipped()
+                StageButton(title: "Opublikuj", busy: saving, action: save).padding(.horizontal, 16)
+            }
+        }
+        .padding(.vertical, 18)
+    }
+
+    /// The tools in the column of the menu; the open one is lit, and tapped again it closes.
+    @ViewBuilder private func bar(_ wide: Bool) -> some View {
+        // Beside the picture there is always room for one of them, so one is always open.
+        let current = wide ? tool ?? .look : tool
+        ForEach(StudioTool.allCases) { item in
+            Button { open(item) } label: {
+                StageIcon(symbol: item.symbol, word: item.title, on: current == item, dot: marked(item))
+            }
+            .accessibilityAddTraits(current == item ? .isSelected : [])
+        }
         Button {
             if untouched { leave() } else { leaving = true }
-        } label: { Image(systemName: shot.imported ? "xmark" : "arrow.counterclockwise") }
+        } label: { StageIcon(symbol: shot.imported ? "xmark" : "arrow.counterclockwise") }
         .accessibilityLabel(shot.imported ? LocalizedStringKey("Anuluj") : shot.film == nil
                             ? LocalizedStringKey("Powtórz zdjęcie") : LocalizedStringKey("Nagraj od nowa"))
     }
 
-    @ViewBuilder private var next: some View {
-        if saving {
-            RailBusy()
-        } else {
-            Button(action: save) { RailLabel("Opublikuj", "arrow.up") }
-        }
-    }
-
-    /// Folded: the tools stand under the thumb, in the column of the clock, and the caption with the way out is one line
-    /// below the photo. Whatever is opened takes their place and gives it back with its tick.
-    private func bottomTools(room: CGFloat) -> some View {
-        let edge = Rail.middle(column) - Rail.width / 2 - 8
-        return VStack(alignment: .trailing, spacing: Rail.gap) {
-            if writing {
-                captionBox(lines: 3).padding(12).modifier(Plate())
-            } else if tool == .draw {
-                // Drawing has the photo to itself: only the pens stay, low on the screen, with a tick to leave them.
-                pens(wide: false).padding(.vertical, 10).modifier(Plate())
-            } else if let tool, tool.height > 0 {
-                VStack(spacing: 10) {
+    /// Folded: under the picture stands what stands there in the feed, who posts it and the words, and the way out. An open
+    /// tool takes that place and as much of the picture as it needs.
+    @ViewBuilder private func below(_ plan: StagePlan, covered: CGFloat) -> some View {
+        if writing {
+            captionBox(lines: 3).padding(12).background(Color.canvas)
+                .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
+                .padding(.bottom, covered)
+        } else if let tool, tool != .text {
+            VStack(spacing: 10) {
+                if tool == .draw {
+                    pens(wide: false)
+                } else {
                     HStack {
                         if tool == .look { lookSwitch } else { Text(tool.title).font(.display(15)) }
                         Spacer(minLength: 8)
                         tick { self.tool = nil }
                     }
                     .padding(.horizontal, 14)
-                    panel(tool, wide: false).frame(maxHeight: .infinity, alignment: .top)
+                    panel(tool, wide: false)
+                        .frame(height: min(tool == .look && tuning ? 196 : tool.height, plan.screen.height * 0.45), alignment: .top)
                 }
-                .padding(.vertical, 10)
-                .frame(height: min((tool == .look && tuning ? 196 : tool.height) + 68, room * 0.6))
-                .modifier(Plate())
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else if composing == nil {
-                VStack(spacing: Rail.gap) {
-                    ForEach(StudioTool.allCases) { item in
-                        Button { open(item) } label: {
-                            VStack(spacing: 3) {
-                                Image(systemName: item.symbol).font(.system(size: 17, weight: .semibold)).frame(height: 20)
-                                Text(item.title).font(.system(size: 9.5, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
-                            }
-                            .padding(.horizontal, 3)
-                            .overlay(alignment: .topTrailing) {
-                                if marked(item) { Circle().fill(Color.brand).frame(width: 7, height: 7).offset(x: 2, y: -2) }
-                            }
-                        }
-                    }
-                    back
-                }
-                .railTiles()
-                .padding(.trailing, edge)
-                HStack(spacing: Rail.gap) {
-                    captionLine
-                    next.railTiles()
-                }
-                .padding(.trailing, edge)
             }
+            .padding(.top, 10).padding(.bottom, 14)
+            // Rows that scroll sideways end where the buttons begin.
+            .clipped()
+            .background(Color.canvas)
+            .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else if composing == nil {
+            VStack(spacing: 8) {
+                captionLine
+                StageButton(title: "Opublikuj", busy: saving, action: save)
+            }
+            .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 16)
+            .frame(height: plan.panel.height, alignment: .top)
         }
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .padding(.horizontal, 8).padding(.bottom, 6)
     }
 
     private func open(_ item: StudioTool) {
@@ -271,7 +238,8 @@ struct PhotoEditor: View {
         }
     }
 
-    private var untouched: Bool { caption.isEmpty && art.isEmpty && music == nil && adjustments == PhotoAdjustments() }
+    private var untouched: Bool { caption.isEmpty && art.isEmpty && (music == nil || music == store.offeredMusic)
+        && adjustments == PhotoAdjustments() }
 
     private func leave() {
         shot.film?.discard()
@@ -288,7 +256,7 @@ struct PhotoEditor: View {
                      editable: !writing, moving: {
             if let film = shot.film {
                 StudioFilm(film: film, adjustments: adjustments,
-                           heard: keepsSound && music == nil && composing == nil,
+                           heard: keepsSound && music == nil && composing == nil && !making,
                            paused: saving)
             }
         }) { sticker in
@@ -323,12 +291,10 @@ struct PhotoEditor: View {
         }
         .overlay(alignment: .topLeading) {
             if let target = store.challengeTarget, !busy, !covered {
-                Label("Trenduj z \(store.nick(target.author))", systemImage: "arrow.up.forward")
-                    .font(.footnote.weight(.semibold)).lineLimit(1)
-                    .padding(.horizontal, 12).frame(height: 32)
-                    .background(.black.opacity(0.5), in: Tile())
-                    .padding(14)
-                    .allowsHitTesting(false)
+                VStack(alignment: .leading, spacing: -4) {
+                    StageNote(text: Text("Trenduj z \(store.nick(target.author))"), symbol: "arrow.up.forward")
+                    if let offered = store.offeredMusic, let song = SongBook.song(offered) { sameSong(offered, song) }
+                }
             }
         }
         .overlay {
@@ -337,35 +303,36 @@ struct PhotoEditor: View {
                 Color.clear.contentShape(Rectangle()).onTapGesture { writing = false }.accessibilityHidden(true)
             }
         }
-        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: wide ? 0 : 26, bottomTrailingRadius: wide ? 0 : 26, style: .continuous))
+        .clipped()
+    }
+
+    /// The music of the post being answered, to take along or to leave.
+    private func sameSong(_ offered: PostMusic, _ song: Song) -> some View {
+        let taken = music?.song == offered.song
+        return Button {
+            if taken {
+                music = nil
+                MusicPlayer.shared.stop(for: SongPicker.owner)
+            } else { play(offered) }
+        } label: {
+            Label { Text("Do tej nuty: \(song.title)") } icon: { Image(systemName: taken ? "checkmark.square.fill" : "square") }
+                .font(.caption.weight(.bold)).lineLimit(1).foregroundStyle(.white)
+                .padding(.horizontal, 11).frame(height: 32)
+                .background(taken ? Color.brand : .black.opacity(0.5), in: Tile())
+                .overlay { Tile().strokeBorder(.white.opacity(taken ? 0 : 0.3), lineWidth: 0.8) }
+                .padding(.horizontal, 10).padding(.vertical, 10)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(taken ? .isSelected : [])
+    }
+
+    private func play(_ offered: PostMusic) {
+        music = offered
+        if let song = SongBook.song(offered) { MusicPlayer.shared.play(song, from: offered.start, for: SongPicker.owner) }
     }
 
     // MARK: Tools
-
-    private func dock(current: StudioTool?) -> some View {
-        HStack(spacing: 0) {
-            ForEach(StudioTool.allCases) { item in
-                let on = current == item
-                Button { open(item) } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: item.symbol).font(.system(size: 19, weight: .medium)).frame(height: 24)
-                        Text(item.title).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                    .foregroundStyle(.white.opacity(on ? 1 : 0.62))
-                    .frame(maxWidth: .infinity).frame(height: 52)
-                    .background(.white.opacity(on ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(alignment: .topTrailing) {
-                        if marked(item) { Circle().fill(Color.brand).frame(width: 7, height: 7).padding(8) }
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .padding(.horizontal, 8).padding(.vertical, 6)
-        .sensoryFeedback(.selection, trigger: tool)
-    }
 
     /// A dot says which tools have left something on the photo.
     private func marked(_ item: StudioTool) -> Bool {
@@ -387,7 +354,7 @@ struct PhotoEditor: View {
             }
         case .stickers: stickerShelf
         case .draw: pens(wide: true)
-        case .music: SongPicker(music: $music).padding(.top, 6)
+        case .music: SongPicker(music: $music, making: $making).padding(.top, 6)
         case .text: EmptyView()
         }
     }
@@ -573,19 +540,22 @@ struct PhotoEditor: View {
 
     // MARK: The caption
 
-    /// The caption at rest, folded: one line under the photo. A tap opens the keyboard.
+    /// The caption at rest, folded: as it will stand under the picture in the feed. A tap opens the keyboard.
     private var captionLine: some View {
-        Button { selected = nil; writing = true } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "pencil").font(.subheadline.weight(.bold))
-                if caption.isEmpty { Text("Dodaj opis…").foregroundStyle(.white.opacity(0.7)) }
-                else { MentionText(caption, linked: false) }
+        Button { selected = nil; tool = nil; writing = true } label: {
+            HStack(spacing: 10) {
+                Avatar(person: store.viewer, size: 36)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(store.nick(store.viewer)).font(.caption.weight(.bold)).foregroundStyle(Color.textSecondary)
+                    if caption.isEmpty { Text("Dodaj opis…").font(.display(15)).foregroundStyle(Color.textPrimary) }
+                    else { MentionText(caption, linked: false).font(.display(15)).foregroundStyle(Color.textPrimary) }
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: "pencil").font(.body.weight(.bold)).foregroundStyle(Color.textSecondary)
             }
-            .font(.subheadline).lineLimit(1)
-            .padding(.horizontal, 14)
-            .frame(maxWidth: .infinity, alignment: .leading).frame(height: Rail.height)
-            .liquidGlass(Tile())
-            .contentShape(Tile())
+            .frame(height: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Dodaj opis…")
@@ -672,7 +642,14 @@ struct PhotoEditor: View {
         case "film-studio-look": tool = .look; adjustments.look = .noir
         case "film-studio-caption": writing = true
         case "studio-look": tool = .look
-        case "studio-songs": tool = .music; music = nil
+        case "studio-songs", "studio-sounds": tool = .music; music = nil
+        case "studio-sound-maker": tool = .music; music = nil; making = true
+        case "studio-offer":
+            if let song = SongBook.all.first {
+                let offered = PostMusic(song)
+                store.poseOffer(offered)
+                music = offered
+            }
         case "studio-music":
             tool = .music
             if let song = SongBook.all.first { MusicPlayer.shared.play(song, from: song.start, for: SongPicker.owner) }
@@ -682,17 +659,6 @@ struct PhotoEditor: View {
         }
     }
     #endif
-}
-
-/// The dark, slightly see-through ground of the tools that lie over the photo.
-private struct Plate: ViewModifier {
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
-        content
-            .background(.black.opacity(0.88), in: shape)
-            .clipShape(shape)
-            .overlay { shape.strokeBorder(.white.opacity(0.12), lineWidth: 0.8).allowsHitTesting(false) }
-    }
 }
 
 private struct LookButton: View {

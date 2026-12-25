@@ -27,6 +27,12 @@ service cloud.firestore {
     function edge(uid, other) {
       return /databases/$(database)/documents/users/$(uid)/edges/$(other);
     }
+    function sound(id) {
+      return /databases/$(database)/documents/sounds/$(id);
+    }
+    function soundQuota(uid) {
+      return /databases/$(database)/documents/soundQuota/$(uid);
+    }
     function post(id) {
       return /databases/$(database)/documents/posts/$(id);
     }
@@ -154,7 +160,7 @@ service cloud.firestore {
           && d.music.song is string && d.music.start is number && d.music.start >= 0 && d.music.start < 3600
           && d.music.words is bool
           && ((d.music.keys().hasOnly(['song', 'start', 'words']) && d.music.song.matches('^[a-z0-9]{1,40}$'))
-            || validTrack(d.music)));
+            || validTrack(d.music) || validSound(d.music)));
       }
       // A song of Audius: how the post names it, and its page there as a path, so that it can lead nowhere else.
       function validTrack(m) {
@@ -164,6 +170,21 @@ service cloud.firestore {
           && m.artist is string && m.artist.size() > 0 && m.artist.size() <= 240
           && m.link is string && m.link.size() <= 300 && m.link.matches('^/[^/\\s][^\\s]*$')
           && m.length is number && m.length >= 15 && m.length <= 900;
+      }
+      // A sound that somebody added: how the post names it and whose it is.
+      function validSound(m) {
+        return m.keys().hasOnly(['song', 'start', 'words', 'title', 'artist', 'owner', 'length'])
+          && m.keys().hasAll(['title', 'artist', 'owner', 'length']) && uuid(m.song) && m.start == 0 && !m.words
+          && m.title is string && m.title.size() > 0 && m.title.size() <= 40
+          && m.artist is string && m.artist.size() > 0 && m.artist.size() <= 60
+          && m.owner is string && m.length is number && m.length > 0 && m.length <= 15;
+      }
+      // Looked up only when the post is made: its caption can still be changed after the sound is gone.
+      function soundExists() {
+        let d = request.resource.data;
+        return !('music' in d) || !('owner' in d.music) || (exists(sound(d.music.song))
+          && get(sound(d.music.song)).data.author == d.music.owner && !get(sound(d.music.song)).data.hidden
+          && get(sound(d.music.song)).data.name == d.music.title && get(sound(d.music.song)).data.length == d.music.length);
       }
       // A film: how long it is and whether it has a sound. The film itself is in Storage.
       function validFilm() {
@@ -225,7 +246,7 @@ service cloud.firestore {
       allow create: if signedIn() && uuid(id) && validFields()
         && request.resource.data.keys().hasOnly(['author', 'caption', 'published', 'revision', 'likedBy', 'thumb',
           'partner', 'joint', 'challenge', 'moment', 'live', 'music', 'film'])
-        && validPartner() && validJoint() && validChallenge() && validMoment() && exists(profile(request.auth.uid))
+        && soundExists() && validPartner() && validJoint() && validChallenge() && validMoment() && exists(profile(request.auth.uid))
         && self(request.resource.data.author) && request.resource.data.likedBy == []
         && request.resource.data.published == request.time;
       allow update: if signedIn() && (edit() || react());
@@ -384,14 +405,47 @@ service cloud.firestore {
       }
     }
 
+    // A sound of somebody's own, for anybody's posts. The recording is in Storage, which takes it only after this
+    // document exists. How many posts use it and whether it is hidden is written by the Cloud Functions.
+    match /sounds/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && uuid(id) && exists(profile(request.auth.uid))
+        && request.resource.data.keys().hasOnly(['author', 'name', 'length', 'created', 'uses', 'hidden'])
+        && self(request.resource.data.author)
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 40
+        && request.resource.data.length is number && request.resource.data.length >= 1 && request.resource.data.length <= 15
+        && request.resource.data.created == request.time
+        && request.resource.data.uses == 0 && request.resource.data.hidden == false
+        && getAfter(soundQuota(request.auth.uid)).data.last == id;
+      allow update: if false;
+      allow delete: if self(resource.data.author);
+    }
+
+    // Five sounds a day for one person. Every new one is counted in the same write, and each write counts exactly one.
+    match /soundQuota/{uid} {
+      function counts() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['last', 'since', 'count']) && uuid(d.last)
+          && !exists(sound(d.last)) && existsAfter(sound(d.last))
+          && ((d.count == 1 && d.since == request.time
+              && (resource == null || resource.data.since < request.time - duration.value(1, 'd')))
+            || (resource != null && d.since == resource.data.since && d.count == resource.data.count + 1 && d.count <= 5));
+      }
+      allow get: if self(uid);
+      allow create, update: if self(uid) && counts();
+    }
+
     // A report goes to the moderators and cannot be read back by anybody in the app.
     match /reports/{id} {
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['post', 'author', 'reporter', 'reason', 'created'])
+        && request.resource.data.keys().hasOnly(['post', 'sound', 'author', 'reporter', 'reason', 'created'])
         && request.resource.data.reporter == request.auth.uid
-        && request.resource.data.post is string && request.resource.data.post.size() <= 64
+        && ('sound' in request.resource.data
+          ? !('post' in request.resource.data) && uuid(request.resource.data.sound)
+          : request.resource.data.post is string && request.resource.data.post.size() <= 64)
         && request.resource.data.author is string && request.resource.data.author.size() <= 128
-        && request.resource.data.reason in ['spam', 'inappropriate', 'harassment', 'other']
+        && request.resource.data.reason in ['spam', 'inappropriate', 'harassment', 'rights', 'other']
         && request.resource.data.created == request.time;
       allow read, update, delete: if false;
     }

@@ -14,6 +14,7 @@ enum SongBook {
 
 extension SongBook {
     static func song(_ music: PostMusic) -> Song? {
+        if let sound = music.sound { return Song(id: music.song, sound: sound) }
         guard let track = music.track else { return song(music.song) }
         return Song(id: music.song, track: track)
     }
@@ -24,7 +25,8 @@ extension PostMusic {
         self.init(song: song.id, start: song.start, words: !song.lines.isEmpty,
                   track: song.online ? OnlineTrack(title: song.title, artist: song.artist,
                                                    link: String(song.link.dropFirst("https://audius.co".count)),
-                                                   length: song.length) : nil)
+                                                   length: song.length) : nil,
+                  sound: song.owner.map { PersonSound(title: song.title, artist: song.artist, owner: $0, length: song.length) })
     }
 }
 
@@ -67,6 +69,13 @@ private enum Voice {
     case stream(AVPlayer)
 
     init?(_ song: Song) {
+        if song.owner != nil {
+            // Loaded beforehand (see MusicPlayer.play). A short sound goes round by itself, without a gap.
+            guard let data = SoundFiles.ready(song.id), let player = try? AVAudioPlayer(data: data) else { return nil }
+            player.numberOfLoops = -1
+            self = .file(player)
+            return
+        }
         guard let url = song.url else { return nil }
         if song.online {
             let item = AVPlayerItem(url: url)
@@ -162,6 +171,22 @@ final class MusicPlayer: ObservableObject {
     func play(_ song: Song, from start: Double, for owner: String) {
         let start = song.clamped(start)
         if self.owner == owner, self.song == song, self.start == start, player?.isPlaying == true { return }
+        if let maker = song.owner, SoundFiles.ready(song.id) == nil {
+            // Already on its way for the same listener.
+            if self.owner == owner, self.song == song, player == nil { return }
+            loop?.cancel()
+            player?.stop()
+            player = nil
+            self.song = song
+            self.start = start
+            self.owner = owner
+            loop = Task {
+                let data = try? await SoundFiles.load(song.id, owner: maker)
+                guard !Task.isCancelled else { return }
+                if data == nil { stop(for: owner) } else { play(song, from: start, for: owner) }
+            }
+            return
+        }
         guard let next = Voice(song) else { return }
         loop?.cancel()
         player?.stop()
@@ -187,7 +212,7 @@ final class MusicPlayer: ObservableObject {
                 // A song that does not come, for want of the net or because its author took it away.
                 waited = next.isWaiting ? waited + 1 : 0
                 guard waited < 150 else { stop(for: owner); return }
-                if place >= start + Song.clip - 0.3 {
+                if song.owner == nil, place >= start + Song.clip - 0.3 {
                     next.volume(0, over: 0.25)
                     try? await Task.sleep(for: .milliseconds(260))
                     guard !Task.isCancelled else { return }
@@ -225,14 +250,13 @@ struct MusicChip: View {
     let song: Song
     let start: Double
     let owner: String
-    /// On a film the song is its sound: turned on here, the next films are heard as well.
-    var film = false
     @ObservedObject private var player = MusicPlayer.shared
 
     var body: some View {
         let playing = player.owner == owner
         Button {
-            if film { FilmStage.shared.loud = !playing }
+            // The song is the sound of the post: turned on here, the next posts are heard as well.
+            FilmStage.shared.loud = !playing
             if playing { player.stop(for: owner) } else { player.play(song, from: start, for: owner) }
         } label: {
             HStack(spacing: 7) {
@@ -251,6 +275,31 @@ struct MusicChip: View {
         .buttonStyle(.plain)
         .accessibilityLabel(playing ? LocalizedStringKey("Zatrzymaj muzykę") : LocalizedStringKey("Odtwórz muzykę"))
         .accessibilityValue("\(song.title), \(song.artist)")
+    }
+}
+
+/// The song of a photo, played as the sound of a film is: once the sound is on, by itself when the feed rests on the post.
+struct PhotoSong: View {
+    let post: Post
+    let music: PostMusic
+    /// The post on the page it is on, as FilmStage calls it.
+    let key: String
+    @ObservedObject private var stage = FilmStage.shared
+    @Environment(\.scenePhase) private var scene
+    @State private var visible = false
+
+    private var heard: Bool { stage.loud && visible && !stage.covered && scene == .active && stage.current == key }
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onAppear { visible = true }
+            .onDisappear { visible = false; MusicPlayer.shared.stop(for: post.id) }
+            .onChange(of: heard, initial: true) { _, on in
+                if !on { MusicPlayer.shared.stop(for: post.id) }
+                else if let song = SongBook.song(music) { MusicPlayer.shared.play(song, from: music.start, for: post.id) }
+            }
     }
 }
 

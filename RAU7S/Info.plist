@@ -38,7 +38,7 @@
     <key>CADisableMinimumFrameDurationOnPhone</key>
     <true/>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Mikrofon nagrywa dźwięk filmów. Zdjęcia są zawsze bez dźwięku.</string>
+    <string>Mikrofon nagrywa dźwięk filmów i dźwięki, które sam dodajesz. Zdjęcia są zawsze bez dźwięku.</string>
     <key>NSCameraUsageDescription</key>
     <string>Aparat robi zdjęcia i filmy, które publikujesz.</string>
     <key>UILaunchScreen</key>

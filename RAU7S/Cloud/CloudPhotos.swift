@@ -113,6 +113,12 @@ extension FirebaseLibrary {
                 fields["film"] = ["length": length, "sound": film.sound] as [String: Any]
                 post.film = PostFilm(length: length, sound: film.sound)
             }
+            var music = music
+            // Taken away or hidden meanwhile: the post goes out without it rather than not at all.
+            if let taken = music, taken.sound != nil {
+                let entry = try await db.collection("sounds").document(taken.song).getDocument(source: .server)
+                if !entry.exists || entry.get("hidden") as? Bool == true { music = nil }
+            }
             if let music {
                 var song: [String: Any] = ["song": music.song, "start": music.start, "words": music.words]
                 if let track = music.track {
@@ -120,6 +126,12 @@ extension FirebaseLibrary {
                     song["artist"] = track.artist
                     song["link"] = track.link
                     song["length"] = track.length
+                }
+                if let sound = music.sound {
+                    song["title"] = sound.title
+                    song["artist"] = sound.artist
+                    song["owner"] = sound.owner
+                    song["length"] = sound.length
                 }
                 fields["music"] = song
                 post.music = music

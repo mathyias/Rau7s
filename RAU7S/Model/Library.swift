@@ -72,6 +72,17 @@ struct PostMusic: Codable, Equatable, Sendable {
     var words = true
     /// What to write about a song that comes from Audius and not with the app.
     var track: OnlineTrack?
+    /// The same for a sound that somebody added.
+    var sound: PersonSound?
+}
+
+struct PersonSound: Codable, Equatable, Sendable {
+    var title: String
+    /// The nick of its author, as it was then.
+    var artist: String
+    var owner: String
+    /// In seconds.
+    var length: Double
 }
 
 /// A song kept by Audius, as the post remembers it.

@@ -150,6 +150,8 @@ struct PostPage: View {
         .overlay {
             if let film = item.film, let url = store.filmFile(item) {
                 FilmPlayer(post: item, film: film, url: url, key: focus.key + item.id)
+            } else if item.film == nil, let music = item.music {
+                PhotoSong(post: item, music: music, key: focus.key + item.id)
             }
         }
         .background(Color.surface)
@@ -158,13 +160,28 @@ struct PostPage: View {
             // The empty tap lets a scroll that starts on the picture through.
             photo.scaleEffect(pinch).offset(pan)
                 .background { PinchZoomLayer(scale: $pinch, offset: $pan) }
-                .onTapGesture { if item.film != nil { FilmStage.shared.loud.toggle() } }
+                .onTapGesture { sound(item) }
         } else if item.film != nil {
-            photo.onTapGesture { FilmStage.shared.loud.toggle() }
+            photo.onTapGesture { sound(item) }
                 .accessibilityElement(children: .contain)
         } else {
-            photo.accessibilityElement(children: .ignore).accessibilityLabel(item.caption.isEmpty
+            photo.onTapGesture { sound(item) }
+                .accessibilityElement(children: .ignore).accessibilityLabel(item.caption.isEmpty
                 ? String(localized: "Zdjęcie: \(store.nick(item.author))") : item.caption)
+        }
+    }
+
+    /// A tap on the picture turns the sound of the post on or off: that of the film, or the song of a photo.
+    private func sound(_ item: Post) {
+        let stage = FilmStage.shared, player = MusicPlayer.shared
+        if item.film != nil { stage.loud.toggle(); return }
+        guard let music = item.music, let song = SongBook.song(music) else { return }
+        if player.owner == item.id {
+            stage.loud = false
+            player.stop(for: item.id)
+        } else {
+            stage.loud = true
+            player.play(song, from: music.start, for: item.id)
         }
     }
 
@@ -172,7 +189,7 @@ struct PostPage: View {
     private var sounds: some View {
         HStack(alignment: .top) {
             if let song, let music = post.music {
-                MusicChip(song: song, start: music.start, owner: post.id, film: post.film != nil)
+                MusicChip(song: song, start: music.start, owner: post.id)
             }
             Spacer(minLength: 0)
             if song == nil, post.film?.sound == true { FilmSoundButton() }
@@ -400,7 +417,10 @@ struct PostPage: View {
                 }
             }
             if let song, song.online, let page = URL(string: song.link) {
-                Link(destination: page) { Label("Cały utwór na Audius", systemImage: "music.note") }
+                Link(destination: page) { Label("Cały utwór", systemImage: "arrow.up.right") }
+            }
+            if let music = post.music, song != nil {
+                Button { store.use(music) } label: { Label("Użyj tego dźwięku", systemImage: "music.note") }
             }
             Divider()
             if mine {

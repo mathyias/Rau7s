@@ -112,6 +112,9 @@ final class FirebaseLibrary {
                 if let title = music["title"] as? String, let artist = music["artist"] as? String,
                    let link = music["link"] as? String, let length = (music["length"] as? NSNumber)?.doubleValue {
                     post.music?.track = OnlineTrack(title: title, artist: artist, link: link, length: length)
+                } else if let title = music["title"] as? String, let artist = music["artist"] as? String,
+                          let owner = music["owner"] as? String, let length = (music["length"] as? NSNumber)?.doubleValue {
+                    post.music?.sound = PersonSound(title: title, artist: artist, owner: owner, length: length)
                 }
             }
             #if DEBUG

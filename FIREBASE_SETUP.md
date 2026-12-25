@@ -1,4 +1,4 @@
-# RAU7S • podłączenie Firebase do TestFlight
+# Trendy • podłączenie Firebase do TestFlight
 
 Identyfikator aplikacji to **`pl.rauls`**. Ten sam identyfikator musi być w Apple Developer, App Store Connect, `project.yml` i konfiguracji aplikacji Apple w Firebase. Do testu potrzebujesz dwóch kont użytkowników i jednej instalacji z konfiguracją Firebase na każdym urządzeniu.
 
@@ -77,23 +77,25 @@ Plik klienta trafia do paczki aplikacji. Zabezpieczenia zapewniają uwierzytelni
 | `users/{uid}/notifications/{id}` | Powiadomienia (wiadomość, zaproszenie, przyjęcie, komentarz, odpowiedź, polubienie). Tworzą je wyłącznie funkcje Cloud Functions. Właściciel czyta, oznacza jako przeczytane i usuwa. |
 | `users/{uid}/devices/{token}` | Tokeny push urządzeń właściciela i język urządzenia (`lang`), w którym wysyłane są powiadomienia. |
 | `users/{uid}/saved/{postID}` | Prywatne zakładki użytkownika. |
-| `posts/{postID}` | Autor, opis, czas serwera, wersja zdjęcia, i polubienia. Widoczność zdjęcia głównego obejmuje zalogowanych użytkowników. |
+| `posts/{postID}` | Autor, opis, czas serwera, wersja zdjęcia, polubienia, muzyka, film oraz `challenge` (pierwszy post trendu, na który ten odpowiada). Widzą go wszyscy zalogowani. Liczbę komentarzy i ich podgląd dopisują funkcje. |
 | `posts/{postID}/comments/{id}` | Komentarze i odpowiedzi (pole `parent` wskazuje komentarz główny, bez zagnieżdżania). Usuwa autor komentarza, właściciel posta lub autor komentarza nadrzędnego. |
+| `sounds/{id}` | Dźwięk dodany przez użytkownika: autor, nazwa, długość (1–15 s), liczba postów innych osób (`uses`) i `hidden`. Dwa ostatnie pola zmienia tylko serwer. |
+| `soundQuota/{uid}` | Licznik dzienny: najwyżej 5 nowych dźwięków na osobę. Każdy dźwięk jest liczony w tym samym zapisie, w którym powstaje. |
 | `threads/{a_b}` | Rozmowa dwóch osób, identyfikator to ich ID w kolejności alfabetycznej. Znajomi piszą od razu (`status` `open`). Pozostali wysyłają prośbę (`request`), którą odbiorca akceptuje (`open`) albo odrzuca (`declined`). Odbiorca ustawieniem `messages` decyduje, kto może zacząć rozmowę. |
 | `threads/{a_b}/messages/{id}` | Wiadomości. Czyta je tylko dwoje uczestników, usuwa tylko autor. Tekst do 2000 znaków. |
 | `media/{uid}/{postID}/public_{revision}.jpg` | Opublikowana wersja zdjęcia. Udostępnianie przekazuje obraz, bez adresu pliku w Storage. |
 | `media/{uid}/{postID}/film_{revision}.mp4` | Film do 15 s po edycji (1080 × 1350, do 20 MB). Widzą go wszyscy zalogowani, tak jak zdjęcie główne, które jest wtedy jego pierwszym kadrem. |
-| `media/{uid}/{postID}/live.mp4` | Nagranie chwili sprzed i po zdjęciu albo filmie, ok. 3 s, bez dźwięku. Czyta je autor i jego znajomi. |
-| `media/{uid}/{postID}/frame0.jpg` … `frame4.jpg` | Tylko starsze posty: cztery klatki dla uprawnionych osób. Środkowa `frame2.jpg` jest oryginałem do edycji tylko dla autora. |
+| `sounds/{uid}/{id}.m4a` | Nagranie dźwięku, do 1 MB. Przyjmowane dopiero, gdy istnieje jego dokument. Po ukryciu dźwięku nikt go nie pobierze. |
+| `media/{uid}/{postID}/live.mp4`, `frame0.jpg` … `frame4.jpg` | Tylko starsze posty: chwila wokół zdjęcia. Aplikacja już jej nie pokazuje; dostęp mają autor i jego znajomi, a pliki znikają razem z postem. |
 
-Klisza znajomego wymaga wyłącznie wzajemnie zaakceptowanej relacji. Klatki mają tylko starsze posty; nowe ich nie zapisują. Usunięcie znajomego blokuje kolejne odczyty. Kopie wcześniej zapisane przez odbiorcę, np. zrzuty ekranu, pozostają poza kontrolą aplikacji. Nie twórz publicznych linków pobierania ani tokenów dla klatek.
+Nie twórz publicznych linków pobierania ani tokenów dla plików w Storage.
 
 ## 7. Sprawdzenie
 
-1. Uruchom `./Tests/Firebase/run.sh` (Node.js 22, npm, Java 21) albo **Actions → Firebase rules**. Test korzysta z lokalnych emulatorów i identyfikatora `demo-rau7s`. Nie wymaga sekretów. Obejmuje odmowę odczytu cudzych klatek przed akceptacją oraz po cofnięciu zgody.
+1. Uruchom `./Tests/Firebase/run.sh` (Node.js 22, npm, Java 21) albo **Actions → Firebase rules**. Test korzysta z lokalnych emulatorów i identyfikatora `demo-rau7s`. Nie wymaga sekretów. Obejmuje posty, trendy, dźwięki z limitami, wiadomości i pliki.
 2. W nowym buildzie załóż konta A i B z różnymi nazwami. Możesz użyć dwóch urządzeń lub wylogować się przez ikonę w zakładce Profil. W konsoli sprawdź **Authentication → Users** i **Firestore → Data → users**.
-3. Jako A opublikuj zdjęcie. Sprawdź sześć plików JPEG w **Storage → Files**. Jako B zobaczysz tylko zdjęcie główne. Polub je i dodaj komentarz.
-4. Wyślij zaproszenie z B do A. Dopiero po akceptacji przez A konto B ma otrzymać dostęp do klatek −2, −1, +1, +2. Usuń znajomość i sprawdź, że B traci dostęp do klatek, ale nadal widzi zdjęcie główne.
+3. Jako A opublikuj zdjęcie z muzyką. Jako B polub je, skomentuj i stuknij **Trenduj**. Po publikacji oba posty mają tworzyć trend, a A dostaje powiadomienie.
+4. Jako B dodaj własny dźwięk (studio → Muzyka → Dźwięki) i użyj go w poście. Sprawdź, czy A go słyszy i może wybrać „Użyj tego dźwięku”.
 5. Przetestuj reset hasła i ponowne logowanie. Błąd uprawnień przy profilu zwykle wymaga sprawdzenia reguł Firestore, a przy samych obrazach także domyślnego zasobnika i połączenia reguł Storage z Firestore.
 
 Przed dystrybucją publiczną przejrzyj ustawienia rozliczeń, zasady prywatności, etykiety App Privacy, retencję oraz procedury usuwania kont i moderacji. Na większą skalę zaplanuj stronicowanie publicznego katalogu użytkowników i postów oraz serwerowe sprzątanie osieroconych plików po przerwanym przesłaniu.
@@ -101,7 +103,7 @@ Przed dystrybucją publiczną przejrzyj ustawienia rozliczeń, zasady prywatnoś
 
 ## 8. Reguły do wklejenia w konsoli
 
-W projekcie przeznaczonym wyłącznie dla RAU7S zastąp reguły trybu testowego w obu usługach. Kliknij **Publish** osobno w każdej zakładce. W Storage zezwól na odczyt bazy Firestore przez usługę reguł. Sprawdź dostęp na dwóch kontach zgodnie z sekcją 7. Sprawdź, że osoba spoza znajomych otwiera wyłącznie zdjęcie główne.
+W projekcie przeznaczonym wyłącznie dla Trendy zastąp reguły trybu testowego w obu usługach. Kliknij **Publish** osobno w każdej zakładce. W Storage zezwól na odczyt bazy Firestore przez usługę reguł. Sprawdź dostęp na dwóch kontach zgodnie z sekcją 7.
 
 ### Firestore Database → Rules
 
@@ -134,6 +136,12 @@ service cloud.firestore {
     }
     function edge(uid, other) {
       return /databases/$(database)/documents/users/$(uid)/edges/$(other);
+    }
+    function sound(id) {
+      return /databases/$(database)/documents/sounds/$(id);
+    }
+    function soundQuota(uid) {
+      return /databases/$(database)/documents/soundQuota/$(uid);
     }
     function post(id) {
       return /databases/$(database)/documents/posts/$(id);
@@ -262,7 +270,7 @@ service cloud.firestore {
           && d.music.song is string && d.music.start is number && d.music.start >= 0 && d.music.start < 3600
           && d.music.words is bool
           && ((d.music.keys().hasOnly(['song', 'start', 'words']) && d.music.song.matches('^[a-z0-9]{1,40}$'))
-            || validTrack(d.music)));
+            || validTrack(d.music) || validSound(d.music)));
       }
       // A song of Audius: how the post names it, and its page there as a path, so that it can lead nowhere else.
       function validTrack(m) {
@@ -272,6 +280,21 @@ service cloud.firestore {
           && m.artist is string && m.artist.size() > 0 && m.artist.size() <= 240
           && m.link is string && m.link.size() <= 300 && m.link.matches('^/[^/\\s][^\\s]*$')
           && m.length is number && m.length >= 15 && m.length <= 900;
+      }
+      // A sound that somebody added: how the post names it and whose it is.
+      function validSound(m) {
+        return m.keys().hasOnly(['song', 'start', 'words', 'title', 'artist', 'owner', 'length'])
+          && m.keys().hasAll(['title', 'artist', 'owner', 'length']) && uuid(m.song) && m.start == 0 && !m.words
+          && m.title is string && m.title.size() > 0 && m.title.size() <= 40
+          && m.artist is string && m.artist.size() > 0 && m.artist.size() <= 60
+          && m.owner is string && m.length is number && m.length > 0 && m.length <= 15;
+      }
+      // Looked up only when the post is made: its caption can still be changed after the sound is gone.
+      function soundExists() {
+        let d = request.resource.data;
+        return !('music' in d) || !('owner' in d.music) || (exists(sound(d.music.song))
+          && get(sound(d.music.song)).data.author == d.music.owner && !get(sound(d.music.song)).data.hidden
+          && get(sound(d.music.song)).data.name == d.music.title && get(sound(d.music.song)).data.length == d.music.length);
       }
       // A film: how long it is and whether it has a sound. The film itself is in Storage.
       function validFilm() {
@@ -333,7 +356,7 @@ service cloud.firestore {
       allow create: if signedIn() && uuid(id) && validFields()
         && request.resource.data.keys().hasOnly(['author', 'caption', 'published', 'revision', 'likedBy', 'thumb',
           'partner', 'joint', 'challenge', 'moment', 'live', 'music', 'film'])
-        && validPartner() && validJoint() && validChallenge() && validMoment() && exists(profile(request.auth.uid))
+        && soundExists() && validPartner() && validJoint() && validChallenge() && validMoment() && exists(profile(request.auth.uid))
         && self(request.resource.data.author) && request.resource.data.likedBy == []
         && request.resource.data.published == request.time;
       allow update: if signedIn() && (edit() || react());
@@ -492,14 +515,47 @@ service cloud.firestore {
       }
     }
 
+    // A sound of somebody's own, for anybody's posts. The recording is in Storage, which takes it only after this
+    // document exists. How many posts use it and whether it is hidden is written by the Cloud Functions.
+    match /sounds/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && uuid(id) && exists(profile(request.auth.uid))
+        && request.resource.data.keys().hasOnly(['author', 'name', 'length', 'created', 'uses', 'hidden'])
+        && self(request.resource.data.author)
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 40
+        && request.resource.data.length is number && request.resource.data.length >= 1 && request.resource.data.length <= 15
+        && request.resource.data.created == request.time
+        && request.resource.data.uses == 0 && request.resource.data.hidden == false
+        && getAfter(soundQuota(request.auth.uid)).data.last == id;
+      allow update: if false;
+      allow delete: if self(resource.data.author);
+    }
+
+    // Five sounds a day for one person. Every new one is counted in the same write, and each write counts exactly one.
+    match /soundQuota/{uid} {
+      function counts() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['last', 'since', 'count']) && uuid(d.last)
+          && !exists(sound(d.last)) && existsAfter(sound(d.last))
+          && ((d.count == 1 && d.since == request.time
+              && (resource == null || resource.data.since < request.time - duration.value(1, 'd')))
+            || (resource != null && d.since == resource.data.since && d.count == resource.data.count + 1 && d.count <= 5));
+      }
+      allow get: if self(uid);
+      allow create, update: if self(uid) && counts();
+    }
+
     // A report goes to the moderators and cannot be read back by anybody in the app.
     match /reports/{id} {
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['post', 'author', 'reporter', 'reason', 'created'])
+        && request.resource.data.keys().hasOnly(['post', 'sound', 'author', 'reporter', 'reason', 'created'])
         && request.resource.data.reporter == request.auth.uid
-        && request.resource.data.post is string && request.resource.data.post.size() <= 64
+        && ('sound' in request.resource.data
+          ? !('post' in request.resource.data) && uuid(request.resource.data.sound)
+          : request.resource.data.post is string && request.resource.data.post.size() <= 64)
         && request.resource.data.author is string && request.resource.data.author.size() <= 128
-        && request.resource.data.reason in ['spam', 'inappropriate', 'harassment', 'other']
+        && request.resource.data.reason in ['spam', 'inappropriate', 'harassment', 'rights', 'other']
         && request.resource.data.created == request.time;
       allow read, update, delete: if false;
     }
@@ -569,6 +625,19 @@ service firebase.storage {
         && request.resource.contentType == 'image/jpeg';
       allow delete: if request.auth != null && request.auth.uid == owner;
     }
+
+    // A sound somebody added. Its document in Firestore comes first, and there are five of those a day at most, so
+    // nothing else can be stored here. A reported and hidden sound falls silent.
+    match /sounds/{owner}/{file} {
+      function entry() {
+        return firestore.get(/databases/(default)/documents/sounds/$(file.split('[.]')[0])).data;
+      }
+      allow get: if request.auth != null && entry().author == owner && !entry().hidden;
+      allow create: if request.auth != null && request.auth.uid == owner
+        && file.matches('^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}[.]m4a$')
+        && request.resource.size > 0 && request.resource.size <= 1024 * 1024
+        && request.resource.contentType == 'audio/mp4' && resource == null && entry().author == owner;
+    }
   }
 }
 ```
@@ -577,7 +646,7 @@ service firebase.storage {
 
 Testy UI (workflow „iOS UI tests”, uruchamiany ręcznie w Actions) logują się na prawdziwe konto w Twoim projekcie Firebase. Użyj osobnego konta, nie własnego.
 
-1. W aplikacji zarejestruj konto testowe (np. `rauls.ci@…`) z długim, losowym hasłem. Dla pełnego sprawdzenia klatek RAULS dodaj drugie konto testowe, zaprzyjaźnij je z pierwszym i opublikuj z niego co najmniej jedno zdjęcie.
+1. W aplikacji zarejestruj konto testowe (np. `rauls.ci@…`) z długim, losowym hasłem. Dodaj drugie konto testowe i opublikuj z niego co najmniej jedno zdjęcie.
 2. W repozytorium dodaj sekrety **`UITEST_EMAIL`** i **`UITEST_PASSWORD`** (Settings → Secrets and variables → Actions).
 3. Testy pomijają się same, gdy sekretów brak (np. w PR-ach z forków) albo gdy konto nie ma postów. Zrzuty ekranu z testów trafiają do artefaktu `feed-ios27` (7 dni), więc nie używaj prawdziwych danych osobowych.
 
@@ -592,9 +661,9 @@ Bez tych sekretów krok wdrożenia nic nie robi i zapisuje o tym wpis w podsumow
 
 ## Powiadomienia i Cloud Functions
 
-Katalog `functions/` zawiera funkcje, które po każdej wiadomości, zaproszeniu, przyjęciu zaproszenia, komentarzu, odpowiedzi i polubieniu zapisują dokument w `users/{uid}/notifications`. Aplikacja pokazuje je na ekranie Powiadomienia (dzwonek w Profilu). Wysyłka push do telefonu działa po stronie funkcji, ale aplikacja nie rejestruje jeszcze tokenów, więc na razie widać tylko listę w aplikacji.
+Katalog `functions/` zawiera funkcje, które tworzą powiadomienia (wiadomość, zaproszenie, komentarz, polubienie, „Trenduj”, utrata pierwszego miejsca) i wysyłają je push. Liczą też miejsca w trendach, znaczniki i użycia dźwięków, ukrywają dźwięki zgłoszone przez 3 osoby i usuwają konta.
 
-Funkcje wymagają planu **Blaze** w projekcie Firebase. Wdrożenie jest ręczne i osobne od reguł:
+Funkcje wymagają planu **Blaze** w projekcie Firebase. Przygotowanie jest jednorazowe:
 
 1. W Google Cloud Console (IAM) nadaj kontu usługi z sekretu `FIREBASE_SERVICE_ACCOUNT` role: **Cloud Functions Admin**, **Service Account User** i **Artifact Registry Writer**.
 2. Funkcje wdrażają się same po scaleniu zmian w `functions/` do `main`. Gdy wdrożenie się nie uda (brak planu Blaze lub ról), podsumowanie przebiegu to pokaże. Po poprawce uruchom ręcznie **Actions → Firebase functions → Run workflow**.
@@ -628,9 +697,12 @@ Ekran logowania ma przycisk „Kontynuuj z Apple”. Pierwsze logowanie tworzy k
 - Do każdego nowego posta zapisywana jest też mała miniatura (`thumb_<rewizja>.jpg`). Siatki, profile i podgląd w feedzie pokazują ją od razu, a pełne zdjęcie doładowuje się w tle. Starsze posty miniatur nie mają i ładują się jak dotąd.
 - Pobrane zdjęcia są też zapisywane na urządzeniu (pamięć podręczna), więc kolejne wejście nie pobiera ich ponownie. Wylogowanie czyści ten zapis.
 
-## Zgłoszenia postów
+## Zgłoszenia postów i dźwięków
 
-„Zgłoś post” (menu „…” przy cudzym poście) zapisuje dokument w kolekcji `reports`: `post`, `author`, `reporter`, `reason` (`spam`, `inappropriate`, `harassment` albo `other`) i `created`. Reguły pozwalają tylko dodawać zgłoszenia. Nikt w aplikacji nie może ich odczytać. Przeglądasz je w konsoli Firebase: Firestore Database → `reports`. Zgłoszony post znika z feedu zgłaszającego (lista ukrytych postów jest zapamiętana na jego telefonie). Usunięcie posta łamiącego zasady robisz ręcznie w konsoli.
+Zgłoszenie zapisuje dokument w kolekcji `reports`: `post` albo `sound`, `author`, `reporter`, `reason` (`spam`, `inappropriate`, `harassment`, `rights` albo `other`) i `created`. Aplikacja może je tylko dodawać. Przeglądasz je w panelu `https://whostrendy.com/admin`, gdzie zgłoszony dźwięk można odsłuchać.
+
+- **Post** znika od razu u zgłaszającego, a z aplikacji po usunięciu w panelu.
+- **Dźwięk** zgłoszony przez 3 różne osoby ukrywa się sam. „Odrzuć zgłoszenie” go przywraca, a „Usuń dźwięk” kasuje razem z plikiem. Posty, które go używały, zostają bez niego.
 
 ## Nazwa aplikacji
 
@@ -639,7 +711,7 @@ Aplikacja nazywa się Trendy (nazwa pod ikoną, teksty w aplikacji i w Ustawieni
 ## Strona whostrendy.com i zaplecze (admin / wsparcie)
 
 Folder `web/` to strona wizytówka (pobranie aplikacji, polityka prywatności, wsparcie) oraz panel `/admin`
-ze zgłoszeniami postów, wiadomościami do wsparcia, wyszukiwarką użytkowników i statystykami. Publikuje go
+ze zgłoszeniami postów i dźwięków, wiadomościami do wsparcia, wyszukiwarką użytkowników i statystykami. Publikuje go
 workflow **Firebase hosting** po scaleniu zmian w `web/` do `main`. Panel korzysta z funkcji `admin`
 (`functions/admin.js`), którą wdraża workflow **Firebase functions**.
 

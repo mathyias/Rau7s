@@ -503,19 +503,21 @@ struct ProfileView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(store.name(person)).font(.display(30)).lineLimit(2).minimumScaleFactor(0.6)
                     Text(store.nick(person)).font(.subheadline).foregroundStyle(Color.textSecondary).lineLimit(1)
+                    // The description fills the room beside the picture and only a long one goes below it.
+                    if !bio.isEmpty {
+                        MentionText(bio).font(.subheadline).lineSpacing(2).foregroundStyle(Color.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 5)
+                    } else if isOwn {
+                        NavigationLink { editor } label: {
+                            Text("Dodaj opis profilu").font(.subheadline).foregroundStyle(Color.textSecondary)
+                                .frame(minHeight: 30).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Avatar(person: person, size: 96)
-            }
-            if !bio.isEmpty {
-                MentionText(bio).font(.subheadline).lineSpacing(2).foregroundStyle(Color.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else if isOwn {
-                NavigationLink { editor } label: {
-                    Text("Dodaj opis profilu").font(.subheadline).foregroundStyle(Color.textSecondary)
-                        .frame(minHeight: 30).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
             }
             HStack(alignment: .top, spacing: 0) {
                 metric("Posty", authored.count)
