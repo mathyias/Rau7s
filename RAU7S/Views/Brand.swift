@@ -591,6 +591,8 @@ struct LaunchMark: View {
                             // The stem with its left arm, and the right arm by itself.
                             part(span.lowerBound...LetterDot.stem)
                             part(LetterDot.stem...span.upperBound)
+                                // Without the soft edge of the stem below it, which would show as a red hair.
+                                .mask(alignment: .top) { Rectangle().frame(height: width * 0.11) }
                                 .offset(y: climbed ? 0 : width * 0.019)
                                 .foregroundStyle(climbed ? Color.brand : Color.textPrimary)
                         } else {
@@ -654,6 +656,8 @@ struct ClosingMark: View {
                 ZStack {
                     part(letter.lowerBound...LetterDot.stem)
                     part(LetterDot.stem...letter.upperBound)
+                                // Without the soft edge of the stem below it, which would show as a red hair.
+                                .mask(alignment: .top) { Rectangle().frame(height: width * 0.11) }
                         .offset(y: stepped ? width * 0.019 : 0)
                         .foregroundStyle(Color.brand)
                 }
@@ -675,6 +679,66 @@ struct ClosingMark: View {
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) { stepped = true }
             }
             try? await Task.sleep(for: .milliseconds(560))
+            await done()
+        }
+    }
+}
+
+/// Signing in: the T alone, large, in the middle; it takes its step up, moves aside, and the rest of the name comes out from
+/// behind it. The way ClosingMark goes, backwards.
+struct OpeningMark: View {
+    let done: () async -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var here = false
+    @State private var stepped = false
+    @State private var open = false
+    private let width: CGFloat = 280
+
+    private func part(_ span: ClosedRange<CGFloat>) -> some View {
+        Image("Wordmark").renderingMode(.template).resizable().scaledToFit().frame(width: width)
+            .mask(alignment: .leading) {
+                Rectangle().frame(width: width * (span.upperBound - span.lowerBound)).offset(x: width * span.lowerBound)
+            }
+    }
+
+    var body: some View {
+        let letter = LetterDot.spans[0], middle = (letter.lowerBound + letter.upperBound) / 2
+        ZStack {
+            Color.canvas.ignoresSafeArea()
+            ZStack {
+                ForEach(1..<LetterDot.spans.count, id: \.self) { index in
+                    let span = LetterDot.spans[index]
+                    part(span)
+                        .offset(x: open ? 0 : -width * (span.lowerBound - middle))
+                        .opacity(open ? 1 : 0)
+                        .animation(.spring(response: 0.5, dampingFraction: 0.82).delay(Double(index) * 0.06), value: open)
+                }
+                ZStack {
+                    part(letter.lowerBound...LetterDot.stem)
+                    part(LetterDot.stem...letter.upperBound)
+                                // Without the soft edge of the stem below it, which would show as a red hair.
+                                .mask(alignment: .top) { Rectangle().frame(height: width * 0.11) }
+                        .offset(y: stepped ? 0 : width * 0.019)
+                        .foregroundStyle(Color.brand)
+                }
+                .scaleEffect(open ? 1 : here ? 2.1 : 1.2, anchor: UnitPoint(x: middle, y: 0.5))
+                .offset(x: open ? 0 : width * (0.5 - middle))
+                .opacity(here ? 1 : 0)
+            }
+            .foregroundStyle(Color.textPrimary)
+            .frame(width: width, height: width / 4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Trendy")
+        }
+        .task {
+            if reduceMotion { here = true; stepped = true; open = true } else {
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { here = true }
+                try? await Task.sleep(for: .milliseconds(420))
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.45)) { stepped = true }
+                try? await Task.sleep(for: .milliseconds(380))
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { open = true }
+                try? await Task.sleep(for: .milliseconds(900))
+            }
             await done()
         }
     }

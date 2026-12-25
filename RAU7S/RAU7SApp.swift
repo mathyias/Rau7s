@@ -10,41 +10,62 @@ struct RAU7SApp: App {
     @State private var launching = true
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system.rawValue
 
+    /// What belongs on the screen now: the app, or a page on the way to it.
+    @ViewBuilder private var root: some View {
+        if let store = session.store {
+            SignedInView(store: store)
+        } else if let error = session.restoreError {
+            ContentUnavailableView {
+                Label("Nie udało się otworzyć profilu", systemImage: "icloud.slash")
+            } description: {
+                Text(error)
+            } actions: {
+                Button("Spróbuj ponownie") { Task { await session.restore() } }
+                Button("Wyloguj się") {
+                    Task {
+                        do { try await session.signOut() }
+                        catch { session.problem = CloudFailure.describe(error) }
+                    }
+                }
+            }
+        } else if session.restoring {
+            VStack(spacing: 14) {
+                RaulsLoader(size: 46, glass: true)
+                Text("Otwieranie profilu…").font(.subheadline).foregroundStyle(Color.textSecondary)
+            }
+        } else if session.needsProfile {
+            SetupView()
+        } else {
+            AuthView()
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             ZStack {
                 Color.canvas.ignoresSafeArea()
-                if let store = session.store {
-                    SignedInView(store: store)
-                } else if let error = session.restoreError {
-                    ContentUnavailableView {
-                        Label("Nie udało się otworzyć profilu", systemImage: "icloud.slash")
-                    } description: {
-                        Text(error)
-                    } actions: {
-                        Button("Spróbuj ponownie") { Task { await session.restore() } }
-                        Button("Wyloguj się") {
-                            Task {
-                                do { try await session.signOut() }
-                                catch { session.problem = CloudFailure.describe(error) }
-                            }
-                        }
-                    }
-                } else if session.restoring {
-                    VStack(spacing: 14) {
-                        RaulsLoader(size: 46, glass: true)
-                        Text("Otwieranie profilu…").font(.subheadline).foregroundStyle(Color.textSecondary)
-                    }
-                } else if session.needsProfile {
-                    CompleteProfileView()
-                } else {
-                    AuthView()
-                }
+                #if DEBUG
+                if ScreenTour.screen?.hasPrefix("auth") == true { AuthView() }
+                else if ScreenTour.screen?.hasPrefix("setup") == true { SetupView() }
+                else { root }
+                #else
+                root
+                #endif
             }
-            .accessibilityHidden(launching)
+            .accessibilityHidden(launching || session.entering)
             .overlay {
                 if launching {
                     LaunchMark().transition(.opacity.combined(with: .scale(scale: 1.05)))
+                } else if session.entering {
+                    OpeningMark {
+                        // The T has already played; the feed may still be on its way.
+                        for _ in 0..<30 where session.store?.loading == true { try? await Task.sleep(for: .milliseconds(100)) }
+                        #if DEBUG
+                        if ScreenTour.screen == "opening" { return }
+                        #endif
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.4)) { session.entering = false }
+                    }
+                    .transition(.opacity.combined(with: .scale(scale: 1.05)))
                 } else if session.leaving {
                     ClosingMark {
                         // Without the net the last goodbyes to the server take a moment; the T waits for them.
@@ -61,6 +82,7 @@ struct RAU7SApp: App {
             .task {
                 await ScreenTour.signIn(session)
                 if ScreenTour.screen == "closing" { session.leaving = true }
+                if ScreenTour.screen == "opening" { session.entering = true }
             }
             #endif
             .task {

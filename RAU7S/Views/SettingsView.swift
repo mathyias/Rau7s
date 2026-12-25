@@ -88,6 +88,9 @@ struct SettingsView: View {
         }
         .listRowBackground(Color.surface)
         Section {
+            NavigationLink { GuidePage() } label: {
+                SettingsRow(icon: "chart.bar.fill", title: "Tak działa Trendy")
+            }
             NavigationLink { HelpCenter() } label: {
                 SettingsRow(icon: "questionmark.circle", title: "Pomoc", detail: "Odpowiedzi i kontakt")
             }
@@ -717,5 +720,13 @@ private struct SongCredits: View {
             .listRowBackground(Color.surface)
         }
         .navigationTitle("Autorzy i licencje")
+    }
+}
+
+/// The guide as a page of the settings.
+private struct GuidePage: View {
+    var body: some View {
+        ScrollView { TrendGuide().padding(20).frame(maxWidth: 560).frame(maxWidth: .infinity) }
+            .settingsPage("Tak działa Trendy")
     }
 }

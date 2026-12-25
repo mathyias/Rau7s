@@ -3,6 +3,7 @@ import Foundation
 @main
 struct LibraryTests {
     static func main() {
+        precondition(suggestedHandle("Łukasz Żółć-Nowak") == "lukasz.zolc.nowak" && suggestedHandle("李 !") == "" && validCloudHandle(suggestedHandle("Ola 7")))
         trends()
         profilesAndRelations()
         handles()
