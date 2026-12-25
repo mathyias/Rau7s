@@ -919,7 +919,7 @@ private struct AvatarPicker: View {
         }
         .background(Color.canvas.ignoresSafeArea())
         .centeredTitle("Wybierz zdjęcie")
-        .rail(clear: Rail.low) {
+        .rail {
             Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Anuluj")
         }
     }

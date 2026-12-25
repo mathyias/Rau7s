@@ -45,7 +45,7 @@ private struct ProfileTabIcon {
             let image = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
                 let bounds = CGRect(x: 0, y: 0, width: side, height: side)
                 let inner = ringed ? bounds.insetBy(dx: 2.5, dy: 2.5) : bounds
-                UIBezierPath(roundedRect: inner, cornerRadius: 8).addClip()
+                UIBezierPath(ovalIn: inner).addClip()
                 // The picture fills the square, centred.
                 let scale = max(inner.width / source.size.width, inner.height / source.size.height)
                 let drawn = CGSize(width: source.size.width * scale, height: source.size.height * scale)
@@ -56,7 +56,7 @@ private struct ProfileTabIcon {
             let withRing = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
                 image.draw(at: .zero)
                 UIColor(Color.brand).setStroke()
-                let ring = UIBezierPath(roundedRect: CGRect(x: 1, y: 1, width: side - 2, height: side - 2), cornerRadius: 9)
+                let ring = UIBezierPath(ovalIn: CGRect(x: 1, y: 1, width: side - 2, height: side - 2))
                 ring.lineWidth = 2
                 ring.stroke()
             }
@@ -67,7 +67,7 @@ private struct ProfileTabIcon {
     }
 }
 
-/// The menu of the Duo, under the thumb: one tile of glass like the buttons of the app, with the chosen place on the
+/// The menu of the Duo, under the thumb: one capsule of glass like the buttons of the app, with the chosen place on the
 /// colour of the sign. In the feed the name stands on top of it.
 private struct SideMenu: View {
     static let width: CGFloat = 54
@@ -98,7 +98,7 @@ private struct SideMenu: View {
         }
         .padding(5)
         .frame(width: Self.width)
-        .liquidGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .liquidGlass(Capsule())
         .animation(reduceMotion ? nil : .snappy(duration: 0.28), value: selected)
         .animation(reduceMotion ? nil : .snappy(duration: 0.28), value: logo)
         .sensoryFeedback(.selection, trigger: selected)
@@ -109,7 +109,7 @@ private struct SideMenu: View {
         return Button { selected = tab } label: {
             ZStack {
                 if on {
-                    RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.brand)
+                    Circle().fill(Color.brand)
                         .matchedGeometryEffect(id: "place", in: place)
                 }
                 if let symbol {
@@ -125,7 +125,7 @@ private struct SideMenu: View {
                     Text(min(count, 99), format: .number).font(.system(size: 11, weight: .heavy)).monospacedDigit()
                         .foregroundStyle(on ? Color.brand : .white)
                         .padding(.horizontal, 5).frame(minWidth: 17, minHeight: 17)
-                        .background(on ? Color.white : Color.brand, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .background(on ? Color.white : Color.brand, in: Tile())
                         .offset(x: 3, y: -3)
                 }
             }

@@ -125,11 +125,21 @@ struct TourPage: View {
         case "account": NavigationStack { AccountSettings() }
         case "appearance": NavigationStack { AppearanceSettings() }
         case "editprofile": NavigationStack { EditorPage() }
+        case "credits": NavigationStack { SongCredits() }
+        case "crop": AvatarCropView(image: Self.drawing) { _ in }
         default: EmptyView()
         }
     }
 
-    static func covers(_ name: String?) -> Bool { ["settings", "notifications", "account", "appearance", "editprofile"].contains(name) }
+    static func covers(_ name: String?) -> Bool { ["settings", "notifications", "account", "appearance", "editprofile", "credits", "crop"].contains(name) }
+
+    /// Something to crop.
+    private static let drawing = UIGraphicsImageRenderer(size: CGSize(width: 900, height: 1200)).image { context in
+        for row in 0..<8 {
+            UIColor(hue: CGFloat(row) / 8, saturation: 0.5, brightness: 0.7, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: row * 150, width: 900, height: 150))
+        }
+    }
 
     private struct EditorPage: View {
         @EnvironmentObject private var store: SocialStore

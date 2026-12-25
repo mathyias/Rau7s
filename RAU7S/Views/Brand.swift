@@ -57,8 +57,8 @@ struct Avatar: View {
         .accessibilityHidden(true)
     }
 
-    /// People are squares here, with corners that grow with the picture.
-    static func shape(_ size: CGFloat) -> RoundedRectangle { RoundedRectangle(cornerRadius: size * 0.27, style: .continuous) }
+    /// People are circles, like the buttons.
+    static func shape(_ size: CGFloat) -> RoundedRectangle { RoundedRectangle(cornerRadius: size / 2, style: .circular) }
 
     private var color: Color {
         let sum = person.rawValue.unicodeScalars.reduce(0) { ($0 * 31 + Int($1.value)) % 9973 }
@@ -244,7 +244,7 @@ struct FeedSkeleton: View {
             VStack(alignment: .leading, spacing: 12) {
                 Skeleton().frame(width: width, height: max(1, min(width * 1.25, proxy.size.height - 112)))
                 HStack(spacing: 9) {
-                    RoundedRectangle(cornerRadius: 10).fill(Color.ink.opacity(0.1)).frame(width: 36, height: 36)
+                    Circle().fill(Color.ink.opacity(0.1)).frame(width: 36, height: 36)
                     Tile().fill(Color.ink.opacity(0.08)).frame(width: 110, height: 12)
                 }
                 .padding(.leading, 12)
@@ -452,14 +452,14 @@ extension View {
 
 }
 
-/// The shape of everything that floats: buttons, fields, notes and the menu. A square with soft corners, like the
-/// pictures of people and the ladder of a trend.
+/// The shape of everything that floats: buttons, fields and notes. Round at the ends: a circle when it is as wide as it
+/// is high, a capsule otherwise.
 struct Tile: InsettableShape {
     var inset: CGFloat = 0
 
     func path(in rect: CGRect) -> Path {
         let box = rect.insetBy(dx: inset, dy: inset)
-        return RoundedRectangle(cornerRadius: min(14, min(box.width, box.height) * 0.3), style: .continuous).path(in: box)
+        return Capsule(style: .circular).path(in: box)
     }
 
     func inset(by amount: CGFloat) -> Tile { Tile(inset: inset + amount) }
@@ -545,7 +545,7 @@ struct PrimaryButton: ButtonStyle {
             .padding(.horizontal, 18)
             .frame(minHeight: 44)
             .foregroundStyle(.white)
-            .background(Color.brand.opacity(configuration.isPressed ? 0.75 : 1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(Color.brand.opacity(configuration.isPressed ? 0.75 : 1), in: Tile())
             .opacity(enabled ? 1 : 0.42)
     }
 }
@@ -559,7 +559,7 @@ struct SoftButton: ButtonStyle {
             .padding(.horizontal, 18)
             .frame(minHeight: 44)
             .foregroundStyle(Color.primary)
-            .background(Color.ink.opacity(configuration.isPressed ? 0.2 : 0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(Color.ink.opacity(configuration.isPressed ? 0.2 : 0.12), in: Tile())
             .opacity(enabled ? 1 : 0.42)
     }
 }

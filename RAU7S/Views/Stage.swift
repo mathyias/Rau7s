@@ -56,7 +56,7 @@ struct Stage<Content: View, Buttons: View>: View {
                             .buttonStyle(RailPress())
                             .padding(5)
                             .frame(width: Rail.width)
-                            .liquidGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .liquidGlass(Capsule())
                             .padding(.trailing, Rail.middle(column) - Rail.width / 2).padding(.bottom, Rail.low)
                             .transition(.opacity)
                     }
@@ -83,9 +83,9 @@ struct StageIcon: View {
         }
         .foregroundStyle(on ? Color.white : Color.textPrimary)
         .frame(width: 44, height: 44)
-        .background { if on { RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.brand) } }
+        .background { if on { Circle().fill(Color.brand) } }
         .overlay(alignment: .topTrailing) {
-            if dot, !on { RoundedRectangle(cornerRadius: 2, style: .continuous).fill(Color.brand).frame(width: 7, height: 7).padding(3) }
+            if dot, !on { Circle().fill(Color.brand).frame(width: 8, height: 8).padding(4) }
         }
         .opacity(enabled ? 1 : 0.4)
         .contentShape(Rectangle())

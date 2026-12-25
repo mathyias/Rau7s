@@ -114,7 +114,7 @@ private struct ChoicePanel: View {
     @State private var open = false
     @State private var leaving = false
 
-    private static let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+    private static let shape = RoundedRectangle(cornerRadius: 34, style: .continuous)
     /// A question has one or two answers, shown as buttons; anything longer is a list.
     private var asks: Bool { title != nil && options.count <= 2 && options.allSatisfy { $0.symbol == nil } }
 

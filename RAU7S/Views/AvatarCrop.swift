@@ -86,7 +86,7 @@ struct AvatarCropView: View {
                             offset = clamped(offset, side: side); offsetBase = offset
                         }), in: 1...Self.maxZoom)
                         .tint(Color.brand)
-                        .padding(.horizontal, 32)
+                        .frame(width: side - 32)
                         Text("Przeciągnij i powiększ, by ustawić zdjęcie w kółku.")
                             .font(.footnote).foregroundStyle(.white.opacity(0.7))
                             .multilineTextAlignment(.center)
@@ -97,14 +97,16 @@ struct AvatarCropView: View {
                 .onChange(of: side, initial: true) { _, value in measured = value }
             }
             .background(Color.black.ignoresSafeArea())
-            .navigationTitle("Przytnij zdjęcie")
-            .navigationBarTitleDisplayMode(.inline)
+            .centeredTitle("Przytnij zdjęcie")
             .toolbarColorScheme(.dark, for: .navigationBar)
-            .rail(clear: Rail.low) {
+            .rail {
                 Button(action: finish) { RailLabel("Gotowe", "checkmark") }
                 Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Anuluj")
             }
         }
+        .measuresRail()
+        // The page is black, also while the app is light.
+        .environment(\.colorScheme, .dark)
         .preferredColorScheme(.dark)
     }
 

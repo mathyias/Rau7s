@@ -443,7 +443,7 @@ struct PhotoEditor: View {
             face
                 .font(.footnote.weight(.semibold)).lineLimit(1)
                 .frame(maxWidth: .infinity).frame(height: 40)
-                .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(.white.opacity(0.12), in: Tile())
         }
     }
 
@@ -547,7 +547,7 @@ struct PhotoEditor: View {
             }
             TagField(placeholder: "Dodaj opis…", text: $caption, focused: $writing, maxLines: lines)
                 .padding(.horizontal, 14).padding(.vertical, 2)
-                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             HStack(spacing: 8) {
                 MentionButton(text: $caption)
                 TagButton(text: $caption)
