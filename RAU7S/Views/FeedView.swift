@@ -458,6 +458,7 @@ private struct Timeline: View {
             }
         }
         .background(Color.canvas.ignoresSafeArea())
+        .trendButton(focus, inFeed: true)
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: friendsOnly) { _, _ in startOver() }
         .onChange(of: scene) { _, new in if new == .active { opened = Date() } }
