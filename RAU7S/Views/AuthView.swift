@@ -79,16 +79,10 @@ struct AuthView: View {
         }
         .background(Color.canvas.ignoresSafeArea())
         .tint(Color.brand)
-        .alert("Nie udało się dokończyć", isPresented: Binding(
-            get: { problem != nil }, set: { if !$0 { problem = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(problem ?? "") }
-        .alert("Sprawdź pocztę", isPresented: $resetSent) {
-            Button("Wróć do logowania") { changeMode(.signIn) }
-        } message: {
-            Text("Jeśli istnieje konto z tym adresem, otrzymasz wiadomość z linkiem do ustawienia nowego hasła.")
-        }
+        .notice("Nie udało się dokończyć", $problem)
+        .choice("Sprawdź pocztę",
+                message: "Jeśli istnieje konto z tym adresem, otrzymasz wiadomość z linkiem do ustawienia nowego hasła.",
+                isPresented: $resetSent, close: "Wróć do logowania", closed: { changeMode(.signIn) }) {}
     }
 
     private var appleButton: some View {

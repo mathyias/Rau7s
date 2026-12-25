@@ -161,20 +161,6 @@ struct FilmSoundButton: View {
     }
 }
 
-/// The published film, handed over to another app as a file.
-struct SharedFilm: Transferable {
-    let url: URL
-
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .mpeg4Movie) { film in
-            let data = try await MediaLoader.data(film.url)
-            let file = FileManager.default.temporaryDirectory.appendingPathComponent("Trendy-\(UUID().uuidString).mp4")
-            try data.write(to: file)
-            return SentTransferredFile(file)
-        }
-    }
-}
-
 /// The film in the studio, with the filter being tried on.
 struct StudioFilm: View {
     let film: FilmFile

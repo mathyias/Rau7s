@@ -119,12 +119,8 @@ struct DiscussionPanel<Top: View>: View {
                     .accessibilityLabel("Odpowiedz użytkownikowi \(store.nick(item.author))")
                     // Beside the reply, not beside the heart: the name and the text get the width of the row.
                     if item.author == store.viewer || post.author == store.viewer {
-                        Menu {
-                            Button(role: .destructive) {
-                                store.removeComment(item.id, on: post.id)
-                            } label: {
-                                Label("Usuń komentarz", systemImage: "trash")
-                            }
+                        ChoiceMenu {
+                            Choice("Usuń komentarz", "trash", .destructive) { store.removeComment(item.id, on: post.id) }
                         } label: {
                             Image(systemName: "ellipsis").font(.footnote).foregroundStyle(Color.textSecondary)
                                 .frame(width: 40, height: 30).contentShape(Rectangle())

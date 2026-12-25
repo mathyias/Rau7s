@@ -359,11 +359,7 @@ extension Photo {
 struct SocialError: ViewModifier {
     @EnvironmentObject private var store: SocialStore
     func body(content: Content) -> some View {
-        content.alert("Coś poszło nie tak", isPresented: Binding(
-            get: { store.problem != nil }, set: { if !$0 { store.problem = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(store.problem ?? "") }
+        content.notice("Coś poszło nie tak", $store.problem)
     }
 }
 
@@ -727,6 +723,7 @@ struct SearchField: View {
     var prompt: LocalizedStringKey = "Szukaj"
     /// The tag search: the tag logo stands before the word typed.
     var tag = false
+    var height: CGFloat = 36
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -750,7 +747,7 @@ struct SearchField: View {
             }
         }
         .padding(.leading, 13).padding(.trailing, text.isEmpty ? 13 : 3)
-        .frame(minHeight: 36)
+        .frame(minHeight: height)
         .liquidGlass(Tile())
         .tint(Color.ink)
     }

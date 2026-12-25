@@ -20,6 +20,7 @@ struct SongPicker: View {
     private var online: Bool { source == .net }
     @State private var order = SoundOrder.popular
     @State private var sounds: [Sound]?
+    @State private var reported: Sound?
     @State private var genre: String?
     @State private var found: [Song]?
     @State private var failed = false
@@ -92,6 +93,11 @@ struct SongPicker: View {
         .task(id: Search(online: online, words: query.trimmingCharacters(in: .whitespacesAndNewlines), genre: genre,
                          attempt: attempt)) { await search() }
         .task(id: Listing(shown: source == .people, order: order, attempt: attempt)) { await listSounds() }
+        .choice("Dlaczego zgłaszasz ten dźwięk?", isPresented: Binding(get: { reported != nil }, set: { if !$0 { reported = nil } })) {
+            if let sound = reported {
+                for reason in ReportReason.allCases { Choice(reason.title) { report(sound, reason) } }
+            }
+        }
         .sheet(isPresented: $making) { SoundMaker { sound in take(song(sound)); order = .mine; attempt += 1 } }
         #if DEBUG
         .onAppear { if ScreenTour.screen == "studio-sounds" || ScreenTour.screen == "studio-sound-maker" { source = .people } }
@@ -157,13 +163,11 @@ struct SongPicker: View {
                 ForEach(shown) { sound in
                     HStack(spacing: 0) {
                         row(song(sound), uses: sound.uses)
-                        Menu {
+                        ChoiceMenu {
                             if sound.author == store.viewer {
-                                Button(role: .destructive) { remove(sound) } label: { Label("Usuń dźwięk", systemImage: "trash") }
+                                Choice("Usuń dźwięk", "trash", .destructive) { remove(sound) }
                             } else {
-                                Menu {
-                                    ForEach(ReportReason.allCases) { reason in Button(reason.title) { report(sound, reason) } }
-                                } label: { Label("Zgłoś dźwięk", systemImage: "flag") }
+                                Choice("Zgłoś dźwięk", "flag", .destructive) { reported = sound }
                             }
                         } label: {
                             Image(systemName: "ellipsis").font(.subheadline.weight(.semibold))

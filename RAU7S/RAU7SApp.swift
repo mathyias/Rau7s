@@ -65,12 +65,7 @@ struct RAU7SApp: App {
             .preferredColorScheme(Appearance(rawValue: appearance)?.scheme)
             .environmentObject(session)
             .tint(Color.brand)
-            .alert("Nie udało się otworzyć konta", isPresented: Binding(
-                get: { session.problem != nil },
-                set: { if !$0 { session.problem = nil } }
-            )) {
-                Button("OK", role: .cancel) {}
-            } message: { Text(session.problem ?? "") }
+            .notice("Nie udało się otworzyć konta", $session.problem)
         }
     }
 }
