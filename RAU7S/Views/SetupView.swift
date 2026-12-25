@@ -336,11 +336,3 @@ struct TrendGuide: View {
         .accessibilityElement(children: .combine)
     }
 }
-
-/// The guide as a page of the settings.
-struct GuidePage: View {
-    var body: some View {
-        ScrollView { TrendGuide().padding(20).frame(maxWidth: 560).frame(maxWidth: .infinity) }
-            .settingsPage("Tak działa Trendy")
-    }
-}

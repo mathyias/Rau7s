@@ -722,3 +722,11 @@ private struct SongCredits: View {
         .navigationTitle("Autorzy i licencje")
     }
 }
+
+/// The guide as a page of the settings.
+private struct GuidePage: View {
+    var body: some View {
+        ScrollView { TrendGuide().padding(20).frame(maxWidth: 560).frame(maxWidth: .infinity) }
+            .settingsPage("Tak działa Trendy")
+    }
+}
