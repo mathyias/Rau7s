@@ -1,0 +1,34 @@
+name: Google sign-in check
+on:
+  push:
+    branches: [claude/google-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+    steps:
+      - name: Read whether Google is on and the public client id of the app
+        run: |
+          pip install -q google-auth requests
+          python3 - <<'P'
+          import base64, json, os, plistlib
+          from google.auth.transport.requests import AuthorizedSession
+          from google.oauth2 import service_account
+          key = json.loads(os.environ['FIREBASE_SERVICE_ACCOUNT'])
+          web = AuthorizedSession(service_account.Credentials.from_service_account_info(key, scopes=['https://www.googleapis.com/auth/cloud-platform']))
+          p = os.environ['FIREBASE_PROJECT_ID']
+          r = web.get(f'https://identitytoolkit.googleapis.com/admin/v2/projects/{p}/defaultSupportedIdpConfigs/google.com')
+          # The answer also holds a secret: only the switch is written down.
+          print('GOOGLE provider', r.status_code, r.json().get('enabled') if r.ok else r.json().get('error', {}).get('status'))
+          r = web.get(f'https://firebase.googleapis.com/v1beta1/projects/{p}/iosApps')
+          print('APPS', r.status_code)
+          for app in r.json().get('apps', []):
+              c = web.get(f"https://firebase.googleapis.com/v1beta1/{app['name']}/config")
+              plist = plistlib.loads(base64.b64decode(c.json()['configFileContents'])) if c.ok else {}
+              print('APP', app.get('bundleId'), c.status_code, 'CLIENT', plist.get('CLIENT_ID'))
+          P
