@@ -365,29 +365,31 @@ struct PrivacySettings: View {
     @State private var message: String?
 
     private var everyone: Bool { store.acceptsInvites(store.viewer) }
+    private var writers: String { store.messagesPolicy }
 
     var body: some View {
         List {
             Section {
-                Picker(selection: Binding(
-                    get: { everyone }, set: { setInvites($0) }
-                )) {
-                    Text("Wszyscy").tag(true)
-                    Text("Nikt").tag(false)
+                ChoiceMenu {
+                    Choice("Wszyscy", "globe", everyone ? .chosen : .plain) { setInvites(true) }
+                    Choice("Nikt", "nosign", everyone ? .plain : .chosen) { setInvites(false) }
                 } label: {
-                    SettingsRow(icon: "person.badge.plus", title: "Kto może Cię zapraszać")
+                    SettingsRow(icon: "person.badge.plus", title: "Kto może Cię zapraszać",
+                                value: everyone ? String(localized: "Wszyscy") : String(localized: "Nikt"))
                 }
+                .foregroundStyle(Color.textPrimary)
                 .disabled(saving)
-                Picker(selection: Binding(
-                    get: { store.messagesPolicy }, set: { setMessages($0) }
-                )) {
-                    Text("Wszyscy").tag("everyone")
-                    Text("Znajomi").tag("friends")
-                    Text("Nikt").tag("nobody")
+                ChoiceMenu(pose: "privacymenu") {
+                    Choice("Wszyscy", "globe", writers == "everyone" ? .chosen : .plain) { setMessages("everyone") }
+                    Choice("Znajomi", "person.2.fill", writers == "friends" ? .chosen : .plain) { setMessages("friends") }
+                    Choice("Nikt", "nosign", writers == "nobody" ? .chosen : .plain) { setMessages("nobody") }
                 } label: {
                     SettingsRow(icon: "bubble.left", title: "Kto może do Ciebie pisać",
-                                detail: "Wiadomości od osób spoza znajomych trafiają do próśb.")
+                                detail: "Wiadomości od osób spoza znajomych trafiają do próśb.",
+                                value: writers == "everyone" ? String(localized: "Wszyscy")
+                                    : writers == "friends" ? String(localized: "Znajomi") : String(localized: "Nikt"))
                 }
+                .foregroundStyle(Color.textPrimary)
                 .disabled(saving)
             } header: { Text("Kontakt") }
             .listRowBackground(Color.surface)

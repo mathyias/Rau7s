@@ -120,6 +120,14 @@ struct PostPage: View {
                 isPresented: $deleting) {
             Choice("Usuń post", nil, .destructive) { store.remove(post.id) }
         }
+        #if DEBUG
+        .task {
+            guard let screen = ScreenTour.screen, ["report", "ask"].contains(screen), !ScreenTour.posed else { return }
+            ScreenTour.posed = true
+            try? await Task.sleep(for: .seconds(2))
+            if screen == "report" { reporting = true } else { deleting = true }
+        }
+        #endif
     }
 
     // MARK: The picture
