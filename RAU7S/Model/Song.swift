@@ -29,6 +29,8 @@ struct Song: Codable, Identifiable, Equatable, Sendable {
     var preview: String?
     /// How long the whole song is, of which the preview is a part.
     var whole: Double?
+    /// The picture of its album.
+    var cover: String?
 
     /// A post carries fifteen seconds of a song.
     static let clip = 15.0
@@ -93,16 +95,16 @@ extension Song {
     init(id: String, apple track: AppleTrack) {
         self.init(id: id, title: track.title, artist: track.artist, mood: Song.apple,
                   link: "https://music.apple.com/us/song/\(id)", license: "", length: Song.previewLength, start: 0,
-                  levels: [], lines: SongLine.unpack(track.lyrics), preview: track.preview, whole: track.whole)
+                  levels: [], lines: SongLine.unpack(track.lyrics), preview: track.preview, whole: track.whole, cover: track.cover.flatMap(Song.cover))
     }
 
-    private init?(number: String, title: String?, artist: String?, preview: String?, whole: Double?) {
+    private init?(number: String, title: String?, artist: String?, preview: String?, whole: Double?, cover: String?) {
         guard let title = title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty,
               let artist = artist?.trimmingCharacters(in: .whitespacesAndNewlines), !artist.isEmpty,
               !number.isEmpty, number.count <= 20, number.allSatisfy({ $0.isASCII && $0.isNumber }),
               let preview, Song.isPreview(preview) else { return nil }
         self.init(id: number, apple: AppleTrack(title: String(title.prefix(120)), artist: String(artist.prefix(120)),
-                                                preview: preview, whole: whole))
+                                                preview: preview, cover: cover.flatMap(Song.cover), whole: whole))
     }
 
     /// One result of a search.
@@ -110,7 +112,8 @@ extension Song {
         guard item["kind"] as? String == "song", let number = (item["trackId"] as? NSNumber)?.stringValue else { return nil }
         self.init(number: number, title: item["trackName"] as? String, artist: item["artistName"] as? String,
                   preview: item["previewUrl"] as? String,
-                  whole: (item["trackTimeMillis"] as? NSNumber).map { $0.doubleValue / 1000 })
+                  whole: (item["trackTimeMillis"] as? NSNumber).map { $0.doubleValue / 1000 },
+                  cover: item["artworkUrl100"] as? String)
     }
 
     /// One place of a chart.
@@ -119,13 +122,21 @@ extension Song {
         let number = ((entry["id"] as? [String: Any])?["attributes"] as? [String: Any])?["im:id"] as? String
         let links = (entry["link"] as? [[String: Any]] ?? []).compactMap { ($0["attributes"] as? [String: Any])?["href"] as? String }
         self.init(number: number ?? "", title: label("im:name"), artist: label("im:artist"),
-                  preview: links.first(where: Song.isPreview), whole: nil)
+                  preview: links.first(where: Song.isPreview), whole: nil,
+                  cover: (entry["im:image"] as? [[String: Any]])?.last?["label"] as? String)
     }
 
     /// Only Apple's own files are ever played.
     static func isPreview(_ link: String) -> Bool {
         link.count <= 400 && link.hasPrefix("https://audio-ssl.itunes.apple.com/") && link.hasSuffix(".m4a")
             && !link.contains(where: \.isWhitespace)
+    }
+
+    /// The same picture in one size, sharp enough for every place it has. Only from Apple's own server.
+    static func cover(_ link: String) -> String? {
+        guard link.count <= 390, link.range(of: #"^https://is[0-9]-ssl\.mzstatic\.com/[^\s]+$"#, options: .regularExpression) != nil,
+              let end = link.lastIndex(of: "/") else { return nil }
+        return String(link[..<end]) + "/200x200bb.jpg"
     }
 
     /// The second of the whole song at which its preview most often begins; put right by ear when it is another one.

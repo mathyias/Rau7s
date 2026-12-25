@@ -280,12 +280,14 @@ service cloud.firestore {
       }
       // A song of Apple's catalogue: its open preview, only from Apple's own server, and the words of the fragment.
       function validApple(m) {
-        return m.keys().hasOnly(['song', 'start', 'words', 'x', 'y', 'style', 'title', 'artist', 'preview', 'lyrics', 'shift'])
+        return m.keys().hasOnly(['song', 'start', 'words', 'x', 'y', 'style', 'title', 'artist', 'preview', 'cover', 'lyrics', 'shift'])
           && m.keys().hasAll(['title', 'artist', 'preview']) && m.song.matches('^[0-9]{1,20}$') && m.start <= 30
           && m.title is string && m.title.size() > 0 && m.title.size() <= 240
           && m.artist is string && m.artist.size() > 0 && m.artist.size() <= 240
           && m.preview is string && m.preview.size() <= 400
           && m.preview.matches('^https://audio-ssl[.]itunes[.]apple[.]com/[^\\s]+[.]m4a$')
+          && (!('cover' in m) || (m.cover is string && m.cover.size() <= 400
+            && m.cover.matches('^https://is[0-9]-ssl[.]mzstatic[.]com/[^\\s]+[.]jpg$')))
           && (!('lyrics' in m) || (m.lyrics is string && m.lyrics.size() <= 2000))
           && (!('shift' in m) || (m.shift is number && m.shift >= 0 && m.shift <= 3000));
       }
@@ -305,6 +307,12 @@ service cloud.firestore {
           && m.title is string && m.title.size() > 0 && m.title.size() <= 40
           && m.artist is string && m.artist.size() > 0 && m.artist.size() <= 60
           && m.owner is string && m.length is number && m.length > 0 && m.length <= 15;
+      }
+      // The songs of Apple can be turned off for everybody from the admin page.
+      function appleAllowed() {
+        let d = request.resource.data;
+        let switches = /databases/$(database)/documents/config/music;
+        return !('music' in d) || !('preview' in d.music) || !exists(switches) || get(switches).data.apple != false;
       }
       // Looked up only when the post is made: its caption can still be changed after the sound is gone.
       function soundExists() {
@@ -373,7 +381,7 @@ service cloud.firestore {
       allow create: if signedIn() && uuid(id) && validFields()
         && request.resource.data.keys().hasOnly(['author', 'caption', 'published', 'revision', 'likedBy', 'thumb',
           'partner', 'joint', 'challenge', 'moment', 'live', 'music', 'film'])
-        && soundExists() && validPartner() && validJoint() && validChallenge() && validMoment() && exists(profile(request.auth.uid))
+        && soundExists() && appleAllowed() && validPartner() && validJoint() && validChallenge() && validMoment() && exists(profile(request.auth.uid))
         && self(request.resource.data.author) && request.resource.data.likedBy == []
         && request.resource.data.published == request.time;
       allow update: if signedIn() && (edit() || react());
@@ -530,6 +538,11 @@ service cloud.firestore {
               && getAfter(parent()).data.starter == request.auth.uid));
         allow delete: if signedIn() && resource.data.from == request.auth.uid;
       }
+    }
+
+    // Switches for the whole app, written by the admin page through its Cloud Function.
+    match /config/{id} {
+      allow get: if signedIn();
     }
 
     // At which second of a song its preview begins. Apple does not say, so whoever sets the words by ear helps the rest.

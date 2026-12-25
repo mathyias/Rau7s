@@ -84,7 +84,7 @@ function loginView(error = '') {
 
 async function shell() {
   const body = el('div');
-  const tabs = el('div', { className: 'tabs' }, [['reports', 'Zgłoszenia'], ['support', 'Wsparcie'], ['users', 'Użytkownicy'], ['stats', 'Statystyki']]
+  const tabs = el('div', { className: 'tabs' }, [['reports', 'Zgłoszenia'], ['support', 'Wsparcie'], ['users', 'Użytkownicy'], ['music', 'Muzyka'], ['stats', 'Statystyki']]
     .map(([id, name]) => {
       const b = el('button', { className: 'tab' + (tab === id ? ' on' : ''), textContent: name });
       b.onclick = () => { tab = id; shell(); };
@@ -97,7 +97,7 @@ async function shell() {
       el('div', { className: 'row' }, el('span', { className: 'who', textContent: `${me.email} · ${me.role === 'admin' ? 'administrator' : 'wsparcie'}` }), out)),
     tabs, body));
   body.append(el('p', { className: 'muted', textContent: 'Wczytywanie…' }));
-  try { body.replaceChildren(await ({ reports, support, users, stats })[tab]()); }
+  try { body.replaceChildren(await ({ reports, support, users, music, stats })[tab]()); }
   catch (e) { body.replaceChildren(el('p', { className: 'err', textContent: e.message })); }
 }
 
@@ -106,6 +106,20 @@ async function stats() {
   const item = (label, value) => el('div', { className: 'box stat' }, el('b', { textContent: value }), el('span', { className: 'muted', textContent: label }));
   return el('div', { className: 'stats' }, item('Użytkownicy', s.users), item('Posty', s.posts),
     item('Otwarte zgłoszenia', s.reportsOpen), item('Otwarte wiadomości do wsparcia', s.supportOpen));
+}
+
+async function music() {
+  const { apple } = await api('/music');
+  const flip = el('button', { className: 'act ' + (apple ? 'danger' : ''), textContent: apple ? 'Wyłącz muzykę Apple' : 'Włącz muzykę Apple' });
+  flip.onclick = async () => {
+    if (apple && !confirm('Wyłączyć muzykę Apple dla wszystkich? Posty zostaną, ale bez tych piosenek.')) return;
+    try { await api('/music', { method: 'POST', body: { apple: !apple } }); shell(); } catch (e) { alert(e.message); }
+  };
+  return el('div', { className: 'box' },
+    el('div', { className: 'row' }, el('b', { textContent: 'Muzyka Apple' }),
+      el('span', { className: 'pill ' + (apple ? 'done' : 'open'), textContent: apple ? 'włączona' : 'wyłączona' })),
+    el('p', { className: 'muted', textContent: 'Po wyłączeniu piosenki Apple i ich teksty znikają z postów i z wyboru muzyki. Utwory z aplikacji i własne dźwięki grają dalej. Po włączeniu wszystko wraca.' }),
+    me.role === 'admin' ? flip : el('p', { className: 'muted', textContent: 'Zmienić to może tylko administrator.' }));
 }
 
 async function reports() {

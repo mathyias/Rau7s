@@ -26,10 +26,13 @@ struct SongTests {
         // What Apple answers.
         let link = "https://audio-ssl.itunes.apple.com/itunes-assets/a.plus.aac.p.m4a"
         let item: [String: Any] = ["kind": "song", "trackId": 1499378607, "trackName": " Paper Planes ", "artistName": "Someone",
-                                   "previewUrl": link, "trackTimeMillis": 200046]
+                                   "previewUrl": link, "trackTimeMillis": 200046,
+                                   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/a.jpg/100x100bb.jpg"]
         let found = Song(found: item)
         precondition(found?.title == "Paper Planes" && found?.id == "1499378607" && found?.preview == link && found?.online == true)
         precondition(found?.length == 30 && found?.lastStart == 15 && found?.whole == 200.046 && !song.online)
+        precondition(found?.cover == "https://is1-ssl.mzstatic.com/image/thumb/a.jpg/200x200bb.jpg")
+        precondition(Song.cover("https://example.com/a.jpg") == nil && Song.cover("https://is1-ssl.mzstatic.com.example.com/a.jpg") == nil)
         let refused: [[String: Any]] = [["kind": "music-video"], ["previewUrl": "https://example.com/a.m4a"], ["previewUrl": 1],
                                         ["trackName": " "], ["artistName": ""], ["trackId": "x"]]
         for change in refused {

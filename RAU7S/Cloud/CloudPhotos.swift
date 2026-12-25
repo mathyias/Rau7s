@@ -114,6 +114,7 @@ extension FirebaseLibrary {
                 post.film = PostFilm(length: length, sound: film.sound)
             }
             var music = music
+            if music?.apple != nil, !AppleMusic.allowed { music = nil }
             // Taken away or hidden meanwhile: the post goes out without it rather than not at all.
             if let taken = music, taken.sound != nil {
                 let entry = try await db.collection("sounds").document(taken.song).getDocument(source: .server)
@@ -130,6 +131,7 @@ extension FirebaseLibrary {
                     song["title"] = track.title
                     song["artist"] = track.artist
                     song["preview"] = track.preview
+                    if let cover = track.cover { song["cover"] = cover }
                     if music.words, !track.lyrics.isEmpty { song["lyrics"] = track.lyrics }
                     if let shift = track.shift { song["shift"] = shift }
                 }

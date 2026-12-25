@@ -17,7 +17,7 @@ struct SongPicker: View {
     private enum Source { case net, people, app }
     /// Songs from the net, sounds people added, or the songs that come with the app.
     @State private var source = Source.net
-    private var online: Bool { source == .net }
+    private var online: Bool { source == .net && store.appleMusic }
     @State private var order = SoundOrder.popular
     @State private var sounds: [Sound]?
     @State private var reported: Sound?
@@ -57,9 +57,9 @@ struct SongPicker: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
                     // Where the songs come from, then what kind they are.
-                    chip(Text("Muzyka"), online) { source = .net }
+                    if store.appleMusic { chip(Text("Muzyka"), online) { source = .net } }
                     chip(Text("Dźwięki"), source == .people) { source = .people }
-                    chip(Text("Z aplikacji"), source == .app) { source = .app }
+                    chip(Text("Z aplikacji"), source == .app || (source == .net && !online)) { source = .app }
                     Rectangle().fill(.white.opacity(0.25)).frame(width: 1, height: 20).padding(.horizontal, 4)
                     if online {
                         chip(Text("Na topie"), genre == nil) { genre = nil }
@@ -78,7 +78,7 @@ struct SongPicker: View {
                 .padding(.horizontal, 16)
             }
             .scrollIndicators(.hidden)
-            if source != .app, failed {
+            if source == .people || online, failed {
                 VStack(spacing: 10) {
                     Text("Nie udało się wczytać muzyki. Sprawdź internet.")
                         .font(.subheadline).foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center)
@@ -257,9 +257,18 @@ struct SongPicker: View {
             Button {
                 if playing { player.stop(for: Self.owner) } else { player.play(song, from: song.start, for: Self.owner) }
             } label: {
-                Image(systemName: playing ? "pause.fill" : "play.fill").font(.subheadline)
-                    .frame(width: 40, height: 40)
-                    .background(.white.opacity(playing ? 0.26 : 0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                if song.cover != nil {
+                    SongCover(song: song, size: 44)
+                        .overlay {
+                            // Dark enough for the sign to be seen on any picture.
+                            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.black.opacity(playing ? 0.5 : 0.28))
+                            Image(systemName: playing ? "pause.fill" : "play.fill").font(.subheadline)
+                        }
+                } else {
+                    Image(systemName: playing ? "pause.fill" : "play.fill").font(.subheadline)
+                        .frame(width: 44, height: 44)
+                        .background(.white.opacity(playing ? 0.26 : 0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
             }
             .accessibilityLabel(playing ? LocalizedStringKey("Zatrzymaj muzykę") : LocalizedStringKey("Odtwórz muzykę"))
             Button {
@@ -283,7 +292,7 @@ struct SongPicker: View {
                         Image(systemName: "quote.bubble").font(.caption).foregroundStyle(.white.opacity(0.6))
                             .accessibilityLabel("Z tekstem")
                     }
-                    if source == .app, kind == nil {
+                    if !online, source != .people, kind == nil {
                         Text(Self.mood(song.mood)).font(.caption).foregroundStyle(.white.opacity(0.6))
                     }
                     Image(systemName: music?.song == song.id ? "checkmark.circle.fill" : "plus.circle").font(.title3)
@@ -312,6 +321,7 @@ struct SongPicker: View {
     private func fragment(_ song: Song, _ music: PostMusic) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
+                if song.preview != nil { SongCover(song: song, size: 52) }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: song.title).font(.subheadline.weight(.semibold))
                     Text(verbatim: song.artist).font(.caption).foregroundStyle(.white.opacity(0.6))

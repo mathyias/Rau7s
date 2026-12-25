@@ -67,6 +67,16 @@ const routes = {
     supportOpen: await count(db.collection('support').where('status', '==', 'open')),
   }),
 
+  // Whether the songs of Apple play in the app. Turned off here, they go silent for everybody at once.
+  'GET /music': async () => ({ apple: (await db.doc('config/music').get()).get('apple') !== false }),
+
+  'POST /music': async (_req, body, who) => {
+    if (who.role !== 'admin') return [403, { error: 'Muzykę wyłącza tylko administrator.' }];
+    if (typeof body.apple !== 'boolean') return [400, { error: 'Brak ustawienia.' }];
+    await db.doc('config/music').set({ apple: body.apple, by: who.uid, at: FieldValue.serverTimestamp() });
+    return { apple: body.apple };
+  },
+
   'GET /reports': async () => {
     const snap = await db.collection('reports').orderBy('created', 'desc').limit(100).get();
     const items = [];

@@ -25,6 +25,7 @@ enum ScreenTour {
     /// A song of Apple's catalogue; its sound is not fetched for the pictures.
     static let apple = PostMusic(song: "1", start: 4, words: true, apple: AppleTrack(
         title: "Tytuł piosenki", artist: "Wykonawca", preview: "https://audio-ssl.itunes.apple.com/x.m4a",
+        cover: "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/a3/5f/07/a35f074c-a9cd-a148-3d05-5ec1988f6c99/20CRGIM24141.rgb.jpg/200x200bb.jpg",
         lyrics: "4.00 Pierwszy wers tej piosenki\n7.00 Drugi, trochę dłuższy wers\n10.00 I trzeci\n", shift: 45), style: .karaoke)
 
     /// The first posts are one trend.

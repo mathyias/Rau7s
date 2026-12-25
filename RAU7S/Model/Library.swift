@@ -91,6 +91,8 @@ struct AppleTrack: Codable, Equatable, Sendable {
     var artist: String
     /// Where the preview is.
     var preview: String
+    /// The picture of its album.
+    var cover: String?
     /// The words of the fragment with their times in the preview (SongLine.pack).
     var lyrics = ""
     /// At which second of the whole song the preview begins. Apple does not say.

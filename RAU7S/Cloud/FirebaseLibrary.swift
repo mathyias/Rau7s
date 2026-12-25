@@ -63,6 +63,17 @@ final class FirebaseLibrary {
             #endif
             cloud.profiles = profiles
         }
+        listeners.append(db.collection("config").document("music").addSnapshotListener { [weak self] entry, _ in
+            // Without an answer everything stays as it is.
+            guard let entry else { return }
+            let on = entry.get("apple") as? Bool ?? true
+            Task { @MainActor in
+                guard let self, let owner = self.owner, owner.appleMusic != on else { return }
+                AppleMusic.allowed = on
+                if !on { MusicPlayer.shared.stop() }
+                owner.appleMusic = on
+            }
+        })
         observe(user.collection("saved")) { cloud, rows in
             cloud.saved = Set(rows.map(\.documentID))
         }
@@ -116,7 +127,7 @@ final class FirebaseLibrary {
                 }
                 post.music?.style = number("style").flatMap { WordStyle(rawValue: Int($0)) } ?? .line
                 if let title = music["title"] as? String, let artist = music["artist"] as? String, let preview = music["preview"] as? String {
-                    post.music?.apple = AppleTrack(title: title, artist: artist, preview: preview,
+                    post.music?.apple = AppleTrack(title: title, artist: artist, preview: preview, cover: music["cover"] as? String,
                                                    lyrics: music["lyrics"] as? String ?? "", shift: number("shift"))
                 } else if let title = music["title"] as? String, let artist = music["artist"] as? String,
                    let link = music["link"] as? String, let length = (music["length"] as? NSNumber)?.doubleValue {

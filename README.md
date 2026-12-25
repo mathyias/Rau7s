@@ -46,7 +46,7 @@ Projekt Xcode powstaje z [project.yml](project.yml) przez XcodeGen. Minimalny sy
 ## Muzyka i licencje
 
 - Utwory w [RAU7S/Music](RAU7S/Music) mają licencje CC BY albo CC0. Pobiera je i sprawdza `python3 tools/songs.py`.
-- Muzyka z internetu to 30-sekundowe fragmenty z iTunes, a teksty z czasami pochodzą z LRCLIB. Post zapisuje numer utworu, tytuł, wykonawcę, adres fragmentu i wersy wybranych 15 sekund. Moment, od którego zaczyna się fragment, jest w kolekcji `songs`. Posty z utworami z Audius nadal grają.
+- Muzyka z internetu to 30-sekundowe fragmenty z iTunes, a teksty z czasami pochodzą z LRCLIB. Post zapisuje numer utworu, tytuł, wykonawcę, adres fragmentu i wersy wybranych 15 sekund. Moment, od którego zaczyna się fragment, jest w kolekcji `songs`. Posty z utworami z Audius nadal grają. Administrator może wyłączyć muzykę Apple dla wszystkich w panelu `/admin` → Muzyka (dokument `config/music`).
 - Autorzy i licencje są w aplikacji: Ustawienia → O aplikacji → Autorzy i licencje.
 - Uwaga: warunki iTunes nie pozwalają używać fragmentów jako podkładu do zdjęć i filmów, a teksty piosenek wymagają zgody właścicieli praw.
 

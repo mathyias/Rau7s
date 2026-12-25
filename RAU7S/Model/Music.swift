@@ -15,7 +15,7 @@ enum SongBook {
 extension SongBook {
     static func song(_ music: PostMusic) -> Song? {
         if let sound = music.sound { return Song(id: music.song, sound: sound) }
-        if let track = music.apple { return Song(id: music.song, apple: track) }
+        if let track = music.apple { return !AppleMusic.allowed ? nil : Song(id: music.song, apple: track) }
         guard let track = music.track else { return song(music.song) }
         return Song(id: music.song, track: track)
     }
@@ -28,13 +28,16 @@ extension PostMusic {
                                                    link: String(song.link.dropFirst("https://audius.co".count)),
                                                    length: song.length) : nil,
                   sound: song.owner.map { PersonSound(title: song.title, artist: song.artist, owner: $0, length: song.length) },
-                  apple: song.preview.map { AppleTrack(title: song.title, artist: song.artist, preview: $0,
+                  apple: song.preview.map { AppleTrack(title: song.title, artist: song.artist, preview: $0, cover: song.cover,
                                                        lyrics: SongLine.pack(song.lines), whole: song.whole) })
     }
 }
 
 /// Apple's catalogue: its search and its charts, and the half a minute of each song that it lets anybody hear.
 enum AppleMusic {
+    /// Turned off for everybody from the admin page of the website; posts then stay without their song.
+    static var allowed = true
+
     /// The kinds of the charts, by Apple's numbers.
     static let genres: [(name: String, number: Int)] = [("Pop", 14), ("Hip-hop", 18), ("R&B", 15), ("Dance", 17),
                                                         ("Elektronika", 7), ("Rock", 21), ("Alternatywa", 20), ("Latin", 12)]
@@ -344,6 +347,28 @@ final class MusicPlayer: ObservableObject {
     }
 }
 
+/// The picture of the album, or a note where there is none.
+struct SongCover: View {
+    let song: Song
+    let size: CGFloat
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
+        AsyncImage(url: song.cover.flatMap(URL.init(string:))) { image in
+            image.resizable().scaledToFill()
+        } placeholder: {
+            ZStack {
+                Color.white.opacity(0.12)
+                Image(systemName: "music.note").font(.system(size: size * 0.4, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(.white.opacity(0.14), lineWidth: 0.8) }
+        .accessibilityHidden(true)
+    }
+}
+
 /// The song of a post on its card: title and performer, and a tap to hear it or to stop it.
 struct MusicChip: View {
     let song: Song
@@ -359,9 +384,12 @@ struct MusicChip: View {
             if playing { player.stop(for: owner) } else { player.play(song, from: start, for: owner) }
         } label: {
             HStack(spacing: 7) {
-                Image(systemName: playing ? "waveform" : "music.note")
-                    .symbolEffect(.variableColor.iterative, isActive: playing)
-                    .frame(width: 16)
+                if song.cover != nil { SongCover(song: song, size: 20) }
+                if song.cover == nil || playing {
+                    Image(systemName: playing ? "waveform" : "music.note")
+                        .symbolEffect(.variableColor.iterative, isActive: playing)
+                        .frame(width: 16)
+                }
                 Text(verbatim: "\(song.title) · \(song.artist)").lineLimit(1)
             }
             .font(.caption.weight(.semibold)).foregroundStyle(.white)
