@@ -54,7 +54,7 @@ struct PostPage: View {
     private var media: CGSize {
         let width = max(120, size.width - (trend ? spine : 0))
         // Four to five, as the pictures are taken; the words under it always keep their room.
-        return CGSize(width: width, height: max(160, min(width * 1.25, size.height - (trend ? 96 : 112))))
+        return CGSize(width: width, height: max(160, min(width * 1.25, size.height - (trend ? 120 : 112))))
     }
 
     /// There is room under the words for the running comments, so they leave the picture alone.
@@ -273,13 +273,16 @@ struct PostPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if beside { text } else { NavigationLink(value: Route.comments(post.id)) { text } }
             }
-            if trend { credit }
+            if trend {
+                credit
+                standings
+            }
         }
         .padding(.leading, 14).padding(.trailing, 6).padding(.top, trend ? 11 : 4)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
-    /// Who posted it and what the post is in the trend.
+    /// Who posted it.
     private var credit: some View {
         HStack(spacing: 6) {
             NavigationLink(value: Route.profile(post.author)) {
@@ -291,19 +294,30 @@ struct PostPage: View {
                 .frame(minHeight: 24).contentShape(Rectangle())
             }
             .layoutPriority(1)
-            if place == 1 { sign("Prowadzi", filled: true) }
-            if post.id == root { sign("Start trendu", filled: false) }
             if let published = post.published { AgeText(date: published, short: true) }
         }
         .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
     }
 
-    private func sign(_ text: LocalizedStringKey, filled: Bool) -> some View {
-        Text(text).font(.caption2.weight(.bold)).lineLimit(1)
-            .foregroundStyle(filled ? .white : Color.textPrimary)
-            .padding(.horizontal, 6).padding(.vertical, 2)
-            .background(filled ? Color.brand : Color.ink.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
-            .fixedSize()
+    /// Who leads the trend and who began it: the same on every post of it. A tap goes to that post.
+    private var standings: some View {
+        HStack(spacing: 6) {
+            sign("Prowadzi \(store.nick(posts[0].author))", filled: true, to: posts[0].id)
+            if let start = posts.first(where: { $0.id == root }) {
+                sign("Start: \(store.nick(start.author))", filled: false, to: start.id)
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.large)
+    }
+
+    private func sign(_ text: LocalizedStringKey, filled: Bool, to id: String) -> some View {
+        Button { withAnimation(reduceMotion ? nil : .snappy) { chosen = id } } label: {
+            Text(text).font(.caption2.weight(.bold)).lineLimit(1).truncationMode(.tail)
+                .foregroundStyle(filled ? .white : Color.textPrimary)
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(filled ? Color.brand : Color.ink.opacity(0.12), in: Tile())
+                .padding(.vertical, 3).contentShape(Rectangle())
+        }
     }
 
     // MARK: The spine

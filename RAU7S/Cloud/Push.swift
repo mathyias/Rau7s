@@ -110,6 +110,13 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         return true
     }
 
+    /// Folded, the app stays upright: lying on its side it would have no room for a post. Unfolded it turns as it likes.
+    func application(_ application: UIApplication,
+                     supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        guard let size = window?.bounds.size, size != .zero else { return .all }
+        return min(size.width, size.height) < 600 ? .portrait : .all
+    }
+
     func application(_ application: UIApplication,
                      didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         // Automatic swizzling is off in Info.plist, so the system token is handed to Firebase here.
