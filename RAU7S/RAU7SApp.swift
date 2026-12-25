@@ -45,10 +45,23 @@ struct RAU7SApp: App {
             .overlay {
                 if launching {
                     LaunchMark().transition(.opacity.combined(with: .scale(scale: 1.05)))
+                } else if session.leaving {
+                    ClosingMark {
+                        // Without the net the last goodbyes to the server take a moment; the T waits for them.
+                        while !session.left, session.leaving { try? await Task.sleep(for: .milliseconds(100)) }
+                        #if DEBUG
+                        if ScreenTour.screen == "closing" { return }
+                        #endif
+                        withAnimation(.easeInOut(duration: 0.4)) { session.leaving = false }
+                    }
+                    .transition(.opacity)
                 }
             }
             #if DEBUG
-            .task { await ScreenTour.signIn(session) }
+            .task {
+                await ScreenTour.signIn(session)
+                if ScreenTour.screen == "closing" { session.leaving = true }
+            }
             #endif
             .task {
                 // Run once per cold launch. Auth callbacks never reset this clock.

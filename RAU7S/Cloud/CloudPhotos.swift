@@ -108,8 +108,8 @@ extension FirebaseLibrary {
             if thumb != nil { fields["thumb"] = true }
             var post = Post(id: id, author: viewer, caption: caption, published: Date(), revision: revision)
             if let film {
-                // A little more than fifteen seconds can come out of the last frame.
-                let length = min(film.length, FilmLimits.longest)
+                // A little more than the limit can come out of the last frame.
+                let length = min(film.length, FilmLimits.toSong)
                 fields["film"] = ["length": length, "sound": film.sound] as [String: Any]
                 post.film = PostFilm(length: length, sound: film.sound)
             }
@@ -127,6 +127,7 @@ extension FirebaseLibrary {
                     song["y"] = music.y
                     song["style"] = music.style.rawValue
                 }
+                if music.sound == nil, music.track == nil { song["span"] = music.span }
                 if let track = music.apple {
                     song["title"] = track.title
                     song["artist"] = track.artist

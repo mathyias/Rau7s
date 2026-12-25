@@ -114,7 +114,7 @@ struct PhotoEditor: View {
         }
         .onDisappear { MusicPlayer.shared.stop(for: SongPicker.owner) }
         .onAppear {
-            if let music, let song = SongBook.song(music) { MusicPlayer.shared.play(song, from: music.start, for: SongPicker.owner) }
+            if let music, let song = SongBook.song(music) { MusicPlayer.shared.play(song, from: music.start, for: SongPicker.owner, span: music.span) }
         }
         #if DEBUG
         .onAppear(perform: pose)

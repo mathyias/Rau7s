@@ -25,6 +25,8 @@ struct SongPicker: View {
     /// All the words of the chosen song, with their times in the whole of it.
     @State private var lyrics: [SongLine]?
     @State private var wordless = false
+    /// The whole text is shown, to say which line is heard.
+    @State private var fixing = false
     @State private var found: [Song]?
     @State private var failed = false
     @State private var attempt = 0
@@ -324,7 +326,11 @@ struct SongPicker: View {
                 if song.preview != nil { SongCover(song: song, size: 52) }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: song.title).font(.subheadline.weight(.semibold))
-                    Text(verbatim: song.artist).font(.caption).foregroundStyle(.white.opacity(0.6))
+                    HStack(spacing: 6) {
+                        Text(verbatim: song.artist).foregroundStyle(.white.opacity(0.6))
+                        if song.owner == nil { Text(verbatim: "\(Int(music.span.rounded())) s").fontWeight(.bold).monospacedDigit().layoutPriority(1) }
+                    }
+                    .font(.caption)
                 }
                 .lineLimit(1)
                 Spacer(minLength: 0)
@@ -342,11 +348,12 @@ struct SongPicker: View {
                 Text("Cały dźwięk gra w kółko pod Twoim postem.").font(.caption).foregroundStyle(.white.opacity(0.7))
                 Spacer(minLength: 0)
             } else {
-                FragmentPicker(song: song, start: music.start) { start, ended in
+                FragmentPicker(song: song, start: music.start, span: music.span) { start, span, ended in
                     self.music?.start = start
+                    self.music?.span = span
                     guard ended else { player.stop(for: Self.owner); return }
                     setWords()
-                    player.play(song, from: start, for: Self.owner)
+                    player.play(song, from: start, for: Self.owner, span: span)
                 }
                 .frame(height: 46)
                 if song.preview != nil, lyrics == nil {
@@ -357,15 +364,22 @@ struct SongPicker: View {
                     .font(.footnote).foregroundStyle(.white.opacity(0.7)).buttonStyle(.plain)
                     Spacer(minLength: 0)
                 } else if song.preview != nil ? lyrics?.isEmpty == true : song.lines.isEmpty {
-                    Text("Przesuń, żeby wybrać 15 sekund. Ta piosenka nie ma tekstu.").font(.caption).foregroundStyle(.white.opacity(0.7))
+                    Text("Przesuń ramkę albo jej brzegi. Ta piosenka nie ma tekstu.").font(.caption).foregroundStyle(.white.opacity(0.7))
                     Spacer(minLength: 0)
                 } else {
                     styles(music)
-                    if song.preview == nil {
-                        words(song.lines(from: music.start), song: song, music: music)
+                    if song.preview != nil { hint(music) }
+                    if song.preview != nil, fixing {
+                        words(lyrics ?? [], shift: music.apple?.shift ?? 0, start: music.start, choosing: true)
                     } else {
-                        hint(music)
-                        words(lyrics ?? [], song: song, music: music)
+                        let heard = song.preview == nil ? song.lines(from: music.start, span: music.span)
+                            : SongLine.fragment(lyrics ?? [], shift: music.apple?.shift ?? 0, start: music.start, span: music.span)
+                        if heard.allSatisfy(\.text.isEmpty) {
+                            Text("W tym fragmencie nie ma słów.").font(.footnote).foregroundStyle(.white.opacity(0.7))
+                            Spacer(minLength: 0)
+                        } else {
+                            words(heard, shift: 0, start: music.start, choosing: false)
+                        }
                     }
                 }
             }
@@ -399,24 +413,35 @@ struct SongPicker: View {
     /// Where the preview begins in the song nobody says, so the words can be put right by ear.
     private func hint(_ music: PostMusic) -> some View {
         HStack(spacing: 6) {
-            Text("Nie trafia? Stuknij wers, który teraz słyszysz.").font(.caption).foregroundStyle(.white.opacity(0.7))
-                .lineLimit(2).minimumScaleFactor(0.8)
-            Spacer(minLength: 0)
-            ForEach([0.3, -0.3], id: \.self) { step in
-                // Later words begin nearer to the start of the whole song.
-                Button { move(to: (music.apple?.shift ?? 0) + step) } label: {
-                    Image(systemName: step > 0 ? "minus" : "plus").font(.footnote.weight(.bold))
-                        .frame(width: 34, height: 30).background(.white.opacity(0.12), in: Tile())
+            if fixing {
+                Text("Stuknij wers, który teraz słyszysz.").font(.caption).foregroundStyle(.white.opacity(0.7))
+                    .lineLimit(2).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                ForEach([0.3, -0.3], id: \.self) { step in
+                    // Later words begin nearer to the start of the whole song.
+                    Button { move(to: (music.apple?.shift ?? 0) + step) } label: {
+                        Image(systemName: step > 0 ? "minus" : "plus").font(.footnote.weight(.bold))
+                            .frame(width: 34, height: 30).background(.white.opacity(0.12), in: Tile())
+                    }
+                    .accessibilityLabel(step > 0 ? LocalizedStringKey("Tekst wcześniej") : LocalizedStringKey("Tekst później"))
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(step > 0 ? LocalizedStringKey("Tekst wcześniej") : LocalizedStringKey("Tekst później"))
+                Button { fixing = false } label: {
+                    Image(systemName: "checkmark").font(.footnote.weight(.bold))
+                        .frame(width: 34, height: 30).background(Color.brand, in: Tile())
+                }
+                .accessibilityLabel("Gotowe")
+            } else {
+                Text("Wersy z tego fragmentu").font(.caption).foregroundStyle(.white.opacity(0.7))
+                Spacer(minLength: 0)
+                Button("Nie trafia?") { fixing = true }.font(.caption.weight(.bold)).frame(height: 30)
             }
         }
+        .buttonStyle(.plain)
     }
 
-    private func words(_ lines: [SongLine], song: Song, music: PostMusic) -> some View {
-        let shift = song.preview == nil ? 0 : music.apple?.shift ?? 0
-        return ScrollViewReader { reader in
+    /// `shift`: by how much the times of the lines run ahead of those in the preview.
+    private func words(_ lines: [SongLine], shift: Double, start: Double, choosing: Bool) -> some View {
+        ScrollViewReader { reader in
             ScrollView {
                 TimelineView(.periodic(from: .now, by: 0.2)) { _ in
                     let now = player.owner == Self.owner ? player.time + shift : -1
@@ -426,7 +451,9 @@ struct SongPicker: View {
                             if !lines[index].text.isEmpty {
                                 Button {
                                     // A finger comes a little after the ear.
-                                    if song.preview != nil, player.owner == Self.owner { move(to: lines[index].at - player.time + 0.3) }
+                                    guard player.owner == Self.owner else { return }
+                                    move(to: lines[index].at - player.time + 0.3)
+                                    fixing = false
                                 } label: {
                                     Text(verbatim: lines[index].text)
                                         .font(.subheadline.weight(index == current ? .bold : .regular))
@@ -436,6 +463,7 @@ struct SongPicker: View {
                                         .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
+                                .allowsHitTesting(choosing)
                                 .id(index)
                             }
                         }
@@ -443,8 +471,8 @@ struct SongPicker: View {
                 }
                 .padding(.bottom, 12)
             }
-            .onChange(of: "\(lines.count) \(music.start) \(shift)", initial: true) {
-                if let first = lines.firstIndex(where: { $0.at >= shift + music.start && !$0.text.isEmpty }) { reader.scrollTo(first, anchor: .top) }
+            .onChange(of: "\(choosing) \(start) \(shift)", initial: true) {
+                if let first = lines.firstIndex(where: { $0.at >= shift + start && !$0.text.isEmpty }) { reader.scrollTo(first, anchor: .top) }
             }
         }
     }
@@ -452,6 +480,7 @@ struct SongPicker: View {
     private func findWords(_ song: Song) async {
         guard song.preview != nil, let track = music?.apple else { return }
         wordless = false
+        fixing = false
         lyrics = nil
         #if DEBUG
         if ScreenTour.screen?.contains("apple") == true {
@@ -486,62 +515,104 @@ struct SongPicker: View {
 
     private func setWords() {
         guard let lyrics, let music, let shift = music.apple?.shift else { return }
-        self.music?.apple?.lyrics = SongLine.pack(SongLine.fragment(lyrics, shift: shift, start: music.start))
+        self.music?.apple?.lyrics = SongLine.pack(SongLine.fragment(lyrics, shift: shift, start: music.start, span: music.span))
     }
 }
 
-/// The whole song as bars, one a second, sliding under a frame that is fifteen of them wide.
+/// The song as bars, a second each, and the frame of the fragment. The frame is dragged by its middle and made longer or
+/// shorter by its edges. Half a minute lies there whole; a long song runs under the frame, which then stays in the middle.
 private struct FragmentPicker: View {
     let song: Song
     let start: Double
-    /// The new start; true once the finger has let go.
-    let change: (Double, Bool) -> Void
-    @State private var origin: Double?
+    let span: Double
+    /// The new start and length; true once the finger has let go.
+    let change: (Double, Double, Bool) -> Void
+    private enum Part { case first, middle, last }
+    @State private var held: (part: Part, start: Double, span: Double, bars: CGFloat)?
 
     var body: some View {
         GeometryReader { proxy in
-            let frame = min(210, proxy.size.width * 0.62)
-            let second = frame / Song.clip
-            let edge = (proxy.size.width - frame) / 2
+            let width = max(1, proxy.size.width)
+            let whole = song.length <= 45
+            let second = width / (whole ? song.length : 40)
+            let resting = whole ? 0 : (width - span * second) / 2 - start * second
+            // While an edge is dragged the bars stand still under it.
+            let bars = held.map { $0.part == .middle ? resting : $0.bars } ?? resting
+            let left = bars + start * second, frame = span * second
             ZStack(alignment: .leading) {
                 HStack(spacing: 0) {
                     // How loud an online song is nobody knows beforehand: its bars are all alike.
                     ForEach(0..<max(1, song.online ? Int(song.length) : song.levels.count), id: \.self) { index in
-                        let inside = Double(index) >= start - 0.5 && Double(index) < start + Song.clip - 0.5
+                        let inside = Double(index) >= start - 0.5 && Double(index) < start + span - 0.5
                         Capsule().fill(.white.opacity(inside ? 1 : 0.32))
-                            .frame(width: second * 0.5, height: max(5, 36 * (song.levels.indices.contains(index) ? song.levels[index] : 0.45)))
+                            .frame(width: second * 0.5, height: max(5, 32 * (song.levels.indices.contains(index) ? song.levels[index] : 0.45)))
                             .frame(width: second)
                     }
                 }
                 .fixedSize()
-                .offset(x: edge - start * second)
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .offset(x: bars)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(Color.brand, lineWidth: 3)
+                    .overlay {
+                        HStack {
+                            grip
+                            Spacer(minLength: 0)
+                            grip
+                        }
+                    }
                     .frame(width: frame)
-                    .offset(x: edge)
+                    .offset(x: left)
             }
-            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .leading)
+            .frame(width: width, height: proxy.size.height, alignment: .leading)
             .clipped()
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 1)
                     .onChanged { value in
-                        let from = origin ?? start
-                        origin = from
-                        change(song.clamped(from - value.translation.width / second), false)
+                        let from = held ?? (part(at: value.startLocation.x, left, frame), start, span, bars)
+                        if held == nil { held = from }
+                        let moved = Double(value.translation.width / second), end = from.start + from.span
+                        switch from.part {
+                        case .middle:
+                            change(song.clamped(from.start + (whole ? moved : -moved), span: from.span), from.span, false)
+                        case .first:
+                            let new = min(end - Song.shortest, max(0, end - Song.longest, from.start + moved))
+                            change(new, end - new, false)
+                        case .last:
+                            let new = max(from.start + Song.shortest, min(song.length, from.start + Song.longest, end + moved))
+                            change(from.start, new - from.start, false)
+                        }
                     }
                     .onEnded { _ in
-                        origin = nil
-                        change((start * 10).rounded() / 10, true)
+                        withAnimation(.snappy(duration: 0.25)) { held = nil }
+                        let length = song.fitting((span * 10).rounded() / 10)
+                        change(song.clamped((start * 10).rounded() / 10, span: length), length, true)
                     }
             )
         }
+        .sensoryFeedback(.selection, trigger: Int(span.rounded()))
         .accessibilityElement()
         .accessibilityLabel("Początek fragmentu")
         .accessibilityValue(Text(verbatim: "\(Int(start)) s"))
         .accessibilityAdjustableAction { direction in
-            change(song.clamped(start + (direction == .increment ? 5 : -5)), true)
+            change(song.clamped(start + (direction == .increment ? 5 : -5), span: span), span, true)
         }
+    }
+
+    private var grip: some View {
+        ZStack {
+            Rectangle().fill(Color.brand).frame(width: 11)
+            Capsule().fill(.white).frame(width: 2.5, height: 16)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+    }
+
+    /// The edges are wider for the finger than for the eye, but the middle of a short frame stays free.
+    private func part(at x: CGFloat, _ left: CGFloat, _ frame: CGFloat) -> Part {
+        let inner = min(18, frame / 3)
+        if abs(x - left) < 26, x < left + inner { return .first }
+        if abs(x - left - frame) < 26, x > left + frame - inner { return .last }
+        return .middle
     }
 }
 
@@ -589,7 +660,7 @@ struct SameSong: View {
                 MusicPlayer.shared.stop(for: SongPicker.owner)
             } else {
                 music = offered
-                if plays { MusicPlayer.shared.play(song, from: offered.start, for: SongPicker.owner) }
+                if plays { MusicPlayer.shared.play(song, from: offered.start, for: SongPicker.owner, span: offered.span) }
             }
         } label: {
             Label { Text("Do tej nuty: \(song.title)") } icon: { Image(systemName: taken ? "checkmark.square.fill" : "square") }

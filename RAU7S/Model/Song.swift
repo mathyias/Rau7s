@@ -32,16 +32,21 @@ struct Song: Codable, Identifiable, Equatable, Sendable {
     /// The picture of its album.
     var cover: String?
 
-    /// A post carries fifteen seconds of a song.
+    /// A post carries this much of a song unless its author chooses otherwise, from the shortest to the longest.
     static let clip = 15.0
+    static let shortest = 5.0
+    static let longest = 30.0
 
     /// How the songs are grouped, in the order they are offered.
     static let kinds = ["funny", "hiphop", "dance", "groove", "happy", "strong", "calm", "sad", "holiday"]
 
-    var lastStart: Double { max(0, length - Song.clip) }
+    func clamped(_ start: Double, span: Double = Song.clip) -> Double {
+        start.isFinite ? min(max(0, start), max(0, length - span)) : self.start
+    }
 
-    func clamped(_ start: Double) -> Double {
-        start.isFinite ? min(max(0, start), lastStart) : self.start
+    /// A length the fragment may have.
+    func fitting(_ span: Double) -> Double {
+        span.isFinite ? min(max(Song.shortest, span), min(Song.longest, max(Song.shortest, length))) : Song.clip
     }
 
     /// The line being sung at this moment, when there is one.
@@ -51,10 +56,8 @@ struct Song: Codable, Identifiable, Equatable, Sendable {
     }
 
     /// The words of the fragment that begins here.
-    func lines(from start: Double) -> [SongLine] {
-        var found = lines.filter { $0.at > start && $0.at < start + Song.clip && !$0.text.isEmpty }
-        if let first = line(at: start) { found.insert(first, at: 0) }
-        return found
+    func lines(from start: Double, span: Double = Song.clip) -> [SongLine] {
+        SongLine.fragment(lines, shift: 0, start: start, span: span)
     }
 
     /// Finds a song by its title, its performer or a line of it.
@@ -163,11 +166,14 @@ extension SongLine {
         return lines.sorted { $0.at < $1.at }
     }
 
-    /// The words of fifteen seconds of a preview that begins at `shift` of the whole song, with their times in the preview.
-    static func fragment(_ lines: [SongLine], shift: Double, start: Double) -> [SongLine] {
+    /// Exactly the words heard in a fragment: not a line that is already over when it begins, nor one of which only the first
+    /// sound would be heard at its end. The preview begins at `shift` of the whole song; the times are those in the preview.
+    static func fragment(_ lines: [SongLine], shift: Double, start: Double, span: Double = Song.clip) -> [SongLine] {
         let moved = lines.map { SongLine(at: $0.at - shift, text: $0.text) }
-        let first = moved.lastIndex { $0.at <= start }
-        let inside = moved.indices.filter { ($0 == first || moved[$0].at > start) && moved[$0].at < start + Song.clip }
+        let first = moved.lastIndex { $0.at <= start }.flatMap { index in
+            moved[index].sung(at: start, next: moved.indices.contains(index + 1) ? moved[index + 1].at : nil) < 0.8 ? index : nil
+        }
+        let inside = moved.indices.filter { ($0 == first || moved[$0].at > start) && moved[$0].at < start + span - 0.4 }
         // The one that is already being sung begins with the fragment.
         return inside.prefix(30).map { SongLine(at: max(start, moved[$0].at), text: moved[$0].text) }
     }

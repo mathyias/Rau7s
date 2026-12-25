@@ -125,6 +125,7 @@ final class FirebaseLibrary {
                     post.music?.x = x
                     post.music?.y = y
                 }
+                if let span = number("span") { post.music?.span = min(Song.longest, max(Song.shortest, span)) }
                 post.music?.style = number("style").flatMap { WordStyle(rawValue: Int($0)) } ?? .line
                 if let title = music["title"] as? String, let artist = music["artist"] as? String, let preview = music["preview"] as? String {
                     post.music?.apple = AppleTrack(title: title, artist: artist, preview: preview, cover: music["cover"] as? String,

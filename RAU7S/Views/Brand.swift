@@ -617,6 +617,69 @@ struct LaunchMark: View {
     }
 }
 
+/// Signing out: the launch screen the other way round. The letters run back into the T one after another, and the T, alone
+/// in the middle, takes its step down before the page to sign in on comes.
+struct ClosingMark: View {
+    let done: () async -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var closed = false
+    @State private var alone = false
+    @State private var stepped = false
+    private let width: CGFloat = 280
+
+    private func part(_ span: ClosedRange<CGFloat>) -> some View {
+        Image("Wordmark").renderingMode(.template).resizable().scaledToFit().frame(width: width)
+            .mask(alignment: .leading) {
+                Rectangle().frame(width: width * (span.upperBound - span.lowerBound)).offset(x: width * span.lowerBound)
+            }
+    }
+
+    var body: some View {
+        let letter = LetterDot.spans[0], middle = (letter.lowerBound + letter.upperBound) / 2
+        let last = LetterDot.spans.count - 1
+        ZStack {
+            Color.canvas.ignoresSafeArea()
+            ZStack {
+                ForEach(1...last, id: \.self) { index in
+                    let span = LetterDot.spans[index]
+                    part(span)
+                        .mask(alignment: .leading) {
+                            // Gone as soon as it is behind the T.
+                            Rectangle().padding(.leading, closed ? width * (span.upperBound - 0.01) : 0)
+                        }
+                        .offset(x: closed ? -width * (span.lowerBound - middle) : 0)
+                        .opacity(closed ? 0 : 1)
+                        .animation(.easeIn(duration: 0.34).delay(Double(last - index) * 0.075), value: closed)
+                }
+                ZStack {
+                    part(letter.lowerBound...LetterDot.stem)
+                    part(LetterDot.stem...letter.upperBound)
+                        .offset(y: stepped ? width * 0.019 : 0)
+                        .foregroundStyle(Color.brand)
+                }
+                .scaleEffect(alone ? 2.1 : 1, anchor: UnitPoint(x: middle, y: 0.5))
+                .offset(x: alone ? width * (0.5 - middle) : 0)
+            }
+            .foregroundStyle(Color.textPrimary)
+            .frame(width: width, height: width / 4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Trendy")
+        }
+        .task {
+            if !reduceMotion {
+                try? await Task.sleep(for: .milliseconds(620))
+                closed = true
+                try? await Task.sleep(for: .milliseconds(430))
+                withAnimation(.spring(response: 0.55, dampingFraction: 0.72)) { alone = true }
+                try? await Task.sleep(for: .milliseconds(620))
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) { stepped = true }
+            }
+            try? await Task.sleep(for: .milliseconds(560))
+            await done()
+        }
+    }
+}
+
 /// True when the system keeps a control strip on the trailing edge (iPhone Duo folded or unfolded)
 /// or the window is wide. Custom controls then stack in the trailing column so one thumb reaches them.
 func prefersTrailingControls(_ insets: EdgeInsets, size: CGSize) -> Bool {

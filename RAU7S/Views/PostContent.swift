@@ -180,7 +180,7 @@ struct PostPage: View {
             player.stop(for: item.id)
         } else {
             stage.loud = true
-            player.play(song, from: music.start, for: item.id)
+            player.play(song, from: music.start, for: item.id, span: music.span)
         }
     }
 
@@ -188,7 +188,7 @@ struct PostPage: View {
     private var sounds: some View {
         HStack(alignment: .top) {
             if let song, let music = post.music {
-                MusicChip(song: song, start: music.start, owner: post.id)
+                MusicChip(song: song, music: music, owner: post.id)
             }
             Spacer(minLength: 0)
             if song == nil, post.film?.sound == true { FilmSoundButton() }

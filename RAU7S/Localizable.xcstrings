@@ -24401,46 +24401,6 @@
         }
       }
     },
-    "Przesuń, żeby wybrać 15 sekund. Ta piosenka nie ma tekstu.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slide to choose 15 seconds. This song has no lyrics."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schieben, um 15 Sekunden zu wählen. Dieser Song hat keinen Text."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fais glisser pour choisir 15 secondes. Pas de paroles pour ce titre."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desliza para elegir 15 segundos. Esta canción no tiene letra."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scorri per scegliere 15 secondi. Questo brano non ha testo."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Przesuń, żeby wybrać 15 sekund. Ta piosenka nie ma tekstu."
-          }
-        }
-      }
-    },
     "Bez tekstu": {
       "localizations": {
         "en": {
@@ -24641,46 +24601,6 @@
         }
       }
     },
-    "Nie trafia? Stuknij wers, który teraz słyszysz.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Out of sync? Tap the line you hear now."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Passt nicht? Tippe die Zeile an, die du gerade hörst."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Décalé ? Touche la ligne que tu entends."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿No coincide? Toca el verso que oyes ahora."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non a tempo? Tocca il verso che senti ora."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nie trafia? Stuknij wers, który teraz słyszysz."
-          }
-        }
-      }
-    },
     "Tekst wcześniej": {
       "localizations": {
         "en": {
@@ -24877,6 +24797,206 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sprawdź internet i wybierz ją jeszcze raz."
+          }
+        }
+      }
+    },
+    "Przesuń ramkę albo jej brzegi. Ta piosenka nie ma tekstu.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag the frame or its edges. This song has no lyrics."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschiebe den Rahmen oder seine Ränder. Dieser Song hat keinen Text."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplace le cadre ou ses bords. Pas de paroles pour ce titre."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mueve el marco o sus bordes. Esta canción no tiene letra."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascina il riquadro o i suoi bordi. Questo brano non ha testo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przesuń ramkę albo jej brzegi. Ta piosenka nie ma tekstu."
+          }
+        }
+      }
+    },
+    "W tym fragmencie nie ma słów.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No words in this part."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In diesem Teil wird nicht gesungen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas de paroles dans cet extrait."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay letra en este fragmento."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna parola in questo frammento."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W tym fragmencie nie ma słów."
+          }
+        }
+      }
+    },
+    "Stuknij wers, który teraz słyszysz.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the line you hear now."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tippe die Zeile an, die du gerade hörst."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touche la ligne que tu entends."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca el verso que oyes ahora."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocca il verso che senti ora."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stuknij wers, który teraz słyszysz."
+          }
+        }
+      }
+    },
+    "Wersy z tego fragmentu": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lines in this part"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeilen in diesem Teil"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lignes de cet extrait"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versos de este fragmento"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versi di questo frammento"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wersy z tego fragmentu"
+          }
+        }
+      }
+    },
+    "Nie trafia?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Out of sync?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passt nicht?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Décalé ?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿No coincide?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non a tempo?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie trafia?"
           }
         }
       }

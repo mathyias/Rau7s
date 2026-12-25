@@ -160,17 +160,19 @@ service cloud.firestore {
           && d.music.song is string && d.music.start is number && d.music.start >= 0 && d.music.start < 3600
           && d.music.words is bool
           && validWords(d.music)
-          && ((d.music.keys().hasOnly(['song', 'start', 'words', 'x', 'y', 'style']) && d.music.song.matches('^[a-z0-9]{1,40}$'))
+          && ((d.music.keys().hasOnly(['song', 'start', 'words', 'x', 'y', 'style', 'span']) && d.music.song.matches('^[a-z0-9]{1,40}$'))
             || validTrack(d.music) || validSound(d.music) || validApple(d.music)));
       }
       // Where on the picture the words run and how they look.
       function validWords(m) {
         return (!('x' in m) || (m.x is number && m.x >= 0 && m.x <= 1)) && (!('y' in m) || (m.y is number && m.y >= 0 && m.y <= 1))
-          && (!('style' in m) || (m.style is int && m.style >= 0 && m.style <= 2));
+          && (!('style' in m) || (m.style is int && m.style >= 0 && m.style <= 2))
+          // How many seconds of the song go round.
+          && (!('span' in m) || (m.span is number && m.span >= 5 && m.span <= 30));
       }
       // A song of Apple's catalogue: its open preview, only from Apple's own server, and the words of the fragment.
       function validApple(m) {
-        return m.keys().hasOnly(['song', 'start', 'words', 'x', 'y', 'style', 'title', 'artist', 'preview', 'cover', 'lyrics', 'shift'])
+        return m.keys().hasOnly(['song', 'start', 'words', 'x', 'y', 'style', 'span', 'title', 'artist', 'preview', 'cover', 'lyrics', 'shift'])
           && m.keys().hasAll(['title', 'artist', 'preview']) && m.song.matches('^[0-9]{1,20}$') && m.start <= 30
           && m.title is string && m.title.size() > 0 && m.title.size() <= 240
           && m.artist is string && m.artist.size() > 0 && m.artist.size() <= 240
@@ -216,7 +218,7 @@ service cloud.firestore {
         let d = request.resource.data;
         return !('film' in d) || (d.film is map && d.film.keys().hasOnly(['length', 'sound'])
           && d.film.keys().hasAll(['length', 'sound']) && d.film.length is number && d.film.length > 0
-          && d.film.length <= 15 && d.film.sound is bool);
+          && d.film.length <= 30 && d.film.sound is bool);
       }
       function validFields() {
         let d = request.resource.data;
