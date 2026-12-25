@@ -473,7 +473,7 @@ private struct HelpCenter: View {
             Question(title: "Skąd biorą się trendy?",
                      answer: "Wrzucasz zwykły post. Gdy ktoś go potrenduje, czyli odpowie swoim zdjęciem albo filmem, z obu postów robi się trend. Kolejne odpowiedzi dołączają do niego."),
             Question(title: "Jak trendować?",
-                     answer: "Stuknij „Trenduj” obok posta i dodaj swoje zdjęcie albo film. Twój post stanie w tym samym trendzie. Między postami trendu przechodzisz przesunięciem w bok albo stuknięciem miniatury na drabince."),
+                     answer: "Stuknij pomarańczowy przycisk z T i dodaj swoje zdjęcie albo film. Twój post stanie w tym samym trendzie. Między postami trendu przechodzisz przesunięciem w bok albo stuknięciem miniatury na drabince."),
             Question(title: "Kto jest na 1. miejscu?",
                      answer: "Post, który zebrał najwięcej polubień i komentujących osób. Jedna osoba liczy się raz za polubienie i raz za komentowanie, a własne się nie liczą. Nie ma limitu czasu, więc każdy post można przebić."),
             Question(title: "Kto zaczął trend?",

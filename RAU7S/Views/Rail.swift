@@ -178,15 +178,11 @@ private struct TrendButton: View {
         ZStack {
             if on, let post {
                 Button { store.challenge(post) } label: {
-                    VStack(spacing: 5) {
-                        TrendMark(height: 21)
-                        Text("Trenduj").font(.system(size: 11, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6)
-                            .padding(.horizontal, 4)
-                    }
-                    .foregroundStyle(.white)
-                    .frame(width: Rail.width, height: 74)
-                    .background(Color.brand, in: Tile())
-                    .contentShape(Tile())
+                    TrendMark(height: 23)
+                        .foregroundStyle(.white)
+                        .frame(width: Rail.side, height: Rail.side)
+                        .background(Color.brand, in: Circle())
+                        .contentShape(Circle())
                 }
                 .buttonStyle(RailPress())
                 .accessibilityLabel("Trenduj ten post")
@@ -196,7 +192,6 @@ private struct TrendButton: View {
             }
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: on)
-        .dynamicTypeSize(...DynamicTypeSize.large)
     }
 }
 

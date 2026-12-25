@@ -307,7 +307,7 @@ struct TrendGuide: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             row(1, "Wrzucasz", "Zdjęcie albo film, z aparatu lub galerii. Możesz dodać tekst i piosenkę.")
-            row(2, "Ktoś trenduje", "Każdy może odpowiedzieć na post swoim. Tak powstaje trend. Ty też stuknij „Trenduj” pod cudzym postem.")
+            row(2, "Ktoś trenduje", "Każdy może odpowiedzieć na post swoim. Tak powstaje trend. Stuknij pomarańczowe T, żeby dołączyć.")
             row(3, "Najlepszy prowadzi", "O miejscu decydują serca i komentarze. Nie ma limitu czasu, więc pierwszego zawsze da się przebić.")
             Divider()
             hint("arrow.down", "W dół oglądasz następne posty, w bok cały trend.")
