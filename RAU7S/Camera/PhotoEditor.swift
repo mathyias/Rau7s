@@ -111,23 +111,13 @@ struct PhotoEditor: View {
         #if DEBUG
         .onAppear(perform: pose)
         #endif
-        .confirmationDialog(shot.imported ? LocalizedStringKey("Wrócić do aparatu?")
-                            : shot.film == nil ? LocalizedStringKey("Zrobić zdjęcie od nowa?")
-                            : LocalizedStringKey("Nagrać film od nowa?"), isPresented: $leaving, titleVisibility: .visible) {
-            Button(shot.imported ? LocalizedStringKey("Odrzuć zmiany") : LocalizedStringKey("Od nowa"), role: .destructive, action: leave)
-            Button("Anuluj", role: .cancel) {}
-        } message: {
-            Text(shot.imported ? LocalizedStringKey("To, co dodasz do tego posta, zniknie. Oryginał zostaje w galerii.")
-                 : shot.film == nil ? LocalizedStringKey("To, co dodasz do tego zdjęcia, zniknie razem z nim.")
-                 : LocalizedStringKey("Film i to, co do niego dodasz, zniknie."))
+        .choice(shot.imported ? "Wrócić do aparatu?" : shot.film == nil ? "Zrobić zdjęcie od nowa?" : "Nagrać film od nowa?",
+                message: shot.imported ? "To, co dodasz do tego posta, zniknie. Oryginał zostaje w galerii."
+                    : shot.film == nil ? "To, co dodasz do tego zdjęcia, zniknie razem z nim." : "Film i to, co do niego dodasz, zniknie.",
+                isPresented: $leaving) {
+            Choice(shot.imported ? "Odrzuć zmiany" : "Od nowa", nil, .destructive, action: leave)
         }
-        .alert("Nie udało się zapisać zmian", isPresented: Binding(
-            get: { error != nil }, set: { if !$0 { error = nil } }
-        )) {
-            Button("OK") { error = nil }
-        } message: {
-            Text(error ?? "")
-        }
+        .notice("Nie udało się zapisać zmian", $error)
     }
 
     private var title: some View {
@@ -654,6 +644,7 @@ struct PhotoEditor: View {
             tool = .music
             if let song = SongBook.all.first { MusicPlayer.shared.play(song, from: song.start, for: SongPicker.owner) }
         case "studio-caption": writing = true
+        case "studio-leave": leaving = true
         case "studio-text": composing = art.stickers[1]
         default: break
         }

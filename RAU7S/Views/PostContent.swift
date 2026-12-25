@@ -31,7 +31,7 @@ struct PostPage: View {
     @State private var chosen: String?
     /// The post whose conversation this page listens to.
     @State private var listening: String?
-    @State private var shareImage: (url: URL, image: Image)?
+    @State private var shareImage: (url: URL, image: CGImage)?
     @State private var editing = false
     @State private var deleting = false
     @State private var reporting = false
@@ -109,18 +109,16 @@ struct PostPage: View {
         .fullScreenCover(isPresented: $editing) {
             EditCaptionView(caption: post.caption) { text in try await store.edit(post.id, caption: text) }
         }
-        .confirmationDialog("Dlaczego zgłaszasz ten post?", isPresented: $reporting, titleVisibility: .visible) {
-            ForEach(ReportReason.allCases) { reason in
-                Button(reason.title) { Task { await store.report(post, reason: reason) } }
+        .choice("Dlaczego zgłaszasz ten post?", message: "Zgłoszenie jest anonimowe. Ukryjemy ten post w Twoim feedzie.",
+                isPresented: $reporting) {
+            for reason in ReportReason.allCases {
+                Choice(reason.title) { Task { await store.report(post, reason: reason) } }
             }
-            Button("Anuluj", role: .cancel) {}
-        } message: {
-            Text("Zgłoszenie jest anonimowe. Ukryjemy ten post w Twoim feedzie.")
         }
-        .confirmationDialog("Usunąć ten post?", isPresented: $deleting, titleVisibility: .visible) {
-            Button("Usuń post", role: .destructive) { store.remove(post.id) }
-            Button("Anuluj", role: .cancel) {}
-        } message: { Text("Usuniesz też komentarze i polubienia. Tej operacji nie można cofnąć.") }
+        .choice("Usunąć ten post?", message: "Usuniesz też komentarze i polubienia. Tej operacji nie można cofnąć.",
+                isPresented: $deleting) {
+            Choice("Usuń post", nil, .destructive) { store.remove(post.id) }
+        }
     }
 
     // MARK: The picture
@@ -145,7 +143,7 @@ struct PostPage: View {
 
     @ViewBuilder private func picture(_ item: Post) -> some View {
         let photo = Photo(url: store.photo(item), preview: store.preview(item), onReady: { url, bitmap in
-            if item.id == post.id { shareImage = (url, Image(decorative: bitmap, scale: 1)) }
+            if item.id == post.id { shareImage = (url, bitmap) }
         })
         .overlay {
             if let film = item.film, let url = store.filmFile(item) {
@@ -402,32 +400,26 @@ struct PostPage: View {
 
     /// Save and share for everybody, edit and delete for the author, report for the others.
     private var options: some View {
-        Menu {
-            Button { store.toggleSave(post.id) } label: {
-                Label(saved ? LocalizedStringKey("Usuń z zapisanych") : LocalizedStringKey("Zapisz post"),
-                      systemImage: saved ? "bookmark.fill" : "bookmark")
-            }
+        ChoiceMenu(pose: "postmenu") {
+            Choice(saved ? "Usuń z zapisanych" : "Zapisz post", saved ? "bookmark.fill" : "bookmark") { store.toggleSave(post.id) }
             if let film = store.filmFile(post) {
-                ShareLink(item: SharedFilm(url: film), preview: SharePreview("Film z Trendy")) {
-                    Label("Udostępnij", systemImage: "square.and.arrow.up")
+                Choice("Udostępnij", "square.and.arrow.up") {
+                    Task { do { try await ShareSheet.film(film) } catch { store.problem = error.localizedDescription } }
                 }
             } else if let shareImage {
-                ShareLink(item: shareImage.image, preview: SharePreview("Zdjęcie z Trendy", image: shareImage.image)) {
-                    Label("Udostępnij", systemImage: "square.and.arrow.up")
-                }
+                Choice("Udostępnij", "square.and.arrow.up") { ShareSheet.show(UIImage(cgImage: shareImage.image)) }
             }
             if let song, song.online, let page = URL(string: song.link) {
-                Link(destination: page) { Label("Cały utwór", systemImage: "arrow.up.right") }
+                Choice("Cały utwór", "arrow.up.right") { UIApplication.shared.open(page) }
             }
             if let music = post.music, song != nil {
-                Button { store.use(music) } label: { Label("Użyj tego dźwięku", systemImage: "music.note") }
+                Choice("Użyj tego dźwięku", "music.note") { store.use(music) }
             }
-            Divider()
             if mine {
-                Button { editing = true } label: { Label("Edytuj opis", systemImage: "pencil") }
-                Button(role: .destructive) { deleting = true } label: { Label("Usuń post", systemImage: "trash") }
+                Choice("Edytuj opis", "pencil") { editing = true }
+                Choice("Usuń post", "trash", .destructive) { deleting = true }
             } else {
-                Button(role: .destructive) { reporting = true } label: { Label("Zgłoś post", systemImage: "flag") }
+                Choice("Zgłoś post", "flag", .destructive) { reporting = true }
             }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 19, weight: .semibold)).foregroundStyle(Color.textPrimary)
@@ -445,7 +437,7 @@ struct PostPage: View {
             }
             .foregroundStyle(.white)
             .frame(width: spine, height: trend ? 72 : 54)
-            .background(Color.brand)
+            .background(Color.brand, in: Rectangle())
             .contentShape(Rectangle())
         }
         .accessibilityLabel("Trenduj ten post")

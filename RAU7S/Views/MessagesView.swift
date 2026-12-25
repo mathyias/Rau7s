@@ -99,7 +99,7 @@ struct MessagesView: View {
                             Rectangle().fill(Color.hairline).frame(height: 1).padding(.leading, 84).padding(.trailing, 16)
                         }
                     }
-                    .contextMenu { menu(thread) }
+                    .modifier(OldMenu { menu(thread) })
                 }
             }
         }
@@ -156,16 +156,12 @@ struct MessagesView: View {
                     .accessibilityLabel("Nowa wiadomość")
             }
         }
-        .confirmationDialog("Usunąć rozmowę?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                            titleVisibility: .visible) {
-            Button("Usuń rozmowę", role: .destructive) { if let thread = deleting { remove(thread) }; deleting = nil }
-            Button("Anuluj", role: .cancel) { deleting = nil }
-        } message: {
-            Text("Rozmowa zniknie tylko u Ciebie, a druga osoba zachowa swoją kopię. Nowa wiadomość od niej otworzy ją od początku.")
+        .choice("Usunąć rozmowę?",
+                message: "Rozmowa zniknie tylko u Ciebie, a druga osoba zachowa swoją kopię. Nowa wiadomość od niej otworzy ją od początku.",
+                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+            if let thread = deleting { Choice("Usuń rozmowę", nil, .destructive) { remove(thread) } }
         }
-        .alert("Nie udało się", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(problem ?? "") }
+        .notice("Nie udało się", $problem)
     }
 
     private var searchField: some View {
@@ -295,6 +291,15 @@ private struct SwipeRow<Content: View, Tiles: View>: View {
     }
 
     private func move(_ change: () -> Void) { withAnimation(reduceMotion ? nil : .snappy(duration: 0.25), change) }
+}
+
+/// Before iOS 18 a row cannot follow the finger sideways, so its two tiles are in a menu.
+private struct OldMenu<Items: View>: ViewModifier {
+    @ViewBuilder let items: () -> Items
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) { content } else { content.contextMenu(menuItems: items) }
+    }
 }
 
 private struct SwipeTile: View {
@@ -495,6 +500,7 @@ struct ChatView: View {
     /// Unfolded: called when the conversation has been hidden or deleted, so the right segment can close it.
     var onLeave: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var confirmDelete = false
     /// The conversation whose messages this page is listening to.
     @State private var listening: String?
@@ -573,11 +579,10 @@ struct ChatView: View {
         .softFooter { bottomBar }
         .safeAreaInset(edge: .top, spacing: 0) { if embedded { header } }
         .modifier(ChatChrome(embedded: embedded, person: person, name: store.name(person), menu: chatMenu))
-        .confirmationDialog("Usunąć rozmowę?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Usuń rozmowę", role: .destructive) { leave(delete: true) }
-            Button("Anuluj", role: .cancel) {}
-        } message: {
-            Text("Rozmowa zniknie tylko u Ciebie, a druga osoba zachowa swoją kopię. Nowa wiadomość od niej otworzy ją od początku.")
+        .choice("Usunąć rozmowę?",
+                message: "Rozmowa zniknie tylko u Ciebie, a druga osoba zachowa swoją kopię. Nowa wiadomość od niej otworzy ją od początku.",
+                isPresented: $confirmDelete) {
+            Choice("Usuń rozmowę", nil, .destructive) { leave(delete: true) }
         }
         // Coming back from the profile of the person shows the page again without starting it anew, so the messages
         // are asked for every time it appears, not only the first time.
@@ -594,11 +599,7 @@ struct ChatView: View {
             listening = nil
             if PushCenter.shared.openChat == person.id { PushCenter.shared.openChat = nil }
         }
-        .alert("Nie udało się wysłać", isPresented: Binding(
-            get: { problem != nil }, set: { if !$0 { problem = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(problem ?? "") }
+        .notice("Nie udało się wysłać", $problem)
     }
 
     /// True when a quarter of an hour or more lies between two messages, or there is nothing before.
@@ -617,11 +618,11 @@ struct ChatView: View {
 
     /// The profile, hiding and deleting of this conversation, behind one button.
     private var chatMenu: some View {
-        Menu {
-            NavigationLink(value: Route.profile(person)) { Label("Profil", systemImage: "person.crop.circle") }
+        ChoiceMenu(pose: "chatmenu") {
+            if let page = store.link(to: person) { Choice("Profil", "person.crop.circle") { openURL(page) } }
             if thread != nil {
-                Button { leave(delete: false) } label: { Label("Ukryj rozmowę", systemImage: "eye.slash") }
-                Button(role: .destructive) { confirmDelete = true } label: { Label("Usuń rozmowę", systemImage: "trash") }
+                Choice("Ukryj rozmowę", "eye.slash") { leave(delete: false) }
+                Choice("Usuń rozmowę", "trash", .destructive) { confirmDelete = true }
             }
         } label: {
             Image(systemName: "ellipsis").font(.body.weight(.semibold))

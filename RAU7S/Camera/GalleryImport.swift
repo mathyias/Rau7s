@@ -240,13 +240,7 @@ struct GalleryFrame: View {
             } label: { StageIcon(symbol: "xmark") }
             .accessibilityLabel("Anuluj")
         }
-        .alert("Nie udało się wczytać z galerii", isPresented: Binding(
-            get: { error != nil }, set: { if !$0 { error = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(error ?? "")
-        }
+        .notice("Nie udało się wczytać z galerii", $error)
         #if DEBUG
         .task {
             // For the pictures: a film goes through the cut by itself.

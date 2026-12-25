@@ -108,13 +108,7 @@ struct CameraView: View {
                 fetching = nil
             }
         }
-        .alert("Nie udało się wczytać z galerii", isPresented: Binding(
-            get: { galleryError != nil }, set: { if !$0 { galleryError = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(galleryError ?? "")
-        }
+        .notice("Nie udało się wczytać z galerii", $galleryError)
         #if DEBUG
         .task { await tourGallery() }
         #endif

@@ -139,19 +139,14 @@ struct SettingsView: View {
             }
         }
         .settingsPage("Ustawienia", maxWidth: .infinity)
-        .confirmationDialog("Wylogować się z konta?", isPresented: $signingOut, titleVisibility: .visible) {
-            Button("Wyloguj się", role: .destructive) {
+        .choice("Wylogować się z konta?", isPresented: $signingOut) {
+            Choice("Wyloguj się", nil, .destructive) {
                 Task {
                     do { try await session.signOut() } catch { message = error.localizedDescription }
                 }
             }
-            Button("Anuluj", role: .cancel) {}
         }
-        .alert("Ustawienia", isPresented: Binding(
-            get: { message != nil }, set: { if !$0 { message = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(message ?? "") }
+        .notice("Ustawienia", $message)
     }
 }
 
@@ -193,8 +188,9 @@ struct AccountSettings: View {
             .listRowBackground(Color.surface)
         }
         .settingsPage("Konto")
-        .confirmationDialog("Usunąć konto na stałe?", isPresented: $deleting, titleVisibility: .visible) {
-            Button("Usuń konto i wszystkie dane", role: .destructive) {
+        .choice("Usunąć konto na stałe?", message: "Zdjęcia, filmy, komentarze, znajomi i wiadomości zostaną skasowane.",
+                isPresented: $deleting) {
+            Choice("Usuń konto i wszystkie dane", nil, .destructive) {
                 deletingNow = true
                 Task {
                     defer { deletingNow = false }
@@ -202,15 +198,8 @@ struct AccountSettings: View {
                     catch { message = error.localizedDescription }
                 }
             }
-            Button("Anuluj", role: .cancel) {}
-        } message: {
-            Text("Zdjęcia, filmy, komentarze, znajomi i wiadomości zostaną skasowane.")
         }
-        .alert("Konto", isPresented: Binding(
-            get: { message != nil }, set: { if !$0 { message = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(message ?? "") }
+        .notice("Konto", $message)
     }
 
     private func resetPassword() async {
@@ -264,11 +253,7 @@ private struct NickEditor: View {
                 Button(action: save) { RailLabel("Zapisz", "checkmark") }.disabled(locked || !changed)
             }
         }
-        .alert("Nie udało się zmienić nicku", isPresented: Binding(
-            get: { error != nil }, set: { if !$0 { error = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(error ?? "") }
+        .notice("Nie udało się zmienić nicku", $error)
     }
 
     private func save() {
@@ -419,11 +404,7 @@ private struct PrivacySettings: View {
             .listRowBackground(Color.surface)
         }
         .settingsPage("Prywatność")
-        .alert("Prywatność", isPresented: Binding(
-            get: { message != nil }, set: { if !$0 { message = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(message ?? "") }
+        .notice("Prywatność", $message)
     }
 
     private func setMessages(_ policy: String) {

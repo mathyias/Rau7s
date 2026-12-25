@@ -17,8 +17,13 @@ enum ScreenTour {
     /// Every post is a sample film.
     static var reel: Bool { screen == "reel" }
 
+    /// A list of things to do has opened by itself.
+    @MainActor static var posed = false
+    /// Discover without what stands over the pictures.
+    static var wall: Bool { screen == "discover-wall" }
+
     /// The first posts are one trend.
-    static var trend: Bool { clean || screen == "trend" || screen == "discover" || screen == "trendpost" }
+    static var trend: Bool { clean || screen == "trend" || screen == "discover" || screen == "discover-wall" || screen == "trendpost" }
 
     /// Signs the test account in when the script gives one and nobody is signed in yet.
     @MainActor static func signIn(_ session: AppSession) async {

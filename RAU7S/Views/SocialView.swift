@@ -145,9 +145,16 @@ struct FriendsView: View {
         store.pendingSearch = nil
     }
 
+    private var topTrends: [Post] {
+        #if DEBUG
+        if ScreenTour.wall { return [] }
+        #endif
+        return Array(store.trends.prefix(5))
+    }
+
     /// The trends with the most going on, as a chart: the place, the leader's picture, who began it and how many are in it.
     @ViewBuilder private var chart: some View {
-        let trends = Array(store.trends.prefix(5))
+        let trends = topTrends
         if !trends.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Na topie").font(.display(26)).accessibilityAddTraits(.isHeader).padding(.bottom, 4)
@@ -247,23 +254,26 @@ struct FriendsView: View {
     /// Wide: the scope pills on the left and a small glass search field on the right, on one line. On a narrow
     /// screen the field takes its own line above the pills.
     private func searchBar(margin: CGFloat) -> some View {
-        let pills = HStack(spacing: 8) {
-            GlassTabs(items: DiscoverScope.allCases.filter { $0 != .tags }.map { .init(value: $0, title: $0.rawValue) },
-                      selected: scope == .tags ? nil : scope) { scope = $0 }
-            // The same dot as the tag button of the comments: the T of the name.
-            Button { scope = .tags } label: { TagDot(lit: scope == .tags, size: 40) }
-                .buttonStyle(.plain)
-                .accessibilityLabel(LocalizedStringKey(DiscoverScope.tags.rawValue))
-                .accessibilityAddTraits(scope == .tags ? .isSelected : [])
-        }
+        let pills = GlassTabs(items: DiscoverScope.allCases.filter { $0 != .tags }.map { .init(value: $0, title: $0.rawValue) },
+                              selected: scope == .tags ? nil : scope) { scope = $0 }
+        // Beside the field, since it changes what is searched for: the T turns the words into a tag, and back.
+        let tags = Button { scope = scope == .tags ? .all : .tags } label: { TagDot(lit: scope == .tags, size: 40) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(LocalizedStringKey(DiscoverScope.tags.rawValue))
+            .accessibilityAddTraits(scope == .tags ? .isSelected : [])
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) {
                 pills
                 Spacer(minLength: 12)
-                SearchField(text: $search, prompt: scope == .tags ? "Szukaj znacznika" : "Szukaj", tag: scope == .tags).frame(width: 230)
+                SearchField(text: $search, prompt: scope == .tags ? "Szukaj znacznika" : "Szukaj", tag: scope == .tags, height: 40).frame(width: 230)
+                tags
             }
             VStack(alignment: .leading, spacing: 10) {
-                SearchField(text: $search, prompt: scope == .tags ? "Szukaj znacznika" : "Szukaj osób i postów", tag: scope == .tags)
+                HStack(spacing: 8) {
+                    SearchField(text: $search, prompt: scope == .tags ? "Szukaj znacznika" : "Szukaj osób i postów",
+                                tag: scope == .tags, height: 40)
+                    tags
+                }
                 pills
             }
         }
@@ -345,30 +355,19 @@ private struct RelationshipControls: View {
     }
 
     private var friendMenu: some View {
-        Menu {
-            Button(role: .destructive) { removing = true } label: {
-                Label("Usuń ze znajomych", systemImage: "person.badge.minus")
-            }
-        } label: {
-            HStack(spacing: 6) {
-                Text("Znajomi")
-                Image(systemName: "chevron.down").font(.caption2.weight(.bold))
-            }
-            .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 16)
-            .frame(minHeight: 44)
-            .foregroundStyle(Color.primary)
-            .background(Color.ink.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        Button { removing = true } label: {
+            Text("Znajomi")
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .foregroundStyle(Color.primary)
+                .background(Color.ink.opacity(0.12), in: Tile())
         }
+        .buttonStyle(.plain)
         .accessibilityHint("Usuń ze znajomych")
-        .confirmationDialog("Usunąć \(store.nick(person)) ze znajomych?",
-                            isPresented: $removing, titleVisibility: .visible) {
-            Button("Usuń ze znajomych", role: .destructive) {
-                store.setRelation(.stranger, to: person)
-            }
-            Button("Anuluj", role: .cancel) {}
-        } message: {
-            Text("Znikniecie z listy swoich znajomych. Możecie zaprosić się ponownie.")
+        .choice("Usunąć \(store.nick(person)) ze znajomych?",
+                message: "Znikniecie z listy swoich znajomych. Możecie zaprosić się ponownie.", isPresented: $removing) {
+            Choice("Usuń ze znajomych", nil, .destructive) { store.setRelation(.stranger, to: person) }
         }
     }
 }
@@ -426,11 +425,11 @@ struct ProfileView: View {
                 NavigationLink { editor } label: { Image(systemName: "pencil") }
                     .accessibilityLabel("Edytuj profil")
             } else {
-                Menu {
+                ChoiceMenu {
                     if store.isBlocked(person) {
-                        Button("Odblokuj \(store.nick(person))") { setBlocked(false) }
+                        Choice("Odblokuj \(store.nick(person))", "hand.raised.slash") { setBlocked(false) }
                     } else {
-                        Button("Zablokuj \(store.nick(person))", role: .destructive) { blocking = true }
+                        Choice("Zablokuj \(store.nick(person))", "hand.raised", .destructive) { blocking = true }
                     }
                 } label: {
                     Image(systemName: "ellipsis")
@@ -438,11 +437,10 @@ struct ProfileView: View {
                 .accessibilityLabel("Więcej")
             }
         }
-        .confirmationDialog("Zablokować \(store.nick(person))?", isPresented: $blocking, titleVisibility: .visible) {
-            Button("Zablokuj", role: .destructive) { setBlocked(true) }
-            Button("Anuluj", role: .cancel) {}
-        } message: {
-            Text("Ta osoba nie wyśle Ci zaproszenia ani wiadomości, a jej posty znikną z Twojego feedu. Znajomość zostanie zakończona.")
+        .choice("Zablokować \(store.nick(person))?",
+                message: "Ta osoba nie wyśle Ci zaproszenia ani wiadomości, a jej posty znikną z Twojego feedu. Znajomość zostanie zakończona.",
+                isPresented: $blocking) {
+            Choice("Zablokuj", nil, .destructive) { setBlocked(true) }
         }
     }
 
@@ -662,7 +660,7 @@ private struct PhotoGrid<Content: View>: View {
                     .aspectRatio(4 / 5, contentMode: .fit)
                     .background(Color.surface)
                     .overlay(alignment: .topLeading) {
-                        if let film = post.film { FilmMark(length: film.length).padding(5) }
+                        if let film = post.film { FilmMark(length: film.length).padding(6) }
                     }
                     .overlay(alignment: .topTrailing) {
                         PlaceMark(trend: store.trend(of: post.id), id: post.id)
@@ -755,32 +753,42 @@ struct ProfileEditor: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 22) {
-                avatarHeader
-                card {
-                    field("Nazwa wyświetlana") {
+            VStack(alignment: .leading, spacing: 0) {
+                // As on the profile itself: the name large at the left, the picture beside it.
+                HStack(alignment: .top, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        caption("Nazwa wyświetlana")
                         TextField("Imię i nazwisko", text: $name)
+                            .font(.display(26))
                             .textInputAutocapitalization(.words)
+                            .frame(minHeight: 40)
+                        Text(store.nick(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary).lineLimit(1)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    picture
                 }
-                card {
-                    field("O mnie") {
-                        TextField("Napisz coś o sobie. Oznacz znajomych przez @.", text: $bio, axis: .vertical)
-                            .lineLimit(3...6)
-                    }
+                .padding(.bottom, 20)
+                line
+                VStack(alignment: .leading, spacing: 8) {
                     HStack {
+                        caption("O mnie")
                         Spacer()
                         Text("\(bio.count) / 160")
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(bio.count > 160 ? Color.red : Color.textSecondary)
                     }
+                    TextField("Napisz coś o sobie. Oznacz znajomych przez @.", text: $bio, axis: .vertical)
+                        .font(.body).lineSpacing(2)
+                        .lineLimit(3...8)
                     MentionSuggestions(text: $bio).padding(.horizontal, -14)
                 }
+                .padding(.vertical, 18)
+                line
                 Text("Nick zmienisz w Ustawienia → Konto.")
                     .font(.footnote).foregroundStyle(Color.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 14)
             }
-            .padding(16)
+            .padding(.horizontal, 16).padding(.vertical, 20)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
@@ -797,33 +805,19 @@ struct ProfileEditor: View {
             }
         }
         .backTile(hidden: saving)
-        .alert("Nie udało się zapisać profilu", isPresented: Binding(
-            get: { error != nil }, set: { if !$0 { error = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(error ?? "")
-        }
+        .notice("Nie udało się zapisać profilu", $error)
     }
 
-    private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 12, content: content)
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    private func caption(_ title: LocalizedStringKey) -> some View {
+        Text(title).font(.caption.weight(.semibold)).foregroundStyle(Color.textSecondary)
     }
 
-    private func field<Content: View>(_ title: LocalizedStringKey, @ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(Color.textSecondary)
-            content()
-        }
-    }
+    private var line: some View { Rectangle().fill(Color.hairline).frame(height: 1) }
 
     /// One button for the picture: it asks where it comes from (the gallery or the person's own posts), and what is
     /// chosen is cropped before it is kept.
-    private var avatarHeader: some View {
-        VStack(spacing: 14) {
+    private var picture: some View {
+        Group {
             Button { choosing = true } label: {
                 Group {
                     if let pickedImage {
@@ -848,33 +842,24 @@ struct ProfileEditor: View {
                 .overlay { if loadingPicture { RaulsLoader(size: 46, ink: .white, glass: true) } }
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: "camera.fill")
-                        .font(.footnote.weight(.semibold))
+                        .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(width: 32, height: 32)
-                        .background(Color.brand, in: Circle())
-                        .overlay { Circle().strokeBorder(Color.canvas, lineWidth: 3) }
+                        .frame(width: 34, height: 34)
+                        .background(Color.brand, in: Tile())
+                        .padding(6)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(RailPress())
             .accessibilityLabel(hasPicture ? LocalizedStringKey("Zmień zdjęcie") : LocalizedStringKey("Dodaj zdjęcie"))
-            Button { choosing = true } label: {
-                Text(hasPicture ? LocalizedStringKey("Zmień zdjęcie") : LocalizedStringKey("Dodaj zdjęcie"))
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.brand)
-                    .padding(.horizontal, 14).frame(minHeight: 36)
-                    .background(Color.surface, in: Tile())
-            }
-            .buttonStyle(.plain)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 6)
         .onAppear { hasFile = store.avatarFile(store.viewer) != nil && avatarPostID == nil }
-        .confirmationDialog("Zdjęcie profilowe", isPresented: $choosing, titleVisibility: .visible) {
-            Button("Z galerii") { choosingGallery = true }
-            if !posts.isEmpty { Button("Z moich postów") { choosingPost = true } }
-            if hasPicture { Button("Przytnij obecne") { cropCurrent() } }
-            if hasPicture { Button("Usuń zdjęcie", role: .destructive) { removePicture() } }
-            Button("Anuluj", role: .cancel) {}
+        .choice("Zdjęcie profilowe", isPresented: $choosing) {
+            Choice("Z galerii", "photo.on.rectangle") { choosingGallery = true }
+            if !posts.isEmpty { Choice("Z moich postów", "square.grid.2x2") { choosingPost = true } }
+            if hasPicture {
+                Choice("Przytnij obecne", "crop") { cropCurrent() }
+                Choice("Usuń zdjęcie", "trash", .destructive) { removePicture() }
+            }
         }
         .photosPicker(isPresented: $choosingGallery, selection: $pickerItem, matching: .images, photoLibrary: .shared())
         .onChange(of: pickerItem) { _, item in gallery(item) }
@@ -949,8 +934,11 @@ private struct PlaceMark: View {
         if trend.count > 1, let index = trend.firstIndex(where: { $0.id == id }) {
             Text(index + 1, format: .number).font(.display(13)).monospacedDigit()
                 .foregroundStyle(.white)
+                .padding(.horizontal, 4)
                 .frame(minWidth: 24, minHeight: 24)
-                .background(index == 0 ? Color.brand : Color.black.opacity(0.6))
+                // In a shape: a colour alone would run on to the edge of the screen from a picture that lies at the end.
+                .background(index == 0 ? Color.brand : Color.black.opacity(0.5), in: Tile())
+                .padding(6)
                 .accessibilityLabel("Miejsce \(index + 1) z \(trend.count)")
         }
     }
@@ -967,7 +955,7 @@ private struct FilmMark: View {
                 .monospacedDigit()
         }
         .font(.caption2.weight(.semibold)).foregroundStyle(.white)
-        .padding(.horizontal, 7).padding(.vertical, 3)
+        .padding(.horizontal, 7).frame(height: 24)
         .background(.black.opacity(0.5), in: Tile())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Film")

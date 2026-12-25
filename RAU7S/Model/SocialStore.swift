@@ -147,6 +147,8 @@ final class SocialStore: ObservableObject {
     func handle(_ person: Person) -> String { "@" + library.profile(person).handle }
     /// The nickname as it is shown to people: no "@" in front. `handle` keeps the "@" for mentions and lookups.
     func nick(_ person: Person) -> String { library.profile(person).handle }
+    /// Opens the page of a person in the tab being used (FeedView).
+    func link(to person: Person) -> URL? { URL(string: "rauls://u/" + nick(person).lowercased()) }
     func bio(_ person: Person) -> String { library.profile(person).bio }
     func avatarPostID(_ person: Person) -> String? { library.profile(person).avatarPostID }
     func avatarFile(_ person: Person) -> String? { library.profile(person).avatarFile }

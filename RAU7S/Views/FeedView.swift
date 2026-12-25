@@ -266,14 +266,7 @@ struct FeedView: View {
         }
 
         .modifier(SocialError())
-        .background {
-            // Its own anchor view, so it never competes with the error alert of SocialError.
-            Color.clear.alert("Zgłoszenie wysłane", isPresented: Binding(
-                get: { store.notice != nil }, set: { if !$0 { store.notice = nil } }
-            )) {
-                Button("OK", role: .cancel) {}
-            } message: { Text(store.notice ?? "") }
-        }
+        .notice("Zgłoszenie wysłane", $store.notice)
         // A tagged @handle anywhere in the app opens that person's profile in the tab being used.
         .environment(\.openURL, OpenURLAction { url in
             if url.scheme == "rauls", url.host == "t" {
@@ -282,7 +275,9 @@ struct FeedView: View {
                 selected = .discover
                 return .handled
             }
-            guard url.scheme == "rauls", url.host == "u",
+            // A page on the web: a song, a licence.
+            guard url.scheme == "rauls" else { return .systemAction }
+            guard url.host == "u",
                   let person = store.person(handle: url.lastPathComponent) else { return .handled }
             switch selected {
             case .feed: homePath.append(.profile(person))
@@ -301,14 +296,13 @@ struct FeedView: View {
             try? await Task.sleep(for: .seconds(3))
             if !Task.isCancelled { askingPush = true }
         }
-        .alert("Włączyć powiadomienia?", isPresented: $askingPush) {
-            Button("Włącz") {
+        .choice("Włączyć powiadomienia?",
+                message: "Dostaniesz wiadomość, gdy ktoś do Ciebie napisze, zaprosi Cię, skomentuje lub polubi Twoje zdjęcie. Zmienisz to w Ustawieniach.",
+                isPresented: $askingPush, close: "Nie teraz", closed: { pushAsked = true }) {
+            Choice("Włącz") {
                 pushAsked = true
                 Task { await push.enable() }
             }
-            Button("Nie teraz", role: .cancel) { pushAsked = true }
-        } message: {
-            Text("Dostaniesz wiadomość, gdy ktoś do Ciebie napisze, zaprosi Cię, skomentuje lub polubi Twoje zdjęcie. Zmienisz to w Ustawieniach.")
         }
         .onChange(of: push.target, initial: true) { _, target in
             guard let target else { return }
@@ -343,7 +337,7 @@ struct FeedView: View {
         case "challenge": if let root = store.trends.first { store.challenge(root) }
         case "post": if let busiest { homePath = [.post(busiest.id)] }
         case "comments": if let busiest { homePath = [.comments(busiest.id)] }
-        case "discover": selected = .discover
+        case "discover", "discover-wall": selected = .discover
         case "tags":
             store.pendingSearch = Tags.markerString
             selected = .discover
@@ -351,7 +345,7 @@ struct FeedView: View {
         case "newmessage":
             selected = .messages
             messagesPath = [.newMessage]
-        case "chat":
+        case "chat", "chatmenu":
             selected = .messages
             if let person = store.messaging.conversations.first?.other ?? friend { messagesPath = [.chat(person)] }
         case "profile": selected = .profile
