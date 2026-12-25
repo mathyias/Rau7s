@@ -287,6 +287,24 @@ try {
     { ...track, length: 5000 }, { ...track, title: '' }, { ...track, title: 'x'.repeat(300) }, { ...track, song: '../x' },
     { ...track, more: 1 }, { song: 'Y5XAmJm', start: 1, words: false }, { ...music, title: 'x' }])
     await assertFails(newPost(alice, randomUUID().toUpperCase(), { music: bad }));
+  // A song of Apple: its preview, and the words with their place.
+  const apple = { song: '1499378607', start: 3.5, words: true, title: 'Tytuł', artist: 'Ktoś', x: 0.5, y: 0.6, style: 1,
+    preview: 'https://audio-ssl.itunes.apple.com/itunes-assets/a.plus.aac.p.m4a', lyrics: '3.50 raz\n', shift: 45 };
+  const { shift, lyrics, ...bare } = apple;
+  for (const good of [apple, bare, { ...music, x: 0.4, y: 0.4, style: 0 }])
+    await assertSucceeds(newPost(alice, randomUUID().toUpperCase(), { music: good }));
+  for (const bad of [{ ...apple, preview: 'https://example.com/a.m4a' }, { ...apple, preview: apple.preview + ' x' },
+    { ...apple, preview: 'https://audio-ssl.itunes.apple.com.example.com/a.m4a' }, { ...apple, lyrics: 'x'.repeat(2001) },
+    { ...apple, x: 2 }, { ...apple, style: 9 }, { ...apple, shift: -1 }, { ...apple, start: 40 }, { ...apple, song: 'abc' },
+    { ...apple, more: 1 }, { ...music, y: 'x' }])
+    await assertFails(newPost(alice, randomUUID().toUpperCase(), { music: bad }));
+  const kept = (who, id = '1499378607') => doc(who.db, 'songs', id);
+  await assertSucceeds(setDoc(kept(alice), { shift: 45, by: 'alice', at: serverTimestamp() }));
+  await assertSucceeds(setDoc(kept(bob), { shift: 44.6, by: 'bob', at: serverTimestamp() }));
+  await assertSucceeds(getDocFromServer(kept(alice)));
+  await assertFails(setDoc(kept(bob), { shift: 44, by: 'alice', at: serverTimestamp() }));
+  await assertFails(setDoc(kept(bob), { shift: -4, by: 'bob', at: serverTimestamp() }));
+  await assertFails(setDoc(kept(bob, 'abc'), { shift: 4, by: 'bob', at: serverTimestamp() }));
   await assertFails(updateDoc(post(bob), { likedBy: ['charlie'] }));
   await assertSucceeds(updateDoc(post(bob), { likedBy: arrayUnion('bob') }));
   await assertFails(updateDoc(post(charlie), { likedBy: arrayRemove('bob') }));

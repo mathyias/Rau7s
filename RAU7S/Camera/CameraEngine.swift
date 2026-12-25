@@ -26,7 +26,16 @@ final class CameraController: ObservableObject {
     @Published private(set) var takesFilms = false
     /// A film without the microphone has no sound; the person is told before the film, not after it.
     var silent: Bool {
-        takesFilms && [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .audio))
+        takesFilms && hears && [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .audio))
+    }
+
+    /// False when a song takes the place of the sound of the film: the microphone is then not needed.
+    private var hears = true
+
+    func hear(_ on: Bool) {
+        guard on != hears else { return }
+        hears = on
+        if takesFilms, activeID != nil { restart() }
     }
 
     func take(films: Bool) {
@@ -62,7 +71,7 @@ final class CameraController: ObservableObject {
         zoom = 1
         let id = UUID()
         activeID = id
-        worker.start(position: position, films: takesFilms, onSession: { [weak self] session in
+        worker.start(position: position, films: takesFilms, sound: hears, onSession: { [weak self] session in
             guard let self, self.activeID == id else { return }
             self.previewSession = session
         }, onEvent: { [weak self] event in
@@ -106,6 +115,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var wantsPhoto = false
     private lazy var masters = FramePool(.master)
     private var films = false
+    private var sound = true
     private var soundOutput: AVCaptureAudioDataOutput?
     /// Made ready before the button is pressed.
     private var writer: FilmWriter?
@@ -125,7 +135,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         var closing = false
     }
 
-    func start(position: AVCaptureDevice.Position, films: Bool,
+    func start(position: AVCaptureDevice.Position, films: Bool, sound: Bool,
                onSession: @escaping @MainActor @Sendable (AVCaptureSession?) -> Void,
                onEvent: @escaping @MainActor @Sendable (CameraPhase) -> Void) {
         queue.async {
@@ -133,6 +143,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
             self.callback = onEvent
             self.sessionCallback = onSession
             self.films = films
+            self.sound = sound
             #if targetEnvironment(simulator)
             self.loadExample()
             #else
@@ -157,7 +168,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
 
     /// Only for films, and the film goes on without sound when the answer is no.
     private func askForSound(position: AVCaptureDevice.Position) {
-        guard films, AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined else {
+        guard films, sound, AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined else {
             configure(position: position)
             return
         }
@@ -289,7 +300,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
             connection.isVideoMirrored = position == .front
         }
         if films {
-            if let microphone = AVCaptureDevice.default(for: .audio),
+            if sound, let microphone = AVCaptureDevice.default(for: .audio),
                AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
                let sound = try? AVCaptureDeviceInput(device: microphone), session.canAddInput(sound) {
                 let heard = AVCaptureAudioDataOutput()

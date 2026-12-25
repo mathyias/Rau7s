@@ -90,6 +90,8 @@ final class SocialStore: ObservableObject {
         try await cloud.sounds(order).filter { !isBlocked($0.author) }
     }
 
+    func shift(of song: String) async -> Double? { await cloud.shift(of: song) }
+
     func addSound(name: String, length: Double, data: Data) async throws -> Sound {
         try await cloud.addSound(name: name, length: length, data: data)
     }

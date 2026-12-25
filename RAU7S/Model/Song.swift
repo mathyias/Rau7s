@@ -12,7 +12,7 @@ struct Song: Codable, Identifiable, Equatable, Sendable {
     let id: String
     let title: String
     let artist: String
-    /// One of `kinds`, `audius` or `people`.
+    /// One of `kinds`, `apple`, `audius` or `people`.
     let mood: String
     let link: String
     /// What its author lets others do with it, as a short name: CC BY 4.0, CC BY 3.0 or CC0.
@@ -25,6 +25,10 @@ struct Song: Codable, Identifiable, Equatable, Sendable {
     let lines: [SongLine]
     /// Who added it, when it is a sound of somebody's own.
     var owner: String?
+    /// Where the open preview of a song of Apple's catalogue is.
+    var preview: String?
+    /// How long the whole song is, of which the preview is a part.
+    var whole: Double?
 
     /// A post carries fifteen seconds of a song.
     static let clip = 15.0
@@ -59,10 +63,11 @@ struct Song: Codable, Identifiable, Equatable, Sendable {
     }
 }
 
-/// Songs of Audius, whose artists let apps play them, whole or in part, under the Open Music License.
+/// Songs of Audius: no longer offered, but the posts that carry one still play it.
 extension Song {
     static let audius = "audius"
-    var online: Bool { mood == Song.audius }
+    static let apple = "apple"
+    var online: Bool { mood == Song.audius || preview != nil }
 
     static let people = "people"
 
@@ -77,33 +82,108 @@ extension Song {
                   license: "Open Music License", length: track.length,
                   start: track.length > 60 ? (track.length * 0.3).rounded() : 0, levels: [], lines: [])
     }
+}
 
-    /// Reads one song of an answer of Audius. Nil for what cannot be played here or should not be: songs for sale, sets
-    /// that last for hours, songs marked explicit, those whose author forbids commercial use or changes, and versions of
-    /// somebody else's song.
-    init?(audius item: [String: Any]) {
-        func yes(_ key: String) -> Bool { item[key] as? Bool == true }
-        func text(_ key: String) -> String? { (item[key] as? String).flatMap { $0.isEmpty ? nil : $0 } }
-        guard let id = text("id"), id.count <= 40, id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }),
-              let title = text("title")?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty,
-              let user = item["user"] as? [String: Any], user["is_deactivated"] as? Bool != true,
-              let artist = (user["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !artist.isEmpty,
-              let link = text("permalink"), link.hasPrefix("/"), !link.hasPrefix("//"), link.count <= 300, !link.contains(where: \.isWhitespace),
-              let length = (item["duration"] as? NSNumber)?.doubleValue, length >= Song.clip, length <= 900,
-              yes("is_streamable"), !yes("is_stream_gated"), !yes("is_unlisted"), !yes("is_delete"),
-              (item["access"] as? [String: Any])?["stream"] as? Bool != false,
-              (item["allowed_api_keys"] as? [Any])?.isEmpty != false,
-              text("parental_warning_type")?.localizedCaseInsensitiveContains("explicit") != true
-                || text("parental_warning_type")?.localizedCaseInsensitiveContains("not") == true,
-              text("license")?.contains("Non") != true, text("license")?.contains("NoDeriv") != true,
-              text("cover_original_artist") == nil, text("cover_original_song_title") == nil,
-              ((item["remix_of"] as? [String: Any])?["tracks"] as? [Any])?.isEmpty != false,
-              title.range(of: Song.borrowed, options: [.regularExpression, .caseInsensitive]) == nil
-        else { return nil }
-        self.init(id: id, track: OnlineTrack(title: String(title.prefix(120)), artist: String(artist.prefix(120)),
-                                                 link: link, length: length))
+// MARK: Apple's catalogue
+
+extension Song {
+    /// Every preview is this long.
+    static let previewLength = 30.0
+
+    init(id: String, apple track: AppleTrack) {
+        self.init(id: id, title: track.title, artist: track.artist, mood: Song.apple,
+                  link: "https://music.apple.com/us/song/\(id)", license: "", length: Song.previewLength, start: 0,
+                  levels: [], lines: SongLine.unpack(track.lyrics), preview: track.preview, whole: track.whole)
     }
 
-    private static let borrowed =
-        #"\b(remix(es)?|rmx|edit|bootleg|flip(ped)?|mash-?up|cover|rework|vip mix|sped up|slowed|nightcore|chopped|dj set|mixtape|unreleased|(wuki)?leak(ed)?|screwed|mix)\b"#
+    private init?(number: String, title: String?, artist: String?, preview: String?, whole: Double?) {
+        guard let title = title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty,
+              let artist = artist?.trimmingCharacters(in: .whitespacesAndNewlines), !artist.isEmpty,
+              !number.isEmpty, number.count <= 20, number.allSatisfy({ $0.isASCII && $0.isNumber }),
+              let preview, Song.isPreview(preview) else { return nil }
+        self.init(id: number, apple: AppleTrack(title: String(title.prefix(120)), artist: String(artist.prefix(120)),
+                                                preview: preview, whole: whole))
+    }
+
+    /// One result of a search.
+    init?(found item: [String: Any]) {
+        guard item["kind"] as? String == "song", let number = (item["trackId"] as? NSNumber)?.stringValue else { return nil }
+        self.init(number: number, title: item["trackName"] as? String, artist: item["artistName"] as? String,
+                  preview: item["previewUrl"] as? String,
+                  whole: (item["trackTimeMillis"] as? NSNumber).map { $0.doubleValue / 1000 })
+    }
+
+    /// One place of a chart.
+    init?(charted entry: [String: Any]) {
+        func label(_ key: String) -> String? { (entry[key] as? [String: Any])?["label"] as? String }
+        let number = ((entry["id"] as? [String: Any])?["attributes"] as? [String: Any])?["im:id"] as? String
+        let links = (entry["link"] as? [[String: Any]] ?? []).compactMap { ($0["attributes"] as? [String: Any])?["href"] as? String }
+        self.init(number: number ?? "", title: label("im:name"), artist: label("im:artist"),
+                  preview: links.first(where: Song.isPreview), whole: nil)
+    }
+
+    /// Only Apple's own files are ever played.
+    static func isPreview(_ link: String) -> Bool {
+        link.count <= 400 && link.hasPrefix("https://audio-ssl.itunes.apple.com/") && link.hasSuffix(".m4a")
+            && !link.contains(where: \.isWhitespace)
+    }
+
+    /// The second of the whole song at which its preview most often begins; put right by ear when it is another one.
+    static func likelyShift(_ whole: Double?) -> Double {
+        guard let whole else { return 45 }
+        return max(0, min(45, whole - previewLength))
+    }
+}
+
+extension SongLine {
+    /// Reads words with times: "[01:02.50]text", also with several times before one line.
+    static func read(_ text: String) -> [SongLine] {
+        var lines: [SongLine] = []
+        for row in text.split(whereSeparator: \.isNewline) {
+            var rest = row[...], times: [Double] = []
+            while rest.first == "[", let end = rest.firstIndex(of: "]") {
+                let parts = rest[rest.index(after: rest.startIndex)..<end].split(separator: ":")
+                if parts.count == 2, let minutes = Double(parts[0]), let seconds = Double(parts[1]) { times.append(minutes * 60 + seconds) }
+                rest = rest[rest.index(after: end)...]
+            }
+            let words = String(rest.trimmingCharacters(in: .whitespaces).prefix(120))
+            lines += times.map { SongLine(at: $0, text: words) }
+        }
+        return lines.sorted { $0.at < $1.at }
+    }
+
+    /// The words of fifteen seconds of a preview that begins at `shift` of the whole song, with their times in the preview.
+    static func fragment(_ lines: [SongLine], shift: Double, start: Double) -> [SongLine] {
+        let moved = lines.map { SongLine(at: $0.at - shift, text: $0.text) }
+        let first = moved.lastIndex { $0.at <= start }
+        let inside = moved.indices.filter { ($0 == first || moved[$0].at > start) && moved[$0].at < start + Song.clip }
+        // The one that is already being sung begins with the fragment.
+        return inside.prefix(30).map { SongLine(at: max(start, moved[$0].at), text: moved[$0].text) }
+    }
+
+    static func pack(_ lines: [SongLine]) -> String {
+        var text = ""
+        for line in lines {
+            let row = String(format: "%.2f ", locale: Locale(identifier: "en_US_POSIX"), line.at)
+                + line.text.replacingOccurrences(of: "\n", with: " ") + "\n"
+            guard text.count + row.count <= 1500 else { break }
+            text += row
+        }
+        return text
+    }
+
+    static func unpack(_ text: String) -> [SongLine] {
+        text.split(separator: "\n").compactMap { row in
+            let parts = row.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: false)
+            guard let at = Double(parts[0]), at.isFinite else { return nil }
+            return SongLine(at: at, text: parts.count > 1 ? String(parts[1]) : "")
+        }
+    }
+
+    /// How much of the line has been sung, 0...1. Only the beginning of a line is known: the rest goes by its length.
+    func sung(at time: Double, next: Double?) -> Double {
+        let long = 0.5 + Double(text.count) * 0.075
+        let length = max(0.4, min(long, (next ?? .infinity) - at))
+        return min(1, max(0, (time - at) / length))
+    }
 }

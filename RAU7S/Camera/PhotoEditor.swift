@@ -31,7 +31,7 @@ private enum StudioTool: String, CaseIterable, Identifiable {
         case .text: 0
         case .stickers: 206
         case .draw: 0
-        case .music: 262
+        case .music: 330
         }
     }
 }
@@ -40,6 +40,8 @@ private enum StudioTool: String, CaseIterable, Identifiable {
 @MainActor
 struct PhotoEditor: View {
     let shot: CapturedShot
+    /// Chosen here, or already in the camera, and still there when the picture is taken again.
+    @Binding var music: PostMusic?
     let retake: () -> Void
     let publish: @MainActor (NewPhoto) -> Void
 
@@ -55,7 +57,6 @@ struct PhotoEditor: View {
     @State private var brush = Brush.pen
     @State private var ink = 2
     @State private var width = 0.014
-    @State private var music: PostMusic?
     /// A sound of one's own is being made.
     @State private var making = false
     /// The words being written: a new sticker, or one that is on the photo already.
@@ -105,8 +106,7 @@ struct PhotoEditor: View {
         }
         .onDisappear { MusicPlayer.shared.stop(for: SongPicker.owner) }
         .onAppear {
-            // Somebody came here to use this sound.
-            if store.challengeTarget == nil, music == nil, let offered = store.offeredMusic { play(offered) }
+            if let music, let song = SongBook.song(music) { MusicPlayer.shared.play(song, from: music.start, for: SongPicker.owner) }
         }
         #if DEBUG
         .onAppear(perform: pose)
@@ -228,8 +228,7 @@ struct PhotoEditor: View {
         }
     }
 
-    private var untouched: Bool { caption.isEmpty && art.isEmpty && (music == nil || music == store.offeredMusic)
-        && adjustments == PhotoAdjustments() }
+    private var untouched: Bool { caption.isEmpty && art.isEmpty && adjustments == PhotoAdjustments() }
 
     private func leave() {
         shot.film?.discard()
@@ -252,15 +251,11 @@ struct PhotoEditor: View {
         }) { sticker in
             if case .text = sticker.content { composing = sticker }
         }
-        .overlay(alignment: .bottom) {
-            if music?.words == true {
-                GeometryReader { proxy in
-                    let scale = min(1, proxy.size.width / 340)
-                    RunningWords(owner: SongPicker.owner, size: 20 * scale)
-                        .padding(.horizontal, 14).padding(.bottom, 52)
-                        .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottom)
-                }
-                .allowsHitTesting(false)
+        .overlay {
+            // Dragged to where they should run; not while something is drawn or a sticker is moved.
+            if let music, music.words {
+                SongWords(music: music, owner: SongPicker.owner, place: $music)
+                    .allowsHitTesting(!writing && !busy && tool != .draw)
             }
         }
         .overlay(alignment: .bottomLeading) {
@@ -283,7 +278,7 @@ struct PhotoEditor: View {
             if let target = store.challengeTarget, !busy, !covered {
                 VStack(alignment: .leading, spacing: -4) {
                     StageNote(text: Text("Trenduj z \(store.nick(target.author))"), symbol: "arrow.up.forward")
-                    if let offered = store.offeredMusic, let song = SongBook.song(offered) { sameSong(offered, song) }
+                    if let offered = store.offeredMusic, let song = SongBook.song(offered) { SameSong(offered: offered, song: song, music: $music) }
                 }
             }
         }
@@ -294,32 +289,6 @@ struct PhotoEditor: View {
             }
         }
         .clipped()
-    }
-
-    /// The music of the post being answered, to take along or to leave.
-    private func sameSong(_ offered: PostMusic, _ song: Song) -> some View {
-        let taken = music?.song == offered.song
-        return Button {
-            if taken {
-                music = nil
-                MusicPlayer.shared.stop(for: SongPicker.owner)
-            } else { play(offered) }
-        } label: {
-            Label { Text("Do tej nuty: \(song.title)") } icon: { Image(systemName: taken ? "checkmark.square.fill" : "square") }
-                .font(.caption.weight(.bold)).lineLimit(1).foregroundStyle(.white)
-                .padding(.horizontal, 11).frame(height: 32)
-                .background(taken ? Color.brand : .black.opacity(0.5), in: Tile())
-                .overlay { Tile().strokeBorder(.white.opacity(taken ? 0 : 0.3), lineWidth: 0.8) }
-                .padding(.horizontal, 10).padding(.vertical, 10)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(taken ? .isSelected : [])
-    }
-
-    private func play(_ offered: PostMusic) {
-        music = offered
-        if let song = SongBook.song(offered) { MusicPlayer.shared.play(song, from: offered.start, for: SongPicker.owner) }
     }
 
     // MARK: Tools
@@ -645,6 +614,9 @@ struct PhotoEditor: View {
             if let song = SongBook.all.first { MusicPlayer.shared.play(song, from: song.start, for: SongPicker.owner) }
         case "studio-caption": writing = true
         case "studio-leave": leaving = true
+        case "studio-apple", "film-studio-apple":
+            tool = .music
+            music = ScreenTour.apple
         case "studio-text": composing = art.stickers[1]
         default: break
         }

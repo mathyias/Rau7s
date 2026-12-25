@@ -159,8 +159,25 @@ service cloud.firestore {
         return !('music' in d) || (d.music is map && d.music.keys().hasAll(['song', 'start', 'words'])
           && d.music.song is string && d.music.start is number && d.music.start >= 0 && d.music.start < 3600
           && d.music.words is bool
-          && ((d.music.keys().hasOnly(['song', 'start', 'words']) && d.music.song.matches('^[a-z0-9]{1,40}$'))
-            || validTrack(d.music) || validSound(d.music)));
+          && validWords(d.music)
+          && ((d.music.keys().hasOnly(['song', 'start', 'words', 'x', 'y', 'style']) && d.music.song.matches('^[a-z0-9]{1,40}$'))
+            || validTrack(d.music) || validSound(d.music) || validApple(d.music)));
+      }
+      // Where on the picture the words run and how they look.
+      function validWords(m) {
+        return (!('x' in m) || (m.x is number && m.x >= 0 && m.x <= 1)) && (!('y' in m) || (m.y is number && m.y >= 0 && m.y <= 1))
+          && (!('style' in m) || (m.style is int && m.style >= 0 && m.style <= 2));
+      }
+      // A song of Apple's catalogue: its open preview, only from Apple's own server, and the words of the fragment.
+      function validApple(m) {
+        return m.keys().hasOnly(['song', 'start', 'words', 'x', 'y', 'style', 'title', 'artist', 'preview', 'lyrics', 'shift'])
+          && m.keys().hasAll(['title', 'artist', 'preview']) && m.song.matches('^[0-9]{1,20}$') && m.start <= 30
+          && m.title is string && m.title.size() > 0 && m.title.size() <= 240
+          && m.artist is string && m.artist.size() > 0 && m.artist.size() <= 240
+          && m.preview is string && m.preview.size() <= 400
+          && m.preview.matches('^https://audio-ssl[.]itunes[.]apple[.]com/[^\\s]+[.]m4a$')
+          && (!('lyrics' in m) || (m.lyrics is string && m.lyrics.size() <= 2000))
+          && (!('shift' in m) || (m.shift is number && m.shift >= 0 && m.shift <= 3000));
       }
       // A song of Audius: how the post names it, and its page there as a path, so that it can lead nowhere else.
       function validTrack(m) {
@@ -403,6 +420,15 @@ service cloud.firestore {
               && getAfter(parent()).data.starter == request.auth.uid));
         allow delete: if signedIn() && resource.data.from == request.auth.uid;
       }
+    }
+
+    // At which second of a song its preview begins. Apple does not say, so whoever sets the words by ear helps the rest.
+    match /songs/{id} {
+      allow get: if signedIn();
+      allow create, update: if signedIn() && id.matches('^[0-9]{1,20}$')
+        && request.resource.data.keys().hasOnly(['shift', 'by', 'at']) && self(request.resource.data.by)
+        && request.resource.data.shift is number && request.resource.data.shift >= 0 && request.resource.data.shift <= 3000
+        && request.resource.data.at == request.time;
     }
 
     // A sound of somebody's own, for anybody's posts. The recording is in Storage, which takes it only after this

@@ -15,6 +15,7 @@ enum SongBook {
 extension SongBook {
     static func song(_ music: PostMusic) -> Song? {
         if let sound = music.sound { return Song(id: music.song, sound: sound) }
+        if let track = music.apple { return Song(id: music.song, apple: track) }
         guard let track = music.track else { return song(music.song) }
         return Song(id: music.song, track: track)
     }
@@ -23,43 +24,122 @@ extension SongBook {
 extension PostMusic {
     init(_ song: Song) {
         self.init(song: song.id, start: song.start, words: !song.lines.isEmpty,
-                  track: song.online ? OnlineTrack(title: song.title, artist: song.artist,
+                  track: song.mood == Song.audius ? OnlineTrack(title: song.title, artist: song.artist,
                                                    link: String(song.link.dropFirst("https://audius.co".count)),
                                                    length: song.length) : nil,
-                  sound: song.owner.map { PersonSound(title: song.title, artist: song.artist, owner: $0, length: song.length) })
+                  sound: song.owner.map { PersonSound(title: song.title, artist: song.artist, owner: $0, length: song.length) },
+                  apple: song.preview.map { AppleTrack(title: song.title, artist: song.artist, preview: $0,
+                                                       lyrics: SongLine.pack(song.lines), whole: song.whole) })
     }
 }
 
-/// The open catalogue of Audius. Nothing of it is kept: a song is streamed from them each time it is heard.
-enum Audius {
-    static let genres = ["Pop", "Hip-Hop/Rap", "R&B/Soul", "Electronic", "House", "Rock", "Latin", "Lo-Fi"]
+/// Apple's catalogue: its search and its charts, and the half a minute of each song that it lets anybody hear.
+enum AppleMusic {
+    /// The kinds of the charts, by Apple's numbers.
+    static let genres: [(name: String, number: Int)] = [("Pop", 14), ("Hip-hop", 18), ("R&B", 15), ("Dance", 17),
+                                                        ("Elektronika", 7), ("Rock", 21), ("Alternatywa", 20), ("Latin", 12)]
 
-    private static func url(_ path: String, _ query: [URLQueryItem] = []) -> URL {
-        var parts = URLComponents(string: "https://api.audius.co/v1/tracks/" + path)!
-        parts.queryItems = query + [URLQueryItem(name: "app_name", value: "Trendy")]
-        return parts.url!
+    /// The songs of the country of the phone.
+    private static var country: String {
+        let code = Locale.current.region?.identifier ?? ""
+        return code.count == 2 && code.allSatisfy { $0.isASCII && $0.isLetter } ? code : "US"
     }
 
-    static func stream(_ id: String) -> URL { url(id + "/stream") }
-
-    /// What people listen to this month, or what answers the words.
-    static func songs(_ words: String, genre: String?) async throws -> [Song] {
-        var query = [URLQueryItem(name: "limit", value: "100")]
-        if let genre { query.append(URLQueryItem(name: "genre", value: genre)) }
-        query.append(words.isEmpty ? URLQueryItem(name: "time", value: "month") : URLQueryItem(name: "query", value: words))
-        var request = URLRequest(url: url(words.isEmpty ? "trending" : "search", query))
+    private static func ask(_ url: URL) async throws -> [String: Any] {
+        var request = URLRequest(url: url)
         request.timeoutInterval = 15
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200,
-              let answer = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let items = answer["data"] as? [[String: Any]] else { throw URLError(.badServerResponse) }
+              let answer = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw URLError(.badServerResponse) }
+        return answer
+    }
+
+    private static func ask(_ path: String, _ query: [String: String]) async throws -> [Song] {
+        var parts = URLComponents(string: "https://itunes.apple.com/" + path)!
+        parts.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) }
+        return (try await ask(parts.url!)["results"] as? [[String: Any]] ?? []).compactMap { Song(found: $0) }
+    }
+
+    /// What people buy now, or what answers the words.
+    static func songs(_ words: String, genre: Int?) async throws -> [Song] {
+        func look(_ country: String) async throws -> [Song] {
+            if words.isEmpty {
+                let kind = genre.map { "/genre=\($0)" } ?? ""
+                let url = URL(string: "https://itunes.apple.com/\(country.lowercased())/rss/topsongs/limit=100\(kind)/json")!
+                let feed = try await ask(url)["feed"] as? [String: Any]
+                return (feed?["entry"] as? [[String: Any]] ?? []).compactMap { Song(charted: $0) }
+            }
+            return try await ask("search", ["term": words, "media": "music", "entity": "song", "limit": "100", "country": country])
+        }
+        var songs = (try? await look(country)) ?? []
+        // A country without a shop of its own.
+        if songs.isEmpty { songs = try await look("US") }
         var seen = Set<String>()
-        return items.compactMap { Song(audius: $0) }.filter { seen.insert($0.id).inserted }
+        // The same recording stands on several albums.
+        return songs.filter { seen.insert(($0.title + "\n" + $0.artist).lowercased()).inserted }
+    }
+
+    /// How long the whole song is, for one that came with a post.
+    static func whole(_ id: String) async -> Double? {
+        for shop in [country, "US"] {
+            if let song = try? await ask("lookup", ["id": id, "country": shop]).first { return song.whole }
+        }
+        return nil
+    }
+
+    static func load(_ song: Song) async throws -> Data {
+        if let data = SoundFiles.ready(song.id) { return data }
+        guard let link = song.preview, Song.isPreview(link), let url = URL(string: link) else { throw LibraryError.incomplete }
+        let (data, response) = try await URLSession.shared.data(from: url)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        SoundFiles.keep(data, song.id)
+        return data
+    }
+}
+
+/// The words of songs with their times, from the open library LRCLIB.
+@MainActor
+enum Lyrics {
+    private static var known: [String: [SongLine]] = [:]
+
+    /// Empty when nobody has written them down.
+    static func load(_ id: String, title: String, artist: String, whole: Double?) async throws -> [SongLine] {
+        if let lines = known[id] { return lines }
+        // "Song (feat. Somebody)" and "One & Two" are kept there under the plain names.
+        let plain = title.replacingOccurrences(of: #"\s*[\(\[].*$| - .*$"#, with: "", options: .regularExpression)
+        let first = artist.replacingOccurrences(of: #"\s*(,|&| feat\.| x ).*$"#, with: "", options: .regularExpression)
+        var found: [[String: Any]] = []
+        for (name, who) in [(title, artist), (plain.isEmpty ? title : plain, first.isEmpty ? artist : first)] {
+            var parts = URLComponents(string: "https://lrclib.net/api/search")!
+            parts.queryItems = [URLQueryItem(name: "track_name", value: name), URLQueryItem(name: "artist_name", value: who)]
+            // A plus stands for a space there.
+            parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+            var request = URLRequest(url: parts.url!)
+            request.timeoutInterval = 15
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            found = (try JSONSerialization.jsonObject(with: data) as? [[String: Any]] ?? [])
+                .filter { ($0["syncedLyrics"] as? String)?.isEmpty == false }
+            if let whole {
+                // Another version of the song has its words at other times.
+                func off(_ item: [String: Any]) -> Double { abs(((item["duration"] as? NSNumber)?.doubleValue ?? 0) - whole) }
+                found = found.filter { off($0) <= 3 }.sorted { off($0) < off($1) }
+            }
+            if !found.isEmpty { break }
+        }
+        let lines = (found.first?["syncedLyrics"] as? String).map(SongLine.read) ?? []
+        known[id] = lines
+        return lines
     }
 }
 
 extension Song {
-    var url: URL? { online ? Audius.stream(id) : Bundle.main.url(forResource: id, withExtension: "m4a") }
+    /// Its sound has to be fetched whole before it can be heard.
+    var fetched: Bool { owner != nil || preview != nil }
+    var url: URL? {
+        mood == Song.audius ? URL(string: "https://api.audius.co/v1/tracks/\(id)/stream?app_name=Trendy")
+            : Bundle.main.url(forResource: id, withExtension: "m4a")
+    }
 }
 
 /// The sound of a song, from the app or from the net.
@@ -69,10 +149,10 @@ private enum Voice {
     case stream(AVPlayer)
 
     init?(_ song: Song) {
-        if song.owner != nil {
+        if song.fetched {
             // Loaded beforehand (see MusicPlayer.play). A short sound goes round by itself, without a gap.
             guard let data = SoundFiles.ready(song.id), let player = try? AVAudioPlayer(data: data) else { return nil }
-            player.numberOfLoops = -1
+            if song.owner != nil { player.numberOfLoops = -1 }
             self = .file(player)
             return
         }
@@ -157,6 +237,10 @@ final class MusicPlayer: ObservableObject {
     private var start = 0.0
     private var player: Voice?
     private var loop: Task<Void, Never>?
+    /// Round and round; false while a film is being taken to the song.
+    private var turns = true
+    /// The film on which the song lies: the song goes with it, or lips would miss the words.
+    private var film: (owner: String, player: () -> AVPlayer?)?
 
     private init() {
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil,
@@ -168,12 +252,21 @@ final class MusicPlayer: ObservableObject {
     /// Where in the song it is right now.
     var time: Double { player?.time ?? start }
 
-    func play(_ song: Song, from start: Double, for owner: String) {
+    func lie(on player: AVPlayer, for owner: String) { film = (owner, { [weak player] in player }) }
+
+    static func fetch(_ song: Song) async throws {
+        guard song.fetched, SoundFiles.ready(song.id) == nil else { return }
+        if let maker = song.owner { _ = try await SoundFiles.load(song.id, owner: maker) }
+        else { _ = try await AppleMusic.load(song) }
+    }
+
+    func play(_ song: Song, from start: Double, for owner: String, turns: Bool = true) {
         let start = song.clamped(start)
-        if self.owner == owner, self.song == song, self.start == start, player?.isPlaying == true { return }
-        if let maker = song.owner, SoundFiles.ready(song.id) == nil {
+        if self.owner == owner, self.song?.id == song.id, self.start == start, self.turns == turns, player?.isPlaying == true { return }
+        self.turns = turns
+        if song.fetched, SoundFiles.ready(song.id) == nil {
             // Already on its way for the same listener.
-            if self.owner == owner, self.song == song, player == nil { return }
+            if self.owner == owner, self.song?.id == song.id, self.start == start, player == nil { return }
             loop?.cancel()
             player?.stop()
             player = nil
@@ -181,9 +274,9 @@ final class MusicPlayer: ObservableObject {
             self.start = start
             self.owner = owner
             loop = Task {
-                let data = try? await SoundFiles.load(song.id, owner: maker)
+                try? await Self.fetch(song)
                 guard !Task.isCancelled else { return }
-                if data == nil { stop(for: owner) } else { play(song, from: start, for: owner) }
+                if SoundFiles.ready(song.id) == nil { stop(for: owner) } else { play(song, from: start, for: owner, turns: turns) }
             }
             return
         }
@@ -212,7 +305,13 @@ final class MusicPlayer: ObservableObject {
                 // A song that does not come, for want of the net or because its author took it away.
                 waited = next.isWaiting ? waited + 1 : 0
                 guard waited < 150 else { stop(for: owner); return }
-                if song.owner == nil, place >= start + Song.clip - 0.3 {
+                if song.owner == nil, let film, film.owner == owner, let player = film.player(), player.rate > 0 {
+                    let wanted = start + max(0, player.currentTime().seconds)
+                    // A streamed song needs a moment after every jump, so it is left alone longer.
+                    if wanted.isFinite, abs(place - wanted) > (song.fetched ? 0.12 : 0.6), wanted < song.length { next.seek(wanted) }
+                    continue
+                }
+                if song.owner == nil, turns, place >= start + Song.clip - 0.3 {
                     next.volume(0, over: 0.25)
                     try? await Task.sleep(for: .milliseconds(260))
                     guard !Task.isCancelled else { return }
@@ -303,34 +402,82 @@ struct PhotoSong: View {
     }
 }
 
-/// The words of the song over the photo, line after line as they are sung.
-struct RunningWords: View {
+/// The words of the song over the picture as they are sung, where the author put them.
+struct SongWords: View {
+    let music: PostMusic
     let owner: String
-    /// Smaller on the small picture of the studio, so that the words keep the place they will have on the post.
-    var size: CGFloat = 20
+    /// Given where the words can still be moved. Their first line then stands there also while nothing plays.
+    var place: Binding<PostMusic?>?
     @ObservedObject private var player = MusicPlayer.shared
+    @State private var origin: CGPoint?
 
     var body: some View {
-        if player.owner == owner, let song = player.song {
-            TimelineView(.periodic(from: .now, by: 0.1)) { _ in
-                let line = song.line(at: player.time)
-                ZStack {
-                    if let line {
-                        Text(verbatim: line.text)
-                            .font(.system(size: size, weight: .heavy, design: .rounded))
-                            .foregroundStyle(.white)
-                            .multilineTextAlignment(.center)
-                            .shadow(color: .black.opacity(0.7), radius: 5, y: 1)
-                            .id(line.at)
-                            .transition(.asymmetric(insertion: .scale(scale: 0.86).combined(with: .opacity),
-                                                    removal: .opacity))
+        GeometryReader { proxy in
+            let lines = SongBook.song(music)?.lines ?? []
+            let size = 25 * min(1.5, proxy.size.width / 340)
+            let playing = player.owner == owner
+            if playing || place != nil, !lines.isEmpty {
+                TimelineView(.periodic(from: .now, by: playing ? 0.1 : 60)) { _ in
+                    let time = playing ? player.time : nil
+                    let index = time.map { now in lines.lastIndex { $0.at <= now + 0.05 } } ?? lines.firstIndex { $0.at >= music.start && !$0.text.isEmpty }
+                    ZStack {
+                        if let index, !lines[index].text.isEmpty {
+                            words(lines[index], next: lines.indices.contains(index + 1) ? lines[index + 1].at : nil, time: time, size: size)
+                                .id(index)
+                                .transition(.asymmetric(insertion: .scale(scale: 0.88).combined(with: .opacity), removal: .opacity))
+                        }
                     }
+                    .animation(.snappy(duration: 0.22), value: index)
                 }
-                .frame(maxWidth: .infinity)
-                .animation(.snappy(duration: 0.25), value: line?.at)
+                .frame(width: proxy.size.width * 0.86)
+                .contentShape(Rectangle())
+                .position(x: proxy.size.width * music.x, y: proxy.size.height * music.y)
+                .gesture(place == nil ? nil : DragGesture(minimumDistance: 2, coordinateSpace: .named("words"))
+                    .onChanged { value in
+                        let from = origin ?? CGPoint(x: music.x, y: music.y)
+                        origin = from
+                        var x = min(0.75, max(0.25, from.x + value.translation.width / proxy.size.width))
+                        // It rests in the middle.
+                        if abs(x - 0.5) < 0.03 { x = 0.5 }
+                        guard let place, var moved = place.wrappedValue else { return }
+                        moved.x = x
+                        moved.y = min(0.92, max(0.08, from.y + value.translation.height / proxy.size.height))
+                        place.wrappedValue = moved
+                    }
+                    .onEnded { _ in origin = nil })
+                .allowsHitTesting(place != nil)
             }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
         }
+        .coordinateSpace(name: "words")
+        .dynamicTypeSize(.large)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private func words(_ line: SongLine, next: Double?, time: Double?, size: CGFloat) -> some View {
+        switch music.style {
+        case .line:
+            Text(verbatim: line.text).font(.system(size: size, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.7), radius: 5, y: 1).multilineTextAlignment(.center)
+        case .karaoke:
+            Text(Self.sung(line.text, time.map { line.sung(at: $0, next: next) } ?? 1)).font(.display(size))
+                .shadow(color: .black.opacity(0.7), radius: 5, y: 1).multilineTextAlignment(.center)
+        case .plate:
+            Text(verbatim: line.text).font(.display(size * 0.82)).foregroundStyle(.white).multilineTextAlignment(.center)
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .background(Color.brand, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+    }
+
+    /// Word after word lights up.
+    private static func sung(_ text: String, _ part: Double) -> AttributedString {
+        var result = AttributedString()
+        var before = 0
+        for (index, word) in text.split(separator: " ").enumerated() {
+            var piece = AttributedString((index == 0 ? "" : " ") + word)
+            piece.foregroundColor = .white.opacity(Double(before) < part * Double(max(1, text.count)) ? 1 : 0.4)
+            before += word.count + 1
+            result += piece
+        }
+        return result
     }
 }

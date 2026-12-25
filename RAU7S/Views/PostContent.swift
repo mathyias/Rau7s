@@ -152,6 +152,7 @@ struct PostPage: View {
                 PhotoSong(post: item, music: music, key: focus.key + item.id)
             }
         }
+        .overlay { if let music = item.music, music.words { SongWords(music: music, owner: item.id) } }
         .background(Color.surface)
         .contentShape(Rectangle())
         if zoom, !trend {
@@ -199,7 +200,6 @@ struct PostPage: View {
     /// The comments that run over the lower part of the picture while it is watched, the most liked first.
     private var talk: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if post.music?.words == true { RunningWords(owner: post.id) }
             if !beside, !under {
                 NavigationLink(value: Route.comments(post.id)) {
                     CommentStream(comments: post.previewSource, key: focus.key + post.id)

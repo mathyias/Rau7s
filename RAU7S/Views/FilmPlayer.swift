@@ -136,6 +136,7 @@ struct FilmPlayer: View {
         loop.player.play()
         // A song belongs to the film as its sound does, so it is heard together with the others.
         if stage.loud, let music = post.music, let song = SongBook.song(music) {
+            MusicPlayer.shared.lie(on: loop.player, for: post.id)
             MusicPlayer.shared.play(song, from: music.start, for: post.id)
         }
     }
@@ -181,6 +182,7 @@ struct StudioFilm: View {
         .accessibilityHidden(true)
         .onAppear {
             if loop == nil { loop = FilmLoop(film.url) }
+            if let player = loop?.player { MusicPlayer.shared.lie(on: player, for: SongPicker.owner) }
             run()
         }
         .onDisappear { loop?.player.pause() }

@@ -21,7 +21,10 @@ struct SongPicker: View {
     @State private var order = SoundOrder.popular
     @State private var sounds: [Sound]?
     @State private var reported: Sound?
-    @State private var genre: String?
+    @State private var genre: Int?
+    /// All the words of the chosen song, with their times in the whole of it.
+    @State private var lyrics: [SongLine]?
+    @State private var wordless = false
     @State private var found: [Song]?
     @State private var failed = false
     @State private var attempt = 0
@@ -38,7 +41,7 @@ struct SongPicker: View {
         VStack(spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.white.opacity(0.6))
-                TextField("Tytuł, wykonawca albo słowa", text: $query)
+                TextField(online ? LocalizedStringKey("Tytuł lub wykonawca") : LocalizedStringKey("Tytuł, wykonawca albo słowa"), text: $query)
                     .autocorrectionDisabled()
                     .submitLabel(.search)
                 if music != nil {
@@ -60,8 +63,8 @@ struct SongPicker: View {
                     Rectangle().fill(.white.opacity(0.25)).frame(width: 1, height: 20).padding(.horizontal, 4)
                     if online {
                         chip(Text("Na topie"), genre == nil) { genre = nil }
-                        ForEach(Audius.genres, id: \.self) { name in
-                            chip(Self.genre(name), genre == name) { genre = name }
+                        ForEach(AppleMusic.genres, id: \.number) { item in
+                            chip(Text(LocalizedStringKey(item.name)), genre == item.number) { genre = item.number }
                         }
                     } else if source == .people {
                         chip(Text("Na topie"), order == .popular) { order = .popular }
@@ -203,7 +206,7 @@ struct SongPicker: View {
     private struct Search: Equatable {
         let online: Bool
         let words: String
-        let genre: String?
+        let genre: Int?
         let attempt: Int
     }
 
@@ -216,7 +219,7 @@ struct SongPicker: View {
         failed = false
         found = nil
         do {
-            let songs = try await Audius.songs(words, genre: genre)
+            let songs = try await AppleMusic.songs(words, genre: genre)
             if !Task.isCancelled { found = songs }
         } catch {
             if !Task.isCancelled { failed = true }
@@ -236,15 +239,6 @@ struct SongPicker: View {
         .scrollDismissesKeyboard(.interactively)
     }
 
-    private static func genre(_ name: String) -> Text {
-        switch name {
-        case "Hip-Hop/Rap": Text(verbatim: "Hip-hop")
-        case "R&B/Soul": Text(verbatim: "R&B")
-        case "Electronic": Text("Elektronika")
-        default: Text(verbatim: name)
-        }
-    }
-
     private func chip(_ title: Text, _ chosen: Bool, choose: @escaping () -> Void) -> some View {
         Button(action: choose) {
             title.font(.footnote.weight(.semibold))
@@ -258,7 +252,7 @@ struct SongPicker: View {
     }
 
     private func row(_ song: Song, uses: Int? = nil) -> some View {
-        let playing = player.owner == Self.owner && player.song == song
+        let playing = player.owner == Self.owner && player.song?.id == song.id
         return HStack(spacing: 12) {
             Button {
                 if playing { player.stop(for: Self.owner) } else { player.play(song, from: song.start, for: Self.owner) }
@@ -316,7 +310,7 @@ struct SongPicker: View {
     }
 
     private func fragment(_ song: Song, _ music: PostMusic) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: song.title).font(.subheadline.weight(.semibold))
@@ -338,45 +332,151 @@ struct SongPicker: View {
                 Text("Cały dźwięk gra w kółko pod Twoim postem.").font(.caption).foregroundStyle(.white.opacity(0.7))
                 Spacer(minLength: 0)
             } else {
-            Text("Przesuń, żeby wybrać 15 sekund. Od \(Self.clock(music.start)) do \(Self.clock(music.start + Song.clip))")
-                .font(.caption).foregroundStyle(.white.opacity(0.7)).monospacedDigit()
-            FragmentPicker(song: song, start: music.start) { start, ended in
-                self.music?.start = start
-                if ended { player.play(song, from: start, for: Self.owner) }
-                else { player.stop(for: Self.owner) }
-            }
-            .frame(height: 54)
-            if song.lines.isEmpty {
-                if let page = URL(string: song.link) {
-                    Link(destination: page) {
-                        Label(song.online ? LocalizedStringKey("Cały utwór") : LocalizedStringKey("Strona autora"),
-                              systemImage: "arrow.up.right")
-                            .font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.8))
+                FragmentPicker(song: song, start: music.start) { start, ended in
+                    self.music?.start = start
+                    guard ended else { player.stop(for: Self.owner); return }
+                    setWords()
+                    player.play(song, from: start, for: Self.owner)
+                }
+                .frame(height: 46)
+                if song.preview != nil, lyrics == nil {
+                    HStack(spacing: 10) {
+                        if wordless { Text("Nie udało się wczytać tekstu.") } else { RaulsLoader(size: 22); Text("Szukam tekstu piosenki…") }
+                        if wordless { Button("Spróbuj ponownie") { attempt += 1 }.fontWeight(.semibold) }
+                    }
+                    .font(.footnote).foregroundStyle(.white.opacity(0.7)).buttonStyle(.plain)
+                    Spacer(minLength: 0)
+                } else if song.preview != nil ? lyrics?.isEmpty == true : song.lines.isEmpty {
+                    Text("Przesuń, żeby wybrać 15 sekund. Ta piosenka nie ma tekstu.").font(.caption).foregroundStyle(.white.opacity(0.7))
+                    Spacer(minLength: 0)
+                } else {
+                    styles(music)
+                    if song.preview == nil {
+                        words(song.lines(from: music.start), song: song, music: music)
+                    } else {
+                        hint(music)
+                        words(lyrics ?? [], song: song, music: music)
                     }
                 }
-                Spacer(minLength: 0)
-            } else {
-                Toggle("Tekst piosenki na zdjęciu", isOn: Binding(
-                    get: { self.music?.words ?? true }, set: { self.music?.words = $0 }
-                ))
-                .font(.subheadline).tint(Color.brand)
-                // The words of the fragment, to find the right place without listening to all of it.
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(song.lines(from: music.start), id: \.at) { line in
-                            Text(verbatim: line.text).font(.footnote).foregroundStyle(.white.opacity(0.75))
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
             }
         }
         .padding(.horizontal, 16)
+        .task(id: "\(song.id) \(attempt)") { await findWords(song) }
     }
 
-    private static func clock(_ seconds: Double) -> String {
-        String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60)
+    /// Whether the words run over the picture, and how they look.
+    private func styles(_ music: PostMusic) -> some View {
+        HStack(spacing: 6) {
+            chip(Text("Bez tekstu"), !music.words) { self.music?.words = false }
+            ForEach(WordStyle.allCases, id: \.self) { style in
+                chip(Text(Self.name(style)), music.words && music.style == style) {
+                    self.music?.words = true
+                    self.music?.style = style
+                }
+            }
+        }
+        .minimumScaleFactor(0.7).lineLimit(1)
+    }
+
+    private static func name(_ style: WordStyle) -> LocalizedStringKey {
+        switch style {
+        case .line: "Wersy"
+        case .karaoke: "Karaoke"
+        case .plate: "Pasek"
+        }
+    }
+
+    /// Where the preview begins in the song nobody says, so the words can be put right by ear.
+    private func hint(_ music: PostMusic) -> some View {
+        HStack(spacing: 6) {
+            Text("Nie trafia? Stuknij wers, który teraz słyszysz.").font(.caption).foregroundStyle(.white.opacity(0.7))
+                .lineLimit(2).minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+            ForEach([0.3, -0.3], id: \.self) { step in
+                // Later words begin nearer to the start of the whole song.
+                Button { move(to: (music.apple?.shift ?? 0) + step) } label: {
+                    Image(systemName: step > 0 ? "minus" : "plus").font(.footnote.weight(.bold))
+                        .frame(width: 34, height: 30).background(.white.opacity(0.12), in: Tile())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(step > 0 ? LocalizedStringKey("Tekst wcześniej") : LocalizedStringKey("Tekst później"))
+            }
+        }
+    }
+
+    private func words(_ lines: [SongLine], song: Song, music: PostMusic) -> some View {
+        let shift = song.preview == nil ? 0 : music.apple?.shift ?? 0
+        return ScrollViewReader { reader in
+            ScrollView {
+                TimelineView(.periodic(from: .now, by: 0.2)) { _ in
+                    let now = player.owner == Self.owner ? player.time + shift : -1
+                    let current = lines.lastIndex { $0.at <= now }
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(lines.indices, id: \.self) { index in
+                            if !lines[index].text.isEmpty {
+                                Button {
+                                    // A finger comes a little after the ear.
+                                    if song.preview != nil, player.owner == Self.owner { move(to: lines[index].at - player.time + 0.3) }
+                                } label: {
+                                    Text(verbatim: lines[index].text)
+                                        .font(.subheadline.weight(index == current ? .bold : .regular))
+                                        .foregroundStyle(.white.opacity(index == current ? 1 : 0.55))
+                                        .multilineTextAlignment(.leading)
+                                        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .id(index)
+                            }
+                        }
+                    }
+                }
+                .padding(.bottom, 12)
+            }
+            .onChange(of: "\(lines.count) \(music.start) \(shift)", initial: true) {
+                if let first = lines.firstIndex(where: { $0.at >= shift + music.start && !$0.text.isEmpty }) { reader.scrollTo(first, anchor: .top) }
+            }
+        }
+    }
+
+    private func findWords(_ song: Song) async {
+        guard song.preview != nil, let track = music?.apple else { return }
+        wordless = false
+        lyrics = nil
+        #if DEBUG
+        if ScreenTour.screen?.contains("apple") == true {
+            lyrics = (0..<30).map { SongLine(at: 30 + Double($0) * 3, text: ["Pierwszy wers tej piosenki", "Drugi, trochę dłuższy wers", "I trzeci"][$0 % 3]) }
+            music?.words = true
+            move(to: 45, heard: false)
+            return
+        }
+        #endif
+        var whole = track.whole
+        if whole == nil { whole = await AppleMusic.whole(song.id) }
+        do {
+            let found = try await Lyrics.load(song.id, title: song.title, artist: song.artist, whole: whole)
+            let shared = await store.shift(of: song.id)
+            guard !Task.isCancelled, music?.song == song.id else { return }
+            lyrics = found
+            // Chosen just now, the words are on; a song that was here before stays as it was left.
+            let first = music?.apple?.shift == nil
+            if first { music?.words = !found.isEmpty }
+            if !found.isEmpty { move(to: first ? shared ?? Song.likelyShift(whole) : music?.apple?.shift ?? 0, heard: false) }
+        } catch {
+            if !Task.isCancelled { wordless = true }
+        }
+    }
+
+    /// Puts the words against the preview: the second of the whole song at which it begins.
+    private func move(to shift: Double, heard: Bool = true) {
+        music?.apple?.shift = (min(3000, max(0, shift)) * 100).rounded() / 100
+        if heard { music?.apple?.heard = true }
+        setWords()
+    }
+
+    private func setWords() {
+        guard let lyrics, let music, let shift = music.apple?.shift else { return }
+        self.music?.apple?.lyrics = SongLine.pack(SongLine.fragment(lyrics, shift: shift, start: music.start))
     }
 }
 
@@ -432,5 +532,65 @@ private struct FragmentPicker: View {
         .accessibilityAdjustableAction { direction in
             change(song.clamped(start + (direction == .increment ? 5 : -5)), true)
         }
+    }
+}
+
+/// The music chosen before the film is taken, over the camera.
+struct SongSheet: View {
+    @Binding var music: PostMusic?
+    @State private var making = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack {
+                Text("Muzyka").font(.display(22)).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "checkmark").font(.body.weight(.bold)).frame(width: 52, height: 42).background(Color.brand, in: Tile())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Gotowe")
+            }
+            .padding(.horizontal, 16).padding(.top, 18)
+            SongPicker(music: $music, making: $making)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .foregroundStyle(.white).tint(.white)
+        .presentationBackground(Color.surface)
+        .preferredColorScheme(.dark)
+        .onDisappear { MusicPlayer.shared.stop(for: SongPicker.owner) }
+    }
+}
+
+/// The music of the post being answered, to take along or to leave.
+struct SameSong: View {
+    let offered: PostMusic
+    let song: Song
+    @Binding var music: PostMusic?
+    /// Heard at once when it is taken.
+    var plays = true
+
+    var body: some View {
+        let taken = music?.song == offered.song
+        Button {
+            if taken {
+                music = nil
+                MusicPlayer.shared.stop(for: SongPicker.owner)
+            } else {
+                music = offered
+                if plays { MusicPlayer.shared.play(song, from: offered.start, for: SongPicker.owner) }
+            }
+        } label: {
+            Label { Text("Do tej nuty: \(song.title)") } icon: { Image(systemName: taken ? "checkmark.square.fill" : "square") }
+                .font(.caption.weight(.bold)).lineLimit(1).foregroundStyle(.white)
+                .padding(.horizontal, 11).frame(height: 32)
+                .background(taken ? Color.brand : .black.opacity(0.5), in: Tile())
+                .overlay { Tile().strokeBorder(.white.opacity(taken ? 0 : 0.3), lineWidth: 0.8) }
+                .padding(.horizontal, 10).padding(.vertical, 10)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(taken ? .isSelected : [])
     }
 }

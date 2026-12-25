@@ -22,6 +22,11 @@ enum ScreenTour {
     /// Discover without what stands over the pictures.
     static var wall: Bool { screen == "discover-wall" }
 
+    /// A song of Apple's catalogue; its sound is not fetched for the pictures.
+    static let apple = PostMusic(song: "1", start: 4, words: true, apple: AppleTrack(
+        title: "Tytuł piosenki", artist: "Wykonawca", preview: "https://audio-ssl.itunes.apple.com/x.m4a",
+        lyrics: "4.00 Pierwszy wers tej piosenki\n7.00 Drugi, trochę dłuższy wers\n10.00 I trzeci\n", shift: 45), style: .karaoke)
+
     /// The first posts are one trend.
     static var trend: Bool { clean || screen == "trend" || screen == "discover" || screen == "discover-wall" || screen == "trendpost" }
 

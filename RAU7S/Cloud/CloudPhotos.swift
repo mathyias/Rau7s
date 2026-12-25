@@ -121,6 +121,18 @@ extension FirebaseLibrary {
             }
             if let music {
                 var song: [String: Any] = ["song": music.song, "start": music.start, "words": music.words]
+                if music.words {
+                    song["x"] = music.x
+                    song["y"] = music.y
+                    song["style"] = music.style.rawValue
+                }
+                if let track = music.apple {
+                    song["title"] = track.title
+                    song["artist"] = track.artist
+                    song["preview"] = track.preview
+                    if music.words, !track.lyrics.isEmpty { song["lyrics"] = track.lyrics }
+                    if let shift = track.shift { song["shift"] = shift }
+                }
                 if let track = music.track {
                     song["title"] = track.title
                     song["artist"] = track.artist
@@ -141,6 +153,7 @@ extension FirebaseLibrary {
                 post.challenge = challenge
             }
             try await posts.document(id).setData(fields)
+            if let music, let track = music.apple, track.heard, let shift = track.shift { keepShift(shift, of: music.song) }
             post.hasThumb = thumb != nil
             confirmPublished(post)
             return id

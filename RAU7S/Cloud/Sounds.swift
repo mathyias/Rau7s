@@ -42,6 +42,16 @@ enum SoundFiles {
 extension FirebaseLibrary {
     private var sounds: CollectionReference { db.collection("sounds") }
 
+    /// At which second of a song its preview begins, as somebody set it by ear before.
+    func shift(of song: String) async -> Double? {
+        guard let entry = try? await db.collection("songs").document(song).getDocument() else { return nil }
+        return (entry.get("shift") as? NSNumber)?.doubleValue
+    }
+
+    func keepShift(_ shift: Double, of song: String) {
+        db.collection("songs").document(song).setData(["shift": shift, "by": viewer.id, "at": FieldValue.serverTimestamp()])
+    }
+
     func sounds(_ order: SoundOrder) async throws -> [Sound] {
         try requireSession()
         let query: Query
