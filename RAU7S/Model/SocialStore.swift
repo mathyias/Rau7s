@@ -22,6 +22,8 @@ final class SocialStore: ObservableObject {
     @Published private(set) var challengeTarget: Post?
     /// The music of the post that is being answered or whose sound somebody wants to use.
     @Published private(set) var offeredMusic: PostMusic?
+    /// False while the songs of Apple are turned off for everybody.
+    @Published var appleMusic = true
     private let liveUpload = LiveUpload()
     private var cloud: FirebaseLibrary
     let messaging: Messaging
@@ -89,6 +91,8 @@ final class SocialStore: ObservableObject {
     func sounds(_ order: SoundOrder) async throws -> [Sound] {
         try await cloud.sounds(order).filter { !isBlocked($0.author) }
     }
+
+    func shift(of song: String) async -> Double? { await cloud.shift(of: song) }
 
     func addSound(name: String, length: Double, data: Data) async throws -> Sound {
         try await cloud.addSound(name: name, length: length, data: data)

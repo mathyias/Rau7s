@@ -23,22 +23,36 @@ struct SongTests {
         precondition(song.lines(from: 5).map(\.text) == ["raz", "dwa"])
         precondition(song.clamped(-3) == 0 && song.clamped(99) == 25 && song.clamped(.nan) == 5)
         precondition(song.matches("TYTUŁ") && song.matches("DWA") && song.matches(" ") && !song.matches("xyz"))
-        // What Audius answers.
-        let item: [String: Any] = ["id": "Y5XAmJm", "title": " Paper Planes ", "duration": 213, "permalink": "/someone/paper-planes",
-                                   "user": ["name": "Someone"], "is_streamable": true, "is_stream_gated": false,
-                                   "remix_of": ["tracks": [Any]()], "license": "All rights reserved"]
-        let online = Song(audius: item)
-        precondition(online?.title == "Paper Planes" && online?.online == true && online?.start == 64)
-        precondition(online?.link == "https://audius.co/someone/paper-planes" && !song.online)
-        let refused: [[String: Any]] = [["title": "Hotline (Someone Remix)"], ["duration": 3600], ["is_stream_gated": true],
-                                        ["license": "Attribution-NonCommercial CC BY-NC"], ["permalink": "//x.com"],
-                                        ["is_streamable": false], ["id": "../x"], ["cover_original_artist": "Drake"],
-                                        ["parental_warning_type": "Explicit"], ["remix_of": ["tracks": [["id": 1]]]],
-                                        ["allowed_api_keys": ["a"]], ["user": ["name": ""]]]
+        // What Apple answers.
+        let link = "https://audio-ssl.itunes.apple.com/itunes-assets/a.plus.aac.p.m4a"
+        let item: [String: Any] = ["kind": "song", "trackId": 1499378607, "trackName": " Paper Planes ", "artistName": "Someone",
+                                   "previewUrl": link, "trackTimeMillis": 200046,
+                                   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/a.jpg/100x100bb.jpg"]
+        let found = Song(found: item)
+        precondition(found?.title == "Paper Planes" && found?.id == "1499378607" && found?.preview == link && found?.online == true)
+        precondition(found?.length == 30 && found?.lastStart == 15 && found?.whole == 200.046 && !song.online)
+        precondition(found?.cover == "https://is1-ssl.mzstatic.com/image/thumb/a.jpg/200x200bb.jpg")
+        precondition(Song.cover("https://example.com/a.jpg") == nil && Song.cover("https://is1-ssl.mzstatic.com.example.com/a.jpg") == nil)
+        let refused: [[String: Any]] = [["kind": "music-video"], ["previewUrl": "https://example.com/a.m4a"], ["previewUrl": 1],
+                                        ["trackName": " "], ["artistName": ""], ["trackId": "x"]]
         for change in refused {
-            precondition(Song(audius: item.merging(change) { _, new in new }) == nil, "\(change)")
+            precondition(Song(found: item.merging(change) { _, new in new }) == nil, "\(change)")
         }
-        precondition(Song(audius: item.merging(["title": "Credit"]) { _, new in new }) != nil)
+        let entry: [String: Any] = ["im:name": ["label": "Hit"], "im:artist": ["label": "Ktoś"], "id": ["attributes": ["im:id": "7"]],
+                                    "link": [["attributes": ["href": "https://music.apple.com/us/album/x"]], ["attributes": ["href": link]]]]
+        precondition(Song(charted: entry)?.preview == link && Song(charted: entry)?.id == "7" && Song(charted: [:]) == nil)
+        precondition(Song.likelyShift(nil) == 45 && Song.likelyShift(200) == 45 && Song.likelyShift(70) == 40 && Song.likelyShift(20) == 0)
+        // Words with times.
+        let words = SongLine.read("[ar:Ktoś]\n[00:27.39]I been\n[01:00.96][02:00.5] I said\n[00:50.00]\nbez czasu")
+        precondition(words.map(\.at) == [27.39, 50, 60.96, 120.5] && words.map(\.text) == ["I been", "", "I said", "I said"])
+        let part = SongLine.fragment(words, shift: 45, start: 2)
+        precondition(part.map(\.text) == ["I been", "", "I said"] && part[0].at == 2 && part[1].at == 5)
+        precondition(SongLine.fragment(words, shift: 45, start: 8).map(\.text) == ["", "I said"])
+        let packed = SongLine.unpack(SongLine.pack(part))
+        precondition(packed.map(\.text) == part.map(\.text) && abs(packed[2].at - 15.96) < 0.01)
+        precondition(SongLine.pack((0..<200).map { SongLine(at: Double($0), text: "dwadzieścia znaków tu") }).count <= 1500)
+        let line = SongLine(at: 10, text: "raz dwa")
+        precondition(line.sung(at: 9, next: nil) == 0 && line.sung(at: 11, next: 11) == 1 && line.sung(at: 10.25, next: 10.5) == 0.5)
         print("Song tests passed")
     }
 }

@@ -74,6 +74,33 @@ struct PostMusic: Codable, Equatable, Sendable {
     var track: OnlineTrack?
     /// The same for a sound that somebody added.
     var sound: PersonSound?
+    /// The same for a song of Apple's catalogue.
+    var apple: AppleTrack?
+    /// Where on the picture the words run, as parts of its width and height.
+    var x = 0.5
+    var y = 0.62
+    var style = WordStyle.line
+}
+
+/// How the words of a song look on the picture.
+enum WordStyle: Int, Codable, CaseIterable, Sendable { case line, karaoke, plate }
+
+/// A song of Apple's catalogue: its open preview, half a minute long, and the words of the fragment.
+struct AppleTrack: Codable, Equatable, Sendable {
+    var title: String
+    var artist: String
+    /// Where the preview is.
+    var preview: String
+    /// The picture of its album.
+    var cover: String?
+    /// The words of the fragment with their times in the preview (SongLine.pack).
+    var lyrics = ""
+    /// At which second of the whole song the preview begins. Apple does not say.
+    var shift: Double?
+    /// How long the whole song is, when it is known. Not kept with the post.
+    var whole: Double?
+    /// The words were set by ear: worth remembering for others. Not kept with the post.
+    var heard = false
 }
 
 struct PersonSound: Codable, Equatable, Sendable {

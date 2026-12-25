@@ -35,11 +35,17 @@ struct CameraView: View {
     /// Reading from the gallery: a film can still be on its way from iCloud.
     @State private var fetching: Task<Void, Never>?
     @State private var galleryError: String?
+    /// The song the post will have. A film is taken while it plays, with its words on the screen.
+    @State private var music: PostMusic?
+    @State private var choosingMusic = false
+    /// The song is here whole and can begin together with the film.
+    @State private var tuned = true
+    @State private var musicError: String?
 
     var body: some View {
         Group {
             if case .review(let shot) = camera.phase {
-                PhotoEditor(shot: shot, retake: { camera.restart() }) { photo in
+                PhotoEditor(shot: shot, music: $music, retake: { camera.restart() }) { photo in
                     onPublish(photo)
                     dismiss()
                 }
@@ -61,7 +67,7 @@ struct CameraView: View {
         .tint(.white)
         .preferredColorScheme(.dark)
         .onChange(of: scene, initial: true) { _, scene in
-            if scene == .active { if picked == nil { camera.resume() } }
+            if scene == .active { if picked == nil, !choosingMusic { camera.resume() } }
             else { stopCounting(); camera.pause() }
         }
         .onChange(of: filming) { _, now in
@@ -70,7 +76,14 @@ struct CameraView: View {
             case .film:
                 filmStart = Date()
                 withAnimation(.linear(duration: FilmLimits.longest)) { recorded = 1 }
-            case .after, nil: break
+                if let music, let song = SongBook.song(music) {
+                    MusicPlayer.shared.play(song, from: music.start, for: SongPicker.owner, turns: false)
+                }
+            case .after: MusicPlayer.shared.stop(for: SongPicker.owner)
+            case nil:
+                // In the studio it plays on.
+                if case .review = camera.phase { break }
+                MusicPlayer.shared.stop(for: SongPicker.owner)
             }
         }
         .onChange(of: isCapturing) { _, now in
@@ -80,6 +93,13 @@ struct CameraView: View {
         }
         #if DEBUG
         .onChange(of: canShoot, initial: true) { _, ready in
+            if ready, ScreenTour.screen == "film-song", music == nil {
+                music = SongBook.all.first.map { PostMusic($0) }
+                music?.words = true
+                camera.take(films: true)
+                return
+            }
+            if ready, ScreenTour.screen == "film-song", camera.takesFilms { camera.shoot() }
             if ScreenTour.screen?.hasPrefix("film") == true { camera.take(films: true) }
             if ready, ScreenTour.screen?.hasPrefix("studio") == true
                 || (ScreenTour.screen?.hasPrefix("film-studio") == true && camera.takesFilms) { camera.shoot() }
@@ -109,9 +129,43 @@ struct CameraView: View {
             }
         }
         .notice("Nie udało się wczytać z galerii", $galleryError)
+        .notice("Nie udało się wczytać muzyki", $musicError)
+        .onAppear {
+            // Somebody came here to use this sound.
+            if store.challengeTarget == nil, music == nil, let offered = store.offeredMusic { music = offered }
+        }
+        .onChange(of: music == nil, initial: true) { _, none in camera.hear(none) }
+        .task(id: music?.song) {
+            guard let music, let song = SongBook.song(music) else { tuned = true; return }
+            tuned = false
+            do {
+                try await MusicPlayer.fetch(song)
+                if !Task.isCancelled { tuned = true }
+            } catch {
+                guard !Task.isCancelled else { return }
+                tuned = true
+                if finding { self.music = nil; musicError = String(localized: "Sprawdź internet i wybierz ją jeszcze raz.") }
+            }
+        }
+        .sheet(isPresented: $choosingMusic, onDismiss: { if finding { camera.resume() } }) {
+            SongSheet(music: $music).environmentObject(store)
+        }
         #if DEBUG
         .task { await tourGallery() }
         #endif
+    }
+
+    /// The camera is on the screen, not the studio or the gallery.
+    private var finding: Bool {
+        if case .review = camera.phase { return false }
+        return picked == nil
+    }
+
+    /// The camera rests meanwhile: it and the player would fight over the sound.
+    private func chooseMusic() {
+        stopCounting()
+        choosingMusic = true
+        camera.pause()
     }
 
     private func leaveGallery() {
@@ -121,6 +175,9 @@ struct CameraView: View {
 
     /// Everything but the shutter, in the column of the menu. The way out is the lowest, as on every page.
     @ViewBuilder private var tiles: some View {
+        Button(action: chooseMusic) { StageIcon(symbol: "music.note", on: music != nil) }
+            .accessibilityLabel("Muzyka")
+            .disabled(!resting)
         Button { showsGrid.toggle() } label: { StageIcon(symbol: "grid", on: showsGrid) }
             .accessibilityLabel(showsGrid ? LocalizedStringKey("Ukryj siatkę") : LocalizedStringKey("Pokaż siatkę"))
         Button { timer = timer == 0 ? 3 : timer == 3 ? 10 : 0 } label: {
@@ -147,8 +204,9 @@ struct CameraView: View {
     #if DEBUG
     /// A sample from "the gallery", for the pictures of tools/screens.sh.
     private func tourGallery() async {
-        guard let screen = ScreenTour.screen, screen == "camera-frame" || screen.hasPrefix("camera-film-") else { return }
+        guard let screen = ScreenTour.screen, screen == "camera-frame" || screen == "camera-music" || screen.hasPrefix("camera-film-") else { return }
         try? await Task.sleep(for: .seconds(2))
+        if screen == "camera-music" { music = SongBook.all.first.map { PostMusic($0) }; music?.words = true; return }
         if screen == "camera-frame", let url = Bundle.main.url(forResource: "coast2", withExtension: "jpg"),
            let data = try? Data(contentsOf: url), let image = GalleryImport.photo(from: data) {
             camera.pause()
@@ -304,11 +362,24 @@ struct CameraView: View {
             Color.black.opacity(flash ? 0.7 : 0).allowsHitTesting(false)
         }
         .overlay(alignment: .topLeading) {
-            if resting, camera.silent {
-                StageNote(text: Text("Bez mikrofonu film będzie niemy"), symbol: "mic.slash.fill")
-            } else if let target = store.challengeTarget, resting {
-                StageNote(text: Text("Trenduj z \(store.nick(target.author))"), symbol: "arrow.up.forward")
+            VStack(alignment: .leading, spacing: -4) {
+                if resting, camera.silent, music == nil {
+                    StageNote(text: Text("Bez mikrofonu film będzie niemy"), symbol: "mic.slash.fill")
+                }
+                if let target = store.challengeTarget, resting {
+                    StageNote(text: Text("Trenduj z \(store.nick(target.author))"), symbol: "arrow.up.forward")
+                    if let offered = store.offeredMusic, let song = SongBook.song(offered) {
+                        SameSong(offered: offered, song: song, music: $music, plays: false)
+                    }
+                }
+                if let music, music.song != store.offeredMusic?.song || store.challengeTarget == nil, let song = SongBook.song(music) {
+                    StageNote(text: Text(verbatim: "\(song.title) · \(song.artist)"), symbol: tuned ? "music.note" : "arrow.down")
+                }
             }
+        }
+        .overlay {
+            // Shown where they will run, and dragged there; during the film they are sung along.
+            if let music, music.words { SongWords(music: music, owner: SongPicker.owner, place: resting ? $music : nil) }
         }
         .overlay(alignment: .bottom) {
             #if !targetEnvironment(simulator)
@@ -384,7 +455,7 @@ struct CameraView: View {
     }
 
     private var canShoot: Bool {
-        if case .preview(_, true, false) = camera.phase { return true }
+        if case .preview(_, true, false) = camera.phase { return tuned || !camera.takesFilms }
         return false
     }
 

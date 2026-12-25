@@ -700,17 +700,13 @@ private struct SongCredits: View {
                 } header: { Text(verbatim: artist) }
             }
             .listRowBackground(Color.surface)
-            // What the service with the online songs asks an app for: its licence, privacy policy and terms.
             Section {
-                Link(destination: URL(string: "https://openaudiofoundation.org/open-music-license.pdf")!) {
-                    Text(verbatim: "Open Music License")
-                }
-                Link("Prywatność", destination: URL(string: "https://audius.co/legal/privacy-policy")!)
-                Link("Warunki korzystania", destination: URL(string: "https://audius.co/documents/ApiTerms.pdf")!)
+                Link(destination: URL(string: "https://music.apple.com")!) { Text(verbatim: "Apple Music") }
+                Link(destination: URL(string: "https://lrclib.net")!) { Text(verbatim: "LRCLIB") }
             } header: {
                 Text("Muzyka z internetu")
             } footer: {
-                Text("Utwory należą do ich autorów i grają na licencji Open Music License. Link do całego utworu znajdziesz w menu posta. Muzyka płynie z zewnętrznego serwisu, który widzi adres IP urządzenia i to, czego szukasz.")
+                Text("Fragmenty utworów udostępnia iTunes, a teksty z czasami biblioteka LRCLIB. Utwory i teksty należą do ich autorów. Link do całego utworu znajdziesz w menu posta. Serwisy te widzą adres IP urządzenia i to, czego szukasz.")
             }
             .listRowBackground(Color.surface)
             Section("Licencje") {

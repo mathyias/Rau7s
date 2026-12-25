@@ -1,7 +1,7 @@
 // Back office API for whostrendy.com/admin. The page signs in with Firebase Auth and calls /api/* with the ID token.
 // Roles live in the Firestore document admins/{uid} = { role: 'admin' | 'support' }, which nobody can write
 // from an app or the web (rules deny it); only the Firebase console and this server can.
-const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { getFirestore, FieldPath, FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { getAuth } = require('firebase-admin/auth');
 const { getStorage } = require('firebase-admin/storage');
 
@@ -40,6 +40,12 @@ async function preview(author, post) {
   } catch { return null; }
 }
 
+// The film of a post, or null when it is a photo.
+async function film(author, post) {
+  const [files] = await getStorage().bucket().getFiles({ prefix: `media/${author}/${post}/`, maxResults: 20 });
+  return files.find((f) => /\/film_/.test(f.name)) ?? null;
+}
+
 // The sound itself, so that the moderator can hear what was reported.
 async function recording(owner, id) {
   try {
@@ -61,11 +67,22 @@ const routes = {
   'GET /stats': async () => ({
     users: await count(db.collection('users')),
     posts: await count(db.collection('posts')),
+    postsWeek: await count(db.collection('posts').where('published', '>=', Timestamp.fromMillis(Date.now() - 7 * 86400000))),
     // New reports carry no status field yet, so open = all minus the handled ones.
     reportsOpen: (await count(db.collection('reports')))
       - (await count(db.collection('reports').where('status', 'in', ['removed', 'dismissed']))),
     supportOpen: await count(db.collection('support').where('status', '==', 'open')),
   }),
+
+  // Whether the songs of Apple play in the app. Turned off here, they go silent for everybody at once.
+  'GET /music': async () => ({ apple: (await db.doc('config/music').get()).get('apple') !== false }),
+
+  'POST /music': async (_req, body, who) => {
+    if (who.role !== 'admin') return [403, { error: 'Muzykę wyłącza tylko administrator.' }];
+    if (typeof body.apple !== 'boolean') return [400, { error: 'Brak ustawienia.' }];
+    await db.doc('config/music').set({ apple: body.apple, by: who.uid, at: FieldValue.serverTimestamp() });
+    return { apple: body.apple };
+  },
 
   'GET /reports': async () => {
     const snap = await db.collection('reports').orderBy('created', 'desc').limit(100).get();
@@ -90,10 +107,20 @@ const routes = {
         author: await profile(r.author), reporter: await profile(r.reporter),
         caption: post?.caption ?? null, postExists: Boolean(post),
         image: status === 'open' && post ? await preview(r.author, r.post) : null,
+        film: status === 'open' && post ? Boolean(await film(r.author, r.post).catch(() => null)) : false,
         handledBy: r.handledBy ?? null,
       });
     }
     return { items };
+  },
+
+  // The film is heavy, so it is sent only when the moderator asks for it.
+  'GET /reports/:id/film': async (_req, _body, _who, params) => {
+    const report = (await db.doc(`reports/${params.id}`).get()).data();
+    const file = report?.post ? await film(report.author, report.post) : null;
+    if (!file) return [404, { error: 'Nie ma tego filmu.' }];
+    const [data] = await file.download();
+    return { film: `data:video/mp4;base64,${data.toString('base64')}` };
   },
 
   // action: dismiss (support or admin) | remove (admin only: deletes the post and its photo files)
@@ -146,18 +173,20 @@ const routes = {
 
   'GET /users': async (req) => {
     const handle = String(req.query.q ?? '').trim().replace(/^@/, '').toLowerCase();
-    if (!handle) return { user: null };
-    const entry = await db.doc(`handles/${handle}`).get();
-    if (!entry.exists) return { user: null };
-    const uid = entry.get('uid');
-    const auth = await getAuth().getUser(uid).catch(() => null);
+    if (!handle) return { items: [] };
+    const found = await db.collection('handles').orderBy(FieldPath.documentId())
+      .startAt(handle).endAt(handle + '\uf8ff').limit(12).get();
     return {
-      user: {
-        ...(await profile(uid)), email: auth?.email ?? '', disabled: auth?.disabled ?? false,
-        created: auth?.metadata?.creationTime ?? null,
-        posts: await count(db.collection('posts').where('author', '==', uid)),
-        reportsAgainst: await count(db.collection('reports').where('author', '==', uid)),
-      },
+      items: await Promise.all(found.docs.map(async (entry) => {
+        const uid = entry.get('uid');
+        const auth = await getAuth().getUser(uid).catch(() => null);
+        return {
+          ...(await profile(uid)), email: auth?.email ?? '', disabled: auth?.disabled ?? false,
+          created: auth?.metadata?.creationTime ?? null,
+          posts: await count(db.collection('posts').where('author', '==', uid)),
+          reportsAgainst: await count(db.collection('reports').where('author', '==', uid)),
+        };
+      })),
     };
   },
 
