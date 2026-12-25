@@ -93,6 +93,13 @@ struct CameraView: View {
         }
         #if DEBUG
         .onChange(of: canShoot, initial: true) { _, ready in
+            if ready, ScreenTour.screen == "film-song", music == nil {
+                music = SongBook.all.first.map { PostMusic($0) }
+                music?.words = true
+                camera.take(films: true)
+                return
+            }
+            if ready, ScreenTour.screen == "film-song", camera.takesFilms { camera.shoot() }
             if ScreenTour.screen?.hasPrefix("film") == true { camera.take(films: true) }
             if ready, ScreenTour.screen?.hasPrefix("studio") == true
                 || (ScreenTour.screen?.hasPrefix("film-studio") == true && camera.takesFilms) { camera.shoot() }
@@ -137,7 +144,7 @@ struct CameraView: View {
             } catch {
                 guard !Task.isCancelled else { return }
                 tuned = true
-                if finding { self.music = nil; musicError = error.localizedDescription }
+                if finding { self.music = nil; musicError = String(localized: "Sprawdź internet i wybierz ją jeszcze raz.") }
             }
         }
         .sheet(isPresented: $choosingMusic, onDismiss: { if finding { camera.resume() } }) {
@@ -199,7 +206,7 @@ struct CameraView: View {
     private func tourGallery() async {
         guard let screen = ScreenTour.screen, screen == "camera-frame" || screen == "camera-music" || screen.hasPrefix("camera-film-") else { return }
         try? await Task.sleep(for: .seconds(2))
-        if screen == "camera-music" { music = ScreenTour.apple; return }
+        if screen == "camera-music" { music = SongBook.all.first.map { PostMusic($0) }; music?.words = true; return }
         if screen == "camera-frame", let url = Bundle.main.url(forResource: "coast2", withExtension: "jpg"),
            let data = try? Data(contentsOf: url), let image = GalleryImport.photo(from: data) {
             camera.pause()

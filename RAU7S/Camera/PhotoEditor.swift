@@ -62,6 +62,8 @@ struct PhotoEditor: View {
     /// The words being written: a new sticker, or one that is on the photo already.
     @State private var composing: Sticker?
     /// The sliders instead of the looks.
+    /// How far the picture stands above its place.
+    @State private var lift: CGFloat = 0
     @State private var tuning = false
     @State private var caption = ""
     @State private var writing = false
@@ -74,7 +76,13 @@ struct PhotoEditor: View {
     var body: some View {
         NavigationStack {
             Stage(buttonsShown: !writing) { plan, covered in
-                canvas(wide: plan.wide).placed(plan.picture)
+                canvas(wide: plan.wide)
+                    .offset(y: -lift)
+                    .clipped()
+                    .placed(plan.picture)
+                    .onChange(of: !plan.wide && tool == .music && music?.words == true, initial: true) { _, hidden in
+                        withAnimation(.snappy(duration: 0.28)) { lift = hidden ? wordsLift(plan) : 0 }
+                    }
                 if plan.wide {
                     sidePanel.placed(plan.panel, alignment: .top)
                 } else {
@@ -118,6 +126,15 @@ struct PhotoEditor: View {
             Choice(shot.imported ? "Odrzuć zmiany" : "Od nowa", nil, .destructive, action: leave)
         }
         .notice("Nie udało się zapisać zmian", $error)
+    }
+
+    /// The open panel covers the lower part of the picture, where the words mostly run: how far up the picture goes
+    /// for them to be seen. Reckoned only when the panel opens, so nothing moves under the finger that drags them.
+    private func wordsLift(_ plan: StagePlan) -> CGFloat {
+        let panel = min(StudioTool.music.height, plan.screen.height * 0.45) + 76
+        let seen = plan.screen.height - panel - plan.picture.minY
+        let place = CGFloat(music?.y ?? 0.5) * plan.picture.height
+        return min(max(0, place - seen * 0.6), max(0, plan.picture.height - seen))
     }
 
     private var title: some View {

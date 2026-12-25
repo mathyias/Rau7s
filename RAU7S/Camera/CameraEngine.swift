@@ -35,7 +35,12 @@ final class CameraController: ObservableObject {
     func hear(_ on: Bool) {
         guard on != hears else { return }
         hears = on
-        if takesFilms, activeID != nil { restart() }
+        guard takesFilms, activeID != nil else { return }
+        // A film being taken or already in the studio must not be lost; the next start knows about the song.
+        switch phase {
+        case .filming, .review: break
+        case .starting, .unavailable, .preview: restart()
+        }
     }
 
     func take(films: Bool) {
@@ -494,6 +499,10 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         Task.detached {
             let url = FilmFile.newURL()
             let data = try? await LiveEncoder.encode(taken, as: .master)
+            #if DEBUG
+            // Long enough for a picture of the words while the film is taken.
+            if ScreenTour.screen == "film-song" { try? await Task.sleep(for: .seconds(40)) }
+            #endif
             let written = data.map { (try? $0.write(to: url)) != nil } ?? false
             self.queue.async {
                 guard self.runID == id else { return }
