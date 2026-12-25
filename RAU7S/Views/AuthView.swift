@@ -175,10 +175,10 @@ struct AuthView: View {
 
     private var welcome: some View {
         AccountPage {
-            VStack(alignment: .leading, spacing: 26) {
-                Wordmark().frame(width: 190, height: 47.5).foregroundStyle(Color.textPrimary)
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(verbatim: "Who’s\nTrendy?").font(.display(46)).lineSpacing(-4).minimumScaleFactor(0.6)
+            VStack(alignment: .leading, spacing: 18) {
+                Wordmark().frame(width: 168, height: 42).foregroundStyle(Color.textPrimary)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(verbatim: "Who’s\nTrendy?").font(.display(40)).lineSpacing(-4).minimumScaleFactor(0.6)
                         .accessibilityAddTraits(.isHeader)
                     Text("Wrzuć zdjęcie albo film. Ktoś odpowie swoim. Najlepszy prowadzi.")
                         .font(.title3).foregroundStyle(Color.textSecondary)
@@ -382,19 +382,19 @@ struct TrendSteps: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
             ForEach([3, 2, 1], id: \.self) { place in
-                let height = [96.0, 66.0, 42.0][place - 1]
+                let height = [72.0, 54.0, 36.0][place - 1]
                 VStack {
                     Text(verbatim: "\(place)").font(.display(place == 1 ? 24 : 18))
                         .foregroundStyle(place == 1 ? Color.white : Color.textPrimary)
-                        .padding(.top, 8)
+                        .padding(.top, 6)
                     Spacer(minLength: 0)
                 }
-                .frame(width: 68, height: up ? height : 30)
+                .frame(width: 68, height: up ? height : 26)
                 .background(place == 1 ? Color.brand : Color.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .animation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.72).delay(0.12 * Double(3 - place) + 0.15), value: up)
             }
         }
-        .frame(height: 96, alignment: .bottom)
+        .frame(height: 72, alignment: .bottom)
         .onAppear { up = true }
         .accessibilityHidden(true)
     }
