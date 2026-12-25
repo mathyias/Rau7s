@@ -591,6 +591,8 @@ struct LaunchMark: View {
                             // The stem with its left arm, and the right arm by itself.
                             part(span.lowerBound...LetterDot.stem)
                             part(LetterDot.stem...span.upperBound)
+                                // Without the soft edge of the stem below it, which would show as a red hair.
+                                .mask(alignment: .top) { Rectangle().frame(height: width * 0.11) }
                                 .offset(y: climbed ? 0 : width * 0.019)
                                 .foregroundStyle(climbed ? Color.brand : Color.textPrimary)
                         } else {
@@ -654,6 +656,8 @@ struct ClosingMark: View {
                 ZStack {
                     part(letter.lowerBound...LetterDot.stem)
                     part(LetterDot.stem...letter.upperBound)
+                                // Without the soft edge of the stem below it, which would show as a red hair.
+                                .mask(alignment: .top) { Rectangle().frame(height: width * 0.11) }
                         .offset(y: stepped ? width * 0.019 : 0)
                         .foregroundStyle(Color.brand)
                 }
@@ -712,6 +716,8 @@ struct OpeningMark: View {
                 ZStack {
                     part(letter.lowerBound...LetterDot.stem)
                     part(LetterDot.stem...letter.upperBound)
+                                // Without the soft edge of the stem below it, which would show as a red hair.
+                                .mask(alignment: .top) { Rectangle().frame(height: width * 0.11) }
                         .offset(y: stepped ? 0 : width * 0.019)
                         .foregroundStyle(Color.brand)
                 }
