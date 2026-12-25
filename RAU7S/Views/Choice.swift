@@ -114,7 +114,6 @@ private struct ChoicePanel: View {
     @State private var open = false
     @State private var leaving = false
 
-    private static let red = Color(red: 0.86, green: 0.18, blue: 0.22)
     private static let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
     /// A question has one or two answers, shown as buttons; anything longer is a list.
     private var asks: Bool { title != nil && options.count <= 2 && options.allSatisfy { $0.symbol == nil } }
@@ -161,7 +160,7 @@ private struct ChoicePanel: View {
                 VStack(spacing: 8) {
                     ForEach(options.indices, id: \.self) { index in
                         let item = options[index]
-                        block(item.title, fill: item.kind == .destructive ? Self.red : Color.brand, ink: .white) { leave(item) }
+                        block(item.title, fill: Color.brand, ink: .white) { leave(item) }
                     }
                 }
                 .padding(.bottom, options.isEmpty ? 0 : 8)
