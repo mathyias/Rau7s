@@ -98,7 +98,7 @@ private struct ChoiceCover: ViewModifier {
     }
 }
 
-/// What can be done, one under another, in the window of the app.
+/// What can be done, as signs side by side, in the window of the app.
 private struct ChoiceSheet: View {
     let title: Text?
     let message: Text?
@@ -106,24 +106,24 @@ private struct ChoiceSheet: View {
     let options: [Choice]
     let done: (Choice?) -> Void
     /// As high as what is in it.
-    @State private var height: CGFloat = 320
+    @State private var height: CGFloat = 280
     private static let tallest: CGFloat = 470
 
-    /// A question has one or two answers; anything longer is a list.
-    private var asks: Bool { title != nil && options.count <= 2 }
+    /// A question has one or two answers, side by side with the way out; anything longer is laid out as signs.
+    private var asks: Bool { title != nil && options.count <= 2 && options.allSatisfy { $0.symbol == nil } }
+    private var signs: Bool { options.allSatisfy { $0.symbol != nil } }
+    private var columns: Int {
+        // Bare words, such as the hours, are wide.
+        guard signs else { return 3 }
+        return options.count <= 4 ? options.count : options.count <= 6 ? 3 : 4
+    }
 
     var body: some View {
-        ScrollViewReader { reader in
-            ScrollView {
-                list.onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { height = $0 }
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollIndicators(.hidden)
-            .onAppear {
-                // In a long list, such as the hours, the one that holds now is in sight.
-                if options.count > 7, let now = options.firstIndex(where: { $0.kind == .chosen }) { reader.scrollTo(now, anchor: .center) }
-            }
+        ScrollView {
+            list.onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { height = $0 }
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicators(.hidden)
         .presentationDetents(height > Self.tallest ? [.height(Self.tallest), OptionSheet.tall] : [.height(height)])
         .foregroundStyle(Color.textPrimary)
         .tint(Color.brand)
@@ -131,55 +131,92 @@ private struct ChoiceSheet: View {
     }
 
     private var list: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 18) {
             if let title {
-                VStack(alignment: .leading, spacing: 8) {
-                    title.font(.display(22)).accessibilityAddTraits(.isHeader)
-                    if let message { message.font(.subheadline).foregroundStyle(Color.textSecondary) }
+                VStack(alignment: .leading, spacing: 6) {
+                    title.font(.display(17)).accessibilityAddTraits(.isHeader)
+                    if let message { message.font(.footnote).foregroundStyle(Color.textSecondary) }
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 4).padding(.bottom, 8)
+                .padding(.horizontal, 4)
             }
-            ForEach(options.indices, id: \.self) { index in
-                let item = options[index]
-                row(item, main: asks).id(index)
+            if options.isEmpty || asks {
+                // Long words go one under another.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { answers }
+                    VStack(spacing: 8) { answers }
+                }
+            } else if options.count == 1, let only = options.first {
+                answer(Text(only.title), only.symbol, main: true) { done(only) }
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: columns), spacing: signs ? 16 : 8) {
+                    ForEach(options.indices, id: \.self) { index in
+                        if signs { sign(options[index]) } else { word(options[index]) }
+                    }
+                }
             }
-            Button { done(nil) } label: {
-                Text(close).font(.body.weight(.semibold))
-                    .foregroundStyle(options.isEmpty ? Color.white : Color.textSecondary)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    // Nothing to choose: what closes it is the one answer.
-                    .background(options.isEmpty ? Color.brand : .clear, in: Capsule())
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(SheetPress())
         }
-        .padding(.horizontal, 16).padding(.top, 30).padding(.bottom, 8)
+        .padding(.horizontal, 16).padding(.top, 28).padding(.bottom, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func row(_ item: Choice, main: Bool) -> some View {
-        // The one that holds now is filled like the chosen style in the window of the music.
-        let fill = item.kind == .chosen ? Color.textPrimary : main ? Color.brand : Color.ink.opacity(0.1)
-        let words = item.kind == .chosen ? Color.surface : main ? Color.white : item.kind == .destructive ? Color.brand : Color.textPrimary
-        return Button { done(item) } label: {
-            HStack(spacing: 12) {
-                if let symbol = item.symbol {
-                    Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).frame(width: 26).accessibilityHidden(true)
-                }
-                Text(item.title).font(.body.weight(.semibold)).multilineTextAlignment(.leading)
-                if item.symbol != nil || !asks { Spacer(minLength: 0) }
-                if item.kind == .chosen { Image(systemName: "checkmark").font(.footnote.weight(.bold)).accessibilityHidden(true) }
+    @ViewBuilder private var answers: some View {
+        answer(Text(close), nil, main: options.isEmpty) { done(nil) }
+        ForEach(options.indices, id: \.self) { index in
+            answer(Text(options[index].title), nil, main: true) { done(options[index]) }
+        }
+    }
+
+    private func answer(_ title: Text, _ symbol: String?, main: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
+                title.lineLimit(1).minimumScaleFactor(0.6)
             }
-            .foregroundStyle(words)
-            .padding(.horizontal, 18).padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .background(fill, in: Capsule())
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(main ? Color.white : Color.textPrimary)
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .background(main ? Color.brand : Color.ink.opacity(0.1), in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(SheetPress())
-        .accessibilityAddTraits(item.kind == .chosen ? .isSelected : [])
+    }
+
+    /// A round sign with its name below, like the signs of the menu.
+    private func sign(_ item: Choice) -> some View {
+        let now = item.kind == .chosen
+        return Button { done(item) } label: {
+            VStack(spacing: 7) {
+                Image(systemName: item.symbol ?? "circle").font(.system(size: 21, weight: .semibold))
+                    .foregroundStyle(now ? Color.surface : item.kind == .destructive ? Color.brand : Color.textPrimary)
+                    .frame(width: 58, height: 58)
+                    .background(now ? Color.textPrimary : Color.ink.opacity(0.1), in: Circle())
+                    .accessibilityHidden(true)
+                Text(item.title).font(.caption.weight(now ? .bold : .medium))
+                    .foregroundStyle(item.kind == .destructive ? Color.brand : Color.textPrimary)
+                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, alignment: .top)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SheetPress())
+        .accessibilityAddTraits(now ? .isSelected : [])
+    }
+
+    private func word(_ item: Choice) -> some View {
+        let now = item.kind == .chosen
+        return Button { done(item) } label: {
+            Text(item.title).font(.subheadline.weight(.semibold)).monospacedDigit()
+                .foregroundStyle(now ? Color.surface : Color.textPrimary)
+                .lineLimit(2).minimumScaleFactor(0.8).padding(.horizontal, 10)
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .background(now ? Color.textPrimary : Color.ink.opacity(0.1), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(SheetPress())
+        .accessibilityAddTraits(now ? .isSelected : [])
     }
 }
 

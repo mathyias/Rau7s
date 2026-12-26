@@ -553,7 +553,7 @@ struct NotificationSettings: View {
     private func hours(_ title: LocalizedStringKey, _ symbol: String, now: Int, _ list: [Int], set: @escaping (Int) -> Void) -> some View {
         ChoiceMenu {
             for hour in list {
-                Choice(LocalizedStringKey(clock(hour * 60)), symbol, now == hour * 60 ? .chosen : .plain) { set(hour * 60) }
+                Choice(LocalizedStringKey(clock(hour * 60)), nil, now == hour * 60 ? .chosen : .plain) { set(hour * 60) }
             }
         } label: {
             SettingsRow(icon: symbol, title: title, value: clock(now))

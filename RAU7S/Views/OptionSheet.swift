@@ -15,24 +15,25 @@ struct SheetHead: View {
 
     var body: some View {
         HStack {
-            title.font(.display(22)).accessibilityAddTraits(.isHeader)
+            title.font(.display(17)).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 12)
             Button(action: close) {
-                Image(systemName: symbol).font(.body.weight(.bold))
+                Image(systemName: symbol).font(.subheadline.weight(.bold))
                     .foregroundStyle(symbol == "checkmark" ? Color.white : Color.textPrimary)
-                    .frame(width: 52, height: 42)
+                    .frame(width: 46, height: 36)
                     .background(symbol == "checkmark" ? Color.brand : Color.ink.opacity(0.12), in: Tile())
-                    .contentShape(Tile())
+                    // Smaller to the eye than to the finger.
+                    .frame(height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(label)
         }
-        .padding(.horizontal, 16).padding(.top, 22)
+        .padding(.horizontal, 16).padding(.top, 16)
     }
 }
 
 extension View {
-    /// On the inside of a window: its colour, and the whole of its width.
+    /// On the inside of a window: its glass, and the whole of its width.
     func optionSheet(_ scheme: ColorScheme) -> some View { modifier(SheetInside(scheme: scheme)) }
 }
 
@@ -46,9 +47,21 @@ private struct SheetInside: ViewModifier {
             // The column of the clock ends above the window, so nothing in it has to make room.
             .ignoresSafeArea(.container, edges: typing ? [] : .horizontal)
             .presentationDragIndicator(.visible)
-            .presentationBackground { Color.surface.environment(\.colorScheme, scheme).ignoresSafeArea() }
-            .environment(\.colorScheme, scheme)
+            .modifier(SheetGlass())
+            // The glass is the system's, so the system has to know whether it lies on a dark page, as in the camera.
+            .preferredColorScheme(scheme)
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
+    }
+}
+
+/// From iOS 26 a window that does not fill the screen is of Liquid Glass by itself, as long as nothing is laid under it.
+private struct SheetGlass: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+        } else {
+            content.presentationBackground(.regularMaterial)
+        }
     }
 }

@@ -113,7 +113,7 @@ struct PostPage: View {
         .choice("Dlaczego zgłaszasz ten post?", message: "Zgłoszenie jest anonimowe. Ukryjemy ten post w Twoim feedzie.",
                 isPresented: $reporting) {
             for reason in ReportReason.allCases {
-                Choice(reason.title) { Task { await store.report(post, reason: reason) } }
+                Choice(reason.title, reason.symbol) { Task { await store.report(post, reason: reason) } }
             }
         }
         .choice("Usunąć ten post?", message: "Usuniesz też komentarze i polubienia. Tej operacji nie można cofnąć.",
