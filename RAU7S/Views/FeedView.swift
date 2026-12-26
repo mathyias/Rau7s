@@ -6,6 +6,8 @@ enum Route: Hashable {
     /// A post with its trend, as it stands in the feed, and the others of the same person under it.
     case post(String)
     case comments(String)
+    /// Everything that uses one of our tags.
+    case tag(String)
     case chat(Person)
     case newMessage
 }
@@ -270,21 +272,14 @@ struct FeedView: View {
         // A tagged @handle anywhere in the app opens that person's profile in the tab being used.
         .environment(\.openURL, OpenURLAction { url in
             if url.scheme == "rauls", url.host == "t" {
-                store.pendingSearch = Tags.markerString + url.lastPathComponent
-                discoverPath = []
-                selected = .discover
+                open(.tag(url.lastPathComponent.lowercased()))
                 return .handled
             }
             // A page on the web: a song, a licence.
             guard url.scheme == "rauls" else { return .systemAction }
             guard url.host == "u",
                   let person = store.person(handle: url.lastPathComponent) else { return .handled }
-            switch selected {
-            case .feed: homePath.append(.profile(person))
-            case .discover: discoverPath.append(.profile(person))
-            case .messages: messagesPath.append(.profile(person))
-            default: profilePath.append(.profile(person))
-            }
+            open(.profile(person))
             return .handled
         })
         #if DEBUG
@@ -339,8 +334,11 @@ struct FeedView: View {
         case "comments": if let busiest { homePath = [.comments(busiest.id)] }
         case "discover", "discover-wall": selected = .discover
         case "tags":
-            store.pendingSearch = Tags.markerString
             selected = .discover
+        case "tagpage":
+            let tags = store.posts.flatMap { Tags.tags(in: $0.caption) }
+            selected = .discover
+            if let tag = tags.first(where: { $0 == "dance" }) ?? tags.first { discoverPath = [.tag(tag)] }
         case "messages", "messageswipe": selected = .messages
         case "newmessage":
             selected = .messages
@@ -357,6 +355,16 @@ struct FeedView: View {
         }
     }
     #endif
+
+    /// On top of what is open in the tab being used, so that the way back leads there.
+    private func open(_ route: Route) {
+        switch selected {
+        case .feed: homePath.append(route)
+        case .discover: discoverPath.append(route)
+        case .messages: messagesPath.append(route)
+        default: profilePath.append(route)
+        }
+    }
 
     /// A tapped notification opens the matching place on top of the tab it belongs to.
     private func open(_ target: PushTarget) {
@@ -389,6 +397,7 @@ struct FeedView: View {
             case .profile(let person): ProfileView(person: person)
             case .post(let id): PostCardPage(id: id)
             case .comments(let id): PostDetail(id: id)
+            case .tag(let name): TagPage(tag: name)
             case .chat(let person): ChatView(person: person)
             case .newMessage: NewMessageView()
             }

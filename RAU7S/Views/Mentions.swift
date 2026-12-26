@@ -259,10 +259,9 @@ struct TagHeader: View {
 /// One tag in a list: our sign, the tag and how many times it has been used.
 struct TagRow: View {
     let item: TagUsage
-    let open: () -> Void
 
     var body: some View {
-        Button(action: open) {
+        NavigationLink(value: Route.tag(item.name)) {
             HStack(spacing: 12) {
                 TagMark(height: 20).foregroundStyle(Color.brand).frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 1) {

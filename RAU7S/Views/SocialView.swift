@@ -35,7 +35,6 @@ struct FriendsView: View {
     @State private var search = ""
     @State private var scope = DiscoverScope.all
     @State private var tagList: [TagUsage] = []
-    @State private var openedTag: String?
 
     private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -44,15 +43,6 @@ struct FriendsView: View {
         guard scope == .tags else { return nil }
         let word = query.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? ""
         return word.filter { $0 != Tags.marker }.lowercased()
-    }
-
-    /// Everything that uses the tag, the newest first.
-    private func taggedPosts(_ tag: String) -> [Post] {
-        store.posts.filter { post in
-            // The whole word: the page of "kot" is not the place for "kotlet".
-            Tags.tags(in: post.caption).contains(tag) || post.comments.contains { Tags.tags(in: $0.text).contains(tag) }
-        }
-        .sorted { ($0.published ?? .distantPast) > ($1.published ?? .distantPast) }
     }
 
     private var results: [Person] {
@@ -83,7 +73,7 @@ struct FriendsView: View {
         VStack(spacing: 0) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
-                    if scope == .tags { tagsContent(width: proxy.size.width, margin: margin) }
+                    if scope == .tags { tagsContent }
                     if scope == .all, query.isEmpty {
                         chart
                         newcomers
@@ -129,20 +119,9 @@ struct FriendsView: View {
             }
             tagList = await store.tagList(prefix: key, limit: 50)
         }
-        .onChange(of: search) { _, new in
-            if scope == .tags, !new.isEmpty { openedTag = nil }
-        }
-        .onAppear(perform: takePendingSearch)
-        .onChange(of: store.pendingSearch) { _, _ in takePendingSearch() }
-    }
-
-    /// A tap on a tag elsewhere in the app has asked for this search.
-    private func takePendingSearch() {
-        guard let pending = store.pendingSearch else { return }
-        search = ""
-        scope = .tags
-        openedTag = Tags.term(from: pending)
-        store.pendingSearch = nil
+        #if DEBUG
+        .onAppear { if ScreenTour.screen == "tags" { scope = .tags } }
+        #endif
     }
 
     private var topTrends: [Post] {
@@ -222,29 +201,16 @@ struct FriendsView: View {
         }
     }
 
-    /// The tag search: the list of tags from the most used down, and the page of one tag after a tap.
-    @ViewBuilder
-    private func tagsContent(width: CGFloat, margin: CGFloat) -> some View {
-        if let tag = openedTag {
-            let posts = taggedPosts(tag)
-            Button { openedTag = nil } label: {
-                Label("Znaczniki", systemImage: "chevron.left").font(.subheadline.weight(.semibold))
-            }
-            .buttonStyle(.plain)
-            TagHeader(tag: tag)
-            if posts.isEmpty {
-                empty("Brak postów", "Nikt jeszcze nie użył tego znacznika.")
-            } else {
-                Mosaic(posts: posts, width: width).padding(.horizontal, -margin)
-            }
-        } else if tagList.isEmpty {
+    /// The tag search: the tags from the most used down. Each has a page of its own.
+    @ViewBuilder private var tagsContent: some View {
+        if tagList.isEmpty {
             empty("Brak znaczników", query.isEmpty
                   ? "Gdy ktoś użyje znacznika, pojawi się tutaj."
                   : "Nic nie pasuje do „\(query)”.")
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(tagList) { item in
-                    TagRow(item: item) { openedTag = item.name }
+                    TagRow(item: item)
                 }
             }
         }
@@ -303,6 +269,41 @@ struct FriendsView: View {
                 }
             }
         }
+    }
+}
+
+/// Everything that uses a tag, the newest first.
+struct TagPage: View {
+    @EnvironmentObject private var store: SocialStore
+    let tag: String
+
+    private var posts: [Post] {
+        store.posts.filter { post in
+            // The whole word: the page of "kot" is not the place for "kotlet".
+            Tags.tags(in: post.caption).contains(tag) || post.comments.contains { Tags.tags(in: $0.text).contains(tag) }
+        }
+        .sorted { ($0.published ?? .distantPast) > ($1.published ?? .distantPast) }
+    }
+
+    var body: some View {
+        let posts = self.posts
+        GeometryReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 20) {
+                    TagHeader(tag: tag).padding(.horizontal, FeedLayout.margin(forWidth: proxy.size.width))
+                    if posts.isEmpty {
+                        ContentUnavailableView("Brak postów", systemImage: "magnifyingglass",
+                                               description: Text("Nikt jeszcze nie użył tego znacznika."))
+                            .frame(maxWidth: .infinity)
+                    } else {
+                        Mosaic(posts: posts, width: proxy.size.width)
+                    }
+                }
+                .padding(.top, 6).padding(.bottom, 20)
+            }
+        }
+        .background(Color.canvas.ignoresSafeArea())
+        .centeredTitle("Znacznik")
     }
 }
 
