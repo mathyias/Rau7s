@@ -536,7 +536,7 @@ private struct Cutout: View {
     @ObservedObject var room: WordRoom
 
     var body: some View {
-        if let cut = room.cut { Image(decorative: cut, scale: 1).resizable() } else { Rectangle() }
+        if let cut = room.cut { Image(decorative: cut, scale: 1).resizable().interpolation(.high) } else { Rectangle() }
     }
 }
 

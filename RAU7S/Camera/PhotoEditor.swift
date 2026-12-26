@@ -620,7 +620,7 @@ struct PhotoEditor: View {
                 let main = try await PhotoProcessor.shared.encode(shot.photo, settings: adjustments, overlay: overlay)
                 if !spotsKey.isEmpty, music?.spots.isEmpty != false { await findSpots() }
                 var song = music
-                let words = behind ? music.flatMap { WordsBehind($0) } : nil
+                let words = behind ? music.flatMap { WordsBehind($0, finest: true) } : nil
                 if behind { song?.words = false }
                 publish(NewPhoto(main: main, caption: caption.trimmingCharacters(in: .whitespacesAndNewlines), music: song,
                                  film: shot.film.map {

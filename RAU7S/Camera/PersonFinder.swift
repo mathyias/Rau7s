@@ -9,24 +9,44 @@ final class PersonFinder: @unchecked Sendable {
     private let people = VNGeneratePersonSegmentationRequest()
     private let faces = VNDetectFaceRectanglesRequest()
     private let lock = NSLock()
+    private lazy var context = CIContext(options: [.cacheIntermediates: false])
 
     init(_ quality: VNGeneratePersonSegmentationRequest.QualityLevel) {
         people.qualityLevel = quality
         people.outputPixelFormat = kCVPixelFormatType_OneComponent8
     }
 
-    /// White where somebody is, as large as the picture.
+    /// White where somebody is, as large as the picture, with a calm soft edge.
     func mask(_ image: CIImage) -> CIImage? {
         lock.lock()
         defer { lock.unlock() }
-        let half = image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
-            .transformed(by: CGAffineTransform(scaleX: 0.5, y: 0.5))
-        guard (try? VNImageRequestHandler(ciImage: half).perform([people])) != nil,
+        // The finest outline is worth all there is to see; for the others half of it is enough.
+        let part = people.qualityLevel == .accurate ? 1 : 0.5
+        let seen = image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
+            .transformed(by: CGAffineTransform(scaleX: part, y: part))
+        guard (try? VNImageRequestHandler(ciImage: seen).perform([people])) != nil,
               let found = people.results?.first?.pixelBuffer else { return nil }
-        let mask = CIImage(cvPixelBuffer: found)
-        return mask.transformed(by: CGAffineTransform(scaleX: image.extent.width / mask.extent.width,
-                                                      y: image.extent.height / mask.extent.height))
+        return Self.matte(found, size: image.extent.size, soft: people.qualityLevel == .accurate ? 0.0018 : 0.003, grow: 0.12)
             .transformed(by: CGAffineTransform(translationX: image.extent.minX, y: image.extent.minY))
+    }
+
+    /// What Vision gives has steps along the edge and is half clear in places, so that the words shine through the person.
+    /// Softened first and made firm again, the edge becomes a smooth line and the person solid. `soft` is a part of the
+    /// width, `grow` how far the person reaches over the edge.
+    private static func matte(_ mask: CVPixelBuffer, size: CGSize, soft: CGFloat, grow: CGFloat) -> CIImage {
+        // The values are shares, not colours: they must not go through a colour space.
+        let raw = CIImage(cvPixelBuffer: mask, options: [.colorSpace: NSNull()])
+        let firm: CGFloat = 2.6, shift = 0.5 - firm / 2 + grow * firm
+        let red = CIVector(x: firm, y: 0, z: 0, w: 0)
+        return raw.transformed(by: CGAffineTransform(scaleX: size.width / raw.extent.width, y: size.height / raw.extent.height))
+            .clampedToExtent()
+            .applyingGaussianBlur(sigma: size.width * soft)
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": red, "inputGVector": red, "inputBVector": red, "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+                "inputBiasVector": CIVector(x: shift, y: shift, z: shift, w: 0),
+            ])
+            .applyingFilter("CIColorClamp")
+            .cropped(to: CGRect(origin: .zero, size: size))
     }
 
     /// Where the person is and, when asked for, the picture everything but them can be seen through.
@@ -35,13 +55,13 @@ final class PersonFinder: @unchecked Sendable {
         defer { lock.unlock() }
         guard (try? handler.perform(cutout ? [people] : [people, faces])) != nil,
               let mask = people.results?.first?.pixelBuffer else { return nil }
+        if cutout { return (PersonGrid(), cut(mask)) }
         var grid = PersonGrid()
         CVPixelBufferLockBaseAddress(mask, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(mask, .readOnly) }
         guard let base = CVPixelBufferGetBaseAddress(mask)?.assumingMemoryBound(to: UInt8.self) else { return nil }
         let width = CVPixelBufferGetWidth(mask), height = CVPixelBufferGetHeight(mask), row = CVPixelBufferGetBytesPerRow(mask)
         guard width >= PersonGrid.columns, height >= PersonGrid.rows else { return nil }
-        if cutout { return (grid, Self.cut(base, width, height, row)) }
         var counts = [Float](repeating: 0, count: grid.body.count)
         for y in stride(from: 0, to: height, by: 2) {
             for x in stride(from: 0, to: width, by: 2) {
@@ -64,15 +84,12 @@ final class PersonFinder: @unchecked Sendable {
         return (grid, nil)
     }
 
-    /// Solid where nobody is.
-    private static func cut(_ base: UnsafePointer<UInt8>, _ width: Int, _ height: Int, _ row: Int) -> CGImage? {
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        for y in 0..<height {
-            for x in 0..<width { pixels[(y * width + x) * 4 + 3] = 255 - base[y * row + x] }
-        }
-        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
-                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-                       provider: CGDataProvider(data: Data(pixels) as CFData)!, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    /// Solid where nobody is. The camera is always a moment ahead of it, so the person reaches a little further here.
+    private func cut(_ mask: CVPixelBuffer) -> CGImage? {
+        let size = CGSize(width: 432, height: 540)
+        let empty = Self.matte(mask, size: size, soft: 0.004, grow: 0.2)
+            .applyingFilter("CIColorInvert").applyingFilter("CIMaskToAlpha")
+        return context.createCGImage(empty, from: CGRect(origin: .zero, size: size))
     }
 
     /// Where the person is during a finished film, looked at twice a second, or in a photo.
@@ -163,9 +180,12 @@ struct WordsBehind: @unchecked Sendable {
     private let lines: [Line]
     private let span: Double
     private static let density = 0.75
-    private let finder = PersonFinder(.balanced)
+    private let finder: PersonFinder
 
-    @MainActor init?(_ music: PostMusic) {
+    /// The published film gets the finest outline, which takes longer than the film lasts. While it is worked on a quicker
+    /// one has to do.
+    @MainActor init?(_ music: PostMusic, finest: Bool = false) {
+        finder = PersonFinder(finest ? .accurate : .balanced)
         span = music.span
         lines = music.lines.map { line in
             let spot = WordPlacer.behind(line.text, music.style, x: music.x, y: music.y)
