@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Who’s Trendy? Beat the Post.</title>
-<meta name="description" content="You post a video or a photo. Anyone can answer with their own. Whoever collects more takes first place.">
+<title>Who’s Trendy? One app. Everything you share.</title>
+<meta name="description" content="Photos, videos with music, 24-hour Drops, messages and trends. For your friends or for everyone, you decide.">
 <meta property="og:title" content="Who’s Trendy?">
-<meta property="og:description" content="You post a video or a photo. Anyone can answer with their own. Whoever collects more takes first place.">
+<meta property="og:description" content="Photos, videos with music, 24-hour Drops, messages and trends. For your friends or for everyone, you decide.">
 <meta property="og:image" content="https://whostrendy.com/icon.png">
 <meta property="og:url" content="https://whostrendy.com/">
 <link rel="canonical" href="https://whostrendy.com/">
@@ -25,11 +25,35 @@
 
   <section class="hero">
     <div>
-      <h1 data-i18n="hero.title">Who’s Trendy?</h1>
-      <p data-i18n="hero.text">You post a video or a photo. Anyone can answer with their own. Whoever collects more takes first place.</p>
+      <h1 data-i18n="hero.title">One app. Everything you share.</h1>
+      <p data-i18n="hero.text">Photos, videos with music, 24-hour Drops, messages and trends. For your friends or for everyone, you decide.</p>
       <div class="buttons" id="buttons"></div>
     </div>
-    <div class="shot tall"><img src="/img/shots/trend-fold.jpg" width="900" height="1278" alt="" data-alt="alt.trend"></div>
+    <div class="shot tall"><img src="/img/shots/feed-fold.jpg" width="900" height="1278" alt="" data-alt="alt.feed"></div>
+  </section>
+
+  <section class="inside reveal">
+    <h2 data-i18n="a.title">What is inside</h2>
+    <ul>
+      <li><h3 data-i18n="a1.t">Posts</h3><p data-i18n="a1.p">A photo or a video that stays on your profile. Add text, drawings, stickers and a filter.</p></li>
+      <li><h3 data-i18n="a2.t">Drops</h3><p data-i18n="a2.p">For the moment, not forever. Gone after 24 hours.</p></li>
+      <li><h3 data-i18n="a3.t">Videos with music</h3><p data-i18n="a3.p">Film to a song while its words run on the screen, even behind you.</p></li>
+      <li><h3 data-i18n="a4.t">Friends and messages</h3><p data-i18n="a4.p">A public or a private account. On a private one, only friends see your posts.</p></li>
+      <li><h3 data-i18n="a5.t">Trends</h3><p data-i18n="a5.p">Someone answers your post with their own, and people decide who leads. You don’t have to take part.</p></li>
+    </ul>
+  </section>
+
+  <section class="drop reveal">
+    <div class="shot tall"><img src="/img/shots/drop-fold.jpg" width="900" height="1278" loading="lazy" alt="" data-alt="alt.drop"></div>
+    <div>
+      <h2 data-i18n="p.title">Drop it. 24 hours. Then it’s gone.</h2>
+      <ul>
+        <li data-i18n="p1">You pick who sees it: friends or everyone.</li>
+        <li data-i18n="p2">The ring around your picture gets shorter as time runs out.</li>
+        <li data-i18n="p3">You see who watched, and replies land in your messages.</li>
+        <li data-i18n="p4">It took off? One tap makes it a post, and a post can start a trend.</li>
+      </ul>
+    </div>
   </section>
 </div>
 
@@ -79,7 +103,7 @@
       <div><dt data-i18n="r1.t">No time limit</dt><dd data-i18n="r1.p">Even an old trend can be taken over. All it needs is a better post.</dd></div>
       <div><dt data-i18n="r2.t">Whoever started it stays</dt><dd data-i18n="r2.p">The “Started it” label stays on the first post, even when someone else leads.</dd></div>
       <div><dt data-i18n="r3.t">One person, one vote</dt><dd data-i18n="r3.p">Your own hearts do not count, and a string of comments from one person does not raise the score.</dd></div>
-      <div><dt data-i18n="r4.t">Camera or gallery</dt><dd data-i18n="r4.p">Take a photo or a video of up to 15 seconds, or choose one from your gallery, then add text, drawings and music.</dd></div>
+      <div><dt data-i18n="r4.t">Camera or gallery</dt><dd data-i18n="r4.p">Take a photo, film up to 15 seconds (up to 30 to a song) or choose something from your gallery.</dd></div>
       <div><dt data-i18n="r5.t">Your own sound</dt><dd data-i18n="r5.p">Record up to 15 seconds, or take the sound from a file or a video. Others can add it to their posts.</dd></div>
       <div><dt data-i18n="r6.t">Same sound, or not</dt><dd data-i18n="r6.p">When you trend a post with music, you can take its sound along or choose another one.</dd></div>
     </dl>
@@ -87,7 +111,7 @@
 </div>
 
 <section class="cta">
-  <div class="wrap"><h2 data-i18n="cta.title">Beat the Post.</h2><div class="buttons" id="buttons2"></div></div>
+  <div class="wrap"><h2 data-i18n="cta.title">Share something of yours.</h2><div class="buttons" id="buttons2"></div></div>
 </section>
 
 <div class="wrap">
@@ -104,7 +128,7 @@
   const c = window.TRENDY || {};
   document.addEventListener('site-lang', (e) => {
     const T = window.SITE_I18N.T, say = (key) => T[e.detail][key] ?? T.en[key];
-    document.title = 'Who’s Trendy? Beat the Post.';
+    document.title = 'Who’s Trendy? ' + say('hero.title');
     document.querySelectorAll('[data-alt]').forEach((img) => { img.alt = say(img.dataset.alt); });
     for (const id of ['buttons', 'buttons2']) {
       const add = (tag, key, href) => {
