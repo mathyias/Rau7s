@@ -159,6 +159,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var isLooking = false
     private var lastLook = 0.0
     private lazy var finder = PersonFinder(.fast)
+    private lazy var cutter = PersonFinder(.balanced)
 
     /// A film on its way.
     private struct FilmTake {
@@ -231,16 +232,17 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private func look(_ image: CIImage, at time: Double) {
         guard let seen, !isLooking else { return }
         let hot = [.serious, .critical].contains(ProcessInfo.processInfo.thermalState)
-        guard abs(time - lastLook) >= (wantsCutout ? 0.06 : 0.25) * (hot ? 3 : 1), let crop = framing(image.extent) else { return }
+        guard abs(time - lastLook) >= (wantsCutout ? 0.045 : 0.25) * (hot ? 3 : 1), let crop = framing(image.extent) else { return }
         lastLook = time
+        let size = wantsCutout ? CGSize(width: 432, height: 540) : CGSize(width: 288, height: 360)
         var made: CVPixelBuffer?
-        CVPixelBufferCreate(nil, 288, 360, kCVPixelFormatType_32BGRA,
+        CVPixelBufferCreate(nil, Int(size.width), Int(size.height), kCVPixelFormatType_32BGRA,
                             [kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()] as CFDictionary, &made)
         guard let small = made else { return }
         context.render(image.cropped(to: crop).transformed(by: CGAffineTransform(translationX: -crop.minX, y: -crop.minY))
-            .transformed(by: CGAffineTransform(scaleX: 288 / crop.width, y: 360 / crop.height)), to: small)
+            .transformed(by: CGAffineTransform(scaleX: size.width / crop.width, y: size.height / crop.height)), to: small)
         isLooking = true
-        let finder = finder, cutout = wantsCutout
+        let cutout = wantsCutout, finder = cutout ? cutter : self.finder
         looking.async {
             let found = finder.look(VNImageRequestHandler(cvPixelBuffer: small), cutout: cutout)
             if let found { seen(found.grid, found.cut) }

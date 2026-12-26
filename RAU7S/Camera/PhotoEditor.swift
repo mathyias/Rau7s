@@ -31,7 +31,7 @@ private enum StudioTool: String, CaseIterable, Identifiable {
         case .text: 0
         case .stickers: 206
         case .draw: 0
-        case .music: 330
+        case .music: 372
         }
     }
 }
@@ -332,7 +332,7 @@ struct PhotoEditor: View {
                         if let offered = store.offeredMusic, let song = SongBook.song(offered) { SameSong(offered: offered, song: song, music: $music) }
                     }
                     if tool != .music, tool != .draw, music?.hasWords == true { WordsSwitch(title: "Tekst w poście", music: $music)
-                        if music?.words == true { PlaceSwitch(film: shot.film != nil, music: $music) }
+                        PlaceSwitch(film: shot.film != nil, music: $music)
                     }
                 }
             }
@@ -368,7 +368,7 @@ struct PhotoEditor: View {
             }
         case .stickers: stickerShelf
         case .draw: pens(wide: true)
-        case .music: SongPicker(music: $music, making: $making).padding(.top, 6)
+        case .music: SongPicker(music: $music, making: $making, film: shot.film != nil).padding(.top, 6)
         case .text: EmptyView()
         }
     }
@@ -620,7 +620,7 @@ struct PhotoEditor: View {
                 let main = try await PhotoProcessor.shared.encode(shot.photo, settings: adjustments, overlay: overlay)
                 if !spotsKey.isEmpty, music?.spots.isEmpty != false { await findSpots() }
                 var song = music
-                let words = behind ? music.flatMap { WordsBehind($0) } : nil
+                let words = behind ? music.flatMap { WordsBehind($0, finest: true) } : nil
                 if behind { song?.words = false }
                 publish(NewPhoto(main: main, caption: caption.trimmingCharacters(in: .whitespacesAndNewlines), music: song,
                                  film: shot.film.map {
@@ -683,7 +683,7 @@ struct PhotoEditor: View {
             if let song = SongBook.all.first { MusicPlayer.shared.play(song, from: song.start, for: SongPicker.owner) }
         case "studio-caption": writing = true
         case "studio-leave": leaving = true
-        case "studio-apple", "film-studio-apple":
+        case "studio-apple", "film-studio-apple", "studio-apple-listen", "studio-apple-choose", "studio-apple-check":
             tool = .music
             music = ScreenTour.apple
         case "studio-text": composing = art.stickers[1]
