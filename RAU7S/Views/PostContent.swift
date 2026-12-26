@@ -264,7 +264,7 @@ struct PostPage: View {
             .accessibilityLabel("Profil \(store.name(post.author))")
             Spacer(minLength: 6)
             tools
-            if store.canChallenge(post), column == 0 { challenge.padding(.leading, 6) } else { Color.clear.frame(width: 6, height: 1) }
+            if store.offersTrend(post), column == 0 { challenge.padding(.leading, 6) } else { Color.clear.frame(width: 6, height: 1) }
         }
         .frame(width: media.width, height: 54)
         .dynamicTypeSize(...DynamicTypeSize.large)
@@ -468,6 +468,7 @@ struct PostPage: View {
             .background(Color.brand, in: Rectangle())
             .contentShape(Rectangle())
         }
+        .switchedOff(store.isPrivate)
         .accessibilityLabel("Trenduj ten post")
         .accessibilityHint("Odpowiedz swoim zdjęciem albo filmem i powalcz o miejsce w trendzie")
         .accessibilityIdentifier("challenge-\(post.id)")
