@@ -229,6 +229,9 @@ struct PhotoEditor: View {
             }
             .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 16)
             .frame(height: plan.panel.height, alignment: .top)
+            // Its orange would shine through the glass of the music.
+            .opacity(musicOpen ? 0 : 1)
+            .animation(.easeOut(duration: 0.2), value: musicOpen)
         }
     }
 
