@@ -256,6 +256,9 @@ final class MusicPlayer: ObservableObject {
     /// Where in the song it is right now.
     var time: Double { player?.time ?? start }
 
+    /// It is heard already, not only on its way.
+    var sounds: Bool { player?.isPlaying == true && player?.isWaiting == false }
+
     func lie(on player: AVPlayer, for owner: String) { film = (owner, { [weak player] in player }) }
 
     static func fetch(_ song: Song) async throws {
@@ -264,7 +267,7 @@ final class MusicPlayer: ObservableObject {
         else { _ = try await AppleMusic.load(song) }
     }
 
-    func play(_ song: Song, from start: Double, for owner: String, span: Double = Song.clip, turns: Bool = true) {
+    func play(_ song: Song, from start: Double, for owner: String, span: Double = Song.clip, turns: Bool = true, at: Double? = nil) {
         let span = song.fitting(span), start = song.clamped(start, span: span)
         if self.owner == owner, self.song?.id == song.id, self.start == start, self.span == span, self.turns == turns, player?.isPlaying == true { return }
         self.turns = turns
@@ -281,7 +284,7 @@ final class MusicPlayer: ObservableObject {
             loop = Task {
                 try? await Self.fetch(song)
                 guard !Task.isCancelled else { return }
-                if SoundFiles.ready(song.id) == nil { stop(for: owner) } else { play(song, from: start, for: owner, span: span, turns: turns) }
+                if SoundFiles.ready(song.id) == nil { stop(for: owner) } else { play(song, from: start, for: owner, span: span, turns: turns, at: at) }
             }
             return
         }
@@ -291,7 +294,8 @@ final class MusicPlayer: ObservableObject {
         // Somebody asked to hear it, so the silent switch does not hush it.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
         try? AVAudioSession.sharedInstance().setActive(true)
-        next.seek(start)
+        // It can go on from the middle of the fragment.
+        next.seek(at.map { min(max(start, $0), start + span) } ?? start)
         next.volume(0, over: 0)
         guard next.play() else { return }
         next.volume(0.9, over: 0.25)

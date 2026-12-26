@@ -683,7 +683,7 @@ struct PhotoEditor: View {
             if let song = SongBook.all.first { MusicPlayer.shared.play(song, from: song.start, for: SongPicker.owner) }
         case "studio-caption": writing = true
         case "studio-leave": leaving = true
-        case "studio-apple", "film-studio-apple":
+        case "studio-apple", "film-studio-apple", "studio-apple-listen", "studio-apple-choose", "studio-apple-check":
             tool = .music
             music = ScreenTour.apple
         case "studio-text": composing = art.stickers[1]

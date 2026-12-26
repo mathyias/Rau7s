@@ -10,6 +10,8 @@ struct SongPicker: View {
     @Binding var making: Bool
     /// The post is a film: its words can also stand behind somebody.
     let film: Bool
+    /// Told whether the list is shown, which needs more room than one song.
+    var listed: (Bool) -> Void = { _ in }
     @EnvironmentObject private var store: SocialStore
     @ObservedObject private var player = MusicPlayer.shared
     @State private var query = ""
@@ -27,18 +29,24 @@ struct SongPicker: View {
     /// All the words of the chosen song, with their times in the whole of it.
     @State private var lyrics: [SongLine]?
     @State private var wordless = false
-    /// The whole text is shown, to say which line is heard.
-    @State private var fixing = false
+    /// Putting the words right by ear: the song is stopped where a line begins, the line is chosen, and it is heard again.
+    private enum Tuning { case listen, choose, check }
+    @State private var tuning: Tuning?
+    /// Where in the song it was stopped.
+    @State private var paused: Double?
     @State private var found: [Song]?
     @State private var failed = false
     @State private var attempt = 0
 
     var body: some View {
-        if let music, let song = SongBook.song(music), !browsing {
-            fragment(song, music)
-        } else {
-            list
+        Group {
+            if let music, let song = SongBook.song(music), !browsing {
+                ScrollView { fragment(song, music) }.scrollBounceBehavior(.basedOnSize).scrollIndicators(.hidden)
+            } else {
+                list
+            }
         }
+        .onChange(of: music == nil || browsing, initial: true) { listed(music == nil || browsing) }
     }
 
     private var list: some View {
@@ -348,48 +356,32 @@ struct SongPicker: View {
                 .accessibilityLabel("Usuń muzykę")
             }
             .buttonStyle(.plain)
+            // One thing at a time: while the words are put right, the song cannot be changed.
+            .opacity(tuning == nil ? 1 : 0.5).disabled(tuning != nil)
             if song.owner != nil {
                 Text("Cały dźwięk gra w kółko pod Twoim postem.").font(.caption).foregroundStyle(.white.opacity(0.7))
                 Spacer(minLength: 0)
             } else {
-                FragmentPicker(song: song, start: music.start, span: music.span) { start, span, ended in
-                    self.music?.start = start
-                    self.music?.span = span
-                    guard ended else { player.stop(for: Self.owner); return }
-                    setWords()
-                    player.play(song, from: start, for: Self.owner, span: span)
-                }
-                .frame(height: 46)
-                if song.preview != nil, lyrics == nil {
-                    HStack(spacing: 10) {
-                        if wordless { Text("Nie udało się wczytać tekstu.") } else { RaulsLoader(size: 22); Text("Szukam tekstu piosenki…") }
-                        if wordless { Button("Spróbuj ponownie") { attempt += 1 }.fontWeight(.semibold) }
-                    }
-                    .font(.footnote).foregroundStyle(.white.opacity(0.7)).buttonStyle(.plain)
-                    Spacer(minLength: 0)
-                } else if song.preview != nil ? lyrics?.isEmpty == true : song.lines.isEmpty {
-                    Text("Przesuń ramkę albo jej brzegi. Ta piosenka nie ma tekstu.").font(.caption).foregroundStyle(.white.opacity(0.7))
-                    Spacer(minLength: 0)
+                if let tuning {
+                    tune(tuning, song, music)
                 } else {
-                    styles(music)
-                    PlaceSwitch(film: film, music: $music).padding(.horizontal, -10)
-                    if song.preview != nil { hint(music) }
-                    if song.preview != nil, fixing {
-                        words(lyrics ?? [], shift: music.apple?.shift ?? 0, start: music.start, choosing: true)
-                    } else {
-                        let heard = song.preview == nil ? song.lines(from: music.start, span: music.span)
-                            : SongLine.fragment(lyrics ?? [], shift: music.apple?.shift ?? 0, start: music.start, span: music.span)
-                        if heard.allSatisfy(\.text.isEmpty) {
-                            Text("W tym fragmencie nie ma słów.").font(.footnote).foregroundStyle(.white.opacity(0.7))
-                            Spacer(minLength: 0)
-                        } else {
-                            words(heard, shift: 0, start: music.start, choosing: false)
+                    HStack(spacing: 10) {
+                        playButton(song, music, size: 46)
+                        FragmentPicker(song: song, start: music.start, span: music.span) { start, span, ended in
+                            self.music?.start = start
+                            self.music?.span = span
+                            paused = nil
+                            guard ended else { player.stop(for: Self.owner); return }
+                            setWords()
+                            player.play(song, from: start, for: Self.owner, span: span)
                         }
                     }
+                    .frame(height: 46)
+                    words(song, music)
                 }
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 16).padding(.bottom, 10)
         .task(id: "\(song.id) \(attempt)") { await findWords(song) }
     }
 
@@ -418,83 +410,199 @@ struct SongPicker: View {
         }
     }
 
-    /// Where the preview begins in the song nobody says, so the words can be put right by ear.
-    private func hint(_ music: PostMusic) -> some View {
-        HStack(spacing: 6) {
-            if fixing {
-                Text("Stuknij wers, który teraz słyszysz.").font(.caption).foregroundStyle(.white.opacity(0.7))
-                    .lineLimit(2).minimumScaleFactor(0.8)
+    @ViewBuilder private func words(_ song: Song, _ music: PostMusic) -> some View {
+        if song.preview != nil, lyrics == nil {
+            HStack(spacing: 10) {
+                if wordless { Text("Nie udało się wczytać tekstu.") } else { RaulsLoader(size: 22); Text("Szukam tekstu piosenki…") }
+                if wordless { Button("Spróbuj ponownie") { attempt += 1 }.fontWeight(.semibold) }
+            }
+            .font(.footnote).foregroundStyle(.white.opacity(0.7)).buttonStyle(.plain)
+        } else if song.preview != nil ? lyrics?.isEmpty == true : song.lines.isEmpty {
+            Text("Przesuń ramkę albo jej brzegi. Ta piosenka nie ma tekstu.").font(.caption).foregroundStyle(.white.opacity(0.7))
+        } else {
+            stage(song, music)
+            styles(music)
+            HStack(spacing: 8) {
+                PlaceSwitch(film: film, music: $music).padding(.horizontal, -10)
                 Spacer(minLength: 0)
-                ForEach([0.3, -0.3], id: \.self) { step in
-                    // Later words begin nearer to the start of the whole song.
-                    Button { move(to: (music.apple?.shift ?? 0) + step) } label: {
-                        Image(systemName: step > 0 ? "minus" : "plus").font(.footnote.weight(.bold))
-                            .frame(width: 34, height: 30).background(.white.opacity(0.12), in: Tile())
+            }
+            if song.preview != nil {
+                Button { begin(song, music) } label: {
+                    Label("Dopasuj tekst do nuty", systemImage: "metronome")
+                        .font(.footnote.weight(.semibold)).frame(maxWidth: .infinity).frame(height: 40)
+                        .background(.white.opacity(0.12), in: Capsule()).contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    /// The line that is sung, between the one before and the one after it.
+    private func stage(_ song: Song, _ music: PostMusic) -> some View {
+        let lines = song.preview == nil ? song.lines(from: music.start, span: music.span)
+            : SongLine.fragment(lyrics ?? [], shift: music.apple?.shift ?? 0, start: music.start, span: music.span)
+        let sung = lines.filter { !$0.text.isEmpty }
+        return TimelineView(.periodic(from: .now, by: 0.1)) { _ in
+            let now = player.owner == Self.owner ? player.time : paused ?? music.start
+            let current = sung.lastIndex { $0.at <= now }
+            VStack(spacing: 4) {
+                if sung.isEmpty {
+                    Text("W tym fragmencie nie ma słów.").font(.footnote).foregroundStyle(.white.opacity(0.7))
+                } else {
+                    beside(current.flatMap { $0 > 0 ? sung[$0 - 1].text : nil })
+                    Text(verbatim: current.map { sung[$0].text } ?? "♪").font(.display(19))
+                        .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                    beside(sung.indices.contains((current ?? -1) + 1) ? sung[(current ?? -1) + 1].text : nil)
+                }
+            }
+            .animation(.snappy(duration: 0.2), value: current)
+        }
+        .padding(.horizontal, 14).frame(maxWidth: .infinity).frame(height: 112)
+        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private func beside(_ text: String?) -> some View {
+        Text(verbatim: text ?? " ").font(.footnote).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
+    }
+
+    private func playButton(_ song: Song, _ music: PostMusic, size: CGFloat) -> some View {
+        let playing = player.owner == Self.owner
+        return Button {
+            if playing { pause() } else { player.play(song, from: music.start, for: Self.owner, span: music.span, at: paused) }
+        } label: {
+            Image(systemName: playing ? "pause.fill" : "play.fill").font(.system(size: size * 0.38, weight: .bold))
+                .frame(width: size, height: size).background(.white.opacity(0.16), in: Circle()).contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(playing ? LocalizedStringKey("Zatrzymaj muzykę") : LocalizedStringKey("Odtwórz muzykę"))
+    }
+
+    private func pause() {
+        paused = player.sounds ? player.time : nil
+        player.stop(for: Self.owner)
+    }
+
+    private func begin(_ song: Song, _ music: PostMusic) {
+        paused = nil
+        tuning = .listen
+        player.play(song, from: music.start, for: Self.owner, span: music.span)
+    }
+
+    /// Three steps, each with one thing to do.
+    private func tune(_ step: Tuning, _ song: Song, _ music: PostMusic) -> some View {
+        VStack(spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Group {
+                    switch step {
+                    case .listen: Text("Zatrzymaj, gdy zacznie się wers")
+                    case .choose: Text("Który wers się zaczął?")
+                    case .check: Text("Teraz trafia?")
                     }
-                    .accessibilityLabel(step > 0 ? LocalizedStringKey("Tekst wcześniej") : LocalizedStringKey("Tekst później"))
                 }
-                Button { fixing = false } label: {
-                    Image(systemName: "checkmark").font(.footnote.weight(.bold))
-                        .frame(width: 34, height: 30).background(Color.brand, in: Tile())
+                .font(.headline).lineLimit(2).minimumScaleFactor(0.8)
+                Spacer(minLength: 8)
+                Button("Anuluj") { tuning = nil }.font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.7))
+            }
+            switch step {
+            case .listen:
+                Button {
+                    if player.owner != Self.owner { begin(song, music); return }
+                    // Not heard yet: there is nothing to stop at.
+                    guard player.sounds else { return }
+                    pause()
+                    tuning = .choose
+                } label: {
+                    let playing = player.owner == Self.owner
+                    Image(systemName: playing ? "pause.fill" : "play.fill").font(.system(size: 34, weight: .bold))
+                        .frame(width: 104, height: 104).background(Color.brand, in: Circle()).contentShape(Circle())
                 }
-                .accessibilityLabel("Gotowe")
-            } else {
-                Text("Wersy z tego fragmentu").font(.caption).foregroundStyle(.white.opacity(0.7))
-                Spacer(minLength: 0)
-                Button("Nie trafia?") { fixing = true }.font(.caption.weight(.bold)).frame(height: 30)
+                .frame(maxWidth: .infinity).padding(.vertical, 18)
+                .accessibilityLabel(player.owner == Self.owner ? LocalizedStringKey("Zatrzymaj muzykę") : LocalizedStringKey("Odtwórz muzykę"))
+            case .choose:
+                choices(song, music)
+                Button("Posłucham jeszcze raz") { begin(song, music) }
+                    .font(.footnote.weight(.semibold)).frame(height: 36)
+            case .check:
+                stage(song, music)
+                HStack(spacing: 8) {
+                    // Later words begin nearer to the start of the whole song.
+                    nudge("Tekst się spóźnia", 0.3)
+                    nudge("Tekst się spieszy", -0.3)
+                }
+                HStack(spacing: 8) {
+                    wide(Text("Od nowa"), .white.opacity(0.12)) { begin(song, music) }
+                    wide(Text("Pasuje"), Color.brand) { tuning = nil }
+                }
             }
         }
         .buttonStyle(.plain)
     }
 
-    /// `shift`: by how much the times of the lines run ahead of those in the preview.
-    private func words(_ lines: [SongLine], shift: Double, start: Double, choosing: Bool) -> some View {
-        ScrollViewReader { reader in
-            ScrollView {
-                TimelineView(.periodic(from: .now, by: 0.2)) { _ in
-                    let now = player.owner == Self.owner ? player.time + shift : -1
-                    let current = lines.lastIndex { $0.at <= now }
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(lines.indices, id: \.self) { index in
-                            if !lines[index].text.isEmpty {
-                                Button {
-                                    // A finger comes a little after the ear.
-                                    guard player.owner == Self.owner else { return }
-                                    move(to: lines[index].at - player.time + 0.3)
-                                    fixing = false
-                                } label: {
-                                    Text(verbatim: lines[index].text)
-                                        .font(.subheadline.weight(index == current ? .bold : .regular))
-                                        .foregroundStyle(.white.opacity(index == current ? 1 : 0.55))
-                                        .multilineTextAlignment(.leading)
-                                        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .allowsHitTesting(choosing)
-                                .id(index)
-                            }
-                        }
-                    }
-                }
-                .padding(.bottom, 12)
-            }
-            .onChange(of: "\(choosing) \(start) \(shift)", initial: true) {
-                if let first = lines.firstIndex(where: { $0.at >= shift + start && !$0.text.isEmpty }) { reader.scrollTo(first, anchor: .top) }
-            }
+    private func nudge(_ title: LocalizedStringKey, _ step: Double) -> some View {
+        wide(Text(title), .white.opacity(0.12)) { move(to: (music?.apple?.shift ?? 0) + step) }
+    }
+
+    private func wide(_ title: Text, _ color: Color, act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            title.font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 10)
+                .frame(maxWidth: .infinity).frame(height: 42).background(color, in: Capsule()).contentShape(Capsule())
         }
     }
 
+    /// The lines near the one that should be sung there, in a window of its own.
+    private func choices(_ song: Song, _ music: PostMusic) -> some View {
+        let lines = (lyrics ?? []).filter { !$0.text.isEmpty }
+        let now = (paused ?? music.start) + (music.apple?.shift ?? 0)
+        let near = lines.indices.min { abs(lines[$0].at - now) < abs(lines[$1].at - now) }
+        return ScrollViewReader { reader in
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(lines.indices, id: \.self) { index in
+                        Button { choose(lines[index], song, music) } label: {
+                            Text(verbatim: lines[index].text)
+                                .font(.subheadline.weight(index == near ? .bold : .medium))
+                                .foregroundStyle(.white.opacity(index == near ? 1 : 0.75))
+                                .multilineTextAlignment(.leading).lineLimit(2)
+                                .padding(.horizontal, 14).padding(.vertical, 6)
+                                .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
+                                .background(.white.opacity(index == near ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .contentShape(Rectangle())
+                        }
+                        .id(index)
+                    }
+                }
+                .padding(6)
+            }
+            .frame(height: 190)
+            .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .onAppear { if let near { reader.scrollTo(near, anchor: .center) } }
+        }
+    }
+
+    private func choose(_ line: SongLine, _ song: Song, _ music: PostMusic) {
+        let place = paused ?? music.start
+        // A finger comes a little after the ear.
+        move(to: line.at - place + 0.3)
+        tuning = .check
+        player.play(song, from: music.start, for: Self.owner, span: music.span, at: place - 2.5)
+    }
+
     private func findWords(_ song: Song) async {
+        paused = nil
+        tuning = nil
         guard song.preview != nil, let track = music?.apple else { return }
         wordless = false
-        fixing = false
         lyrics = nil
         #if DEBUG
         if ScreenTour.screen?.contains("apple") == true {
             lyrics = (0..<30).map { SongLine(at: 30 + Double($0) * 3, text: ["Pierwszy wers tej piosenki", "Drugi, trochę dłuższy wers", "I trzeci"][$0 % 3]) }
             music?.words = true
             move(to: 45, heard: false)
+            if ScreenTour.screen?.hasSuffix("listen") == true { tuning = .listen }
+            if ScreenTour.screen?.hasSuffix("choose") == true { tuning = .choose; paused = 9.2 }
+            if ScreenTour.screen?.hasSuffix("check") == true { tuning = .check; paused = 9.2 }
             return
         }
         #endif
@@ -629,6 +737,9 @@ struct SongSheet: View {
     @Binding var music: PostMusic?
     let film: Bool
     @State private var making = false
+    /// One song needs half the screen and leaves the camera to be seen; the list needs all of it.
+    @State private var room = PresentationDetent.large
+    private static let low = PresentationDetent.height(470)
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -643,10 +754,11 @@ struct SongSheet: View {
                 .accessibilityLabel("Gotowe")
             }
             .padding(.horizontal, 16).padding(.top, 18)
-            SongPicker(music: $music, making: $making, film: film)
+            SongPicker(music: $music, making: $making, film: film) { room = $0 ? .large : Self.low }
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .foregroundStyle(.white).tint(.white)
+        .presentationDetents([Self.low, .large], selection: $room)
         .presentationBackground(Color.surface)
         .preferredColorScheme(.dark)
         .onDisappear { MusicPlayer.shared.stop(for: SongPicker.owner) }
