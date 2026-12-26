@@ -125,7 +125,8 @@ struct SoundMaker: View {
     @State private var problem: String?
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            SheetHead(title: Text("Twój dźwięk"), symbol: "xmark", label: "Anuluj") { dismiss() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if let taken { chosen(taken) } else { sources }
@@ -138,12 +139,9 @@ struct SoundMaker: View {
                 }
                 .padding(20)
             }
-            .background(Color.canvas)
-            .centeredTitle("Twój dźwięk")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { Button("Anuluj") { dismiss() } }
-            }
         }
+        .presentationDetents([OptionSheet.tall])
+        .optionSheet(.dark)
         .foregroundStyle(Color.textPrimary)
         .tint(Color.textPrimary)
         .preferredColorScheme(.dark)
@@ -206,7 +204,7 @@ struct SoundMaker: View {
         }
         .foregroundStyle(lit ? .white : Color.textPrimary)
         .padding(.horizontal, 16).frame(height: 56)
-        .background(lit ? Color.brand : Color.surface, in: Tile())
+        .background(lit ? Color.brand : Color.ink.opacity(0.1), in: Tile())
         .contentShape(Tile())
         .opacity(busy ? 0.3 : 1)
     }
@@ -277,7 +275,7 @@ struct SoundMaker: View {
                 .font(.body.weight(.semibold))
                 .submitLabel(.done)
                 .padding(.horizontal, 16).frame(height: 52)
-                .background(Color.surface, in: Tile())
+                .background(Color.ink.opacity(0.1), in: Tile())
                 .onChange(of: name) { _, now in if now.count > Sound.nameLimit { name = String(now.prefix(Sound.nameLimit)) } }
             Toggle(isOn: $mine) {
                 Text("To mój dźwięk albo mam zgodę, żeby go użyć. Inni będą mogli dodać go do swoich postów.").font(.subheadline)

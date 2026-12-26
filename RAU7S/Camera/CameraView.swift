@@ -38,6 +38,7 @@ struct CameraView: View {
     /// The song the post will have. A film is taken while it plays, with its words on the screen.
     @State private var music: PostMusic?
     @State private var choosingMusic = false
+    @State private var makingSound = false
     /// The song is here whole and can begin together with the film.
     @State private var tuned = true
     @State private var musicError: String?
@@ -178,7 +179,7 @@ struct CameraView: View {
             music = found
         }
         .sheet(isPresented: $choosingMusic, onDismiss: { if finding { camera.resume() } }) {
-            SongSheet(music: $music, film: camera.takesFilms).environmentObject(store)
+            SongSheet(music: $music, film: camera.takesFilms, making: $makingSound).environmentObject(store)
         }
         #if DEBUG
         .task { await tourGallery() }
@@ -240,7 +241,7 @@ struct CameraView: View {
     #if DEBUG
     /// A sample from "the gallery", for the pictures of tools/screens.sh.
     private func tourGallery() async {
-        guard let screen = ScreenTour.screen, screen == "camera-frame" || screen == "camera-music" || screen == "camera-wordless" || screen.hasPrefix("camera-words") || screen.hasPrefix("camera-film-") else { return }
+        guard let screen = ScreenTour.screen, screen == "camera-frame" || screen == "camera-music" || screen == "camera-wordless" || screen == "camera-window" || screen.hasPrefix("camera-words") || screen.hasPrefix("camera-film-") else { return }
         try? await Task.sleep(for: .seconds(2))
         if screen.hasPrefix("camera-words") {
             var song = SongBook.all.first.map { PostMusic($0) }
@@ -253,6 +254,7 @@ struct CameraView: View {
             return
         }
         if screen == "camera-wordless" { music = SongBook.all.first { $0.lines.isEmpty }.map { PostMusic($0) }; return }
+        if screen == "camera-window" { music = SongBook.all.first.map { PostMusic($0) }; choosingMusic = true; return }
         if screen == "camera-music" { music = SongBook.all.first.map { PostMusic($0) }; music?.words = true; camera.take(films: true); return }
         if screen == "camera-frame", let url = Bundle.main.url(forResource: "coast2", withExtension: "jpg"),
            let data = try? Data(contentsOf: url), let image = GalleryImport.photo(from: data) {

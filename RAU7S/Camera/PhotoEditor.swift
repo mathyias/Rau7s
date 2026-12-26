@@ -31,7 +31,7 @@ private enum StudioTool: String, CaseIterable, Identifiable {
         case .text: 0
         case .stickers: 206
         case .draw: 0
-        case .music: 372
+        case .music: 0
         }
     }
 }
@@ -59,11 +59,14 @@ struct PhotoEditor: View {
     @State private var width = 0.014
     /// A sound of one's own is being made.
     @State private var making = false
+    /// Folded, the music has a window of its own; unfolded there is room for it beside the picture.
+    @State private var narrow = false
+    @State private var musicOpen = false
     /// The words being written: a new sticker, or one that is on the photo already.
     @State private var composing: Sticker?
     /// The sliders instead of the looks.
-    /// How far the picture stands above its place.
-    @State private var lift: CGFloat = 0
+    /// Where the words ran when the window of the music opened: the picture goes up for them to be seen.
+    @State private var lifted: Double?
     @State private var tuning = false
     @State private var caption = ""
     @State private var writing = false
@@ -79,11 +82,12 @@ struct PhotoEditor: View {
         NavigationStack {
             Stage(buttonsShown: !writing) { plan, covered in
                 canvas(wide: plan.wide)
-                    .offset(y: -lift)
+                    .onChange(of: plan.wide, initial: true) { _, now in narrow = !now }
+                    .offset(y: lifted.map { -wordsLift(plan, $0) } ?? 0)
                     .clipped()
                     .placed(plan.picture)
                     .onChange(of: !plan.wide && tool == .music && music?.words == true, initial: true) { _, hidden in
-                        withAnimation(.snappy(duration: 0.28)) { lift = hidden ? wordsLift(plan) : 0 }
+                        withAnimation(.snappy(duration: 0.28)) { lifted = hidden ? music?.y ?? 0.5 : nil }
                     }
                 if plan.wide {
                     sidePanel.placed(plan.panel, alignment: .top)
@@ -114,6 +118,15 @@ struct PhotoEditor: View {
             let image = await PhotoProcessor.shared.preview(shot.photo, settings: adjustments)
             if !Task.isCancelled { preview = image }
         }
+        .task(id: narrow && tool == .music) {
+            let wanted = narrow && tool == .music
+            // Not before the page knows whether it is folded: a window that has just been opened cannot be closed again.
+            if wanted { try? await Task.sleep(for: .milliseconds(120)) }
+            if !Task.isCancelled { musicOpen = wanted }
+        }
+        .sheet(isPresented: $musicOpen, onDismiss: { if narrow, tool == .music { tool = nil } }) {
+            SongSheet(music: $music, film: shot.film != nil, making: $making, plays: true).environmentObject(store)
+        }
         .onDisappear { MusicPlayer.shared.stop(for: SongPicker.owner) }
         .task(id: spotsKey) { await findSpots() }
         .task(id: "\(music?.song ?? "") \(tool == .music)") {
@@ -138,11 +151,11 @@ struct PhotoEditor: View {
     }
 
     /// The open panel covers the lower part of the picture, where the words mostly run: how far up the picture goes
-    /// for them to be seen. Reckoned only when the panel opens, so nothing moves under the finger that drags them.
-    private func wordsLift(_ plan: StagePlan) -> CGFloat {
-        let panel = min(StudioTool.music.height, plan.screen.height * 0.45) + 76
+    /// for them to be seen. `y` is where they were when it opened, so nothing moves under the finger that drags them.
+    private func wordsLift(_ plan: StagePlan, _ y: Double) -> CGFloat {
+        let panel = SongSheet.height + 24
         let seen = plan.screen.height - panel - plan.picture.minY
-        let place = CGFloat(music?.y ?? 0.5) * plan.picture.height
+        let place = CGFloat(y) * plan.picture.height
         return min(max(0, place - seen * 0.6), max(0, plan.picture.height - seen))
     }
 
@@ -188,7 +201,7 @@ struct PhotoEditor: View {
             captionBox(lines: 3).padding(12).background(Color.canvas)
                 .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
                 .padding(.bottom, covered)
-        } else if let tool, tool != .text {
+        } else if let tool, tool != .text, tool != .music {
             VStack(spacing: 10) {
                 if tool == .draw {
                     pens(wide: false)
@@ -221,7 +234,12 @@ struct PhotoEditor: View {
 
     private func open(_ item: StudioTool) {
         selected = nil
-        if item == .text { composing = Sticker(content: .text("", .bold, ink: 0, plate: false)); return }
+        if item == .text {
+            // The words are written over the whole page, so the window of the music makes room.
+            if narrow, tool == .music { tool = nil }
+            composing = Sticker(content: .text("", .bold, ink: 0, plate: false))
+            return
+        }
         // The open one tapped again folds away.
         tool = tool == item ? nil : item
     }
