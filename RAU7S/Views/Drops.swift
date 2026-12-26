@@ -349,7 +349,7 @@ struct DropViewer: View {
         if mine {
             Button { asking = true } label: { Image(systemName: "ellipsis") }
                 .accessibilityLabel("Opcje Dropa")
-                .choice("Twój Drop", message: "Post zostaje na profilu i można go trendować.", isPresented: $asking) {
+                .choice("Twój Drop", message: store.isPrivate ? nil : "Post zostaje na profilu i można go trendować.", isPresented: $asking) {
                     Choice("Zrób z tego post", "square.grid.2x2.fill") {
                         store.keepAsPost(drop)
                         dismiss()

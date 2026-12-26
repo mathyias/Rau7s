@@ -337,13 +337,12 @@ final class SocialStore: ObservableObject {
         }
     }
 
+    /// Trends are for everybody to see, so a private account has no button for them at all.
+    func canChallenge(_ post: Post) -> Bool { post.author != viewer && !post.friendsOnly && !isPrivate }
+
     /// The camera for an answer that competes with a post.
     func challenge(_ post: Post) {
-        guard !post.friendsOnly else { return }
-        guard !isPrivate else {
-            problem = String(localized: "Trendy widzą wszyscy, a Twoje konto jest prywatne. Aby trendować, wyłącz konto prywatne w Ustawieniach.")
-            return
-        }
+        guard canChallenge(post) else { return }
         openCamera()
         guard cameraPresented else { return }
         challengeTarget = library.post(library.root(of: post.id)) ?? post

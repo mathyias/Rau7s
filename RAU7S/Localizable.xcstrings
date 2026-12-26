@@ -28001,46 +28001,6 @@
         }
       }
     },
-    "Trendy widzą wszyscy, a Twoje konto jest prywatne. Aby trendować, wyłącz konto prywatne w Ustawieniach.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Everyone can see trends, and your account is private. To trend posts, turn off the private account in Settings."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trends sind für alle sichtbar, und dein Konto ist privat. Um mitzutrenden, schalte das private Konto in den Einstellungen aus."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tout le monde voit les tendances, et ton compte est privé. Pour participer, désactive le compte privé dans les Réglages."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todos ven las tendencias y tu cuenta es privada. Para participar, desactiva la cuenta privada en Ajustes."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le tendenze sono visibili a tutti e il tuo account è privato. Per partecipare, disattiva l’account privato nelle Impostazioni."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trendy widzą wszyscy, a Twoje konto jest prywatne. Aby trendować, wyłącz konto prywatne w Ustawieniach."
-          }
-        }
-      }
-    },
     "Tylko dla znajomych": {
       "localizations": {
         "en": {

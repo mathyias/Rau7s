@@ -192,7 +192,7 @@ private struct TrendButton: View {
 
     var body: some View {
         let post = focus.active.flatMap { store.library.post($0) }
-        let on = post.map { $0.author != store.viewer && !$0.friendsOnly } ?? false
+        let on = post.map { store.canChallenge($0) } ?? false
         ZStack {
             if on, let post {
                 Button { store.challenge(post) } label: {

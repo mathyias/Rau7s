@@ -264,7 +264,7 @@ struct PostPage: View {
             .accessibilityLabel("Profil \(store.name(post.author))")
             Spacer(minLength: 6)
             tools
-            if !mine, !post.friendsOnly, column == 0 { challenge.padding(.leading, 6) } else { Color.clear.frame(width: 6, height: 1) }
+            if store.canChallenge(post), column == 0 { challenge.padding(.leading, 6) } else { Color.clear.frame(width: 6, height: 1) }
         }
         .frame(width: media.width, height: 54)
         .dynamicTypeSize(...DynamicTypeSize.large)
