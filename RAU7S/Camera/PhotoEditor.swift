@@ -273,8 +273,8 @@ struct PhotoEditor: View {
             guard !Task.isCancelled else { return }
             looks = found
         }
-        guard let music, music.song == song, let book = SongBook.song(music) else { return }
-        self.music?.spots = WordPlacer.spots(book.lines(from: music.start, span: music.span), start: music.start,
+        guard let music, music.song == song else { return }
+        self.music?.spots = WordPlacer.spots(music.lines, start: music.start,
                                              music: (music.style, music.x, music.y), looks: looks ?? [], length: shot.film?.length)
     }
 
@@ -663,6 +663,7 @@ struct PhotoEditor: View {
             art = Artwork()
             music = SongBook.all.first.map { PostMusic($0) }
             music?.place = .behind
+            music?.style = .beat
             music?.y = 0.32
         case "film-studio-song":
             art = Artwork()

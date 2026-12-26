@@ -145,6 +145,7 @@ struct SongPicker: View {
     private func take(_ song: Song) {
         music = PostMusic(song)
         music?.place = WordPlace.last
+        music?.style = WordStyle.last
         browsing = false
         player.play(song, from: song.start, for: Self.owner)
     }
@@ -391,20 +392,23 @@ struct SongPicker: View {
 
     /// Whether the words run over the picture, and how they look.
     private func styles(_ music: PostMusic) -> some View {
-        HStack(spacing: 6) {
+        ScrollView(.horizontal) { HStack(spacing: 6) {
             chip(Text("Bez tekstu"), !music.words) { self.music?.words = false }
-            ForEach(WordStyle.allCases, id: \.self) { style in
+            ForEach(WordStyle.offered, id: \.self) { style in
                 chip(Text(Self.name(style)), music.words && music.style == style) {
                     self.music?.words = true
                     self.music?.style = style
+                    WordStyle.last = style
                 }
             }
-        }
-        .minimumScaleFactor(0.7).lineLimit(1)
+        } }
+        .scrollIndicators(.hidden)
+        .lineLimit(1)
     }
 
     private static func name(_ style: WordStyle) -> LocalizedStringKey {
         switch style {
+        case .beat: "Do nuty"
         case .line: "Wersy"
         case .karaoke: "Karaoke"
         case .plate: "Pasek"
@@ -676,6 +680,14 @@ struct WordsSwitch: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(on ? .isSelected : [])
             .sensoryFeedback(.selection, trigger: on)
+    }
+}
+
+extension WordStyle {
+    /// As it was chosen the last time.
+    static var last: WordStyle {
+        get { (UserDefaults.standard.object(forKey: "wordStyle") as? Int).flatMap(WordStyle.init(rawValue:)) ?? .beat }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "wordStyle") }
     }
 }
 

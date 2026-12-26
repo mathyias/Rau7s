@@ -449,7 +449,7 @@ struct SongWords: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let lines = SongBook.song(music)?.lines(from: music.start, span: music.span) ?? []
+            let lines = music.lines
             let size = 25 * min(1.5, proxy.size.width / 340)
             let playing = player.owner == owner
             if playing || place != nil, !lines.isEmpty {
@@ -462,7 +462,8 @@ struct SongWords: View {
                         ZStack {
                             if let index, let line, let spot {
                                 WordLook(line: line, next: lines.indices.contains(index + 1) ? lines[index + 1].at : nil, time: time,
-                                         style: music.place == .behind ? music.style.behind : music.style, size: size * spot.scale)
+                                         style: music.place == .behind ? music.style.behind : music.style, size: size * spot.scale,
+                                         width: proxy.size.width * spot.width)
                                     .frame(width: proxy.size.width * spot.width)
                                     .position(x: proxy.size.width * spot.x, y: proxy.size.height * spot.y)
                                     .id(index)
@@ -490,7 +491,7 @@ struct SongWords: View {
 
     private func spot(_ line: SongLine, sung: Bool) -> WordSpot {
         switch music.place {
-        case .behind: return WordPlacer.behind(line.text, x: music.x, y: music.y)
+        case .behind: return WordPlacer.behind(line.text, music.style, x: music.x, y: music.y)
         case .avoid:
             if let room { return room.spot(line, music, sung: sung) }
             if let spot = music.spot(at: line.at - music.start) { return spot }
@@ -522,6 +523,14 @@ struct SongWords: View {
     }
 }
 
+extension PostMusic {
+    /// The words of the fragment as they are shown one after another.
+    @MainActor var lines: [SongLine] {
+        let lines = SongBook.song(self)?.lines(from: start, span: span) ?? []
+        return style == .beat ? SongLine.beats(lines) : lines
+    }
+}
+
 /// Everything but the person before the camera.
 private struct Cutout: View {
     @ObservedObject var room: WordRoom
@@ -550,9 +559,43 @@ struct WordLook: View {
     var time: Double?
     let style: WordStyle
     let size: CGFloat
+    /// How wide it may be.
+    let width: CGFloat
+
+    /// The main word as large as it fits, the others small on either side of it: never the same twice in a row.
+    private var beat: some View {
+        let part = line.beat
+        let letters = Double(max(1, line.text.count))
+        let sung = time.map { line.sung(at: $0, next: next) * letters } ?? letters
+        let main = sung >= Double(part.before.count) * 0.7, last = sung >= Double(part.before.count + part.key.count) * 0.8
+        let turned = Int((line.at * 10).rounded()) % 2 == 1
+        // The size of the letters is a part of the width of the picture; `size` is that of an ordinary line.
+        let large = min(size * 2.58, width * 0.98 / (CGFloat(max(1, part.key.count)) * 0.86))
+        func small(_ text: String, _ side: Alignment, shown: Bool) -> some View {
+            Text(verbatim: text.lowercased()).font(.system(size: size * 0.95, weight: .semibold, design: .serif).italic())
+                .lineLimit(1).minimumScaleFactor(0.5)
+                .frame(maxWidth: .infinity, alignment: side)
+                .opacity(shown ? 1 : 0).scaleEffect(shown ? 1 : 0.8)
+        }
+        return VStack(spacing: -size * 0.12) {
+            if !part.before.isEmpty { small(part.before, turned ? .trailing : .leading, shown: true) }
+            Text(verbatim: part.key.uppercased()).font(.display(large))
+                .lineLimit(1).minimumScaleFactor(0.3)
+                .frame(maxWidth: .infinity, alignment: turned ? .leading : .trailing)
+                .opacity(main ? 1 : 0)
+                .scaleEffect(main ? 1 : 0.7)
+            if !part.after.isEmpty {
+                small(part.after, turned ? .trailing : .leading, shown: last)
+            }
+        }
+        .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.7), radius: size / 5, y: 1)
+        .animation(.snappy(duration: 0.14), value: [main, last])
+    }
 
     var body: some View {
         switch style {
+        case .beat: beat
         case .line:
             Text(verbatim: line.text).font(.system(size: size, weight: .heavy, design: .rounded)).foregroundStyle(.white)
                 .shadow(color: .black.opacity(0.7), radius: size / 5, y: 1).multilineTextAlignment(.center)

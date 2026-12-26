@@ -239,6 +239,7 @@ struct CameraView: View {
         if screen.hasPrefix("camera-words") {
             var song = SongBook.all.first.map { PostMusic($0) }
             song?.words = true
+            song?.style = .beat
             song?.place = screen.hasSuffix("behind") ? .behind : .avoid
             if screen.hasSuffix("behind") { song?.y = 0.32 }
             camera.take(films: true)

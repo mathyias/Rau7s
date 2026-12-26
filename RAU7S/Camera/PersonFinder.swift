@@ -160,19 +160,21 @@ struct WordsBehind: @unchecked Sendable {
     }
     private let lines: [Line]
     private let span: Double
+    private static let density = 0.75
     private let finder = PersonFinder(.balanced)
 
     @MainActor init?(_ music: PostMusic) {
-        guard let song = SongBook.song(music) else { return nil }
         span = music.span
-        lines = song.lines(from: music.start, span: music.span).map { line in
-            let spot = WordPlacer.behind(line.text, x: music.x, y: music.y)
+        lines = music.lines.map { line in
+            let spot = WordPlacer.behind(line.text, music.style, x: music.x, y: music.y)
             var picture: CIImage?
             if !line.text.isEmpty {
                 // As large as the film is wide: 1080.
-                let renderer = ImageRenderer(content: WordLook(line: line, style: music.style.behind, size: 25 / 340 * 1080 * spot.scale)
+                let renderer = ImageRenderer(content: WordLook(line: line, style: music.style.behind, size: 25 / 340 * 1080 * spot.scale,
+                                                                 width: 1080 * spot.width)
                     .frame(width: 1080 * spot.width).padding(16).environment(\.dynamicTypeSize, .large))
-                renderer.scale = 1
+                // There can be forty of them: a little smaller than the film, which nobody sees behind somebody who moves.
+                renderer.scale = Self.density
                 picture = renderer.cgImage.map { CIImage(cgImage: $0) }
             }
             return Line(from: max(0, line.at - music.start), picture: picture, spot: spot)
@@ -184,7 +186,10 @@ struct WordsBehind: @unchecked Sendable {
     func apply(to image: CIImage, source: CIImage, at time: Double) -> CIImage {
         let now = time.truncatingRemainder(dividingBy: max(1, span)) + 0.05
         guard let line = lines.last(where: { $0.from <= now }), let picture = line.picture else { return image }
-        let frame = image.extent, scale = frame.width / 1080
+        let frame = image.extent
+        // They come up quickly, as in the app.
+        let grown = min(1, 0.82 + (now - line.from) * 1.6)
+        let scale = frame.width / 1080 / Self.density * grown
         let words = picture.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         let placed = words.transformed(by: CGAffineTransform(
             translationX: frame.minX + frame.width * line.spot.x - words.extent.width / 2,

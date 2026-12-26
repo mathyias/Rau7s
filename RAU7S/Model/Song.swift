@@ -197,6 +197,39 @@ extension SongLine {
         }
     }
 
+    /// The lines cut into a few words each. An empty one follows where nobody sings for a while. When each word is sung is
+    /// written nowhere, so it goes by the length of the words within their line.
+    static func beats(_ lines: [SongLine]) -> [SongLine] {
+        var result: [SongLine] = []
+        for (index, line) in lines.enumerated() {
+            guard !line.text.isEmpty else { result.append(line); continue }
+            var parts: [[Substring]] = []
+            for word in line.text.split(separator: " ") {
+                if let last = parts.last, last.count < 3, last.reduce(0, { $0 + $1.count }) + word.count <= 13 { parts[parts.count - 1].append(word) }
+                else { parts.append([word]) }
+            }
+            let usual = 0.5 + Double(line.text.count) * 0.075
+            let gap = lines.indices.contains(index + 1) ? max(0.4, lines[index + 1].at - line.at) : usual * 1.3
+            // Most of the time to the next line is sung, unless that is a long way off.
+            let length = gap > usual * 2 ? usual * 1.3 : gap * 0.92
+            let letters = Double(max(1, parts.joined().reduce(0) { $0 + $1.count }))
+            var before = 0
+            for part in parts {
+                result.append(SongLine(at: line.at + length * Double(before) / letters, text: part.joined(separator: " ")))
+                before += part.reduce(0) { $0 + $1.count }
+            }
+            if gap - length > 0.8 { result.append(SongLine(at: line.at + length + 0.4, text: "")) }
+        }
+        return result
+    }
+
+    /// The word of a few that is written large, with those before and after it.
+    var beat: (before: String, key: String, after: String) {
+        let words = text.split(separator: " ").map(String.init)
+        guard let longest = words.map(\.count).max(), let index = words.lastIndex(where: { $0.count == longest }) else { return ("", text, "") }
+        return (words[..<index].joined(separator: " "), words[index], words[(index + 1)...].joined(separator: " "))
+    }
+
     /// How much of the line has been sung, 0...1. Only the beginning of a line is known: the rest goes by its length.
     func sung(at time: Double, next: Double?) -> Double {
         let long = 0.5 + Double(text.count) * 0.075

@@ -56,6 +56,12 @@ struct SongTests {
         precondition(SongLine.pack((0..<200).map { SongLine(at: Double($0), text: "dwadzieścia znaków tu") }).count <= 1500)
         let line = SongLine(at: 10, text: "raz dwa")
         precondition(line.sung(at: 9, next: nil) == 0 && line.sung(at: 11, next: 11) == 1 && line.sung(at: 10.25, next: 10.5) == 0.5)
+        // A few words at a time, in order, within their line; then a pause.
+        let sung = SongLine.beats([SongLine(at: 2, text: "I gave chase but then I let you win"), SongLine(at: 6, text: "extraordinarily"), SongLine(at: 20, text: "")])
+        precondition(sung.filter { $0.at < 6 }.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespaces) == "I gave chase but then I let you win")
+        precondition(sung.allSatisfy { $0.text.split(separator: " ").count <= 3 } && zip(sung, sung.dropFirst()).allSatisfy { $0.at < $1.at })
+        precondition(sung.first?.at == 2 && sung.contains { $0.text.isEmpty && $0.at > 6 && $0.at < 10 })
+        precondition(sung[0].beat == ("I gave", "chase", "") && SongLine(at: 0, text: "").beat.key.isEmpty)
         print("Song tests passed")
     }
 }

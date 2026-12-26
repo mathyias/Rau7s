@@ -293,9 +293,9 @@ service cloud.firestore {
       // Where on the picture the words run and how they look.
       function validWords(m) {
         return (!('x' in m) || (m.x is number && m.x >= 0 && m.x <= 1)) && (!('y' in m) || (m.y is number && m.y >= 0 && m.y <= 1))
-          && (!('style' in m) || (m.style is int && m.style >= 0 && m.style <= 2))
+          && (!('style' in m) || (m.style is int && m.style >= 0 && m.style <= 3))
           // A place for every line, so that none lies on the person: a row of numbers for each.
-          && (!('spots' in m) || (m.spots is string && m.spots.size() <= 1000 && m.spots.matches('^[0-9. \\n]*$')))
+          && (!('spots' in m) || (m.spots is string && m.spots.size() <= 2000 && m.spots.matches('^[0-9. \\n]*$')))
           // How many seconds of the song go round.
           && (!('span' in m) || (m.span is number && m.span >= 5 && m.span <= 30));
       }

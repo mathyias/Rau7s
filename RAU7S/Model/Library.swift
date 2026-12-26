@@ -106,14 +106,14 @@ struct WordSpot: Codable, Equatable, Sendable {
     var width: Double
 
     static func pack(_ spots: [WordSpot]) -> String {
-        spots.prefix(30).map { spot in
+        spots.prefix(70).map { spot in
             [spot.at, spot.x, spot.y, spot.scale, spot.width]
                 .map { String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), $0) }.joined(separator: " ")
         }.joined(separator: "\n")
     }
 
     static func read(_ text: String) -> [WordSpot] {
-        text.split(separator: "\n").prefix(30).compactMap { row in
+        text.split(separator: "\n").prefix(70).compactMap { row in
             let parts = row.split(separator: " ").compactMap { Double($0) }.filter(\.isFinite)
             guard parts.count == 5 else { return nil }
             return WordSpot(at: max(0, parts[0]), x: min(1, max(0, parts[1])), y: min(1, max(0, parts[2])),
@@ -123,7 +123,14 @@ struct WordSpot: Codable, Equatable, Sendable {
 }
 
 /// How the words of a song look on the picture.
-enum WordStyle: Int, Codable, CaseIterable, Sendable { case line, karaoke, plate }
+enum WordStyle: Int, Codable, CaseIterable, Sendable {
+    case line, karaoke, plate
+    /// A few words at a time, large and small, which come and go with the voice.
+    case beat
+
+    /// As they are offered.
+    static let offered: [WordStyle] = [.beat, .line, .karaoke, .plate]
+}
 
 /// A song of Apple's catalogue: its open preview, half a minute long, and the words of the fragment.
 struct AppleTrack: Codable, Equatable, Sendable {

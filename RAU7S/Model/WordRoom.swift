@@ -41,10 +41,21 @@ enum WordPlacer {
 
     /// How much of the picture a line takes, about.
     static func size(_ text: String, _ style: WordStyle, scale: Double, width: Double) -> (width: Double, height: Double) {
+        if style == .beat {
+            let part = SongLine(at: 0, text: text).beat
+            let key = keySize(part.key, scale: scale, width: width)
+            let rest = Double([part.before, part.after].filter { !$0.isEmpty }.count) * 0.068 * scale
+            return (width, key * 0.9 + rest)
+        }
         let letter = 0.044 * (style == .karaoke ? 1.25 : 1) * scale
         let room = max(1, (width / letter).rounded(.down))
         let lines = max(1, (Double(text.count) * 1.12 / room).rounded(.up))
         return (min(width, Double(text.count) * letter), lines * 0.071 * scale + (style == .plate ? 0.035 : 0))
+    }
+
+    /// How large the main word of a few may be, as a part of the width of the picture.
+    static func keySize(_ word: String, scale: Double, width: Double) -> Double {
+        min(0.19 * scale, width * 0.98 / (Double(max(1, word.count)) * 0.86))
     }
 
     static func place(_ text: String, _ style: WordStyle, in grid: PersonGrid, home: (x: Double, y: Double),
@@ -57,7 +68,8 @@ enum WordPlacer {
         for scale in [1, 0.85, 0.7, 0.55] {
             for (x, width) in [(0.5, wide), (0.26, 0.44), (0.74, 0.44)] {
                 // A word must not be broken in two.
-                if width < wide, Double(longest) * 0.05 * scale > width { continue }
+                if width < wide, style != .beat, Double(longest) * 0.05 * scale > width { continue }
+                if width < wide, style == .beat, longest > 7 { continue }
                 let size = Self.size(text, style, scale: scale, width: width)
                 var y = 0.1 + size.height / 2
                 while y <= 0.9 - size.height / 2 {
@@ -93,8 +105,8 @@ enum WordPlacer {
     }
 
     /// Behind the person the words are large, so that enough of them is seen on both sides.
-    static func behind(_ text: String, x: Double, y: Double) -> WordSpot {
-        WordSpot(at: 0, x: x, y: y, scale: text.count <= 12 ? 1.9 : text.count <= 26 ? 1.55 : 1.25, width: 0.96)
+    static func behind(_ text: String, _ style: WordStyle, x: Double, y: Double) -> WordSpot {
+        WordSpot(at: 0, x: x, y: y, scale: style == .beat ? 1.7 : text.count <= 12 ? 1.9 : text.count <= 26 ? 1.55 : 1.25, width: 0.96)
     }
 
     /// A place for every line, knowing where the person is during all of it. Times are counted from the start of the film;
