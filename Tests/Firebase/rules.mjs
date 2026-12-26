@@ -292,12 +292,13 @@ try {
     preview: 'https://audio-ssl.itunes.apple.com/itunes-assets/a.plus.aac.p.m4a', lyrics: '3.50 raz\n', shift: 45,
     cover: 'https://is1-ssl.mzstatic.com/image/thumb/a.jpg/200x200bb.jpg' };
   const { shift, lyrics, cover, ...bare } = apple;
-  for (const good of [apple, bare, { ...music, x: 0.4, y: 0.4, style: 0, span: 5 }])
+  for (const good of [apple, bare, { ...music, x: 0.4, y: 0.4, style: 0, span: 5 },
+    { ...apple, spots: '0.00 0.50 0.20 0.85 0.86\n3.10 0.26 0.40 0.70 0.44' }])
     await assertSucceeds(newPost(alice, randomUUID().toUpperCase(), { music: good }));
   for (const bad of [{ ...apple, preview: 'https://example.com/a.m4a' }, { ...apple, preview: apple.preview + ' x' },
     { ...apple, preview: 'https://audio-ssl.itunes.apple.com.example.com/a.m4a' }, { ...apple, lyrics: 'x'.repeat(2001) },
     { ...apple, cover: 'https://example.com/a.jpg' }, { ...apple, x: 2 }, { ...apple, style: 9 }, { ...apple, span: 31 }, { ...apple, span: 4 }, { ...music, span: 'x' }, { ...apple, shift: -1 }, { ...apple, start: 40 }, { ...apple, song: 'abc' },
-    { ...apple, more: 1 }, { ...music, y: 'x' }])
+    { ...apple, more: 1 }, { ...music, y: 'x' }, { ...music, spots: 1 }, { ...music, spots: 'x' }, { ...music, spots: '1'.repeat(1001) }])
     await assertFails(newPost(alice, randomUUID().toUpperCase(), { music: bad }));
   // Turned off for everybody: no new post takes such a song, the others go on.
   const switches = (who) => doc(who.db, 'config', 'music');

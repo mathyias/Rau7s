@@ -126,6 +126,7 @@ extension FirebaseLibrary {
                     song["x"] = music.x
                     song["y"] = music.y
                     song["style"] = music.style.rawValue
+                    if music.place == .avoid, !music.spots.isEmpty, music.track == nil, music.sound == nil { song["spots"] = WordSpot.pack(music.spots) }
                 }
                 if music.sound == nil, music.track == nil { song["span"] = music.span }
                 if let track = music.apple {

@@ -168,9 +168,16 @@ struct StudioFilm: View {
     let adjustments: PhotoAdjustments
     let heard: Bool
     let paused: Bool
+    /// The song whose words stand behind the person of the film.
+    var words: PostMusic?
     @Environment(\.scenePhase) private var scene
     @State private var loop: FilmLoop?
     @State private var showing = false
+
+    private struct Work: Equatable {
+        let adjustments: PhotoAdjustments
+        let words: PostMusic?
+    }
 
     var body: some View {
         ZStack {
@@ -189,15 +196,18 @@ struct StudioFilm: View {
         .onChange(of: heard) { run() }
         .onChange(of: paused) { run() }
         .onChange(of: scene) { run() }
-        .task(id: adjustments) {
+        .task(id: Work(adjustments: adjustments, words: words)) {
             // A slider that is still moving is waited for.
             try? await Task.sleep(for: .milliseconds(70))
             guard !Task.isCancelled, let item = loop?.item else { return }
             let settings = adjustments
-            guard settings != PhotoAdjustments() else { item.videoComposition = nil; return }
+            let behind = words.flatMap { WordsBehind($0) }
+            guard settings != PhotoAdjustments() || behind != nil else { item.videoComposition = nil; return }
             let composition = try? await AVMutableVideoComposition.videoComposition(with: item.asset) { request in
                 let frame = Int((request.compositionTime.seconds * 30).rounded())
-                request.finish(with: settings.apply(to: request.sourceImage, frame: frame), context: nil)
+                var image = settings.apply(to: request.sourceImage, frame: frame)
+                if let behind { image = behind.apply(to: image, source: request.sourceImage, at: request.compositionTime.seconds) }
+                request.finish(with: image, context: nil)
             }
             if !Task.isCancelled, let composition { item.videoComposition = composition }
         }

@@ -150,6 +150,8 @@ struct FilmRecipe: Sendable {
     let overlay: CGImage?
     /// False leaves the sound out of the file altogether, so nobody can find it there.
     let keepsSound: Bool
+    /// The words of the song behind the person.
+    var words: WordsBehind?
 }
 
 struct RenderedFilm: Sendable {
@@ -237,7 +239,9 @@ enum FilmRenderer {
                         try autoreleasepool {
                             guard let pixels = CMSampleBufferGetImageBuffer(sample) else { return }
                             let time = CMSampleBufferGetPresentationTimeStamp(sample)
-                            var image = recipe.adjustments.apply(to: CIImage(cvPixelBuffer: pixels), frame: count)
+                            let source = CIImage(cvPixelBuffer: pixels)
+                            var image = recipe.adjustments.apply(to: source, frame: count)
+                            if let words = recipe.words { image = words.apply(to: image, source: source, at: time.seconds) }
                             let extent = image.extent
                             if let overlay {
                                 image = overlay.transformed(by: CGAffineTransform(scaleX: extent.width / overlay.extent.width,

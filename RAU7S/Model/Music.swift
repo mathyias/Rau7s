@@ -440,6 +440,10 @@ struct SongWords: View {
     let owner: String
     /// Given where the words can still be moved. Their first line then stands there also while nothing plays.
     var place: Binding<PostMusic?>?
+    /// The person before the camera, while it runs.
+    var room: WordRoom?
+    /// The film itself shows them already. Here they are only taken hold of, and seen while they are moved.
+    var inFilm = false
     @ObservedObject private var player = MusicPlayer.shared
     @State private var origin: CGPoint?
 
@@ -449,56 +453,116 @@ struct SongWords: View {
             let size = 25 * min(1.5, proxy.size.width / 340)
             let playing = player.owner == owner
             if playing || place != nil, !lines.isEmpty {
-                TimelineView(.periodic(from: .now, by: playing ? 0.1 : 60)) { _ in
+                TimelineView(.periodic(from: .now, by: playing ? 0.1 : room == nil ? 60 : 0.8)) { _ in
                     let time = playing ? player.time : nil
                     let index = time.map { now in lines.lastIndex { $0.at <= now + 0.05 } } ?? lines.firstIndex { $0.at >= music.start && !$0.text.isEmpty }
+                    let line = index.flatMap { lines[$0].text.isEmpty ? nil : lines[$0] }
+                    let spot = line.map { self.spot($0, sung: playing) }
                     ZStack {
-                        if let index, !lines[index].text.isEmpty {
-                            words(lines[index], next: lines.indices.contains(index + 1) ? lines[index + 1].at : nil, time: time, size: size)
-                                .id(index)
-                                .transition(.asymmetric(insertion: .scale(scale: 0.88).combined(with: .opacity), removal: .opacity))
+                        ZStack {
+                            if let index, let line, let spot {
+                                WordLook(line: line, next: lines.indices.contains(index + 1) ? lines[index + 1].at : nil, time: time,
+                                         style: music.place == .behind ? music.style.behind : music.style, size: size * spot.scale)
+                                    .frame(width: proxy.size.width * spot.width)
+                                    .position(x: proxy.size.width * spot.x, y: proxy.size.height * spot.y)
+                                    .id(index)
+                                    .transition(.asymmetric(insertion: .scale(scale: 0.88, anchor: UnitPoint(x: spot.x, y: spot.y)).combined(with: .opacity),
+                                                            removal: .opacity))
+                            }
                         }
+                        .animation(.snappy(duration: 0.22), value: index)
+                        .animation(.snappy(duration: 0.35), value: playing || origin != nil ? nil : spot)
+                        .opacity(inFilm && origin == nil ? 0 : 1)
+                        .allowsHitTesting(false)
+                        .behind(music.place == .behind ? room : nil)
+                        if place != nil, let spot { handle(spot, proxy.size, size) }
                     }
-                    .animation(.snappy(duration: 0.22), value: index)
                 }
                 // Another pace is another clock: the old one would go on waiting for its next minute.
                 .id(playing)
-                .frame(width: proxy.size.width * 0.86)
-                .contentShape(Rectangle())
-                .position(x: proxy.size.width * music.x, y: proxy.size.height * music.y)
-                .gesture(place == nil ? nil : DragGesture(minimumDistance: 2, coordinateSpace: .named("words"))
-                    .onChanged { value in
-                        let from = origin ?? CGPoint(x: music.x, y: music.y)
-                        origin = from
-                        var x = min(0.75, max(0.25, from.x + value.translation.width / proxy.size.width))
-                        // It rests in the middle.
-                        if abs(x - 0.5) < 0.03 { x = 0.5 }
-                        guard let place, var moved = place.wrappedValue else { return }
-                        moved.x = x
-                        moved.y = min(0.92, max(0.08, from.y + value.translation.height / proxy.size.height))
-                        place.wrappedValue = moved
-                    }
-                    .onEnded { _ in origin = nil })
-                .allowsHitTesting(place != nil)
             }
         }
         .coordinateSpace(name: "words")
         .dynamicTypeSize(.large)
         .accessibilityHidden(true)
+        .allowsHitTesting(place != nil)
     }
 
-    @ViewBuilder private func words(_ line: SongLine, next: Double?, time: Double?, size: CGFloat) -> some View {
-        switch music.style {
+    private func spot(_ line: SongLine, sung: Bool) -> WordSpot {
+        switch music.place {
+        case .behind: return WordPlacer.behind(line.text, x: music.x, y: music.y)
+        case .avoid:
+            if let room { return room.spot(line, music, sung: sung) }
+            if let spot = music.spot(at: line.at - music.start) { return spot }
+        case .free: break
+        }
+        return WordSpot(at: 0, x: music.x, y: music.y, scale: 1, width: WordPlacer.wide)
+    }
+
+    /// What the finger takes hold of. Words that are moved by hand stay where they are put.
+    private func handle(_ spot: WordSpot, _ frame: CGSize, _ size: CGFloat) -> some View {
+        Color.clear
+            .frame(width: frame.width * spot.width, height: size * 3 * spot.scale)
+            .contentShape(Rectangle())
+            .position(x: frame.width * spot.x, y: frame.height * spot.y)
+            .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .named("words"))
+                .onChanged { value in
+                    let from = origin ?? CGPoint(x: spot.x, y: spot.y)
+                    origin = from
+                    var x = min(0.75, max(0.25, from.x + value.translation.width / frame.width))
+                    // It rests in the middle.
+                    if abs(x - 0.5) < 0.03 { x = 0.5 }
+                    guard let place, var moved = place.wrappedValue else { return }
+                    if moved.place == .avoid { moved.place = .free }
+                    moved.x = x
+                    moved.y = min(0.92, max(0.08, from.y + value.translation.height / frame.height))
+                    place.wrappedValue = moved
+                }
+                .onEnded { _ in origin = nil })
+    }
+}
+
+/// Everything but the person before the camera.
+private struct Cutout: View {
+    @ObservedObject var room: WordRoom
+
+    var body: some View {
+        if let cut = room.cut { Image(decorative: cut, scale: 1).resizable() } else { Rectangle() }
+    }
+}
+
+private extension View {
+    /// Only what the person does not stand before is seen. In the feed nothing is masked, and that costs nothing.
+    @ViewBuilder func behind(_ room: WordRoom?) -> some View {
+        if let room { mask { Cutout(room: room) } } else { self }
+    }
+}
+
+extension WordStyle {
+    /// Behind somebody the words do not light up one after another.
+    var behind: WordStyle { self == .karaoke ? .line : self }
+}
+
+/// One line of a song in the chosen style.
+struct WordLook: View {
+    let line: SongLine
+    var next: Double?
+    var time: Double?
+    let style: WordStyle
+    let size: CGFloat
+
+    var body: some View {
+        switch style {
         case .line:
             Text(verbatim: line.text).font(.system(size: size, weight: .heavy, design: .rounded)).foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.7), radius: 5, y: 1).multilineTextAlignment(.center)
+                .shadow(color: .black.opacity(0.7), radius: size / 5, y: 1).multilineTextAlignment(.center)
         case .karaoke:
             Text(Self.sung(line.text, time.map { line.sung(at: $0, next: next) } ?? 1)).font(.display(size))
-                .shadow(color: .black.opacity(0.7), radius: 5, y: 1).multilineTextAlignment(.center)
+                .shadow(color: .black.opacity(0.7), radius: size / 5, y: 1).multilineTextAlignment(.center)
         case .plate:
             Text(verbatim: line.text).font(.display(size * 0.82)).foregroundStyle(.white).multilineTextAlignment(.center)
-                .padding(.horizontal, 14).padding(.vertical, 8)
-                .background(Color.brand, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(.horizontal, size * 0.56).padding(.vertical, size * 0.32)
+                .background(Color.brand, in: RoundedRectangle(cornerRadius: size * 0.48, style: .continuous))
         }
     }
 

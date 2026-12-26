@@ -159,6 +159,12 @@ struct CameraView: View {
                 if finding { self.music = nil; musicError = String(localized: "Sprawdź internet i wybierz ją jeszcze raz.") }
             }
         }
+        .onChange(of: wordPlace, initial: true) { _, place in
+            camera.watch(place)
+            #if DEBUG
+            if ScreenTour.screen?.hasPrefix("camera-words") == true { camera.room.pose() }
+            #endif
+        }
         .task(id: "\(music?.song ?? "") \(choosingMusic)") {
             guard !choosingMusic, finding, let song = music?.song, var found = await music?.withWords(store),
                   !Task.isCancelled, music?.song == song else { return }
@@ -171,6 +177,12 @@ struct CameraView: View {
         #if DEBUG
         .task { await tourGallery() }
         #endif
+    }
+
+    /// Where the words go on the picture now; without words nobody has to be looked for.
+    private var wordPlace: WordPlace {
+        guard let music, music.words, music.hasWords else { return .free }
+        return music.fitting(film: camera.takesFilms).place
     }
 
     /// The camera is on the screen, not the studio or the gallery.
@@ -222,8 +234,17 @@ struct CameraView: View {
     #if DEBUG
     /// A sample from "the gallery", for the pictures of tools/screens.sh.
     private func tourGallery() async {
-        guard let screen = ScreenTour.screen, screen == "camera-frame" || screen == "camera-music" || screen.hasPrefix("camera-film-") else { return }
+        guard let screen = ScreenTour.screen, screen == "camera-frame" || screen == "camera-music" || screen.hasPrefix("camera-words") || screen.hasPrefix("camera-film-") else { return }
         try? await Task.sleep(for: .seconds(2))
+        if screen.hasPrefix("camera-words") {
+            var song = SongBook.all.first.map { PostMusic($0) }
+            song?.words = true
+            song?.place = screen.hasSuffix("behind") ? .behind : .avoid
+            if screen.hasSuffix("behind") { song?.y = 0.32 }
+            camera.take(films: true)
+            music = song
+            return
+        }
         if screen == "camera-music" { music = SongBook.all.first.map { PostMusic($0) }; music?.words = true; camera.take(films: true); return }
         if screen == "camera-frame", let url = Bundle.main.url(forResource: "coast2", withExtension: "jpg"),
            let data = try? Data(contentsOf: url), let image = GalleryImport.photo(from: data) {
@@ -395,12 +416,15 @@ struct CameraView: View {
                 }
                 if resting, music?.hasWords == true {
                     WordsSwitch(title: camera.takesFilms ? "Tekst podczas nagrywania" : "Tekst w poście", music: $music)
+                    if music?.words == true { PlaceSwitch(film: camera.takesFilms, music: $music) }
                 }
             }
         }
         .overlay {
             // Shown where they will run, and dragged there; during the film they are sung along.
-            if let music, music.words { SongWords(music: music, owner: SongPicker.owner, place: resting ? $music : nil) }
+            if let music = music?.fitting(film: camera.takesFilms), music.words {
+                SongWords(music: music, owner: SongPicker.owner, place: resting ? $music : nil, room: music.place == .free ? nil : camera.room)
+            }
         }
         .overlay(alignment: .bottom) {
             #if !targetEnvironment(simulator)

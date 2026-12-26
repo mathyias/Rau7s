@@ -144,6 +144,7 @@ struct SongPicker: View {
 
     private func take(_ song: Song) {
         music = PostMusic(song)
+        music?.place = WordPlace.last
         browsing = false
         player.play(song, from: song.start, for: Self.owner)
     }
@@ -675,6 +676,63 @@ struct WordsSwitch: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(on ? .isSelected : [])
             .sensoryFeedback(.selection, trigger: on)
+    }
+}
+
+extension WordPlace {
+    /// As it was chosen the last time.
+    static var last: WordPlace {
+        get { (UserDefaults.standard.object(forKey: "wordPlace") as? Int).flatMap(WordPlace.init(rawValue:)) ?? .avoid }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "wordPlace") }
+    }
+}
+
+extension PostMusic {
+    /// Only a film can have its words behind somebody.
+    func fitting(film: Bool) -> PostMusic {
+        var music = self
+        if !film, place == .behind { music.place = .avoid }
+        return music
+    }
+}
+
+/// Where the words go when there is somebody in the picture.
+struct PlaceSwitch: View {
+    let film: Bool
+    @Binding var music: PostMusic?
+
+    var body: some View {
+        let chosen = music?.fitting(film: film).place
+        HStack(spacing: 4) {
+            ForEach(film ? [WordPlace.free, .avoid, .behind] : [.free, .avoid], id: \.self) { place in
+                Button {
+                    // Behind somebody they stand high, where the head is; coming back they go to their usual place.
+                    if place == .behind, chosen != .behind { music?.x = 0.5; music?.y = 0.32 }
+                    if place != .behind, chosen == .behind { music?.x = 0.5; music?.y = 0.62 }
+                    music?.place = place
+                    WordPlace.last = place
+                } label: {
+                    Text(Self.name(place)).font(.caption.weight(.bold)).lineLimit(1).foregroundStyle(chosen == place ? .black : .white)
+                        .padding(.horizontal, 10).frame(height: 30)
+                        .background(chosen == place ? .white : .clear, in: Tile())
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(chosen == place ? .isSelected : [])
+            }
+        }
+        .padding(3).background(.black.opacity(0.5), in: Tile())
+        .overlay { Tile().strokeBorder(.white.opacity(0.3), lineWidth: 0.8) }
+        .padding(.horizontal, 10)
+        .sensoryFeedback(.selection, trigger: chosen)
+    }
+
+    private static func name(_ place: WordPlace) -> LocalizedStringKey {
+        switch place {
+        case .free: "Tu, gdzie dam"
+        case .avoid: "Omija mnie"
+        case .behind: "Za mną"
+        }
     }
 }
 
