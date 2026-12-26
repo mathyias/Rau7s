@@ -157,6 +157,7 @@ struct DropViewer: View {
     @State private var held = false
     @State private var touched: Date?
     @State private var pull: CGFloat = 0
+    @State private var width: CGFloat = 600
     @State private var answer = ""
     @FocusState private var typing: Bool
     @State private var sending = false
@@ -177,7 +178,8 @@ struct DropViewer: View {
             VStack(spacing: 12) {
                 if let drop, let person {
                     card(drop, person)
-                    foot(drop, person)
+                    // As wide as the picture, but never too narrow to write in.
+                    foot(drop, person).frame(maxWidth: max(320, width))
                 }
             }
             .padding(.horizontal, 10).padding(.vertical, 8)
@@ -228,6 +230,7 @@ struct DropViewer: View {
                 }
             }
             .aspectRatio(0.8, contentMode: .fit)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width.rounded() } action: { width = $0 }
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .overlay {
                 GeometryReader { proxy in

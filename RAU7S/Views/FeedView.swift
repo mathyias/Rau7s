@@ -616,6 +616,8 @@ private struct Timeline: View {
             if !side { Wordmark().frame(width: 72, height: 18).padding(.trailing, 4) }
             GlassTabs(items: [.init(value: false, title: "Dla Ciebie"), .init(value: true, title: "Znajomi")],
                       selected: friendsOnly) { friendsOnly = $0 }
+                // The Drops take what is left; the words are never cut for them.
+                .fixedSize(horizontal: true, vertical: false).layoutPriority(1)
             DropRow(quiet: notice != nil || store.upload != nil)
                 .overlay(alignment: .trailing) { HeaderIsland(store: store, notice: notice) }
         }

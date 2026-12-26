@@ -155,13 +155,6 @@ struct PhotoEditor: View {
             Choice(store.dropping ? "Znajomi" : "Drop dla znajomych", "person.2.fill") { save(as: .friends) }
             if !store.isPrivate { Choice(store.dropping ? "Wszyscy" : "Drop dla wszystkich", "globe") { save(as: .everyone) } }
         }
-        #if DEBUG
-        .task {
-            guard ScreenTour.screen == "studio-place" else { return }
-            try? await Task.sleep(for: .seconds(2))
-            placing = true
-        }
-        #endif
         .notice("Nie udało się zapisać zmian", $error)
     }
 
@@ -726,6 +719,7 @@ struct PhotoEditor: View {
             if let song = SongBook.all.first { MusicPlayer.shared.play(song, from: song.start, for: SongPicker.owner) }
         case "studio-caption": writing = true
         case "studio-leave": leaving = true
+        case "studio-place": placing = true
         case "studio-apple", "film-studio-apple", "studio-apple-listen", "studio-apple-choose", "studio-apple-check":
             tool = .music
             music = ScreenTour.apple
