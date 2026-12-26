@@ -41,6 +41,8 @@ struct CameraView: View {
     /// The song is here whole and can begin together with the film.
     @State private var tuned = true
     @State private var musicError: String?
+    /// The words of the song are being looked for.
+    @State private var seeking = false
     /// Whether the words ran while the film was taken: so it is again when it is taken once more.
     @State private var prompted: Bool?
 
@@ -166,13 +168,17 @@ struct CameraView: View {
             #endif
         }
         .task(id: "\(music?.song ?? "") \(choosingMusic)") {
-            guard !choosingMusic, finding, let song = music?.song, var found = await music?.withWords(store),
-                  !Task.isCancelled, music?.song == song else { return }
+            guard !choosingMusic, finding, let song = music?.song else { return }
+            seeking = true
+            let words = await music?.withWords(store)
+            guard !Task.isCancelled else { return }
+            seeking = false
+            guard var found = words, music?.song == song else { return }
             found.words = finding
             music = found
         }
         .sheet(isPresented: $choosingMusic, onDismiss: { if finding { camera.resume() } }) {
-            SongSheet(music: $music).environmentObject(store)
+            SongSheet(music: $music, film: camera.takesFilms).environmentObject(store)
         }
         #if DEBUG
         .task { await tourGallery() }
@@ -234,7 +240,7 @@ struct CameraView: View {
     #if DEBUG
     /// A sample from "the gallery", for the pictures of tools/screens.sh.
     private func tourGallery() async {
-        guard let screen = ScreenTour.screen, screen == "camera-frame" || screen == "camera-music" || screen.hasPrefix("camera-words") || screen.hasPrefix("camera-film-") else { return }
+        guard let screen = ScreenTour.screen, screen == "camera-frame" || screen == "camera-music" || screen == "camera-wordless" || screen.hasPrefix("camera-words") || screen.hasPrefix("camera-film-") else { return }
         try? await Task.sleep(for: .seconds(2))
         if screen.hasPrefix("camera-words") {
             var song = SongBook.all.first.map { PostMusic($0) }
@@ -246,6 +252,7 @@ struct CameraView: View {
             music = song
             return
         }
+        if screen == "camera-wordless" { music = SongBook.all.first { $0.lines.isEmpty }.map { PostMusic($0) }; return }
         if screen == "camera-music" { music = SongBook.all.first.map { PostMusic($0) }; music?.words = true; camera.take(films: true); return }
         if screen == "camera-frame", let url = Bundle.main.url(forResource: "coast2", withExtension: "jpg"),
            let data = try? Data(contentsOf: url), let image = GalleryImport.photo(from: data) {
@@ -423,7 +430,11 @@ struct CameraView: View {
                 }
                 if resting, music?.hasWords == true {
                     WordsSwitch(title: camera.takesFilms ? "Tekst podczas nagrywania" : "Tekst w poście", music: $music)
-                    if music?.words == true { PlaceSwitch(film: camera.takesFilms, music: $music) }
+                    PlaceSwitch(film: camera.takesFilms, music: $music)
+                } else if resting, let music, music.sound == nil {
+                    // Said aloud, or somebody looks for the switch of the words in vain.
+                    StageNote(text: seeking ? Text("Szukam tekstu piosenki…") : music.apple?.shift != nil ? Text("W tym fragmencie nie ma słów.")
+                        : Text("Ta piosenka nie ma tekstu"), symbol: seeking ? "magnifyingglass" : "text.bubble")
                 }
             }
         }

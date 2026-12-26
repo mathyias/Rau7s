@@ -8,6 +8,8 @@ struct SongPicker: View {
     @Binding var music: PostMusic?
     /// A sound is being recorded or tried out: everything else has to be quiet.
     @Binding var making: Bool
+    /// The post is a film: its words can also stand behind somebody.
+    let film: Bool
     @EnvironmentObject private var store: SocialStore
     @ObservedObject private var player = MusicPlayer.shared
     @State private var query = ""
@@ -370,6 +372,7 @@ struct SongPicker: View {
                     Spacer(minLength: 0)
                 } else {
                     styles(music)
+                    PlaceSwitch(film: film, music: $music).padding(.horizontal, -10)
                     if song.preview != nil { hint(music) }
                     if song.preview != nil, fixing {
                         words(lyrics ?? [], shift: music.apple?.shift ?? 0, start: music.start, choosing: true)
@@ -624,6 +627,7 @@ private struct FragmentPicker: View {
 /// The music chosen before the film is taken, over the camera.
 struct SongSheet: View {
     @Binding var music: PostMusic?
+    let film: Bool
     @State private var making = false
     @Environment(\.dismiss) private var dismiss
 
@@ -639,7 +643,7 @@ struct SongSheet: View {
                 .accessibilityLabel("Gotowe")
             }
             .padding(.horizontal, 16).padding(.top, 18)
-            SongPicker(music: $music, making: $making)
+            SongPicker(music: $music, making: $making, film: film)
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .foregroundStyle(.white).tint(.white)
@@ -714,14 +718,17 @@ struct PlaceSwitch: View {
     @Binding var music: PostMusic?
 
     var body: some View {
-        let chosen = music?.fitting(film: film).place
+        // Without words none of them is chosen; a tap on one brings the words along.
+        let chosen = music?.words == true ? music?.fitting(film: film).place : nil
         HStack(spacing: 4) {
             ForEach(film ? [WordPlace.free, .avoid, .behind] : [.free, .avoid], id: \.self) { place in
                 Button {
                     // Behind somebody they stand high, where the head is; coming back they go to their usual place.
-                    if place == .behind, chosen != .behind { music?.x = 0.5; music?.y = 0.32 }
-                    if place != .behind, chosen == .behind { music?.x = 0.5; music?.y = 0.62 }
+                    let before = music?.fitting(film: film).place
+                    if place == .behind, before != .behind { music?.x = 0.5; music?.y = 0.32 }
+                    if place != .behind, before == .behind { music?.x = 0.5; music?.y = 0.62 }
                     music?.place = place
+                    music?.words = true
                     WordPlace.last = place
                 } label: {
                     Text(Self.name(place)).font(.caption.weight(.bold)).lineLimit(1).foregroundStyle(chosen == place ? .black : .white)

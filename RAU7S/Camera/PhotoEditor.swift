@@ -31,7 +31,7 @@ private enum StudioTool: String, CaseIterable, Identifiable {
         case .text: 0
         case .stickers: 206
         case .draw: 0
-        case .music: 330
+        case .music: 372
         }
     }
 }
@@ -332,7 +332,7 @@ struct PhotoEditor: View {
                         if let offered = store.offeredMusic, let song = SongBook.song(offered) { SameSong(offered: offered, song: song, music: $music) }
                     }
                     if tool != .music, tool != .draw, music?.hasWords == true { WordsSwitch(title: "Tekst w poście", music: $music)
-                        if music?.words == true { PlaceSwitch(film: shot.film != nil, music: $music) }
+                        PlaceSwitch(film: shot.film != nil, music: $music)
                     }
                 }
             }
@@ -368,7 +368,7 @@ struct PhotoEditor: View {
             }
         case .stickers: stickerShelf
         case .draw: pens(wide: true)
-        case .music: SongPicker(music: $music, making: $making).padding(.top, 6)
+        case .music: SongPicker(music: $music, making: $making, film: shot.film != nil).padding(.top, 6)
         case .text: EmptyView()
         }
     }
