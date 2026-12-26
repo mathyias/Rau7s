@@ -30,7 +30,7 @@ final class FirebaseLibrary {
     /// A Drop of the viewer from this visit, until the server has it as well, and those they have taken away.
     private var justDropped: [Post] = []
     private var dropsGone = Set<String>()
-    private var drops: CollectionReference { db.collection("drops") }
+    var drops: CollectionReference { db.collection("drops") }
     private var threads: [String: [Comment]] = [:]
 
     init(uid: String) { viewer = Person(rawValue: uid) }
