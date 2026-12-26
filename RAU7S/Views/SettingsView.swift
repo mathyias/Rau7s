@@ -491,10 +491,9 @@ struct NotificationSettings: View {
         }
         .settingsPage("Powiadomienia")
         .notice("Nie udało się zapisać zmian", $choices.problem)
-        .task {
-            await push.refresh()
-            await choices.load()
-        }
+        .task { await push.refresh() }
+        .onAppear { choices.start() }
+        .onDisappear { choices.stop() }
     }
 
     private var allowed: Bool {
