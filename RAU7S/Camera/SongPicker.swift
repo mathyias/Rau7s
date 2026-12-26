@@ -333,9 +333,9 @@ struct SongPicker: View {
     }
 
     private func fragment(_ song: Song, _ music: PostMusic) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                if song.preview != nil { SongCover(song: song, size: 52) }
+                if song.preview != nil { SongCover(song: song, size: 42) }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: song.title).font(.subheadline.weight(.semibold))
                     HStack(spacing: 6) {
@@ -421,23 +421,24 @@ struct SongPicker: View {
             Text("Przesuń ramkę albo jej brzegi. Ta piosenka nie ma tekstu.").font(.caption).foregroundStyle(.white.opacity(0.7))
         } else {
             stage(song, music)
+            // Close to the words it is about, and on the folded screen seen without scrolling.
+            if song.preview != nil {
+                Button { begin(song, music) } label: {
+                    Label("Dopasuj tekst do nuty", systemImage: "metronome")
+                        .font(.footnote.weight(.semibold)).frame(maxWidth: .infinity).frame(height: 36)
+                        .background(.white.opacity(0.12), in: Capsule()).contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
             styles(music)
             HStack(spacing: 8) {
                 PlaceSwitch(film: film, music: $music).padding(.horizontal, -10)
                 Spacer(minLength: 0)
             }
-            if song.preview != nil {
-                Button { begin(song, music) } label: {
-                    Label("Dopasuj tekst do nuty", systemImage: "metronome")
-                        .font(.footnote.weight(.semibold)).frame(maxWidth: .infinity).frame(height: 40)
-                        .background(.white.opacity(0.12), in: Capsule()).contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
         }
     }
 
-    /// The line that is sung, between the one before and the one after it.
+    /// The line that is sung, over the one that comes next.
     private func stage(_ song: Song, _ music: PostMusic) -> some View {
         let lines = song.preview == nil ? song.lines(from: music.start, span: music.span)
             : SongLine.fragment(lyrics ?? [], shift: music.apple?.shift ?? 0, start: music.start, span: music.span)
@@ -449,16 +450,14 @@ struct SongPicker: View {
                 if sung.isEmpty {
                     Text("W tym fragmencie nie ma słów.").font(.footnote).foregroundStyle(.white.opacity(0.7))
                 } else {
-                    beside(current.flatMap { $0 > 0 ? sung[$0 - 1].text : nil })
                     Text(verbatim: current.map { sung[$0].text } ?? "♪").font(.display(19))
                         .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
                         .frame(maxWidth: .infinity, minHeight: 46)
                     beside(sung.indices.contains((current ?? -1) + 1) ? sung[(current ?? -1) + 1].text : nil)
                 }
             }
-            .animation(.snappy(duration: 0.2), value: current)
         }
-        .padding(.horizontal, 14).frame(maxWidth: .infinity).frame(height: 112)
+        .padding(.horizontal, 14).frame(maxWidth: .infinity).frame(height: 80)
         .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
@@ -574,7 +573,7 @@ struct SongPicker: View {
                 }
                 .padding(6)
             }
-            .frame(height: 190)
+            .frame(height: 172)
             .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .onAppear { if let near { reader.scrollTo(near, anchor: .center) } }
@@ -739,7 +738,7 @@ struct SongSheet: View {
     @State private var making = false
     /// One song needs half the screen and leaves the camera to be seen; the list needs all of it.
     @State private var room = PresentationDetent.large
-    private static let low = PresentationDetent.height(470)
+    private static let low = PresentationDetent.height(440)
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
