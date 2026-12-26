@@ -37,11 +37,23 @@ service cloud.firestore {
       return /databases/$(database)/documents/posts/$(id);
     }
 
+    // Asked of the owner's own list, so taking somebody off it closes everything at once.
+    function friendOf(owner) {
+      return get(edge(owner, request.auth.uid)).data.status == 'friend';
+    }
+    // A post is for everybody or for the friends of its author.
+    function open(p) {
+      return p.audience == 'all' || self(p.author) || friendOf(p.author);
+    }
+    function closed(uid) {
+      return getAfter(profile(uid)).data.get('private', false);
+    }
+
     // Public profiles never contain the Firebase Auth email or other private fields.
     match /users/{uid} {
       function validProfile() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['name', 'handle', 'bio', 'avatarPostID', 'avatarFile', 'nameChanged', 'handleChanged', 'invites', 'messages'])
+        return d.keys().hasOnly(['name', 'handle', 'bio', 'avatarPostID', 'avatarFile', 'nameChanged', 'handleChanged', 'invites', 'messages', 'private', 'friends'])
           && d.name is string && d.name.size() > 0 && d.name.size() <= 50
           && d.handle is string && d.handle.matches('^[a-z0-9._]{1,30}$')
           && !(d.handle in ['.', '..']) && !d.handle.matches('^__.*__$')
@@ -51,7 +63,10 @@ service cloud.firestore {
              (uuid(d.avatarPostID) && getAfter(post(d.avatarPostID)).data.author == uid))
           && (!('avatarFile' in d) || d.avatarFile == '' || uuid(d.avatarFile))
           && (!('invites' in d) || d.invites in ['everyone', 'nobody'])
-          && (!('messages' in d) || d.messages in ['everyone', 'friends', 'nobody']);
+          && (!('messages' in d) || d.messages in ['everyone', 'friends', 'nobody'])
+          // A private account shows its posts to friends only; "friends" says who sees the list of friends.
+          && (!('private' in d) || d.private is bool)
+          && (!('friends' in d) || d.friends in ['everyone', 'friends', 'nobody']);
       }
       // The name changes freely; the nickname (handle) once every 30 days. A change stamps the server time; any
       // other edit must leave the stamp exactly as it was. The old nameChanged stamp stays as it is.
@@ -142,7 +157,14 @@ service cloud.firestore {
             && ((self(uid) && resource.data.status == 'incoming') ||
                 (self(other) && resource.data.status == 'sent'));
         }
-        allow list: if self(uid);
+        // Others see friendships only, never open invitations. Without a choice, and for a private account, that is
+        // for friends.
+        function listShown() {
+          let p = get(profile(uid)).data;
+          let who = p.get('friends', 'friends');
+          return who != 'nobody' && ((who == 'everyone' && !p.get('private', false)) || friendOf(uid));
+        }
+        allow list: if self(uid) || (signedIn() && resource.data.status == 'friend' && listShown());
         allow get: if participant();
         allow create: if uid != other && participant() && validEdge()
           && exists(profile(uid)) && exists(profile(other)) && invite();
@@ -241,8 +263,13 @@ service cloud.firestore {
       function validFields() {
         let d = request.resource.data;
         return (!('thumb' in d) || d.thumb is bool) && (!('live' in d) || d.live is bool)
-          && validMusic() && validFilm()
+          && validMusic() && validFilm() && validAudience()
           && d.caption is string && d.caption.size() <= 5000 && uuid(d.revision);
+      }
+      // Nothing of a private account can be for everybody.
+      function validAudience() {
+        let d = request.resource.data;
+        return d.audience == 'friends' || (d.audience == 'all' && !closed(d.author));
       }
       function friends(a, b) {
         return get(edge(a, b)).data.status == 'friend' && get(edge(b, a)).data.status == 'friend';
@@ -264,6 +291,7 @@ service cloud.firestore {
       function validChallenge() {
         let d = request.resource.data;
         return !('challenge' in d) || (!('partner' in d) && !('joint' in d) && uuid(d.challenge) && d.challenge != id
+          && d.audience == 'all' && get(post(d.challenge)).data.audience == 'all'
           && exists(post(d.challenge)) && !('challenge' in get(post(d.challenge)).data)
           && !('joint' in get(post(d.challenge)).data));
       }
@@ -277,7 +305,7 @@ service cloud.firestore {
       // everything the post has.
       function edit() {
         return self(resource.data.author)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'revision', 'thumb'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'revision', 'thumb', 'audience'])
           && validFields();
       }
       function react() {
@@ -287,14 +315,14 @@ service cloud.firestore {
         return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy'])
           && ((!(uid in old) && new == old.concat([uid])) || new == old.removeAll([uid]));
       }
-      allow read: if signedIn();
+      allow read: if signedIn() && open(resource.data);
       allow create: if signedIn() && uuid(id) && validFields()
         && request.resource.data.keys().hasOnly(['author', 'caption', 'published', 'revision', 'likedBy', 'thumb',
-          'partner', 'joint', 'challenge', 'moment', 'live', 'music', 'film'])
+          'partner', 'joint', 'challenge', 'moment', 'live', 'music', 'film', 'audience'])
         && soundExists() && appleAllowed() && validPartner() && validJoint() && validChallenge() && validMoment() && exists(profile(request.auth.uid))
         && self(request.resource.data.author) && request.resource.data.likedBy == []
         && request.resource.data.published == request.time;
-      allow update: if signedIn() && (edit() || react());
+      allow update: if signedIn() && (edit() || (react() && open(resource.data)));
       allow delete: if self(resource.data.author);
 
       // A stamp on one of the neighbouring frames (m2, m1, p1, p2). Only the author of the post and the friends who
@@ -336,8 +364,11 @@ service cloud.firestore {
           return !('parent' in d) || (uuid(d.parent) && d.parent != commentID
             && exists(comment(d.parent)) && !('parent' in get(comment(d.parent)).data));
         }
-        allow read: if signedIn() && exists(post(id));
-        allow create: if signedIn() && uuid(commentID) && exists(post(id)) && exists(profile(request.auth.uid))
+        function visible() {
+          return open(get(post(id)).data);
+        }
+        allow read: if signedIn() && visible();
+        allow create: if signedIn() && uuid(commentID) && visible() && exists(profile(request.auth.uid))
           && request.resource.data.keys().hasOnly(['author', 'text', 'created', 'parent'])
           && validParent()
           && self(request.resource.data.author) && request.resource.data.created == request.time
@@ -354,7 +385,7 @@ service cloud.firestore {
             && ((!(uid in old) && request.resource.data.likedBy == old.concat([uid]))
                 || request.resource.data.likedBy == old.removeAll([uid]));
         }
-        allow update: if signedIn() && exists(post(id)) && like();
+        allow update: if signedIn() && visible() && like();
       }
     }
 

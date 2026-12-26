@@ -240,6 +240,41 @@ final class SocialStore: ObservableObject {
         catch { throw CloudFailure(CloudFailure.describe(error)) }
     }
 
+    var isPrivate: Bool { library.profile(viewer).isPrivate }
+    var friendsPolicy: String { library.profile(viewer).friendsPolicy }
+    /// True when the posts of this person are closed to the viewer.
+    func isClosed(_ person: Person) -> Bool {
+        #if DEBUG
+        if ScreenTour.screen == "closed", person != viewer { return true }
+        #endif
+        return person != viewer && library.profile(person).isPrivate && relation(to: person) != .friend
+    }
+    func hasPrivateAccount(_ person: Person) -> Bool { library.profile(person).isPrivate }
+
+    /// The friends of anybody, by nick, or nil when they are not shown to the viewer.
+    func friends(of person: Person) async -> [Person]? {
+        guard person != viewer else { return friends }
+        return await cloud.friends(of: person)?.filter { !isBlocked($0) && library.knows($0) }.sorted { nick($0) < nick($1) }
+    }
+
+    func setPrivate(_ value: Bool) async throws {
+        try cloud.requireSession()
+        do {
+            // A profile picture taken from a post would close together with the post, so it becomes a file of its own.
+            if value, let url = avatarPostID(viewer).flatMap({ library.post($0) }).flatMap({ preview($0) }) {
+                let data = try await MediaLoader.data(url)
+                try await updateProfile(name: name(viewer), handle: nick(viewer), bio: bio(viewer), avatarPostID: nil, avatarUpload: data)
+            }
+            try await cloud.setPrivate(value)
+        } catch { throw CloudFailure(CloudFailure.describe(error)) }
+    }
+
+    func setFriendsPolicy(_ policy: String) async throws {
+        try cloud.requireSession()
+        do { try await cloud.setFriendsPolicy(policy) }
+        catch { throw CloudFailure(CloudFailure.describe(error)) }
+    }
+
     func setInvites(everyone: Bool) async throws {
         try cloud.requireSession()
         do { try await cloud.setInvites(everyone ? "everyone" : "nobody") }
@@ -296,6 +331,11 @@ final class SocialStore: ObservableObject {
 
     /// The camera for an answer that competes with a post.
     func challenge(_ post: Post) {
+        guard !post.friendsOnly else { return }
+        guard !isPrivate else {
+            problem = String(localized: "Trendy widzą wszyscy, a Twoje konto jest prywatne. Aby trendować, wyłącz konto prywatne w Ustawieniach.")
+            return
+        }
         openCamera()
         guard cameraPresented else { return }
         challengeTarget = library.post(library.root(of: post.id)) ?? post

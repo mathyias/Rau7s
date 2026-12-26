@@ -105,6 +105,11 @@ async function handleOf(uid) {
   return snap.exists ? snap.get('handle') : '';
 }
 
+// Whether a person may see a post: one for friends stays among the friends of its author.
+async function maySee(post, uid) {
+  return post.audience !== 'friends' || uid === post.author || isFriend(post.author, uid);
+}
+
 const clip = (text, n = 120) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
 
 // @handle mentions in a caption or comment: resolves the handles to people (at most 5 per text).
@@ -164,13 +169,14 @@ exports.onComment = onDocumentCreated({ document: 'posts/{post}/comments/{id}', 
     if (parent && parent.author !== comment.author) targets.set(parent.author, 'reply');
   }
   for (const [uid, type] of targets) {
+    if (!await maySee(post, uid)) continue;
     await notify(uid, `${type}_${event.params.id}`, {
       type, from: comment.author, post: event.params.post, text: clip(comment.text),
     }, (t) => ({ title: t(type === 'reply' ? 'reply' : 'comment', who), body: clip(comment.text) }));
   }
   // Tagged people who were not already told above.
   for (const uid of await mentioned(comment.text ?? '')) {
-    if (uid === comment.author || targets.has(uid)) continue;
+    if (uid === comment.author || targets.has(uid) || !await maySee(post, uid)) continue;
     await notify(uid, `mention_${event.params.id}`, {
       type: 'mention', from: comment.author, post: event.params.post, text: clip(comment.text),
     }, (t) => ({ title: t('mention', who), body: clip(comment.text) }));
@@ -182,7 +188,7 @@ exports.onPostMention = onDocumentCreated({ document: 'posts/{post}', region }, 
   const post = event.data.data();
   const who = await handleOf(post.author);
   for (const uid of await mentioned(post.caption ?? '')) {
-    if (uid === post.author) continue;
+    if (uid === post.author || !await maySee(post, uid)) continue;
     await notify(uid, `mention_${event.params.post}`, {
       type: 'mention', from: post.author, post: event.params.post, text: clip(post.caption),
     }, (t) => ({ title: t('mention', who), body: clip(post.caption) }));
@@ -241,7 +247,8 @@ exports.onFriendPost = onDocumentCreated({ document: 'posts/{post}', region }, a
 exports.onTrendScore = onDocumentUpdated({ document: 'posts/{post}', region }, async (event) => {
   const { before, after } = event.data;
   const same = (before.get('likedBy') ?? []).length === (after.get('likedBy') ?? []).length
-    && (before.get('talkers') ?? 0) === (after.get('talkers') ?? 0);
+    && (before.get('talkers') ?? 0) === (after.get('talkers') ?? 0)
+    && before.get('audience') === after.get('audience');
   if (same) return;
   const root = after.get('challenge') ?? event.params.post;
   const change = await refreshLeader(db, root);
@@ -281,23 +288,31 @@ async function bumpTags(tags, delta) {
   await Promise.all(tags.map((tag) => db.doc(`tags/${tag}`).set(
     { name: tag, count: FieldValue.increment(delta) }, { merge: true })));
 }
+// The list of tags is public: what is written under a post for friends does not get onto it.
+const publicTags = (post) => (post.get('audience') === 'friends' ? [] : tagsIn(post.get('caption')));
+async function commentTags(event) {
+  const tags = tagsIn(event.data.get('text'));
+  if (!tags.length) return tags;
+  const post = await db.doc(`posts/${event.params.post}`).get();
+  return post.exists && post.get('audience') !== 'friends' ? tags : [];
+}
 exports.onTagPost = onDocumentCreated({ document: 'posts/{post}', region }, async (event) => {
-  await bumpTags(tagsIn(event.data.get('caption')), 1);
+  await bumpTags(publicTags(event.data), 1);
 });
 exports.onTagPostEdit = onDocumentUpdated({ document: 'posts/{post}', region }, async (event) => {
-  const before = tagsIn(event.data.before.get('caption'));
-  const after = tagsIn(event.data.after.get('caption'));
+  const before = publicTags(event.data.before);
+  const after = publicTags(event.data.after);
   await bumpTags(after.filter((tag) => !before.includes(tag)), 1);
   await bumpTags(before.filter((tag) => !after.includes(tag)), -1);
 });
 exports.onTagPostDelete = onDocumentDeleted({ document: 'posts/{post}', region }, async (event) => {
-  await bumpTags(tagsIn(event.data.get('caption')), -1);
+  await bumpTags(publicTags(event.data), -1);
 });
 exports.onTagComment = onDocumentCreated({ document: 'posts/{post}/comments/{id}', region }, async (event) => {
-  await bumpTags(tagsIn(event.data.get('text')), 1);
+  await bumpTags(await commentTags(event), 1);
 });
 exports.onTagCommentDelete = onDocumentDeleted({ document: 'posts/{post}/comments/{id}', region }, async (event) => {
-  await bumpTags(tagsIn(event.data.get('text')), -1);
+  await bumpTags(await commentTags(event), -1);
 });
 
 // The talk of a post is written onto the post itself (see preview.js), so a card of the feed shows a few comments at

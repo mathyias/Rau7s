@@ -20,6 +20,11 @@ final class FirebaseLibrary {
     private var blocked: Set<Person> = []
     private var awaitingFirstSnapshot: Set<String> = []
     private var timeline: [Post] = []
+    /// What the timeline is made of: the posts for everybody, the viewer's own, and those of friends with a private account.
+    private var open: [Post] = []
+    private var mine: [Post] = []
+    private var circles: [Person: [Post]] = [:]
+    private var circleListeners: [Person: ListenerRegistration] = [:]
     private var threads: [String: [Comment]] = [:]
 
     init(uid: String) { viewer = Person(rawValue: uid) }
@@ -50,7 +55,9 @@ final class FirebaseLibrary {
                     handleChanged: (data["handleChanged"] as? Timestamp)?.dateValue(),
                     invites: data["invites"] as? String ?? "everyone",
                     messages: data["messages"] as? String ?? "everyone",
-                    avatarFile: (data["avatarFile"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+                    avatarFile: (data["avatarFile"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+                    isPrivate: data["private"] as? Bool ?? false,
+                    friendsPolicy: data["friends"] as? String ?? "friends"
                 )
             }
             #if DEBUG
@@ -62,6 +69,7 @@ final class FirebaseLibrary {
             }
             #endif
             cloud.profiles = profiles
+            cloud.followCircles()
         }
         listeners.append(db.collection("config").document("music").addSnapshotListener { [weak self] entry, _ in
             // Without an answer everything stays as it is.
@@ -77,26 +85,84 @@ final class FirebaseLibrary {
         observe(user.collection("saved")) { cloud, rows in
             cloud.saved = Set(rows.map(\.documentID))
         }
-        observe(user.collection("edges")) { cloud, rows in cloud.replaceEdges(rows) }
+        observe(user.collection("edges")) { cloud, rows in
+            cloud.replaceEdges(rows)
+            cloud.followCircles()
+        }
         observe(user.collection("blocks")) { cloud, rows in
             cloud.blocked = Set(rows.map { Person(rawValue: $0.documentID) })
         }
-        observe(posts.order(by: "published", descending: true)) { cloud, rows in
-            cloud.timeline = cloud.timelinePosts(rows)
-            #if DEBUG
-            // For the pictures: the first posts answer one of them.
-            if ScreenTour.clean {
-                cloud.timeline.removeAll { !ScreenTour.shows($0.author.id) }
-                // The feed begins with a trend: the posts newer than the newest answer are left out.
-                if ScreenTour.screen == "trend", let answer = cloud.timeline.firstIndex(where: { $0.challenge != nil }) {
-                    cloud.timeline.removeFirst(answer)
-                }
-            } else if ScreenTour.trend, let root = cloud.timeline.dropFirst(3).first?.id {
-                for index in cloud.timeline.indices {
-                    cloud.timeline[index].challenge = index < 7 && cloud.timeline[index].id != root ? root : nil
-                }
+        // The rules hand out a list only when the question itself leaves the closed posts out.
+        observe(posts.whereField("audience", isEqualTo: "all")) { cloud, rows in
+            cloud.open = cloud.timelinePosts(rows)
+            cloud.arrange()
+        }
+        observe(posts.whereField("author", isEqualTo: viewer.id)) { cloud, rows in
+            cloud.mine = cloud.timelinePosts(rows)
+            cloud.arrange()
+        }
+    }
+
+    /// Every post once, the newest first.
+    private func arrange() {
+        var seen = Set<String>()
+        timeline = (mine + circles.values.flatMap { $0 } + open).filter { seen.insert($0.id).inserted }
+            .sorted { a, b in
+                let (x, y) = (a.published ?? .distantFuture, b.published ?? .distantFuture)
+                return x == y ? a.id < b.id : x > y
             }
-            #endif
+        #if DEBUG
+        // For the pictures: the first posts answer one of them.
+        if ScreenTour.clean {
+            timeline.removeAll { !ScreenTour.shows($0.author.id) }
+            // The feed begins with a trend: the posts newer than the newest answer are left out.
+            if ScreenTour.screen == "trend", let answer = timeline.firstIndex(where: { $0.challenge != nil }) {
+                timeline.removeFirst(answer)
+            }
+        } else if ScreenTour.trend, let root = timeline.dropFirst(3).first?.id {
+            for index in timeline.indices {
+                timeline[index].challenge = index < 7 && timeline[index].id != root ? root : nil
+            }
+        }
+        #endif
+    }
+
+    /// The posts of a private account come only by asking for that one friend.
+    private func followCircles() {
+        let wanted = Set(relationships.filter { $0.value == .friend && profiles[$0.key]?.isPrivate == true }.keys)
+        for person in circleListeners.keys where !wanted.contains(person) {
+            circleListeners.removeValue(forKey: person)?.remove()
+            circles[person] = nil
+        }
+        for person in wanted where circleListeners[person] == nil { listen(to: person, attempt: 0) }
+        arrange()
+    }
+
+    private func listen(to person: Person, attempt: Int) {
+        let query = posts.whereField("author", isEqualTo: person.id).whereField("audience", isEqualTo: "friends")
+        circleListeners[person] = query.addSnapshotListener { [weak self] snapshot, error in
+            Task { @MainActor in
+                guard let self, self.owner != nil, self.circleListeners[person] != nil else { return }
+                if error != nil {
+                    // A friendship just accepted can be known here before the server has it: a refused listener is
+                    // dead for good, so it is asked again a little later.
+                    self.circleListeners.removeValue(forKey: person)?.remove()
+                    self.circles[person] = nil
+                    self.arrange()
+                    self.emit()
+                    guard attempt < 5 else { return }
+                    try? await Task.sleep(for: .seconds(Double(attempt + 1) * 1.5))
+                    if self.owner != nil, self.circleListeners[person] == nil,
+                       self.relationships[person] == .friend, self.profiles[person]?.isPrivate == true {
+                        self.listen(to: person, attempt: attempt + 1)
+                    }
+                    return
+                }
+                guard let snapshot else { return }
+                self.circles[person] = self.timelinePosts(snapshot.documents)
+                self.arrange()
+                self.emit()
+            }
         }
     }
 
@@ -111,6 +177,7 @@ final class FirebaseLibrary {
                             caption: data["caption"] as? String ?? "",
                             published: (data["published"] as? Timestamp)?.dateValue(),
                             revision: revision, likedBy: Set(liked))
+            post.friendsOnly = data["audience"] as? String == "friends"
             post.hasThumb = data["thumb"] as? Bool ?? false
             post.hasLive = data["live"] as? Bool ?? false
             post.hasFrames = data["live"] == nil
@@ -173,9 +240,10 @@ final class FirebaseLibrary {
     /// Returns false when the server could not be reached.
     func refreshTimeline() async -> Bool {
         guard owner != nil,
-              let snapshot = try? await posts.order(by: "published", descending: true).getDocuments(source: .server)
+              let snapshot = try? await posts.whereField("audience", isEqualTo: "all").getDocuments(source: .server)
         else { return false }
-        timeline = timelinePosts(snapshot.documents)
+        open = timelinePosts(snapshot.documents)
+        arrange()
         emit()
         return true
     }
@@ -295,12 +363,15 @@ final class FirebaseLibrary {
         owner = nil
         for registration in listeners { registration.remove() }
         for registration in commentListeners.values { registration.remove() }
+        for registration in circleListeners.values { registration.remove() }
+        circleListeners = [:]
         listeners = []
         commentListeners = [:]
     }
 
     func confirmPublished(_ post: Post) {
-        if !timeline.contains(where: { $0.id == post.id }) { timeline.insert(post, at: 0) }
+        if !mine.contains(where: { $0.id == post.id }) { mine.insert(post, at: 0) }
+        arrange()
         emit()
     }
 
@@ -366,6 +437,36 @@ final class FirebaseLibrary {
         if let old = existing.data()?["avatarFile"] as? String, !old.isEmpty, old != file {
             try? await Storage.storage().reference(withPath: "avatars/\(uid)/\(old).jpg").delete()
         }
+    }
+
+    var isPrivate: Bool { profiles[viewer]?.isPrivate == true }
+
+    /// Closes or opens the account. The posts and the profile change together; with very many posts the closing ends
+    /// with the profile and the opening begins with it, so that a failure never leaves a private account with open posts.
+    func setPrivate(_ value: Bool) async throws {
+        try requireSession()
+        let rows = try await posts.whereField("author", isEqualTo: viewer.id).getDocuments(source: .server).documents
+        let audience = value ? "friends" : "all"
+        let changing = rows.filter { $0.get("audience") as? String != audience }.map(\.reference)
+        var parts = stride(from: 0, to: changing.count, by: 400).map { Array(changing[$0..<min($0 + 400, changing.count)]) }
+        if parts.isEmpty { parts = [[]] }
+        for (index, part) in parts.enumerated() {
+            let batch = db.batch()
+            if index == (value ? parts.count - 1 : 0) { batch.updateData(["private": value], forDocument: user) }
+            for post in part { batch.updateData(["audience": audience], forDocument: post) }
+            try await batch.commit()
+        }
+    }
+
+    func setFriendsPolicy(_ policy: String) async throws {
+        try requireSession()
+        try await user.updateData(["friends": policy])
+    }
+
+    /// The friends of somebody else, or nil when that person does not show them.
+    func friends(of person: Person) async -> [Person]? {
+        let rows = try? await users.document(person.id).collection("edges").whereField("status", isEqualTo: "friend").getDocuments()
+        return rows?.documents.map { Person(rawValue: $0.documentID) }
     }
 
     func setInvites(_ policy: String) async throws {
