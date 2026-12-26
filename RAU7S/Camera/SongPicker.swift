@@ -735,32 +735,28 @@ private struct FragmentPicker: View {
 struct SongSheet: View {
     @Binding var music: PostMusic?
     let film: Bool
-    @State private var making = false
-    /// One song needs half the screen and leaves the camera to be seen; the list needs all of it.
-    @State private var room = PresentationDetent.large
-    private static let low = PresentationDetent.height(440)
+    @Binding var making: Bool
+    /// The song goes on when the window closes, as it lies under the picture.
+    var plays = false
+    /// One song needs half the screen and leaves the camera to be seen; the list needs more.
+    @State private var room = OptionSheet.tall
+    static let height: CGFloat = 400
+    private static let low = PresentationDetent.height(height)
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(spacing: 12) {
-            HStack {
-                Text("Muzyka").font(.display(22)).accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "checkmark").font(.body.weight(.bold)).frame(width: 52, height: 42).background(Color.brand, in: Tile())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Gotowe")
-            }
-            .padding(.horizontal, 16).padding(.top, 18)
-            SongPicker(music: $music, making: $making, film: film) { room = $0 ? .large : Self.low }
+            SheetHead(title: Text("Muzyka")) { dismiss() }
+            SongPicker(music: $music, making: $making, film: film) { room = $0 ? OptionSheet.tall : Self.low }
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .foregroundStyle(.white).tint(.white)
-        .presentationDetents([Self.low, .large], selection: $room)
-        .presentationBackground(Color.surface)
+        .presentationDetents([Self.low, OptionSheet.tall], selection: $room)
+        // Under the studio's window the picture stays bright: the words run there while they are set.
+        .presentationBackgroundInteraction(plays ? .enabled : .automatic)
+        .optionSheet(.dark)
         .preferredColorScheme(.dark)
-        .onDisappear { MusicPlayer.shared.stop(for: SongPicker.owner) }
+        .onDisappear { if !plays { MusicPlayer.shared.stop(for: SongPicker.owner) } }
     }
 }
 

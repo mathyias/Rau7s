@@ -38,6 +38,7 @@ struct CameraView: View {
     /// The song the post will have. A film is taken while it plays, with its words on the screen.
     @State private var music: PostMusic?
     @State private var choosingMusic = false
+    @State private var makingSound = false
     /// The song is here whole and can begin together with the film.
     @State private var tuned = true
     @State private var musicError: String?
@@ -178,7 +179,7 @@ struct CameraView: View {
             music = found
         }
         .sheet(isPresented: $choosingMusic, onDismiss: { if finding { camera.resume() } }) {
-            SongSheet(music: $music, film: camera.takesFilms).environmentObject(store)
+            SongSheet(music: $music, film: camera.takesFilms, making: $makingSound).environmentObject(store)
         }
         #if DEBUG
         .task { await tourGallery() }
