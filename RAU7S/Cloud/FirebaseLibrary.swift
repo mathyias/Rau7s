@@ -152,7 +152,7 @@ final class FirebaseLibrary {
     private func dropped() -> [Person: [Post]] {
         #if DEBUG
         // For the pictures: posts of a few people stand in for Drops.
-        if ScreenTour.screen?.hasPrefix("drop") == true {
+        if ScreenTour.clean || ScreenTour.screen?.hasPrefix("drop") == true {
             var result: [Person: [Post]] = [:]
             for (place, post) in timeline.enumerated() where result.count < 7 || result[post.author] != nil {
                 var drop = post
