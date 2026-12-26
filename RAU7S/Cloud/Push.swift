@@ -107,6 +107,7 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         PushCenter.shared.messagingDelegate = self
+        KeyboardSwipe.shared.start()
         return true
     }
 
