@@ -412,6 +412,9 @@ private struct Timeline: View {
     /// has only just been opened), so that nothing moves under the eyes of whoever is looking at it.
     @State private var head: String?
     @State private var opened = Date()
+    /// "Dla Ciebie" in the order that suits the viewer. It is made when the feed is opened or refreshed and then stands, so
+    /// that nothing changes places while it is looked at.
+    @State private var arranged: [String] = []
     /// How many of the newest posts are in the feed.
     @State private var shown = Timeline.batch
     @State private var loadingMore = false
@@ -430,9 +433,14 @@ private struct Timeline: View {
         return store.feedPosts.filter { root in store.trend(of: root.id).contains { store.relation(to: $0.author) == .friend } }
     }
 
-    /// What the feed is made of: everything from the head on.
+    /// What the feed is made of: "Dla Ciebie" as it was arranged, of the friends everything from the head on.
     private var listed: [Post] {
         let list = visible
+        if !friendsOnly, !arranged.isEmpty {
+            let pages = Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0) })
+            let kept = arranged.compactMap { pages[$0] }
+            if !kept.isEmpty { return kept }
+        }
         guard let head, let first = list.firstIndex(where: { $0.id == head }) else { return list }
         return Array(list[first...])
     }
@@ -461,19 +469,24 @@ private struct Timeline: View {
         .trendButton(focus, inFeed: true)
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: friendsOnly) { _, _ in startOver() }
-        .onChange(of: scene) { _, new in if new == .active { opened = Date() } }
+        .onChange(of: scene) { _, new in
+            if new == .active { opened = Date(); focus.settle() } else { focus.look(at: nil) }
+        }
+        .onChange(of: store.suited) { startOver() }
         .onAppear {
             focus.onChange = { prefetch(around: $0) }
+            focus.watched = { store.watched($0, seconds: $1) }
             focus.settle()
         }
         .onDisappear { focus.leave() }
         .onChange(of: homeTaps) { goHome() }
-        .onChange(of: visible.first?.id, initial: true) { _, newest in
-            guard let newest, newest != head else { return }
+        .onChange(of: arrival, initial: true) {
+            guard let newest = visible.first?.id, newest != head || (!friendsOnly && arranged.count != visible.count) else { return }
             // The posts kept on the phone come first and those from the server a moment later: right after the feed is
             // opened they are simply put in. Later on they wait for a refresh.
             if head == nil || (focus.index == 0 && !focus.motion.moving && Date().timeIntervalSince(opened) < 8) {
                 head = newest
+                arrange()
             }
         }
         .onChange(of: ids, initial: true) { _, current in
@@ -557,8 +570,19 @@ private struct Timeline: View {
         .padding(.vertical, 40)
     }
 
+    /// Changes when posts come or go.
+    private var arrival: String { let list = visible; return "\(list.count) \(list.first?.id ?? "")" }
+
+    private func arrange() {
+        guard !friendsOnly else { return }
+        // The post on the screen has been looked at too.
+        focus.look(at: nil)
+        arranged = store.arranged()
+    }
+
     private func startOver() {
         shown = Timeline.batch
+        arrange()
         head = visible.first?.id
         rises += 1
     }
@@ -598,10 +622,14 @@ private struct Timeline: View {
             withAnimation(.snappy) {
                 refreshing = false
                 if fresh { head = newest }
+                if ok, !friendsOnly {
+                    shown = Timeline.batch
+                    arrange()
+                }
                 notice = fresh ? String(localized: "Nowe posty") : ok ? String(localized: "Zaktualizowano") : String(localized: "Brak połączenia")
             }
             fetchingQuietly = false
-            if fresh { rises += 1 }
+            if fresh || (ok && !friendsOnly) { rises += 1 }
             focus.settle()
             try? await Task.sleep(for: .seconds(1.8))
             withAnimation(.snappy) { notice = nil }

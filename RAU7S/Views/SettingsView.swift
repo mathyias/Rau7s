@@ -359,35 +359,37 @@ struct AppearanceSettings: View {
 }
 
 /// Who may invite and write, who is blocked, and what is visible to whom.
-private struct PrivacySettings: View {
+struct PrivacySettings: View {
     @EnvironmentObject private var store: SocialStore
     @State private var saving = false
     @State private var message: String?
 
     private var everyone: Bool { store.acceptsInvites(store.viewer) }
+    private var writers: String { store.messagesPolicy }
 
     var body: some View {
         List {
             Section {
-                Picker(selection: Binding(
-                    get: { everyone }, set: { setInvites($0) }
-                )) {
-                    Text("Wszyscy").tag(true)
-                    Text("Nikt").tag(false)
+                ChoiceMenu {
+                    Choice("Wszyscy", "globe", everyone ? .chosen : .plain) { setInvites(true) }
+                    Choice("Nikt", "nosign", everyone ? .plain : .chosen) { setInvites(false) }
                 } label: {
-                    SettingsRow(icon: "person.badge.plus", title: "Kto może Cię zapraszać")
+                    SettingsRow(icon: "person.badge.plus", title: "Kto może Cię zapraszać",
+                                value: everyone ? String(localized: "Wszyscy") : String(localized: "Nikt"))
                 }
+                .foregroundStyle(Color.textPrimary)
                 .disabled(saving)
-                Picker(selection: Binding(
-                    get: { store.messagesPolicy }, set: { setMessages($0) }
-                )) {
-                    Text("Wszyscy").tag("everyone")
-                    Text("Znajomi").tag("friends")
-                    Text("Nikt").tag("nobody")
+                ChoiceMenu(pose: "privacymenu") {
+                    Choice("Wszyscy", "globe", writers == "everyone" ? .chosen : .plain) { setMessages("everyone") }
+                    Choice("Znajomi", "person.2.fill", writers == "friends" ? .chosen : .plain) { setMessages("friends") }
+                    Choice("Nikt", "nosign", writers == "nobody" ? .chosen : .plain) { setMessages("nobody") }
                 } label: {
                     SettingsRow(icon: "bubble.left", title: "Kto może do Ciebie pisać",
-                                detail: "Wiadomości od osób spoza znajomych trafiają do próśb.")
+                                detail: "Wiadomości od osób spoza znajomych trafiają do próśb.",
+                                value: writers == "everyone" ? String(localized: "Wszyscy")
+                                    : writers == "friends" ? String(localized: "Znajomi") : String(localized: "Nikt"))
                 }
+                .foregroundStyle(Color.textPrimary)
                 .disabled(saving)
             } header: { Text("Kontakt") }
             .listRowBackground(Color.surface)
@@ -404,6 +406,15 @@ private struct PrivacySettings: View {
                 SettingsRow(icon: "globe", title: "Posty i trendy", detail: "Widzą je wszyscy. Każdy może je trendować.")
                 SettingsRow(icon: "bookmark", title: "Zapisane posty", detail: "Widzisz je tylko Ty.")
             } header: { Text("Kto co widzi") }
+            .listRowBackground(Color.surface)
+            Section {
+                Toggle(isOn: Binding(get: { store.suited }, set: { store.setSuited($0) })) {
+                    SettingsRow(icon: "sparkles", title: "Dopasuj do mnie")
+                }
+                .tint(Color.brand)
+            } header: { Text("Dla Ciebie") } footer: {
+                Text("Feed układa się według tego, co oglądasz najdłużej, lubisz i komentujesz. Historia oglądania zostaje na tym telefonie. Po wyłączeniu znika, a posty idą od najnowszych.")
+            }
             .listRowBackground(Color.surface)
         }
         .settingsPage("Prywatność")

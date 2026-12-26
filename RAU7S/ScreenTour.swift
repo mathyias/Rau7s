@@ -121,6 +121,7 @@ struct TourPage: View {
     @ViewBuilder var body: some View {
         switch name {
         case "settings": NavigationStack { SettingsView() }
+        case "privacy", "privacymenu": NavigationStack { PrivacySettings() }
         case "notifications": NavigationStack { NotificationsView() }
         case "account": NavigationStack { AccountSettings() }
         case "appearance": NavigationStack { AppearanceSettings() }
@@ -131,7 +132,7 @@ struct TourPage: View {
         }
     }
 
-    static func covers(_ name: String?) -> Bool { ["settings", "notifications", "account", "appearance", "editprofile", "credits", "crop"].contains(name) }
+    static func covers(_ name: String?) -> Bool { ["settings", "privacy", "privacymenu", "notifications", "account", "appearance", "editprofile", "credits", "crop"].contains(name) }
 
     /// Something to crop.
     private static let drawing = UIGraphicsImageRenderer(size: CGSize(width: 900, height: 1200)).image { context in

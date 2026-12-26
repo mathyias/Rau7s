@@ -52,6 +52,12 @@ struct RAU7SApp: App {
                 root
                 #endif
             }
+            // Folded or unfolded: the app delegate is asked again which way up the app may stand.
+            .onGeometryChange(for: Bool.self) { min($0.size.width, $0.size.height) >= 540 } action: { _ in
+                for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                    for window in scene.windows { window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
+                }
+            }
             .accessibilityHidden(launching || session.entering)
             .overlay {
                 if launching {

@@ -2,7 +2,8 @@ import SwiftUI
 
 /// One thing to choose in a panel of ours.
 struct Choice {
-    enum Kind { case plain, destructive }
+    /// `chosen` is the one of several that holds now, on the colour of the sign like the open place in the menu.
+    enum Kind { case plain, chosen, destructive }
     let title: LocalizedStringKey
     var symbol: String?
     var kind = Kind.plain
@@ -103,7 +104,8 @@ private struct ChoiceCover: ViewModifier {
     }
 }
 
-/// A solid panel at the bottom, under the thumb: the words of the app at the top, then what can be done.
+/// The menu at the side opened towards the words: glass of the same roundness, on the same spot over the edge, every sign
+/// in the column where the signs of the menu stand, and the way out the lowest of them.
 private struct ChoicePanel: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let title: Text?
@@ -114,92 +116,81 @@ private struct ChoicePanel: View {
     @State private var open = false
     @State private var leaving = false
 
-    private static let shape = RoundedRectangle(cornerRadius: 34, style: .continuous)
-    /// A question has one or two answers, shown as buttons; anything longer is a list.
-    private var asks: Bool { title != nil && options.count <= 2 && options.allSatisfy { $0.symbol == nil } }
+    private static let shape = RoundedRectangle(cornerRadius: Rail.width / 2, style: .continuous)
+    /// A question has one or two answers; anything longer is a list.
+    private var asks: Bool { title != nil && options.count <= 2 }
 
     var body: some View {
         GeometryReader { proxy in
-            ZStack(alignment: proxy.size.width > 600 ? .bottomTrailing : .bottom) {
-                Color.black.opacity(open ? 0.6 : 0).ignoresSafeArea()
+            let column = proxy.safeAreaInsets.trailing >= 40 ? proxy.safeAreaInsets.trailing : 0
+            let edge = column > 0 ? Rail.middle(column) - Rail.width / 2 : 14
+            let low = column > 0 ? Rail.low : proxy.safeAreaInsets.bottom + 10
+            let room = proxy.size.width + proxy.safeAreaInsets.leading + column - 2 * edge
+            ZStack(alignment: .bottomTrailing) {
+                Color.black.opacity(open ? 0.5 : 0)
                     .onTapGesture { leave(nil) }
                     .accessibilityHidden(true)
                 ViewThatFits(in: .vertical) {
                     panel
                     ScrollView { panel }.scrollIndicators(.hidden)
                 }
-                .background(Color.surface, in: Self.shape)
+                .frame(width: min(room, title == nil ? 280 : 330))
+                // Dark enough to be read over any picture, still glass at the edges.
+                .background(Color.canvas.opacity(0.78), in: Self.shape)
                 .clipShape(Self.shape)
-                .overlay { Self.shape.strokeBorder(Color.hairline, lineWidth: 1) }
-                .frame(maxWidth: 400)
-                .padding(12)
+                .liquidGlass(Self.shape)
+                .scaleEffect(open || reduceMotion ? 1 : 0.3, anchor: .bottomTrailing)
                 .opacity(open ? 1 : 0)
-                .offset(y: open || reduceMotion ? 0 : 60)
+                .padding(.trailing, edge).padding(.bottom, low)
+                .padding(.top, proxy.safeAreaInsets.top + 12)
                 .accessibilityAddTraits(.isModal)
                 .accessibilityAction(.escape) { leave(nil) }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: proxy.size.width > 600 ? .bottomTrailing : .bottom)
+            .ignoresSafeArea()
         }
         .foregroundStyle(Color.textPrimary)
         .tint(Color.brand)
-        .onAppear { withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.26)) { open = true } }
+        .onAppear { withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.3, extraBounce: 0.08)) { open = true } }
     }
 
     private var panel: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 2) {
             if let title {
                 VStack(alignment: .leading, spacing: 8) {
-                    title.font(.display(19)).accessibilityAddTraits(.isHeader)
+                    title.font(.display(18)).accessibilityAddTraits(.isHeader)
                     if let message { message.font(.subheadline).foregroundStyle(Color.textSecondary) }
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 6).padding(.top, 8).padding(.bottom, asks ? 18 : 8)
+                .padding(.horizontal, 15).padding(.top, 15).padding(.bottom, 12)
             }
-            if asks {
-                VStack(spacing: 8) {
-                    ForEach(options.indices, id: \.self) { index in
-                        let item = options[index]
-                        block(item.title, fill: Color.brand, ink: .white) { leave(item) }
-                    }
-                }
-                .padding(.bottom, options.isEmpty ? 0 : 8)
-            } else {
-                ForEach(options.indices, id: \.self) { index in
-                    if index > 0 { Rectangle().fill(Color.hairline).frame(height: 1).padding(.horizontal, 6) }
-                    row(options[index])
-                }
-                Color.clear.frame(height: 8)
+            ForEach(options.indices, id: \.self) { index in
+                let item = options[index]
+                row(item.title, item.symbol ?? (asks ? "checkmark" : "chevron.right"),
+                    fill: item.kind == .plain && !asks ? .clear : Color.brand, faint: item.symbol == nil && !asks) { leave(item) }
             }
-            block(close, fill: options.isEmpty ? Color.brand : Color.ink.opacity(0.1), ink: options.isEmpty ? .white : .textPrimary) { leave(nil) }
+            // Nothing to choose: what closes it is the one answer.
+            row(close, options.isEmpty ? "checkmark" : "xmark", fill: options.isEmpty ? Color.brand : Color.ink.opacity(0.14),
+                quiet: !options.isEmpty) { leave(nil) }
         }
-        .padding(12)
+        .padding(5)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func block(_ title: LocalizedStringKey, fill: Color, ink: Color, action: @escaping () -> Void) -> some View {
+    private func row(_ title: LocalizedStringKey, _ symbol: String, fill: Color, faint: Bool = false, quiet: Bool = false,
+                     action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.display(15)).lineLimit(1).minimumScaleFactor(0.6)
-                .foregroundStyle(ink)
-                .padding(.horizontal, 10)
-                .frame(maxWidth: .infinity).frame(height: 48)
-                .background(fill, in: Tile())
-                .contentShape(Tile())
-        }
-        .buttonStyle(PanelPress())
-    }
-
-    private func row(_ item: Choice) -> some View {
-        Button { leave(item) } label: {
-            HStack(spacing: 14) {
-                if let symbol = item.symbol {
-                    Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).frame(width: 26)
-                }
-                Text(item.title).font(.body.weight(.semibold)).multilineTextAlignment(.leading)
+            HStack(spacing: 12) {
+                Text(title).font(.body.weight(.semibold)).multilineTextAlignment(.leading)
+                    .foregroundStyle(quiet ? Color.textSecondary : Color.textPrimary)
                 Spacer(minLength: 0)
+                Image(systemName: symbol).font(.system(size: faint ? 14 : 18, weight: .bold))
+                    .foregroundStyle(fill == Color.brand ? Color.white : faint ? Color.textSecondary : Color.textPrimary)
+                    .frame(width: 44, height: 44)
+                    .background(fill, in: Circle())
+                    .accessibilityHidden(true)
             }
-            .foregroundStyle(item.kind == .destructive ? Color.brand : Color.textPrimary)
-            .padding(.horizontal, 6).frame(minHeight: 50)
+            .padding(.leading, 15).frame(minHeight: 48)
             .contentShape(Rectangle())
         }
         .buttonStyle(PanelPress())
