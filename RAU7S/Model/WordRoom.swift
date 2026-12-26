@@ -59,7 +59,7 @@ enum WordPlacer {
     }
 
     static func place(_ text: String, _ style: WordStyle, in grid: PersonGrid, home: (x: Double, y: Double),
-                      last: WordSpot? = nil) -> WordSpot {
+                      last: WordSpot? = nil, top: Double = 0.1) -> WordSpot {
         var best = WordSpot(at: 0, x: home.x, y: home.y, scale: 1, width: wide)
         // Nobody there: the words stand where they were put.
         guard !grid.isEmpty else { return best }
@@ -71,7 +71,7 @@ enum WordPlacer {
                 if width < wide, style != .beat, Double(longest) * 0.05 * scale > width { continue }
                 if width < wide, style == .beat, longest > 7 { continue }
                 let size = Self.size(text, style, scale: scale, width: width)
-                var y = 0.1 + size.height / 2
+                var y = top + size.height / 2
                 while y <= 0.9 - size.height / 2 {
                     let hidden = covered(grid, x: x, y: y, size)
                     var cost = hidden.body * 3 + hidden.face * 9 + (1 - scale) * 1.1 + (width < wide ? 0.12 : 0)

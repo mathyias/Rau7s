@@ -401,6 +401,12 @@ struct CameraView: View {
             }
             Color.black.opacity(flash ? 0.7 : 0).allowsHitTesting(false)
         }
+        .overlay {
+            // Shown where they will run, and dragged there; during the film they are sung along.
+            if let music = music?.fitting(film: camera.takesFilms), music.words {
+                SongWords(music: music, owner: SongPicker.owner, place: resting ? $music : nil, room: music.place == .free ? nil : camera.room)
+            }
+        }
         .overlay(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: -4) {
                 if resting, camera.silent, music == nil {
@@ -419,12 +425,6 @@ struct CameraView: View {
                     WordsSwitch(title: camera.takesFilms ? "Tekst podczas nagrywania" : "Tekst w poście", music: $music)
                     if music?.words == true { PlaceSwitch(film: camera.takesFilms, music: $music) }
                 }
-            }
-        }
-        .overlay {
-            // Shown where they will run, and dragged there; during the film they are sung along.
-            if let music = music?.fitting(film: camera.takesFilms), music.words {
-                SongWords(music: music, owner: SongPicker.owner, place: resting ? $music : nil, room: music.place == .free ? nil : camera.room)
             }
         }
         .overlay(alignment: .bottom) {

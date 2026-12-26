@@ -123,7 +123,9 @@ final class WordRoom: ObservableObject {
     func spot(_ line: SongLine, _ music: PostMusic, sung: Bool) -> WordSpot {
         let key = "\(line.at) \(sung) \(music.style)"
         if sung, let kept, kept.line == key { return kept.spot }
-        let spot = WordPlacer.place(line.text, music.style, in: grid, home: (music.x, music.y), last: kept?.spot)
+        let spot = WordPlacer.place(line.text, music.style, in: grid, home: (music.x, music.y), last: kept?.spot,
+                                     // Before the film the buttons lie at the top of the picture.
+                                     top: sung ? 0.1 : 0.3)
         kept = (key, spot)
         return spot
     }
