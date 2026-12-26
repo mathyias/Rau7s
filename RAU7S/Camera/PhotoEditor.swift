@@ -72,6 +72,8 @@ struct PhotoEditor: View {
     @State private var leaving = false
     @State private var saving = false
     @State private var error: String?
+    /// Where the person is in the photo or during the film, once it had to be known.
+    @State private var looks: [(time: Double, grid: PersonGrid)]?
 
     var body: some View {
         NavigationStack {
@@ -113,6 +115,13 @@ struct PhotoEditor: View {
             if !Task.isCancelled { preview = image }
         }
         .onDisappear { MusicPlayer.shared.stop(for: SongPicker.owner) }
+        .task(id: spotsKey) { await findSpots() }
+        .task(id: "\(music?.song ?? "") \(tool == .music)") {
+            guard tool != .music, let song = music?.song, var found = await music?.withWords(store),
+                  !Task.isCancelled, music?.song == song else { return }
+            found.words = false
+            music = found
+        }
         .onAppear {
             if let music, let song = SongBook.song(music) { MusicPlayer.shared.play(song, from: music.start, for: SongPicker.owner, span: music.span) }
         }
@@ -245,6 +254,30 @@ struct PhotoEditor: View {
         }
     }
 
+    /// The words are a part of the film then.
+    private var behind: Bool { shot.film != nil && music?.words == true && music?.place == .behind }
+
+    /// Everything on which the places of the words depend.
+    private var spotsKey: String {
+        guard let music, music.words, music.fitting(film: shot.film != nil).place == .avoid else { return "" }
+        return "\(music.song) \(music.start) \(music.span) \(music.style) \(music.x) \(music.y) \(music.apple?.lyrics.hashValue ?? 0)"
+    }
+
+    private func findSpots() async {
+        guard !spotsKey.isEmpty, let song = music?.song else { return }
+        music?.place = .avoid
+        // They may come from the post that is answered.
+        music?.spots = []
+        if looks == nil {
+            let found = await PersonFinder.looks(shot)
+            guard !Task.isCancelled else { return }
+            looks = found
+        }
+        guard let music, music.song == song else { return }
+        self.music?.spots = WordPlacer.spots(music.lines, start: music.start,
+                                             music: (music.style, music.x, music.y), looks: looks ?? [], length: shot.film?.length)
+    }
+
     private var untouched: Bool { caption.isEmpty && art.isEmpty && adjustments == PhotoAdjustments() }
 
     private func leave() {
@@ -263,7 +296,7 @@ struct PhotoEditor: View {
             if let film = shot.film {
                 StudioFilm(film: film, adjustments: adjustments,
                            heard: keepsSound && music == nil && composing == nil && !making,
-                           paused: saving)
+                           paused: saving, words: behind ? music : nil)
             }
         }) { sticker in
             if case .text = sticker.content { composing = sticker }
@@ -271,7 +304,7 @@ struct PhotoEditor: View {
         .overlay {
             // Dragged to where they should run; not while something is drawn or a sticker is moved.
             if let music, music.words {
-                SongWords(music: music, owner: SongPicker.owner, place: $music)
+                SongWords(music: music, owner: SongPicker.owner, place: $music, inFilm: behind)
                     .allowsHitTesting(!writing && !busy && tool != .draw)
             }
         }
@@ -292,10 +325,15 @@ struct PhotoEditor: View {
             }
         }
         .overlay(alignment: .topLeading) {
-            if let target = store.challengeTarget, !busy, !covered {
+            if !busy, !covered {
                 VStack(alignment: .leading, spacing: -4) {
-                    StageNote(text: Text("Trenduj z \(store.nick(target.author))"), symbol: "arrow.up.forward")
-                    if let offered = store.offeredMusic, let song = SongBook.song(offered) { SameSong(offered: offered, song: song, music: $music) }
+                    if let target = store.challengeTarget {
+                        StageNote(text: Text("Trenduj z \(store.nick(target.author))"), symbol: "arrow.up.forward")
+                        if let offered = store.offeredMusic, let song = SongBook.song(offered) { SameSong(offered: offered, song: song, music: $music) }
+                    }
+                    if tool != .music, tool != .draw, music?.hasWords == true { WordsSwitch(title: "Tekst w poście", music: $music)
+                        if music?.words == true { PlaceSwitch(film: shot.film != nil, music: $music) }
+                    }
                 }
             }
         }
@@ -580,10 +618,14 @@ struct PhotoEditor: View {
             do {
                 let overlay = art.rendered(over: shot.photo)
                 let main = try await PhotoProcessor.shared.encode(shot.photo, settings: adjustments, overlay: overlay)
-                publish(NewPhoto(main: main, caption: caption.trimmingCharacters(in: .whitespacesAndNewlines), music: music,
+                if !spotsKey.isEmpty, music?.spots.isEmpty != false { await findSpots() }
+                var song = music
+                let words = behind ? music.flatMap { WordsBehind($0) } : nil
+                if behind { song?.words = false }
+                publish(NewPhoto(main: main, caption: caption.trimmingCharacters(in: .whitespacesAndNewlines), music: song,
                                  film: shot.film.map {
                                      FilmRecipe(film: $0, adjustments: adjustments, overlay: overlay,
-                                                keepsSound: keepsSound && music == nil)
+                                                keepsSound: keepsSound && music == nil, words: words)
                                  }))
             } catch {
                 saving = false
@@ -617,6 +659,16 @@ struct PhotoEditor: View {
         case "studio-draw": tool = .draw
         case "film-studio-look": tool = .look; adjustments.look = .noir
         case "film-studio-caption": writing = true
+        case "film-studio-behind":
+            art = Artwork()
+            music = SongBook.all.first.map { PostMusic($0) }
+            music?.place = .behind
+            music?.style = .beat
+            music?.y = 0.32
+        case "film-studio-song":
+            art = Artwork()
+            music = SongBook.all.first.map { PostMusic($0) }
+            music?.words = false
         case "studio-look": tool = .look
         case "studio-songs", "studio-sounds": tool = .music; music = nil
         case "studio-sound-maker": tool = .music; music = nil; making = true

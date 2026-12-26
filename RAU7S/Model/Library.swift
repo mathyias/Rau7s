@@ -82,10 +82,55 @@ struct PostMusic: Codable, Equatable, Sendable {
     var style = WordStyle.line
     /// How many seconds of the song go round.
     var span = 15.0
+    var place = WordPlace.free
+    /// Where each line goes so as not to lie on the person, when `place` says so.
+    var spots: [WordSpot] = []
+
+    /// The place of the line that begins so many seconds after the start of the fragment.
+    func spot(at time: Double) -> WordSpot? {
+        guard place == .avoid else { return nil }
+        return spots.last { $0.at <= time + 0.2 } ?? spots.first
+    }
+}
+
+/// Whether the words stand where they were put, go round the person, or behind them. The last is only for films.
+enum WordPlace: Int, Codable, Sendable { case free, avoid, behind }
+
+/// Where a line of a song stands and how large it is, as parts of the picture.
+struct WordSpot: Codable, Equatable, Sendable {
+    /// Seconds from the start of the fragment.
+    var at: Double
+    var x: Double
+    var y: Double
+    var scale: Double
+    var width: Double
+
+    static func pack(_ spots: [WordSpot]) -> String {
+        spots.prefix(70).map { spot in
+            [spot.at, spot.x, spot.y, spot.scale, spot.width]
+                .map { String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), $0) }.joined(separator: " ")
+        }.joined(separator: "\n")
+    }
+
+    static func read(_ text: String) -> [WordSpot] {
+        text.split(separator: "\n").prefix(70).compactMap { row in
+            let parts = row.split(separator: " ").compactMap { Double($0) }.filter(\.isFinite)
+            guard parts.count == 5 else { return nil }
+            return WordSpot(at: max(0, parts[0]), x: min(1, max(0, parts[1])), y: min(1, max(0, parts[2])),
+                            scale: min(2, max(0.4, parts[3])), width: min(1, max(0.2, parts[4])))
+        }
+    }
 }
 
 /// How the words of a song look on the picture.
-enum WordStyle: Int, Codable, CaseIterable, Sendable { case line, karaoke, plate }
+enum WordStyle: Int, Codable, CaseIterable, Sendable {
+    case line, karaoke, plate
+    /// A few words at a time, large and small, which come and go with the voice.
+    case beat
+
+    /// As they are offered.
+    static let offered: [WordStyle] = [.beat, .line, .karaoke, .plate]
+}
 
 /// A song of Apple's catalogue: its open preview, half a minute long, and the words of the fragment.
 struct AppleTrack: Codable, Equatable, Sendable {

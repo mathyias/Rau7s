@@ -144,6 +144,8 @@ struct SongPicker: View {
 
     private func take(_ song: Song) {
         music = PostMusic(song)
+        music?.place = WordPlace.last
+        music?.style = WordStyle.last
         browsing = false
         player.play(song, from: song.start, for: Self.owner)
     }
@@ -390,20 +392,23 @@ struct SongPicker: View {
 
     /// Whether the words run over the picture, and how they look.
     private func styles(_ music: PostMusic) -> some View {
-        HStack(spacing: 6) {
+        ScrollView(.horizontal) { HStack(spacing: 6) {
             chip(Text("Bez tekstu"), !music.words) { self.music?.words = false }
-            ForEach(WordStyle.allCases, id: \.self) { style in
+            ForEach(WordStyle.offered, id: \.self) { style in
                 chip(Text(Self.name(style)), music.words && music.style == style) {
                     self.music?.words = true
                     self.music?.style = style
+                    WordStyle.last = style
                 }
             }
-        }
-        .minimumScaleFactor(0.7).lineLimit(1)
+        } }
+        .scrollIndicators(.hidden)
+        .lineLimit(1)
     }
 
     private static func name(_ style: WordStyle) -> LocalizedStringKey {
         switch style {
+        case .beat: "Do nuty"
         case .line: "Wersy"
         case .karaoke: "Karaoke"
         case .plate: "Pasek"
@@ -644,6 +649,121 @@ struct SongSheet: View {
     }
 }
 
+extension PostMusic {
+    /// There is something to sing in the chosen fragment.
+    @MainActor var hasWords: Bool {
+        SongBook.song(self)?.lines(from: start, span: span).contains { !$0.text.isEmpty } == true
+    }
+
+    /// The words nobody has looked for yet, because the list of songs was closed first. Nil when there are none.
+    @MainActor func withWords(_ store: SocialStore) async -> PostMusic? {
+        guard let track = apple, track.shift == nil, !hasWords else { return nil }
+        var whole = track.whole
+        if whole == nil { whole = await AppleMusic.whole(song) }
+        guard let found = try? await Lyrics.load(song, title: track.title, artist: track.artist, whole: whole), !found.isEmpty else { return nil }
+        let shift = await store.shift(of: song) ?? Song.likelyShift(whole)
+        var music = self
+        music.apple?.shift = shift
+        music.apple?.lyrics = SongLine.pack(SongLine.fragment(found, shift: shift, start: start, span: span))
+        return music
+    }
+}
+
+/// The words of the song on the picture: on or off with one tap.
+struct WordsSwitch: View {
+    let title: LocalizedStringKey
+    @Binding var music: PostMusic?
+
+    var body: some View {
+        let on = music?.words == true
+        Button { music?.words = !on } label: { TickLabel(text: Text(title), on: on) }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(on ? .isSelected : [])
+            .sensoryFeedback(.selection, trigger: on)
+    }
+}
+
+extension WordStyle {
+    /// As it was chosen the last time.
+    static var last: WordStyle {
+        get { (UserDefaults.standard.object(forKey: "wordStyle") as? Int).flatMap(WordStyle.init(rawValue:)) ?? .beat }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "wordStyle") }
+    }
+}
+
+extension WordPlace {
+    /// As it was chosen the last time.
+    static var last: WordPlace {
+        get { (UserDefaults.standard.object(forKey: "wordPlace") as? Int).flatMap(WordPlace.init(rawValue:)) ?? .avoid }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "wordPlace") }
+    }
+}
+
+extension PostMusic {
+    /// Only a film can have its words behind somebody.
+    func fitting(film: Bool) -> PostMusic {
+        var music = self
+        if !film, place == .behind { music.place = .avoid }
+        return music
+    }
+}
+
+/// Where the words go when there is somebody in the picture.
+struct PlaceSwitch: View {
+    let film: Bool
+    @Binding var music: PostMusic?
+
+    var body: some View {
+        let chosen = music?.fitting(film: film).place
+        HStack(spacing: 4) {
+            ForEach(film ? [WordPlace.free, .avoid, .behind] : [.free, .avoid], id: \.self) { place in
+                Button {
+                    // Behind somebody they stand high, where the head is; coming back they go to their usual place.
+                    if place == .behind, chosen != .behind { music?.x = 0.5; music?.y = 0.32 }
+                    if place != .behind, chosen == .behind { music?.x = 0.5; music?.y = 0.62 }
+                    music?.place = place
+                    WordPlace.last = place
+                } label: {
+                    Text(Self.name(place)).font(.caption.weight(.bold)).lineLimit(1).foregroundStyle(chosen == place ? .black : .white)
+                        .padding(.horizontal, 10).frame(height: 30)
+                        .background(chosen == place ? .white : .clear, in: Tile())
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(chosen == place ? .isSelected : [])
+            }
+        }
+        .padding(3).background(.black.opacity(0.5), in: Tile())
+        .overlay { Tile().strokeBorder(.white.opacity(0.3), lineWidth: 0.8) }
+        .padding(.horizontal, 10)
+        .sensoryFeedback(.selection, trigger: chosen)
+    }
+
+    private static func name(_ place: WordPlace) -> LocalizedStringKey {
+        switch place {
+        case .free: "Tu, gdzie dam"
+        case .avoid: "Omija mnie"
+        case .behind: "Za mną"
+        }
+    }
+}
+
+/// A choice lying on the picture, ticked or not.
+struct TickLabel: View {
+    let text: Text
+    let on: Bool
+
+    var body: some View {
+        Label { text } icon: { Image(systemName: on ? "checkmark.square.fill" : "square") }
+            .font(.caption.weight(.bold)).lineLimit(1).foregroundStyle(.white)
+            .padding(.horizontal, 11).frame(height: 32)
+            .background(on ? Color.brand : .black.opacity(0.5), in: Tile())
+            .overlay { Tile().strokeBorder(.white.opacity(on ? 0 : 0.3), lineWidth: 0.8) }
+            .padding(.horizontal, 10).padding(.vertical, 10)
+            .contentShape(Rectangle())
+    }
+}
+
 /// The music of the post being answered, to take along or to leave.
 struct SameSong: View {
     let offered: PostMusic
@@ -663,13 +783,7 @@ struct SameSong: View {
                 if plays { MusicPlayer.shared.play(song, from: offered.start, for: SongPicker.owner, span: offered.span) }
             }
         } label: {
-            Label { Text("Do tej nuty: \(song.title)") } icon: { Image(systemName: taken ? "checkmark.square.fill" : "square") }
-                .font(.caption.weight(.bold)).lineLimit(1).foregroundStyle(.white)
-                .padding(.horizontal, 11).frame(height: 32)
-                .background(taken ? Color.brand : .black.opacity(0.5), in: Tile())
-                .overlay { Tile().strokeBorder(.white.opacity(taken ? 0 : 0.3), lineWidth: 0.8) }
-                .padding(.horizontal, 10).padding(.vertical, 10)
-                .contentShape(Rectangle())
+            TickLabel(text: Text("Do tej nuty: \(song.title)"), on: taken)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(taken ? .isSelected : [])

@@ -1,6 +1,7 @@
 import SwiftUI
 import AVFoundation
 import CoreImage
+import Vision
 
 enum CameraPhase {
     case starting
@@ -45,6 +46,19 @@ final class CameraController: ObservableObject {
 
     /// When the film ends by itself.
     private(set) var longest = FilmLimits.longest
+
+    /// The person before the camera, looked for only while the words of a song have to know it.
+    let room = WordRoom()
+
+    func watch(_ place: WordPlace) {
+        if place == .free { room.forget() }
+        guard place != .free else { worker.watch(nil, cutout: false); return }
+        let room = room
+        worker.watch({ grid, cut in
+            Task { @MainActor in room.see(grid, cut) }
+            return
+        }, cutout: place == .behind)
+    }
 
     func limit(_ seconds: Double) {
         longest = seconds
@@ -138,6 +152,13 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var latestTimestamp: Double?
     private var simulatorFrames: [CGImage] = []
     private var runID = UUID()
+    private var seen: (@Sendable (PersonGrid, CGImage?) -> Void)?
+    private var wantsCutout = false
+    /// One look at a time, on small copies: the camera needs its own frames back at once.
+    private let looking = DispatchQueue(label: "pl.rauls.person", qos: .userInitiated)
+    private var isLooking = false
+    private var lastLook = 0.0
+    private lazy var finder = PersonFinder(.fast)
 
     /// A film on its way.
     private struct FilmTake {
@@ -197,6 +218,34 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
 
     func limit(_ seconds: Double) {
         queue.async { self.longest = seconds }
+    }
+
+    func watch(_ seen: (@Sendable (PersonGrid, CGImage?) -> Void)?, cutout: Bool) {
+        queue.async {
+            self.seen = seen
+            self.wantsCutout = cutout
+        }
+    }
+
+    /// Four looks a second are enough to go round somebody; standing before the words has to be quicker. A hot phone rests.
+    private func look(_ image: CIImage, at time: Double) {
+        guard let seen, !isLooking else { return }
+        let hot = [.serious, .critical].contains(ProcessInfo.processInfo.thermalState)
+        guard abs(time - lastLook) >= (wantsCutout ? 0.06 : 0.25) * (hot ? 3 : 1), let crop = framing(image.extent) else { return }
+        lastLook = time
+        var made: CVPixelBuffer?
+        CVPixelBufferCreate(nil, 288, 360, kCVPixelFormatType_32BGRA,
+                            [kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()] as CFDictionary, &made)
+        guard let small = made else { return }
+        context.render(image.cropped(to: crop).transformed(by: CGAffineTransform(translationX: -crop.minX, y: -crop.minY))
+            .transformed(by: CGAffineTransform(scaleX: 288 / crop.width, y: 360 / crop.height)), to: small)
+        isLooking = true
+        let finder = finder, cutout = wantsCutout
+        looking.async {
+            let found = finder.look(VNImageRequestHandler(cvPixelBuffer: small), cutout: cutout)
+            if let found { seen(found.grid, found.cut) }
+            self.queue.async { self.isLooking = false }
+        }
     }
 
     func stop() {
@@ -401,6 +450,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         if let latestTimestamp, time >= latestTimestamp, time - latestTimestamp < 0.025 { return }
         guard let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         let image = CIImage(cvPixelBuffer: pixels)
+        look(image, at: time)
         if film != nil || wantsFilm {
             let previous = latestTimestamp
             latestTimestamp = time

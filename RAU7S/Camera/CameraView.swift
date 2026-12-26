@@ -41,11 +41,17 @@ struct CameraView: View {
     /// The song is here whole and can begin together with the film.
     @State private var tuned = true
     @State private var musicError: String?
+    /// Whether the words ran while the film was taken: so it is again when it is taken once more.
+    @State private var prompted: Bool?
 
     var body: some View {
         Group {
             if case .review(let shot) = camera.phase {
-                PhotoEditor(shot: shot, music: $music, retake: { camera.restart() }) { photo in
+                PhotoEditor(shot: shot, music: $music, retake: {
+                    if let prompted { music?.words = prompted }
+                    prompted = nil
+                    camera.restart()
+                }) { photo in
                     onPublish(photo)
                     dismiss()
                 }
@@ -82,7 +88,11 @@ struct CameraView: View {
             case .after: MusicPlayer.shared.stop(for: SongPicker.owner)
             case nil:
                 // In the studio it plays on.
-                if case .review = camera.phase { break }
+                if case .review(let shot) = camera.phase {
+                    // They were there to sing along. Whether the post shows them is said in the studio.
+                    if shot.film != nil, let music { prompted = music.words; self.music?.words = false }
+                    break
+                }
                 MusicPlayer.shared.stop(for: SongPicker.owner)
             }
         }
@@ -149,12 +159,30 @@ struct CameraView: View {
                 if finding { self.music = nil; musicError = String(localized: "Sprawdź internet i wybierz ją jeszcze raz.") }
             }
         }
+        .onChange(of: wordPlace, initial: true) { _, place in
+            camera.watch(place)
+            #if DEBUG
+            if ScreenTour.screen?.hasPrefix("camera-words") == true { camera.room.pose() }
+            #endif
+        }
+        .task(id: "\(music?.song ?? "") \(choosingMusic)") {
+            guard !choosingMusic, finding, let song = music?.song, var found = await music?.withWords(store),
+                  !Task.isCancelled, music?.song == song else { return }
+            found.words = finding
+            music = found
+        }
         .sheet(isPresented: $choosingMusic, onDismiss: { if finding { camera.resume() } }) {
             SongSheet(music: $music).environmentObject(store)
         }
         #if DEBUG
         .task { await tourGallery() }
         #endif
+    }
+
+    /// Where the words go on the picture now; without words nobody has to be looked for.
+    private var wordPlace: WordPlace {
+        guard let music, music.words, music.hasWords else { return .free }
+        return music.fitting(film: camera.takesFilms).place
     }
 
     /// The camera is on the screen, not the studio or the gallery.
@@ -206,9 +234,19 @@ struct CameraView: View {
     #if DEBUG
     /// A sample from "the gallery", for the pictures of tools/screens.sh.
     private func tourGallery() async {
-        guard let screen = ScreenTour.screen, screen == "camera-frame" || screen == "camera-music" || screen.hasPrefix("camera-film-") else { return }
+        guard let screen = ScreenTour.screen, screen == "camera-frame" || screen == "camera-music" || screen.hasPrefix("camera-words") || screen.hasPrefix("camera-film-") else { return }
         try? await Task.sleep(for: .seconds(2))
-        if screen == "camera-music" { music = SongBook.all.first.map { PostMusic($0) }; music?.words = true; return }
+        if screen.hasPrefix("camera-words") {
+            var song = SongBook.all.first.map { PostMusic($0) }
+            song?.words = true
+            song?.style = .beat
+            song?.place = screen.hasSuffix("behind") ? .behind : .avoid
+            if screen.hasSuffix("behind") { song?.y = 0.32 }
+            camera.take(films: true)
+            music = song
+            return
+        }
+        if screen == "camera-music" { music = SongBook.all.first.map { PostMusic($0) }; music?.words = true; camera.take(films: true); return }
         if screen == "camera-frame", let url = Bundle.main.url(forResource: "coast2", withExtension: "jpg"),
            let data = try? Data(contentsOf: url), let image = GalleryImport.photo(from: data) {
             camera.pause()
@@ -363,6 +401,12 @@ struct CameraView: View {
             }
             Color.black.opacity(flash ? 0.7 : 0).allowsHitTesting(false)
         }
+        .overlay {
+            // Shown where they will run, and dragged there; during the film they are sung along.
+            if let music = music?.fitting(film: camera.takesFilms), music.words {
+                SongWords(music: music, owner: SongPicker.owner, place: resting ? $music : nil, room: music.place == .free ? nil : camera.room)
+            }
+        }
         .overlay(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: -4) {
                 if resting, camera.silent, music == nil {
@@ -377,11 +421,11 @@ struct CameraView: View {
                 if let music, music.song != store.offeredMusic?.song || store.challengeTarget == nil, let song = SongBook.song(music) {
                     StageNote(text: Text(verbatim: "\(song.title) · \(song.artist)"), symbol: tuned ? "music.note" : "arrow.down")
                 }
+                if resting, music?.hasWords == true {
+                    WordsSwitch(title: camera.takesFilms ? "Tekst podczas nagrywania" : "Tekst w poście", music: $music)
+                    if music?.words == true { PlaceSwitch(film: camera.takesFilms, music: $music) }
+                }
             }
-        }
-        .overlay {
-            // Shown where they will run, and dragged there; during the film they are sung along.
-            if let music, music.words { SongWords(music: music, owner: SongPicker.owner, place: resting ? $music : nil) }
         }
         .overlay(alignment: .bottom) {
             #if !targetEnvironment(simulator)
