@@ -450,7 +450,7 @@ struct SongPicker: View {
                 if sung.isEmpty {
                     Text("W tym fragmencie nie ma słów.").font(.footnote).foregroundStyle(.white.opacity(0.7))
                 } else {
-                    Text(verbatim: current.map { sung[$0].text } ?? "♪").font(.display(19))
+                    Text(verbatim: current.map { sung[$0].text } ?? "♪").font(.display(16))
                         .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
                         .frame(maxWidth: .infinity, minHeight: 46)
                     beside(sung.indices.contains((current ?? -1) + 1) ? sung[(current ?? -1) + 1].text : nil)
@@ -740,7 +740,7 @@ struct SongSheet: View {
     var plays = false
     /// One song needs half the screen and leaves the camera to be seen; the list needs more.
     @State private var room = OptionSheet.tall
-    static let height: CGFloat = 400
+    static let height: CGFloat = 384
     private static let low = PresentationDetent.height(height)
     @Environment(\.dismiss) private var dismiss
 
@@ -755,7 +755,6 @@ struct SongSheet: View {
         // Under the studio's window the picture stays bright: the words run there while they are set.
         .presentationBackgroundInteraction(plays ? .enabled : .automatic)
         .optionSheet(.dark)
-        .preferredColorScheme(.dark)
         .onDisappear { if !plays { MusicPlayer.shared.stop(for: SongPicker.owner) } }
     }
 }

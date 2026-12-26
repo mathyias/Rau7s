@@ -106,7 +106,7 @@ private struct ChoiceSheet: View {
     let options: [Choice]
     let done: (Choice?) -> Void
     /// As high as what is in it.
-    @State private var height: CGFloat = 320
+    @State private var height: CGFloat = 280
     private static let tallest: CGFloat = 470
 
     /// A question has one or two answers; anything longer is a list.
@@ -131,11 +131,11 @@ private struct ChoiceSheet: View {
     }
 
     private var list: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             if let title {
-                VStack(alignment: .leading, spacing: 8) {
-                    title.font(.display(22)).accessibilityAddTraits(.isHeader)
-                    if let message { message.font(.subheadline).foregroundStyle(Color.textSecondary) }
+                VStack(alignment: .leading, spacing: 6) {
+                    title.font(.display(17)).accessibilityAddTraits(.isHeader)
+                    if let message { message.font(.footnote).foregroundStyle(Color.textSecondary) }
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -146,16 +146,16 @@ private struct ChoiceSheet: View {
                 row(item, main: asks).id(index)
             }
             Button { done(nil) } label: {
-                Text(close).font(.body.weight(.semibold))
+                Text(close).font(.subheadline.weight(.semibold))
                     .foregroundStyle(options.isEmpty ? Color.white : Color.textSecondary)
-                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .frame(maxWidth: .infinity, minHeight: 44)
                     // Nothing to choose: what closes it is the one answer.
                     .background(options.isEmpty ? Color.brand : .clear, in: Capsule())
                     .contentShape(Capsule())
             }
             .buttonStyle(SheetPress())
         }
-        .padding(.horizontal, 16).padding(.top, 30).padding(.bottom, 8)
+        .padding(.horizontal, 16).padding(.top, 26).padding(.bottom, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -166,15 +166,15 @@ private struct ChoiceSheet: View {
         return Button { done(item) } label: {
             HStack(spacing: 12) {
                 if let symbol = item.symbol {
-                    Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).frame(width: 26).accessibilityHidden(true)
+                    Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).frame(width: 22).accessibilityHidden(true)
                 }
-                Text(item.title).font(.body.weight(.semibold)).multilineTextAlignment(.leading)
+                Text(item.title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
                 if item.symbol != nil || !asks { Spacer(minLength: 0) }
                 if item.kind == .chosen { Image(systemName: "checkmark").font(.footnote.weight(.bold)).accessibilityHidden(true) }
             }
             .foregroundStyle(words)
-            .padding(.horizontal, 18).padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 50)
+            .padding(.horizontal, 16).padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 44)
             .background(fill, in: Capsule())
             .contentShape(Capsule())
         }
