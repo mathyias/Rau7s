@@ -61,11 +61,12 @@ struct PhotoEditor: View {
     @State private var making = false
     /// Folded, the music has a window of its own; unfolded there is room for it beside the picture.
     @State private var narrow = false
+    @State private var musicOpen = false
     /// The words being written: a new sticker, or one that is on the photo already.
     @State private var composing: Sticker?
     /// The sliders instead of the looks.
-    /// How far the picture stands above its place.
-    @State private var lift: CGFloat = 0
+    /// Where the words ran when the window of the music opened: the picture goes up for them to be seen.
+    @State private var lifted: Double?
     @State private var tuning = false
     @State private var caption = ""
     @State private var writing = false
@@ -82,11 +83,11 @@ struct PhotoEditor: View {
             Stage(buttonsShown: !writing) { plan, covered in
                 canvas(wide: plan.wide)
                     .onChange(of: plan.wide, initial: true) { _, now in narrow = !now }
-                    .offset(y: -lift)
+                    .offset(y: lifted.map { -wordsLift(plan, $0) } ?? 0)
                     .clipped()
                     .placed(plan.picture)
                     .onChange(of: !plan.wide && tool == .music && music?.words == true, initial: true) { _, hidden in
-                        withAnimation(.snappy(duration: 0.28)) { lift = hidden ? wordsLift(plan) : 0 }
+                        withAnimation(.snappy(duration: 0.28)) { lifted = hidden ? music?.y ?? 0.5 : nil }
                     }
                 if plan.wide {
                     sidePanel.placed(plan.panel, alignment: .top)
@@ -117,7 +118,13 @@ struct PhotoEditor: View {
             let image = await PhotoProcessor.shared.preview(shot.photo, settings: adjustments)
             if !Task.isCancelled { preview = image }
         }
-        .sheet(isPresented: Binding(get: { narrow && tool == .music }, set: { if !$0, tool == .music { tool = nil } })) {
+        .task(id: narrow && tool == .music) {
+            let wanted = narrow && tool == .music
+            // Not before the page knows whether it is folded: a window that has just been opened cannot be closed again.
+            if wanted { try? await Task.sleep(for: .milliseconds(120)) }
+            if !Task.isCancelled { musicOpen = wanted }
+        }
+        .sheet(isPresented: $musicOpen, onDismiss: { if narrow, tool == .music { tool = nil } }) {
             SongSheet(music: $music, film: shot.film != nil, making: $making, plays: true).environmentObject(store)
         }
         .onDisappear { MusicPlayer.shared.stop(for: SongPicker.owner) }
@@ -144,11 +151,11 @@ struct PhotoEditor: View {
     }
 
     /// The open panel covers the lower part of the picture, where the words mostly run: how far up the picture goes
-    /// for them to be seen. Reckoned only when the panel opens, so nothing moves under the finger that drags them.
-    private func wordsLift(_ plan: StagePlan) -> CGFloat {
+    /// for them to be seen. `y` is where they were when it opened, so nothing moves under the finger that drags them.
+    private func wordsLift(_ plan: StagePlan, _ y: Double) -> CGFloat {
         let panel = SongSheet.height + 24
         let seen = plan.screen.height - panel - plan.picture.minY
-        let place = CGFloat(music?.y ?? 0.5) * plan.picture.height
+        let place = CGFloat(y) * plan.picture.height
         return min(max(0, place - seen * 0.6), max(0, plan.picture.height - seen))
     }
 

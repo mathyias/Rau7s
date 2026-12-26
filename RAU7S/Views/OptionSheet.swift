@@ -42,22 +42,13 @@ private struct SheetInside: ViewModifier {
     @State private var typing = false
 
     func body(content: Content) -> some View {
-        fitted(content
+        content
             // The column of the clock ends above the window, so nothing in it has to make room.
             .ignoresSafeArea(.container, edges: typing ? [] : .horizontal)
             .presentationDragIndicator(.visible)
             .presentationBackground { Color.surface.environment(\.colorScheme, scheme).ignoresSafeArea() }
             .environment(\.colorScheme, scheme)
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false })
-    }
-
-    /// Unfolded the window may stand in the middle of the screen, and is then no higher than what is in it.
-    @ViewBuilder private func fitted(_ content: some View) -> some View {
-        if #available(iOS 18.0, *) {
-            content.presentationSizing(.form.fitted(horizontal: false, vertical: true))
-        } else {
-            content
-        }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
     }
 }
