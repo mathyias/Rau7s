@@ -349,6 +349,19 @@ const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { getAuth } = require('firebase-admin/auth');
 const { getStorage } = require('firebase-admin/storage');
 
+// Drops last a day. The rules close them to the minute; this takes them away for good, together with their files,
+// whenever anybody drops or posts something.
+async function sweepDrops() {
+  const old = await db.collection('drops').where('published', '<=', Timestamp.fromMillis(Date.now() - 24 * 3600 * 1000)).limit(100).get();
+  for (const drop of old.docs) await drop.ref.delete();
+}
+exports.onDropCreated = onDocumentCreated({ document: 'drops/{drop}', region }, sweepDrops);
+exports.onDropSweep = onDocumentCreated({ document: 'posts/{post}', region }, sweepDrops);
+exports.onDropDeleted = onDocumentDeleted({ document: 'drops/{drop}', region }, async (event) => {
+  await db.recursiveDelete(event.data.ref);
+  await getStorage().bucket().deleteFiles({ prefix: `drops/${event.data.get('author')}/${event.params.drop}/` });
+});
+
 exports.deleteAccount = onCall({ region }, async (request) => {
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Zaloguj się, aby usunąć konto.');
@@ -358,11 +371,13 @@ exports.deleteAccount = onCall({ region }, async (request) => {
   // Posts with their comments, and the photo files.
   const posts = await db.collection('posts').where('author', '==', uid).get();
   for (const post of posts.docs) await db.recursiveDelete(post.ref);
+  const drops = await db.collection('drops').where('author', '==', uid).get();
+  for (const drop of drops.docs) await db.recursiveDelete(drop.ref);
   const own = await db.collection('sounds').where('author', '==', uid).get();
   for (const sound of own.docs) await sound.ref.delete();
   await db.doc(`soundQuota/${uid}`).delete();
   // Best effort, but never silent: files left behind have to be visible in the logs.
-  for (const prefix of [`media/${uid}/`, `avatars/${uid}/`, `sounds/${uid}/`]) {
+  for (const prefix of [`media/${uid}/`, `drops/${uid}/`, `avatars/${uid}/`, `sounds/${uid}/`]) {
     await getStorage().bucket().deleteFiles({ prefix }).catch((error) => console.error('file cleanup failed', prefix, error.message));
   }
 

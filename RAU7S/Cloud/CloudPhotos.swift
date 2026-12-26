@@ -3,20 +3,20 @@ import FirebaseFirestore
 import FirebaseStorage
 
 extension FirebaseLibrary {
-    private func folder(_ author: Person, _ id: String) -> StorageReference {
-        Storage.storage().reference(withPath: "media/\(author.id)/\(id)")
+    private func folder(_ author: Person, _ id: String, drop: Bool = false) -> StorageReference {
+        Storage.storage().reference(withPath: "\(drop ? "drops" : "media")/\(author.id)/\(id)")
     }
 
-    private func image(_ author: Person, _ id: String, _ revision: UUID) -> StorageReference {
-        folder(author, id).child("public_\(revision.uuidString).jpg")
+    private func image(_ author: Person, _ id: String, _ revision: UUID, drop: Bool = false) -> StorageReference {
+        folder(author, id, drop: drop).child("public_\(revision.uuidString).jpg")
     }
 
-    private func thumbImage(_ author: Person, _ id: String, _ revision: UUID) -> StorageReference {
-        folder(author, id).child("thumb_\(revision.uuidString).jpg")
+    private func thumbImage(_ author: Person, _ id: String, _ revision: UUID, drop: Bool = false) -> StorageReference {
+        folder(author, id, drop: drop).child("thumb_\(revision.uuidString).jpg")
     }
 
-    private func filmFile(_ author: Person, _ id: String, _ revision: UUID) -> StorageReference {
-        folder(author, id).child("film_\(revision.uuidString).mp4")
+    private func filmFile(_ author: Person, _ id: String, _ revision: UUID, drop: Bool = false) -> StorageReference {
+        folder(author, id, drop: drop).child("film_\(revision.uuidString).mp4")
     }
 
     /// The film of a post, for everybody who may see the post.
@@ -24,7 +24,7 @@ extension FirebaseLibrary {
         guard post.film != nil, let revision = post.revision else { return nil }
         let key = "f|\(post.author.id)|\(post.id)|\(revision.uuidString)" as NSString
         if let known = Self.addresses.object(forKey: key) { return known as URL }
-        guard let url = URL(string: filmFile(post.author, post.id, revision).description) else { return nil }
+        guard let url = URL(string: filmFile(post.author, post.id, revision, drop: post.isDrop).description) else { return nil }
         Self.addresses.setObject(url as NSURL, forKey: key)
         return url
     }
@@ -43,7 +43,7 @@ extension FirebaseLibrary {
         guard let revision = post.revision else { return nil }
         let key = "t\(post.hasThumb ? 1 : 0)|\(post.author.id)|\(post.id)|\(revision.uuidString)" as NSString
         if let known = Self.addresses.object(forKey: key) { return known as URL }
-        let ref = post.hasThumb ? thumbImage(post.author, post.id, revision) : image(post.author, post.id, revision)
+        let ref = post.hasThumb ? thumbImage(post.author, post.id, revision, drop: post.isDrop) : image(post.author, post.id, revision, drop: post.isDrop)
         guard let url = URL(string: ref.description) else { return nil }
         Self.addresses.setObject(url as NSURL, forKey: key)
         return url
@@ -53,7 +53,7 @@ extension FirebaseLibrary {
         guard let revision = post.revision else { return nil }
         let key = "p|\(post.author.id)|\(post.id)|\(revision.uuidString)" as NSString
         if let known = Self.addresses.object(forKey: key) { return known as URL }
-        guard let url = URL(string: image(post.author, post.id, revision).description) else { return nil }
+        guard let url = URL(string: image(post.author, post.id, revision, drop: post.isDrop).description) else { return nil }
         Self.addresses.setObject(url as NSURL, forKey: key)
         return url
     }
@@ -82,16 +82,16 @@ extension FirebaseLibrary {
     /// is written last, so nobody sees a post whose files are still on their way.
     @discardableResult
     func publish(main: Data, thumb: Data?, film: RenderedFilm? = nil, caption: String, music: PostMusic? = nil,
-                 challenge: String? = nil,
+                 challenge: String? = nil, drop: DropAudience? = nil,
                  progress: @escaping @Sendable (Double) -> Void) async throws -> String {
         try checkCaption(caption)
         let id = UUID().uuidString
         let revision = UUID()
         var jobs: [(data: Data, ref: StorageReference, type: String)] = [
-            (main, image(viewer, id, revision), "image/jpeg"),
+            (main, image(viewer, id, revision, drop: drop != nil), "image/jpeg"),
         ]
-        if let thumb { jobs.append((thumb, thumbImage(viewer, id, revision), "image/jpeg")) }
-        if let film { jobs.append((film.data, filmFile(viewer, id, revision), "video/mp4")) }
+        if let thumb { jobs.append((thumb, thumbImage(viewer, id, revision, drop: drop != nil), "image/jpeg")) }
+        if let film { jobs.append((film.data, filmFile(viewer, id, revision, drop: drop != nil), "video/mp4")) }
         let tracker = UploadTracker(sizes: jobs.map(\.data.count), report: progress)
         do {
             try await withThrowingTaskGroup(of: Void.self) { group in
@@ -103,12 +103,17 @@ extension FirebaseLibrary {
             try requireSession()
             var fields: [String: Any] = [
                 "author": viewer.id, "caption": caption, "revision": revision.uuidString,
-                "likedBy": [String](), "live": false, "published": FieldValue.serverTimestamp(),
-                "audience": isPrivate ? "friends" : "all"
+                "published": FieldValue.serverTimestamp(),
+                "audience": isPrivate || drop == .friends ? "friends" : "all"
             ]
+            if drop == nil {
+                fields["likedBy"] = [String]()
+                fields["live"] = false
+            }
             if thumb != nil { fields["thumb"] = true }
             var post = Post(id: id, author: viewer, caption: caption, published: Date(), revision: revision)
-            post.friendsOnly = isPrivate
+            post.friendsOnly = isPrivate || drop == .friends
+            post.isDrop = drop != nil
             if let film {
                 // A little more than the limit can come out of the last frame.
                 let length = min(film.length, FilmLimits.toSong)
@@ -154,14 +159,14 @@ extension FirebaseLibrary {
                 fields["music"] = song
                 post.music = music
             }
-            if let challenge, !isPrivate {
+            if let challenge, !isPrivate, drop == nil {
                 fields["challenge"] = challenge
                 post.challenge = challenge
             }
-            try await posts.document(id).setData(fields)
+            try await (drop == nil ? posts : drops).document(id).setData(fields)
             if let music, let track = music.apple, track.heard, let shift = track.shift { keepShift(shift, of: music.song) }
             post.hasThumb = thumb != nil
-            confirmPublished(post)
+            if drop == nil { confirmPublished(post) } else { confirmDropped(post) }
             return id
         } catch {
             for job in jobs { try? await job.ref.delete() }

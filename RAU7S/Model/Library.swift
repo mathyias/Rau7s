@@ -208,6 +208,8 @@ struct Post: Identifiable, Codable, Equatable {
     var challenge: String?
     /// Only the friends of its author can see it. Such a post takes no part in a trend.
     var friendsOnly = false
+    /// A Drop: it lasts a day and lies in a place of its own.
+    var isDrop = false
     /// How many people other than the author have written under the post, as the server counts them.
     var talkers: Int?
     /// Posts from before the recordings were given up have files to delete along with them.
@@ -215,6 +217,13 @@ struct Post: Identifiable, Codable, Equatable {
     var commentsCount: Int { commentsLoaded ? comments.count : max(comments.count, commentTotal ?? 0) }
     /// The comments a card shows: the whole thread once it is loaded, the preview from the post until then.
     var previewSource: [Comment] { commentsLoaded || !comments.isEmpty ? topLevelComments : (previewComments ?? []) }
+
+    static let dropLife: TimeInterval = 24 * 3600
+    /// How much of its day a Drop still has, from 1 down to 0.
+    func remaining(now: Date = Date()) -> Double {
+        guard let published else { return 1 }
+        return min(1, max(0, 1 - now.timeIntervalSince(published) / Self.dropLife))
+    }
 
     var topLevelComments: [Comment] { comments.filter { $0.parent == nil } }
     func replies(to comment: Comment) -> [Comment] { comments.filter { $0.parent == comment.id } }
@@ -268,6 +277,8 @@ private struct Link: Hashable {
 struct Library {
     let viewer: Person
     private(set) var posts: [Post]
+    /// Everything that has been dropped within a day and is open to the viewer, the oldest of a person first.
+    var drops: [Person: [Post]] = [:]
     private var places: [String: Int] = [:]
     /// Everything that hangs together, by the first post, best first. An ordinary post is alone in its group.
     private var groups: [String: [Post]] = [:]

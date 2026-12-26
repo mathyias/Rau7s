@@ -49,6 +49,82 @@ service cloud.firestore {
       return getAfter(profile(uid)).data.get('private', false);
     }
 
+    // What a post and a Drop have in common.
+    // The song of a post: its name in the app, the second its fragment starts at, and whether its words are shown.
+    function validMusic() {
+      let d = request.resource.data;
+      return !('music' in d) || (d.music is map && d.music.keys().hasAll(['song', 'start', 'words'])
+        && d.music.song is string && d.music.start is number && d.music.start >= 0 && d.music.start < 3600
+        && d.music.words is bool
+        && validWords(d.music)
+        && ((d.music.keys().hasOnly(['song', 'start', 'words', 'x', 'y', 'style', 'span', 'spots']) && d.music.song.matches('^[a-z0-9]{1,40}$'))
+          || validTrack(d.music) || validSound(d.music) || validApple(d.music)));
+    }
+    // Where on the picture the words run and how they look.
+    function validWords(m) {
+      return (!('x' in m) || (m.x is number && m.x >= 0 && m.x <= 1)) && (!('y' in m) || (m.y is number && m.y >= 0 && m.y <= 1))
+        && (!('style' in m) || (m.style is int && m.style >= 0 && m.style <= 3))
+        // A place for every line, so that none lies on the person: a row of numbers for each.
+        && (!('spots' in m) || (m.spots is string && m.spots.size() <= 2000 && m.spots.matches('^[0-9. \\n]*$')))
+        // How many seconds of the song go round.
+        && (!('span' in m) || (m.span is number && m.span >= 5 && m.span <= 30));
+    }
+    // A song of Apple's catalogue: its open preview, only from Apple's own server, and the words of the fragment.
+    function validApple(m) {
+      return m.keys().hasOnly(['song', 'start', 'words', 'x', 'y', 'style', 'span', 'spots', 'title', 'artist', 'preview', 'cover', 'lyrics', 'shift'])
+        && m.keys().hasAll(['title', 'artist', 'preview']) && m.song.matches('^[0-9]{1,20}$') && m.start <= 30
+        && m.title is string && m.title.size() > 0 && m.title.size() <= 240
+        && m.artist is string && m.artist.size() > 0 && m.artist.size() <= 240
+        && m.preview is string && m.preview.size() <= 400
+        && m.preview.matches('^https://audio-ssl[.]itunes[.]apple[.]com/[^\\s]+[.]m4a$')
+        && (!('cover' in m) || (m.cover is string && m.cover.size() <= 400
+          && m.cover.matches('^https://is[0-9]-ssl[.]mzstatic[.]com/[^\\s]+[.]jpg$')))
+        && (!('lyrics' in m) || (m.lyrics is string && m.lyrics.size() <= 2000))
+        && (!('shift' in m) || (m.shift is number && m.shift >= 0 && m.shift <= 3000));
+    }
+    // A song of Audius: how the post names it, and its page there as a path, so that it can lead nowhere else.
+    function validTrack(m) {
+      return m.keys().hasOnly(['song', 'start', 'words', 'title', 'artist', 'link', 'length'])
+        && m.keys().hasAll(['title', 'artist', 'link', 'length']) && m.song.matches('^[A-Za-z0-9]{1,40}$')
+        && m.title is string && m.title.size() > 0 && m.title.size() <= 240
+        && m.artist is string && m.artist.size() > 0 && m.artist.size() <= 240
+        && m.link is string && m.link.size() <= 300 && m.link.matches('^/[^/\\s][^\\s]*$')
+        && m.length is number && m.length >= 15 && m.length <= 900;
+    }
+    // A sound that somebody added: how the post names it and whose it is.
+    function validSound(m) {
+      return m.keys().hasOnly(['song', 'start', 'words', 'title', 'artist', 'owner', 'length'])
+        && m.keys().hasAll(['title', 'artist', 'owner', 'length']) && uuid(m.song) && m.start == 0 && !m.words
+        && m.title is string && m.title.size() > 0 && m.title.size() <= 40
+        && m.artist is string && m.artist.size() > 0 && m.artist.size() <= 60
+        && m.owner is string && m.length is number && m.length > 0 && m.length <= 15;
+    }
+    // The songs of Apple can be turned off for everybody from the admin page.
+    function appleAllowed() {
+      let d = request.resource.data;
+      let switches = /databases/$(database)/documents/config/music;
+      return !('music' in d) || !('preview' in d.music) || !exists(switches) || get(switches).data.apple != false;
+    }
+    // Looked up only when the post is made: its caption can still be changed after the sound is gone.
+    function soundExists() {
+      let d = request.resource.data;
+      return !('music' in d) || !('owner' in d.music) || (exists(sound(d.music.song))
+        && get(sound(d.music.song)).data.author == d.music.owner && !get(sound(d.music.song)).data.hidden
+        && get(sound(d.music.song)).data.name == d.music.title && get(sound(d.music.song)).data.length == d.music.length);
+    }
+    // A film: how long it is and whether it has a sound. The film itself is in Storage.
+    function validFilm() {
+      let d = request.resource.data;
+      return !('film' in d) || (d.film is map && d.film.keys().hasOnly(['length', 'sound'])
+        && d.film.keys().hasAll(['length', 'sound']) && d.film.length is number && d.film.length > 0
+        && d.film.length <= 30 && d.film.sound is bool);
+    }
+    // Nothing of a private account can be for everybody.
+    function validAudience() {
+      let d = request.resource.data;
+      return d.audience == 'friends' || (d.audience == 'all' && !closed(d.author));
+    }
+
     // Public profiles never contain the Firebase Auth email or other private fields.
     match /users/{uid} {
       function validProfile() {
@@ -191,85 +267,11 @@ service cloud.firestore {
     }
 
     match /posts/{id} {
-      // The song of a post: its name in the app, the second its fragment starts at, and whether its words are shown.
-      function validMusic() {
-        let d = request.resource.data;
-        return !('music' in d) || (d.music is map && d.music.keys().hasAll(['song', 'start', 'words'])
-          && d.music.song is string && d.music.start is number && d.music.start >= 0 && d.music.start < 3600
-          && d.music.words is bool
-          && validWords(d.music)
-          && ((d.music.keys().hasOnly(['song', 'start', 'words', 'x', 'y', 'style', 'span', 'spots']) && d.music.song.matches('^[a-z0-9]{1,40}$'))
-            || validTrack(d.music) || validSound(d.music) || validApple(d.music)));
-      }
-      // Where on the picture the words run and how they look.
-      function validWords(m) {
-        return (!('x' in m) || (m.x is number && m.x >= 0 && m.x <= 1)) && (!('y' in m) || (m.y is number && m.y >= 0 && m.y <= 1))
-          && (!('style' in m) || (m.style is int && m.style >= 0 && m.style <= 3))
-          // A place for every line, so that none lies on the person: a row of numbers for each.
-          && (!('spots' in m) || (m.spots is string && m.spots.size() <= 2000 && m.spots.matches('^[0-9. \\n]*$')))
-          // How many seconds of the song go round.
-          && (!('span' in m) || (m.span is number && m.span >= 5 && m.span <= 30));
-      }
-      // A song of Apple's catalogue: its open preview, only from Apple's own server, and the words of the fragment.
-      function validApple(m) {
-        return m.keys().hasOnly(['song', 'start', 'words', 'x', 'y', 'style', 'span', 'spots', 'title', 'artist', 'preview', 'cover', 'lyrics', 'shift'])
-          && m.keys().hasAll(['title', 'artist', 'preview']) && m.song.matches('^[0-9]{1,20}$') && m.start <= 30
-          && m.title is string && m.title.size() > 0 && m.title.size() <= 240
-          && m.artist is string && m.artist.size() > 0 && m.artist.size() <= 240
-          && m.preview is string && m.preview.size() <= 400
-          && m.preview.matches('^https://audio-ssl[.]itunes[.]apple[.]com/[^\\s]+[.]m4a$')
-          && (!('cover' in m) || (m.cover is string && m.cover.size() <= 400
-            && m.cover.matches('^https://is[0-9]-ssl[.]mzstatic[.]com/[^\\s]+[.]jpg$')))
-          && (!('lyrics' in m) || (m.lyrics is string && m.lyrics.size() <= 2000))
-          && (!('shift' in m) || (m.shift is number && m.shift >= 0 && m.shift <= 3000));
-      }
-      // A song of Audius: how the post names it, and its page there as a path, so that it can lead nowhere else.
-      function validTrack(m) {
-        return m.keys().hasOnly(['song', 'start', 'words', 'title', 'artist', 'link', 'length'])
-          && m.keys().hasAll(['title', 'artist', 'link', 'length']) && m.song.matches('^[A-Za-z0-9]{1,40}$')
-          && m.title is string && m.title.size() > 0 && m.title.size() <= 240
-          && m.artist is string && m.artist.size() > 0 && m.artist.size() <= 240
-          && m.link is string && m.link.size() <= 300 && m.link.matches('^/[^/\\s][^\\s]*$')
-          && m.length is number && m.length >= 15 && m.length <= 900;
-      }
-      // A sound that somebody added: how the post names it and whose it is.
-      function validSound(m) {
-        return m.keys().hasOnly(['song', 'start', 'words', 'title', 'artist', 'owner', 'length'])
-          && m.keys().hasAll(['title', 'artist', 'owner', 'length']) && uuid(m.song) && m.start == 0 && !m.words
-          && m.title is string && m.title.size() > 0 && m.title.size() <= 40
-          && m.artist is string && m.artist.size() > 0 && m.artist.size() <= 60
-          && m.owner is string && m.length is number && m.length > 0 && m.length <= 15;
-      }
-      // The songs of Apple can be turned off for everybody from the admin page.
-      function appleAllowed() {
-        let d = request.resource.data;
-        let switches = /databases/$(database)/documents/config/music;
-        return !('music' in d) || !('preview' in d.music) || !exists(switches) || get(switches).data.apple != false;
-      }
-      // Looked up only when the post is made: its caption can still be changed after the sound is gone.
-      function soundExists() {
-        let d = request.resource.data;
-        return !('music' in d) || !('owner' in d.music) || (exists(sound(d.music.song))
-          && get(sound(d.music.song)).data.author == d.music.owner && !get(sound(d.music.song)).data.hidden
-          && get(sound(d.music.song)).data.name == d.music.title && get(sound(d.music.song)).data.length == d.music.length);
-      }
-      // A film: how long it is and whether it has a sound. The film itself is in Storage.
-      function validFilm() {
-        let d = request.resource.data;
-        return !('film' in d) || (d.film is map && d.film.keys().hasOnly(['length', 'sound'])
-          && d.film.keys().hasAll(['length', 'sound']) && d.film.length is number && d.film.length > 0
-          && d.film.length <= 30 && d.film.sound is bool);
-      }
       function validFields() {
         let d = request.resource.data;
         return (!('thumb' in d) || d.thumb is bool) && (!('live' in d) || d.live is bool)
           && validMusic() && validFilm() && validAudience()
           && d.caption is string && d.caption.size() <= 5000 && uuid(d.revision);
-      }
-      // Nothing of a private account can be for everybody.
-      function validAudience() {
-        let d = request.resource.data;
-        return d.audience == 'friends' || (d.audience == 'all' && !closed(d.author));
       }
       function friends(a, b) {
         return get(edge(a, b)).data.status == 'friend' && get(edge(b, a)).data.status == 'friend';
@@ -527,6 +529,37 @@ service cloud.firestore {
     }
 
     // A report goes to the moderators and cannot be read back by anybody in the app.
+    // A Drop: a picture or a film for 24 hours, for friends or for everybody. A list cannot be asked about the time, so
+    // here only the circle counts; its picture and film close to the minute in the Storage rules, nobody is written
+    // down as having seen it later, and the app of its author and the functions delete it.
+    match /drops/{id} {
+      function fresh(d) {
+        return request.time < d.published + duration.value(24, 'h');
+      }
+      function drop() {
+        return get(/databases/$(database)/documents/drops/$(id)).data;
+      }
+      allow read: if signedIn() && open(resource.data);
+      allow create: if signedIn() && uuid(id) && self(request.resource.data.author)
+        && request.resource.data.keys().hasOnly(['author', 'caption', 'published', 'revision', 'thumb', 'music', 'film', 'audience'])
+        && (!('thumb' in request.resource.data) || request.resource.data.thumb is bool)
+        && request.resource.data.caption is string && request.resource.data.caption.size() <= 5000
+        && uuid(request.resource.data.revision) && request.resource.data.published == request.time
+        && validMusic() && validFilm() && validAudience() && soundExists() && appleAllowed()
+        && exists(profile(request.auth.uid));
+      // Closing the account closes its Drops as well.
+      allow update: if self(resource.data.author) && validAudience()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['audience']);
+      allow delete: if self(resource.data.author);
+
+      // Who has seen it: everybody writes themselves down, only the author reads it.
+      match /seen/{uid} {
+        allow read: if signedIn() && self(drop().author);
+        allow create: if self(uid) && !self(drop().author) && fresh(drop()) && open(drop())
+          && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+      }
+    }
+
     match /reports/{id} {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['post', 'sound', 'author', 'reporter', 'reason', 'created'])

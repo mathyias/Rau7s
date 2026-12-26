@@ -1,0 +1,470 @@
+import SwiftUI
+
+/// Whose Drops are watched, one person after another.
+struct DropQueue: Identifiable {
+    let id = UUID()
+    let people: [Person]
+}
+
+/// The picture of a person in a ring that burns down with the day of their latest Drop: orange while there is something
+/// new in it, quiet once it has been seen.
+private struct DropRing: View {
+    let left: Double
+    let fresh: Bool
+    let width: CGFloat
+
+    var body: some View {
+        Circle().inset(by: width / 2).stroke(Color.ink.opacity(0.14), lineWidth: width)
+            .overlay {
+                Circle().inset(by: width / 2).trim(from: 0, to: max(0.03, left))
+                    .stroke(fresh ? Color.brand : Color.textSecondary, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// The picture of a person on their profile. With a Drop it has a ring and opens it.
+struct DropAvatar: View {
+    @EnvironmentObject private var store: SocialStore
+    let person: Person
+    let size: CGFloat
+
+    var body: some View {
+        if let last = store.drops(of: person).last {
+            Button { store.watch(person, row: false) } label: {
+                Avatar(person: person, size: size - 12)
+                    .padding(6)
+                    .overlay { DropRing(left: last.remaining(), fresh: person == store.viewer || store.unseen(person), width: 3) }
+            }
+            .buttonStyle(RailPress())
+            .accessibilityLabel("Drop: \(store.nick(person))")
+        } else {
+            Avatar(person: person, size: size)
+        }
+    }
+}
+
+/// The Drops in the first line of the feed, beside its tabs: the viewer's own first, then everybody else's.
+struct DropRow: View {
+    @EnvironmentObject private var store: SocialStore
+    /// Something else speaks in this place.
+    let quiet: Bool
+    private let size: CGFloat = 38
+
+    var body: some View {
+        TimelineView(.everyMinute) { _ in
+            ScrollView(.horizontal) {
+                HStack(spacing: 4) {
+                    mine
+                    ForEach(store.droppers) { person in
+                        Button { store.watch(person, row: true) } label: { face(person) }
+                            .buttonStyle(RailPress())
+                            .accessibilityLabel("Drop: \(store.nick(person))")
+                    }
+                }
+                .padding(.trailing, 14)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .frame(height: 44)
+        // The row runs out softly, so that one sees that it goes on.
+        .mask {
+            HStack(spacing: 0) {
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 16)
+            }
+        }
+        .opacity(quiet ? 0 : 1)
+        .allowsHitTesting(!quiet)
+        .accessibilityHidden(quiet)
+        .animation(.easeOut(duration: 0.2), value: quiet)
+    }
+
+    /// Opens the viewer's own Drops, or the camera when there are none. The plus always opens the camera.
+    private var mine: some View {
+        let some = !store.drops(of: store.viewer).isEmpty
+        return HStack(spacing: 2) {
+            if some {
+                Button { store.watch(store.viewer, row: false) } label: { face(store.viewer) }
+                    .buttonStyle(RailPress())
+                    .accessibilityLabel("Twój Drop")
+            }
+            Button { store.openCameraForDrop() } label: {
+                Image(systemName: "plus").font(.system(size: 16, weight: .bold)).foregroundStyle(Color.textPrimary)
+                    .frame(width: size, height: size)
+                    .background(Color.ink.opacity(0.1), in: Circle())
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(RailPress())
+            .accessibilityLabel("Dodaj Drop")
+        }
+    }
+
+    private func face(_ person: Person) -> some View {
+        Avatar(person: person, size: size - 8)
+            .padding(4)
+            .overlay {
+                DropRing(left: store.drops(of: person).last?.remaining() ?? 0, fresh: person == store.viewer || store.unseen(person), width: 2.5)
+            }
+            .frame(width: 44, height: 44).contentShape(Rectangle())
+    }
+}
+
+/// How far the Drop on the screen has run. Only the bars watch it, so that the picture is not drawn again all the time.
+@MainActor
+private final class DropClock: ObservableObject {
+    @Published var part = 0.0
+}
+
+private struct DropBars: View {
+    @ObservedObject var clock: DropClock
+    let count: Int
+    let place: Int
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<count, id: \.self) { index in
+                Capsule().fill(.white.opacity(0.32))
+                    .overlay(alignment: .leading) {
+                        GeometryReader { proxy in
+                            Capsule().fill(.white).frame(width: proxy.size.width * (index < place ? 1 : index == place ? clock.part : 0))
+                        }
+                    }
+            }
+        }
+        .frame(height: 3)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Drops on the whole screen. A tap goes on, one at the left edge goes back, a held finger stops it, and pulled down it
+/// closes.
+struct DropViewer: View {
+    let queue: DropQueue
+
+    @EnvironmentObject private var store: SocialStore
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scene
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var stage = FilmStage.shared
+    @StateObject private var clock = DropClock()
+    @State private var turn = 0
+    @State private var place = 0
+    /// The Drops of the person being watched, as they were when their turn came: one that is deleted leaves by itself.
+    @State private var drops: [Post] = []
+    @State private var ready: String?
+    @State private var held = false
+    @State private var touched: Date?
+    @State private var pull: CGFloat = 0
+    @State private var answer = ""
+    @FocusState private var typing: Bool
+    @State private var sending = false
+    @State private var sent = false
+    @State private var seers: [Person] = []
+    @State private var listing = false
+    @State private var asking = false
+    @State private var reporting = false
+    @State private var resting: String?
+
+    private var person: Person? { queue.people.indices.contains(turn) ? queue.people[turn] : nil }
+    private var drop: Post? { drops.indices.contains(place) ? drops[place] : nil }
+    private var mine: Bool { person == store.viewer }
+    private var paused: Bool { held || typing || sending || listing || asking || reporting || scene != .active }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 12) {
+                if let drop, let person {
+                    card(drop, person)
+                    foot(drop, person)
+                }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.black.ignoresSafeArea())
+            .offset(y: pull)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .rail { if let drop { tools(drop) } }
+            .backTile()
+        }
+        .environment(\.colorScheme, .dark)
+        .onAppear {
+            resting = stage.current
+            begin(from: 0)
+        }
+        .onDisappear {
+            MusicPlayer.shared.stop()
+            stage.show(resting)
+        }
+        .onChange(of: drop?.id, initial: true) { _, _ in arrive() }
+        .task(id: "\(drop?.id ?? "") \(paused) \(ready == drop?.id)") { await run() }
+    }
+
+    // MARK: The picture
+
+    private func card(_ drop: Post, _ person: Person) -> some View {
+        Color.black
+            .overlay {
+                Photo(url: store.photo(drop), preview: store.preview(drop), onReady: { _, _ in ready = drop.id })
+                    .overlay {
+                        if let film = drop.film, let url = store.filmFile(drop) {
+                            FilmPlayer(post: drop, film: film, url: url, key: "drop/" + drop.id)
+                        } else if let music = drop.music {
+                            PhotoSong(post: drop, music: music, key: "drop/" + drop.id)
+                        }
+                    }
+                    .overlay { if let music = drop.music, music.words { SongWords(music: music, owner: drop.id) } }
+                    .id(drop.id)
+            }
+            .overlay(alignment: .top) { head(drop, person) }
+            .overlay(alignment: .bottomLeading) {
+                if !drop.caption.isEmpty {
+                    MentionText(drop.caption, linked: false).font(.display(17)).foregroundStyle(.white).lineLimit(4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14).padding(.top, 40).padding(.bottom, 14)
+                        .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
+                        .allowsHitTesting(false)
+                }
+            }
+            .aspectRatio(0.8, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay {
+                GeometryReader { proxy in
+                    Color.clear.contentShape(Rectangle()).gesture(touch(proxy.size.width))
+                        // The line with the person has buttons of its own.
+                        .padding(.top, 64)
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityAction(named: "Następny") { next() }
+            .accessibilityAction(named: "Poprzedni") { back() }
+    }
+
+    private func head(_ drop: Post, _ person: Person) -> some View {
+        VStack(spacing: 8) {
+            DropBars(clock: clock, count: drops.count, place: place)
+            HStack(spacing: 8) {
+                Avatar(person: person, size: 32)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(store.nick(person)).font(.subheadline.weight(.bold))
+                    HStack(spacing: 4) {
+                        if let published = drop.published { AgeText(date: published, short: true) }
+                        if drop.friendsOnly { Image(systemName: "person.2.fill").imageScale(.small).accessibilityLabel("Tylko dla znajomych") }
+                    }
+                    .font(.caption).opacity(0.85)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+                if drop.film?.sound == true || drop.music != nil { FilmSoundButton() }
+            }
+            .foregroundStyle(.white)
+        }
+        .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 26)
+        .background(LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom))
+        .dynamicTypeSize(...DynamicTypeSize.large)
+    }
+
+    private func touch(_ width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                if touched == nil { touched = Date() }
+                if typing { return }
+                held = true
+                if value.translation.height > 12 { pull = value.translation.height * 0.6 }
+            }
+            .onEnded { value in
+                let short = touched.map { Date().timeIntervalSince($0) < 0.28 } ?? false
+                touched = nil
+                held = false
+                if typing { typing = false; return }
+                if value.translation.height > 110 { dismiss(); return }
+                withAnimation(reduceMotion ? nil : .snappy) { pull = 0 }
+                guard short, abs(value.translation.width) < 14, abs(value.translation.height) < 14 else {
+                    if value.translation.width < -60 { nextPerson() } else if value.translation.width > 60 { previousPerson() }
+                    return
+                }
+                if value.location.x < width * 0.3 { back() } else { next() }
+            }
+    }
+
+    // MARK: Under the picture
+
+    @ViewBuilder private func foot(_ drop: Post, _ person: Person) -> some View {
+        if mine {
+            Button { listing = true } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "eye.fill")
+                    Text("Obejrzało: \(seers.count)").font(.subheadline.weight(.semibold))
+                    HStack(spacing: -7) { ForEach(seers.prefix(4)) { Avatar(person: $0, size: 24) } }
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(.white).frame(height: 46).padding(.horizontal, 6).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .task(id: drop.id) { seers = drop.isDrop ? await store.watchers(of: drop) : [] }
+            .sheet(isPresented: $listing) { SeenList(people: seers) { listing = false }.optionSheet(.dark) }
+        } else if store.canMessage(person) || store.messaging.thread(with: person) != nil {
+            HStack(spacing: 8) {
+                TextField("Odpowiedz…", text: $answer, axis: .vertical).lineLimit(1...3).focused($typing)
+                    .padding(.leading, 16).padding(.vertical, 11)
+                if sent {
+                    Image(systemName: "checkmark").font(.subheadline.weight(.bold)).foregroundStyle(Color.brand)
+                        .frame(width: 44, height: 44).accessibilityLabel("Wysłano")
+                } else {
+                    Button { send(drop) } label: {
+                        Group { if sending { RaulsLoader(size: 22) } else { Image(systemName: "arrow.up").font(.subheadline.weight(.bold)) } }
+                            .frame(width: 34, height: 34)
+                            .background(blank ? Color.white.opacity(0.14) : Color.brand, in: Circle())
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).disabled(blank || sending)
+                    .accessibilityLabel("Wyślij")
+                }
+            }
+            .foregroundStyle(.white)
+            .liquidGlass(RoundedRectangle(cornerRadius: 23, style: .continuous))
+        }
+    }
+
+    private var blank: Bool { answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    private func send(_ drop: Post) {
+        let text = String(answer.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1900))
+        guard !text.isEmpty, !sending else { return }
+        sending = true
+        Task {
+            let done = await store.answer(drop, text)
+            sending = false
+            guard done else { return }
+            answer = ""
+            typing = false
+            sent = true
+            try? await Task.sleep(for: .seconds(1.6))
+            sent = false
+        }
+    }
+
+    @ViewBuilder private func tools(_ drop: Post) -> some View {
+        if mine {
+            Button { asking = true } label: { Image(systemName: "ellipsis") }
+                .accessibilityLabel("Opcje Dropa")
+                .choice("Twój Drop", message: "Post zostaje na profilu i można go trendować.", isPresented: $asking) {
+                    Choice("Zrób z tego post", "square.grid.2x2.fill") {
+                        store.keepAsPost(drop)
+                        dismiss()
+                    }
+                    Choice("Usuń Drop", "trash", .destructive) {
+                        Task { if await store.removeDrop(drop) { leave(drop) } }
+                    }
+                }
+        } else {
+            Button { reporting = true } label: { Image(systemName: "flag") }
+                .accessibilityLabel("Zgłoś Drop")
+                .choice("Dlaczego zgłaszasz ten Drop?", isPresented: $reporting) {
+                    for reason in ReportReason.allCases {
+                        Choice(reason.title, reason.symbol) {
+                            Task { await store.report(drop, reason: reason) }
+                            dismiss()
+                        }
+                    }
+                }
+        }
+    }
+
+    // MARK: The way through
+
+    private func begin(from index: Int, last: Bool = false) {
+        guard queue.people.indices.contains(index) else { dismiss(); return }
+        let all = store.drops(of: queue.people[index])
+        guard !all.isEmpty else {
+            if last { begin(from: index - 1, last: true) } else { begin(from: index + 1) }
+            return
+        }
+        turn = index
+        drops = all
+        clock.part = 0
+        // It begins with the first one that is new.
+        place = last ? all.count - 1 : all.firstIndex { !store.seenDrops.contains($0.id) } ?? 0
+    }
+
+    private func next() {
+        if place + 1 < drops.count { clock.part = 0; place += 1 } else { nextPerson() }
+    }
+
+    private func back() {
+        if place > 0 { clock.part = 0; place -= 1 } else if turn > 0 { previousPerson() } else { clock.part = 0 }
+    }
+
+    private func nextPerson() { begin(from: turn + 1) }
+    private func previousPerson() { if turn > 0 { begin(from: turn - 1, last: true) } else { clock.part = 0 } }
+
+    private func leave(_ drop: Post) {
+        drops.removeAll { $0.id == drop.id }
+        clock.part = 0
+        if drops.isEmpty { dismiss() } else { place = min(place, drops.count - 1) }
+    }
+
+    private func arrive() {
+        guard let drop else { return }
+        MusicPlayer.shared.stop()
+        stage.show("drop/" + drop.id)
+        store.sawDrop(drop)
+        if drops.indices.contains(place + 1) {
+            MediaLoader.prefetch([store.photo(drops[place + 1]), store.filmFile(drops[place + 1])].compactMap { $0 })
+        }
+    }
+
+    /// Time runs while the picture is there and nothing holds it.
+    private func run() async {
+        guard let drop, ready == drop.id, !paused else { return }
+        #if DEBUG
+        if ScreenTour.screen?.hasPrefix("drop") == true { clock.part = 0.4; return }
+        #endif
+        let length = drop.film?.length ?? min(15, max(6, drop.music?.span ?? 6))
+        var before = Date()
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(40))
+            guard !Task.isCancelled else { return }
+            let now = Date()
+            clock.part = min(1, clock.part + now.timeIntervalSince(before) / length)
+            before = now
+            if clock.part >= 1 { next(); return }
+        }
+    }
+}
+
+/// Who has seen a Drop of the viewer.
+private struct SeenList: View {
+    @EnvironmentObject private var store: SocialStore
+    let people: [Person]
+    let close: () -> Void
+
+    var body: some View {
+        VStack(spacing: 6) {
+            SheetHead(title: Text("Obejrzało: \(people.count)"), symbol: "xmark", label: "Zamknij", close: close)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(people) { person in
+                        HStack(spacing: 12) {
+                            Avatar(person: person, size: 42)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(store.nick(person)).font(.subheadline.weight(.semibold))
+                                Text(store.name(person)).font(.footnote).foregroundStyle(Color.textSecondary)
+                            }
+                            .lineLimit(1)
+                        }
+                        .padding(.vertical, 7)
+                    }
+                    if people.isEmpty {
+                        Text("Jeszcze nikt nie obejrzał.").font(.subheadline).foregroundStyle(Color.textSecondary)
+                            .frame(maxWidth: .infinity).padding(.top, 40)
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+        }
+        .foregroundStyle(Color.textPrimary)
+        .presentationDetents([.medium, OptionSheet.tall])
+    }
+}

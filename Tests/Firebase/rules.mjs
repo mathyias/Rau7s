@@ -628,6 +628,59 @@ try {
   await assertSucceeds(updateDoc(profile(alice), { friends: 'nobody' }));
   await assertFails(friendList(charlie));
 
+  // Drops. Alice and Bob are friends again, Charlie is a stranger.
+  await env.withSecurityRulesDisabled(async (admin) => {
+    await setDoc(doc(admin.firestore(), 'users/alice/edges/bob'), { status: 'friend' });
+    await setDoc(doc(admin.firestore(), 'users/bob/edges/alice'), { status: 'friend' });
+  });
+  const near = randomUUID().toUpperCase(), wide = randomUUID().toUpperCase();
+  const dropDoc = (who, key) => doc(who.db, 'drops', key);
+  const drop = (who, key, extra = {}) => setDoc(dropDoc(who, key), {
+    author: who.uid, caption: '', published: serverTimestamp(), revision, thumb: true, audience: 'all', ...extra });
+  const dropFile = (who, key, name = main + '.jpg') => ref(who.storage, `drops/alice/${key}/${name}`);
+  const place = (who, key, name = main + '.jpg', contentType = 'image/jpeg') =>
+    uploadBytes(dropFile(who, key, name), new Uint8Array([0xff, 0xd8]), { contentType });
+  for (const key of [near, wide]) await assertSucceeds(place(alice, key));
+  await assertFails(place(bob, near, thumb + '.jpg'));
+  await assertFails(place(alice, near, 'live.mp4', 'video/mp4'));
+  await assertFails(getBytes(dropFile(bob, wide)));
+  await assertSucceeds(drop(alice, near, { audience: 'friends', film: { length: 9, sound: true } }));
+  await assertSucceeds(drop(alice, wide, { music: { song: 'song1', start: 3, words: false } }));
+  for (const extra of [{ audience: 'x' }, { likedBy: [] }, { published: Timestamp.fromMillis(Date.now() + 86400000) },
+    { film: { length: 90, sound: true } }, { challenge: id }]) await assertFails(drop(alice, randomUUID().toUpperCase(), extra));
+  await assertFails(setDoc(dropDoc(bob, randomUUID().toUpperCase()), { author: 'alice', caption: '', published: serverTimestamp(), revision, audience: 'all' }));
+  const openDrops = (who) => getDocsFromServer(query(collection(who.db, 'drops'), where('audience', '==', 'all')));
+  const nearDrops = (who) => getDocsFromServer(query(collection(who.db, 'drops'), where('author', '==', 'alice'), where('audience', '==', 'friends')));
+  await assertSucceeds(openDrops(charlie));
+  await assertSucceeds(nearDrops(bob));
+  await assertFails(nearDrops(charlie));
+  await assertFails(getDocsFromServer(collection(charlie.db, 'drops')));
+  await assertSucceeds(getBytes(dropFile(charlie, wide)));
+  await assertSucceeds(getBytes(dropFile(bob, near)));
+  await assertFails(getBytes(dropFile(charlie, near)));
+  await assertFails(getDocFromServer(dropDoc(charlie, near)));
+  const look = (who, key, uid = who.uid) => setDoc(doc(who.db, 'drops', key, 'seen', uid), { at: serverTimestamp() });
+  await assertSucceeds(look(bob, near));
+  await assertSucceeds(look(charlie, wide));
+  await assertFails(look(charlie, near));
+  await assertFails(look(charlie, wide, 'bob'));
+  await assertFails(look(alice, wide));
+  await assertSucceeds(getDocsFromServer(collection(alice.db, 'drops', wide, 'seen')));
+  await assertFails(getDocsFromServer(collection(charlie.db, 'drops', wide, 'seen')));
+  await assertSucceeds(updateDoc(dropDoc(alice, wide), { audience: 'friends' }));
+  await assertFails(updateDoc(dropDoc(alice, wide), { published: serverTimestamp() }));
+  await assertFails(updateDoc(dropDoc(bob, wide), { audience: 'all' }));
+  await assertSucceeds(updateDoc(dropDoc(alice, wide), { audience: 'all' }));
+  // A day later it is closed to everybody but its author.
+  await env.withSecurityRulesDisabled((admin) => Promise.all([near, wide].map((key) =>
+    updateDoc(doc(admin.firestore(), 'drops', key), { published: Timestamp.fromMillis(Date.now() - 24 * 3600000 - 5000) }))));
+  await assertFails(getBytes(dropFile(bob, near)));
+  await assertFails(getBytes(dropFile(charlie, wide)));
+  await assertFails(look(bob, wide));
+  await assertSucceeds(getBytes(dropFile(alice, wide)));
+  await assertFails(deleteDoc(dropDoc(bob, wide)));
+  await assertSucceeds(deleteDoc(dropDoc(alice, wide)));
+
   await assertFails(deleteObject(path(bob, main)));
   await assertFails(deleteDoc(post(bob)));
   await assertSucceeds(deleteDoc(post(alice)));

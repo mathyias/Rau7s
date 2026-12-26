@@ -23,8 +23,14 @@ final class FirebaseLibrary {
     /// What the timeline is made of: the posts for everybody, the viewer's own, and those of friends with a private account.
     private var open: [Post] = []
     private var mine: [Post] = []
-    private var circles: [Person: [Post]] = [:]
-    private var circleListeners: [Person: ListenerRegistration] = [:]
+    private lazy var circles = FriendRows(read: { [weak self] in self?.timelinePosts($0) ?? [] }, changed: { [weak self] in self?.arrange(); self?.emit() })
+    private lazy var dropRows = FriendRows(read: { [weak self] in
+        (self?.timelinePosts($0) ?? []).map { var drop = $0; drop.isDrop = true; return drop }
+    }, changed: { [weak self] in self?.emit() })
+    /// A Drop of the viewer from this visit, until the server has it as well, and those they have taken away.
+    private var justDropped: [Post] = []
+    private var dropsGone = Set<String>()
+    private var drops: CollectionReference { db.collection("drops") }
     private var threads: [String: [Comment]] = [:]
 
     init(uid: String) { viewer = Person(rawValue: uid) }
@@ -127,43 +133,74 @@ final class FirebaseLibrary {
         #endif
     }
 
-    /// The posts of a private account come only by asking for that one friend.
+    /// The posts of a private account, and the Drops for friends, come only by asking for that one friend.
     private func followCircles() {
-        let wanted = Set(relationships.filter { $0.value == .friend && profiles[$0.key]?.isPrivate == true }.keys)
-        for person in circleListeners.keys where !wanted.contains(person) {
-            circleListeners.removeValue(forKey: person)?.remove()
-            circles[person] = nil
-        }
-        for person in wanted where circleListeners[person] == nil { listen(to: person, attempt: 0) }
+        let friends = Set(relationships.filter { $0.value == .friend }.keys)
+        circles.follow(Dictionary(uniqueKeysWithValues: friends.filter { profiles[$0]?.isPrivate == true }.map {
+            ($0.id, posts.whereField("author", isEqualTo: $0.id).whereField("audience", isEqualTo: "friends"))
+        }))
+        var wanted = Dictionary(uniqueKeysWithValues: friends.map {
+            ($0.id, drops.whereField("author", isEqualTo: $0.id).whereField("audience", isEqualTo: "friends"))
+        })
+        wanted[""] = drops.whereField("audience", isEqualTo: "all")
+        wanted[viewer.id] = drops.whereField("author", isEqualTo: viewer.id)
+        dropRows.follow(wanted)
         arrange()
     }
 
-    private func listen(to person: Person, attempt: Int) {
-        let query = posts.whereField("author", isEqualTo: person.id).whereField("audience", isEqualTo: "friends")
-        circleListeners[person] = query.addSnapshotListener { [weak self] snapshot, error in
-            Task { @MainActor in
-                guard let self, self.owner != nil, self.circleListeners[person] != nil else { return }
-                if error != nil {
-                    // A friendship just accepted can be known here before the server has it: a refused listener is
-                    // dead for good, so it is asked again a little later.
-                    self.circleListeners.removeValue(forKey: person)?.remove()
-                    self.circles[person] = nil
-                    self.arrange()
-                    self.emit()
-                    guard attempt < 5 else { return }
-                    try? await Task.sleep(for: .seconds(Double(attempt + 1) * 1.5))
-                    if self.owner != nil, self.circleListeners[person] == nil,
-                       self.relationships[person] == .friend, self.profiles[person]?.isPrivate == true {
-                        self.listen(to: person, attempt: attempt + 1)
-                    }
-                    return
-                }
-                guard let snapshot else { return }
-                self.circles[person] = self.timelinePosts(snapshot.documents)
-                self.arrange()
-                self.emit()
+    /// The Drops of every person that still have time left, the oldest first.
+    private func dropped() -> [Person: [Post]] {
+        #if DEBUG
+        // For the pictures: posts of a few people stand in for Drops.
+        if ScreenTour.screen?.hasPrefix("drop") == true {
+            var result: [Person: [Post]] = [:]
+            for (place, post) in timeline.enumerated() where result.count < 7 || result[post.author] != nil {
+                var drop = post
+                drop.published = Date().addingTimeInterval(-3600 * Double(place * 2 % 23) - 600)
+                result[post.author, default: []].append(drop)
             }
+            return result.mapValues { Array($0.prefix(3)) }
         }
+        #endif
+        var seen = Set<String>()
+        let all = (justDropped + dropRows.values.flatMap { $0 }).filter {
+            !blocked.contains($0.author) && $0.remaining() > 0 && !dropsGone.contains($0.id) && seen.insert($0.id).inserted
+        }
+        return Dictionary(grouping: all, by: \.author)
+            .mapValues { $0.sorted { ($0.published ?? .distantFuture) < ($1.published ?? .distantFuture) } }
+    }
+
+    /// What the viewer dropped more than a day ago is deleted for good.
+    func clearOldDrops() async {
+        guard let rows = try? await drops.whereField("author", isEqualTo: viewer.id).getDocuments(source: .server) else { return }
+        for drop in timelinePosts(rows.documents) where drop.remaining() <= 0 {
+            try? await drops.document(drop.id).delete()
+        }
+    }
+
+    func confirmDropped(_ drop: Post) {
+        justDropped.append(drop)
+        emit()
+    }
+
+    func removeDrop(_ drop: Post) async throws {
+        try requireSession()
+        guard drop.author == viewer else { throw LibraryError.forbidden }
+        try await drops.document(drop.id).delete()
+        dropsGone.insert(drop.id)
+        emit()
+    }
+
+    func sawDrop(_ drop: Post) async {
+        guard drop.author != viewer, drop.isDrop else { return }
+        // Written once; a second time is refused, and that is fine.
+        try? await drops.document(drop.id).collection("seen").document(viewer.id).setData(["at": FieldValue.serverTimestamp()])
+    }
+
+    /// Who has seen a Drop of the viewer, the last one first.
+    func watchers(of drop: Post) async -> [Person] {
+        guard let rows = try? await drops.document(drop.id).collection("seen").order(by: "at", descending: true).getDocuments() else { return [] }
+        return rows.documents.map { Person(rawValue: $0.documentID) }
     }
 
     private func timelinePosts(_ rows: [QueryDocumentSnapshot]) -> [Post] {
@@ -355,16 +392,17 @@ final class FirebaseLibrary {
             post.savedBy = saved.contains(item.id) ? [viewer] : []
             return post
         }
-        owner?.receive(Library(viewer: viewer, profiles: profiles, posts: items, edges: relationships,
-                               blocked: blocked))
+        var library = Library(viewer: viewer, profiles: profiles, posts: items, edges: relationships, blocked: blocked)
+        library.drops = dropped()
+        owner?.receive(library)
     }
 
     func stop() {
         owner = nil
         for registration in listeners { registration.remove() }
         for registration in commentListeners.values { registration.remove() }
-        for registration in circleListeners.values { registration.remove() }
-        circleListeners = [:]
+        circles.stop()
+        dropRows.stop()
         listeners = []
         commentListeners = [:]
     }
@@ -447,7 +485,9 @@ final class FirebaseLibrary {
         try requireSession()
         let rows = try await posts.whereField("author", isEqualTo: viewer.id).getDocuments(source: .server).documents
         let audience = value ? "friends" : "all"
-        let changing = rows.filter { $0.get("audience") as? String != audience }.map(\.reference)
+        // Drops close together with the account. Opening it leaves them as they were chosen.
+        let day = value ? try await drops.whereField("author", isEqualTo: viewer.id).getDocuments(source: .server).documents : []
+        let changing = (rows + day).filter { $0.get("audience") as? String != audience }.map(\.reference)
         var parts = stride(from: 0, to: changing.count, by: 400).map { Array(changing[$0..<min($0 + 400, changing.count)]) }
         if parts.isEmpty { parts = [[]] }
         for (index, part) in parts.enumerated() {
@@ -585,5 +625,64 @@ final class FirebaseLibrary {
         let batch = posts.firestore.batch()
         for item in ids { batch.deleteDocument(posts.document(id).collection("comments").document(item.uuidString)) }
         try await batch.commit()
+    }
+}
+
+/// Lists that have to be asked for one by one, such as what a friend shows only to friends. One that fails stays empty
+/// and disturbs nobody.
+@MainActor
+final class FriendRows {
+    private var queries: [String: Query] = [:]
+    private var listeners: [String: ListenerRegistration] = [:]
+    private var rows: [String: [Post]] = [:]
+    private let read: ([QueryDocumentSnapshot]) -> [Post]
+    private let changed: () -> Void
+
+    init(read: @escaping ([QueryDocumentSnapshot]) -> [Post], changed: @escaping () -> Void) {
+        self.read = read
+        self.changed = changed
+    }
+
+    var values: [[Post]] { Array(rows.values) }
+
+    func follow(_ wanted: [String: Query]) {
+        for key in Array(queries.keys) where wanted[key] == nil {
+            queries[key] = nil
+            rows[key] = nil
+            listeners.removeValue(forKey: key)?.remove()
+        }
+        for (key, query) in wanted where queries[key] == nil {
+            queries[key] = query
+            listen(key, attempt: 0)
+        }
+    }
+
+    func stop() {
+        for listener in listeners.values { listener.remove() }
+        listeners = [:]
+        queries = [:]
+    }
+
+    private func listen(_ key: String, attempt: Int) {
+        guard let query = queries[key] else { return }
+        listeners[key] = query.addSnapshotListener { [weak self] snapshot, error in
+            Task { @MainActor in
+                guard let self, self.queries[key] != nil else { return }
+                if error != nil {
+                    // A friendship just accepted can be known here before the server has it: a refused listener is
+                    // dead for good, so it is asked again a little later.
+                    self.listeners.removeValue(forKey: key)?.remove()
+                    self.rows[key] = nil
+                    self.changed()
+                    guard attempt < 5 else { return }
+                    try? await Task.sleep(for: .seconds(Double(attempt + 1) * 1.5))
+                    if self.queries[key] != nil, self.listeners[key] == nil { self.listen(key, attempt: attempt + 1) }
+                    return
+                }
+                guard let snapshot else { return }
+                self.rows[key] = self.read(snapshot.documents)
+                self.changed()
+            }
+        }
     }
 }

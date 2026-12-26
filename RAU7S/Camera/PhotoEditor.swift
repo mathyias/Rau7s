@@ -73,6 +73,8 @@ struct PhotoEditor: View {
     /// The sound the film was taken with. A song takes its place.
     @State private var keepsSound = true
     @State private var leaving = false
+    /// The question where it goes: a post or a Drop.
+    @State private var placing = false
     @State private var saving = false
     @State private var error: String?
     /// Where the person is in the photo or during the film, once it had to be known.
@@ -147,6 +149,19 @@ struct PhotoEditor: View {
                 isPresented: $leaving) {
             Choice(shot.imported ? "Odrzuć zmiany" : "Od nowa", nil, .destructive, action: leave)
         }
+        .choice(store.dropping ? "Kto zobaczy Dropa?" : "Gdzie to wrzucić?",
+                message: "Post zostaje na Twoim profilu. Drop znika po 24 godzinach.", isPresented: $placing) {
+            if !store.dropping { Choice("Post", "square.grid.2x2.fill") { save() } }
+            Choice(store.dropping ? "Znajomi" : "Drop dla znajomych", "person.2.fill") { save(as: .friends) }
+            if !store.isPrivate { Choice(store.dropping ? "Wszyscy" : "Drop dla wszystkich", "globe") { save(as: .everyone) } }
+        }
+        #if DEBUG
+        .task {
+            guard ScreenTour.screen == "studio-place" else { return }
+            try? await Task.sleep(for: .seconds(2))
+            placing = true
+        }
+        #endif
         .notice("Nie udało się zapisać zmian", $error)
     }
 
@@ -171,7 +186,7 @@ struct PhotoEditor: View {
             if !writing {
                 Rectangle().fill(Color.hairline).frame(height: 1)
                 panel(tool ?? .look, wide: true).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipped()
-                StageButton(title: "Opublikuj", busy: saving, action: save).padding(.horizontal, 16)
+                StageButton(title: "Opublikuj", busy: saving, action: place).padding(.horizontal, 16)
             }
         }
         .padding(.vertical, 18)
@@ -225,7 +240,7 @@ struct PhotoEditor: View {
         } else if composing == nil {
             VStack(spacing: 8) {
                 captionLine
-                StageButton(title: "Opublikuj", busy: saving, action: save)
+                StageButton(title: "Opublikuj", busy: saving, action: place)
             }
             .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 16)
             .frame(height: plan.panel.height, alignment: .top)
@@ -619,7 +634,7 @@ struct PhotoEditor: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Schowaj klawiaturę")
-                    Button(action: save) {
+                    Button(action: place) {
                         Text("Opublikuj").font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
                             .padding(.horizontal, 16).frame(height: 38)
                             .background(Color.brand, in: Tile())
@@ -630,7 +645,14 @@ struct PhotoEditor: View {
         }
     }
 
-    private func save() {
+    /// An answer to a trend is always a post; anything else can be a Drop as well.
+    private func place() {
+        guard !saving else { return }
+        writing = false
+        if store.challengeTarget != nil { save() } else { placing = true }
+    }
+
+    private func save(as drop: DropAudience? = nil) {
         guard !saving else { return }
         writing = false
         saving = true
@@ -647,7 +669,7 @@ struct PhotoEditor: View {
                                  film: shot.film.map {
                                      FilmRecipe(film: $0, adjustments: adjustments, overlay: overlay,
                                                 keepsSound: keepsSound && music == nil, words: words)
-                                 }))
+                                 }, drop: drop))
             } catch {
                 saving = false
                 self.error = error.localizedDescription

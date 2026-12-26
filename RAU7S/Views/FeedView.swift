@@ -259,6 +259,9 @@ struct FeedView: View {
             if open { MusicPlayer.shared.stop() }
             FilmStage.shared.cover(open)
         }
+        .fullScreenCover(item: $store.watching) { queue in
+            DropViewer(queue: queue).measuresRail()
+        }
         .onChange(of: store.lastPublished) { _, id in
             guard id != nil else { return }
             // The new post waits at the start of the feed. Whoever is in the middle of something else by now (writing a
@@ -347,6 +350,8 @@ struct FeedView: View {
             selected = .messages
             if let person = store.messaging.conversations.first?.other ?? friend { messagesPath = [.chat(person)] }
         case "profile": selected = .profile
+        case "drop", "dropown":
+            if let person = screen == "drop" ? store.droppers.first : store.viewer { store.watch(person, row: true) }
         case "person", "closed":
             selected = .discover
             if let friend { discoverPath = [.profile(friend)] }
@@ -611,8 +616,8 @@ private struct Timeline: View {
             if !side { Wordmark().frame(width: 72, height: 18).padding(.trailing, 4) }
             GlassTabs(items: [.init(value: false, title: "Dla Ciebie"), .init(value: true, title: "Znajomi")],
                       selected: friendsOnly) { friendsOnly = $0 }
-            Spacer(minLength: 0)
-            HeaderIsland(store: store, notice: notice)
+            DropRow(quiet: notice != nil || store.upload != nil)
+                .overlay(alignment: .trailing) { HeaderIsland(store: store, notice: notice) }
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
         .padding(.horizontal, 14)
