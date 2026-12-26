@@ -11,7 +11,7 @@ service firebase.storage {
       }
       function published() {
         let post = firestore.get(/databases/(default)/documents/posts/$(id)).data;
-        return post.author == owner && (
+        return post.author == owner && (post.get('audience', 'all') == 'all' || sharedWithViewer()) && (
           file == 'public_' + post.revision + '.jpg' ||
           file == 'thumb_' + post.revision + '.jpg' ||
           file == 'film_' + post.revision + '.mp4' ||

@@ -251,9 +251,11 @@ struct PostPage: View {
                     Avatar(person: post.author, size: 36)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(store.nick(post.author)).font(.subheadline.weight(.bold)).foregroundStyle(Color.textPrimary)
-                        if let published = post.published {
-                            AgeText(date: published, short: true).font(.caption).foregroundStyle(Color.textSecondary)
+                        HStack(spacing: 4) {
+                            if let published = post.published { AgeText(date: published, short: true) }
+                            if post.friendsOnly { Image(systemName: "lock.fill").imageScale(.small).accessibilityLabel("Tylko dla znajomych") }
                         }
+                        .font(.caption).foregroundStyle(Color.textSecondary)
                     }
                     .lineLimit(1)
                 }
@@ -262,7 +264,7 @@ struct PostPage: View {
             .accessibilityLabel("Profil \(store.name(post.author))")
             Spacer(minLength: 6)
             tools
-            if !mine, column == 0 { challenge.padding(.leading, 6) } else { Color.clear.frame(width: 6, height: 1) }
+            if !mine, !post.friendsOnly, column == 0 { challenge.padding(.leading, 6) } else { Color.clear.frame(width: 6, height: 1) }
         }
         .frame(width: media.width, height: 54)
         .dynamicTypeSize(...DynamicTypeSize.large)
@@ -425,7 +427,9 @@ struct PostPage: View {
     private var options: some View {
         ChoiceMenu(pose: "postmenu") {
             Choice(saved ? "Usuń z zapisanych" : "Zapisz post", saved ? "bookmark.fill" : "bookmark") { store.toggleSave(post.id) }
-            if let film = store.filmFile(post) {
+            // What somebody shows to friends only is not passed on.
+            if post.friendsOnly, !mine {
+            } else if let film = store.filmFile(post) {
                 Choice("Udostępnij", "square.and.arrow.up") {
                     Task { do { try await ShareSheet.film(film) } catch { store.problem = error.localizedDescription } }
                 }

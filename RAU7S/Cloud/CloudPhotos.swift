@@ -103,10 +103,12 @@ extension FirebaseLibrary {
             try requireSession()
             var fields: [String: Any] = [
                 "author": viewer.id, "caption": caption, "revision": revision.uuidString,
-                "likedBy": [String](), "live": false, "published": FieldValue.serverTimestamp()
+                "likedBy": [String](), "live": false, "published": FieldValue.serverTimestamp(),
+                "audience": isPrivate ? "friends" : "all"
             ]
             if thumb != nil { fields["thumb"] = true }
             var post = Post(id: id, author: viewer, caption: caption, published: Date(), revision: revision)
+            post.friendsOnly = isPrivate
             if let film {
                 // A little more than the limit can come out of the last frame.
                 let length = min(film.length, FilmLimits.toSong)
@@ -152,7 +154,7 @@ extension FirebaseLibrary {
                 fields["music"] = song
                 post.music = music
             }
-            if let challenge {
+            if let challenge, !isPrivate {
                 fields["challenge"] = challenge
                 post.challenge = challenge
             }

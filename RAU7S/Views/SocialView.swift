@@ -378,6 +378,8 @@ private enum ProfileTab: Hashable { case gallery, saved }
 struct ProfileView: View {
     @EnvironmentObject private var store: SocialStore
     @State private var tab = ProfileTab.gallery
+    /// The friends of somebody else, when they are shown to the viewer.
+    @State private var circle: [Person]?
     let person: Person
 
     private var isOwn: Bool { person == store.viewer }
@@ -414,6 +416,8 @@ struct ProfileView: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .tint(Color.brand)
+        // Becoming a friend can open the list, and ending it can close it.
+        .task(id: store.relation(to: person)) { if !isOwn { circle = await store.friends(of: person) } }
         .rail {
             if isOwn {
                 NavigationLink { SettingsView() } label: { Image(systemName: "gearshape") }
@@ -460,7 +464,20 @@ struct ProfileView: View {
         let shown = current == .saved ? store.posts.filter { $0.saved(by: store.viewer) } : posts
         VStack(alignment: .leading, spacing: 12) {
             if isOwn { tabBar(current) }
-            if shown.isEmpty {
+            if store.isClosed(person) {
+                VStack(spacing: 10) {
+                    Image(systemName: "lock.fill").font(.system(size: 26, weight: .semibold))
+                        .frame(width: 66, height: 66)
+                        .background(Color.ink.opacity(0.1), in: Circle())
+                        .accessibilityHidden(true)
+                    Text("To konto jest prywatne").font(.headline)
+                    Text("Posty widzą tylko znajomi. Wyślij zaproszenie, aby je zobaczyć.")
+                        .font(.subheadline).foregroundStyle(Color.textSecondary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 40).padding(.horizontal, 24)
+            } else if shown.isEmpty {
                 VStack(spacing: 10) {
                     Text(current == .saved ? LocalizedStringKey("Brak zapisanych zdjęć") : LocalizedStringKey("Brak zdjęć")).font(.headline)
                     if current == .saved {
@@ -492,7 +509,8 @@ struct ProfileView: View {
     /// so that the pictures begin high on the page.
     private var header: some View {
         let authored = store.posts.filter { $0.author == person }
-        let friends = store.people.filter { store.relation(to: $0) == .friend }.count
+        let friends = isOwn ? store.friends : circle
+        let mutual = isOwn ? [] : (circle ?? []).filter { store.relation(to: $0) == .friend }
         // Trends are what a person is known for here: those that began with their post, and those they lead.
         let started = authored.filter { store.trend(of: $0.id).count > 1 && store.library.root(of: $0.id) == $0.id }.count
         let leading = authored.filter { let trend = store.trend(of: $0.id); return trend.count > 1 && trend[0].id == $0.id }.count
@@ -501,7 +519,13 @@ struct ProfileView: View {
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(store.name(person)).font(.display(30)).lineLimit(2).minimumScaleFactor(0.6)
-                    Text(store.nick(person)).font(.subheadline).foregroundStyle(Color.textSecondary).lineLimit(1)
+                    HStack(spacing: 5) {
+                        Text(store.nick(person))
+                        if store.hasPrivateAccount(person) {
+                            Image(systemName: "lock.fill").imageScale(.small).accessibilityLabel("Konto prywatne")
+                        }
+                    }
+                    .font(.subheadline).foregroundStyle(Color.textSecondary).lineLimit(1)
                     // The description fills the room beside the picture and only a long one goes below it.
                     if !bio.isEmpty {
                         MentionText(bio).font(.subheadline).lineSpacing(2).foregroundStyle(Color.textPrimary)
@@ -518,15 +542,41 @@ struct ProfileView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Avatar(person: person, size: 96)
             }
-            HStack(alignment: .top, spacing: 0) {
-                metric("Posty", authored.count)
-                metric("Trendy", started)
-                metric("1. miejsca", leading, accent: leading > 0)
-                if isOwn { metric("Znajomi", friends) }
+            if !store.isClosed(person) || friends != nil {
+                HStack(alignment: .top, spacing: 0) {
+                    // The counts of a closed account would all say nothing.
+                    if !store.isClosed(person) {
+                        metric("Posty", authored.count)
+                        metric("Trendy", started)
+                        metric("1. miejsca", leading, accent: leading > 0)
+                    }
+                    if let friends {
+                        NavigationLink { FriendsPage(person: person) } label: {
+                            metric("Znajomi", friends.count).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.vertical, 12)
+                .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
+                .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 1) }
             }
-            .padding(.vertical, 12)
-            .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
-            .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 1) }
+            if !mutual.isEmpty {
+                NavigationLink { FriendsPage(person: person) } label: {
+                    HStack(spacing: 8) {
+                        HStack(spacing: -8) {
+                            ForEach(mutual.prefix(3)) { friend in
+                                Avatar(person: friend, size: 26).overlay { Circle().strokeBorder(Color.canvas, lineWidth: 2) }
+                            }
+                        }
+                        .accessibilityHidden(true)
+                        Text(mutual.count == 1 ? LocalizedStringKey("Znasz też: \(store.nick(mutual[0]))") : LocalizedStringKey("Wspólni znajomi: \(mutual.count)"))
+                            .font(.footnote.weight(.medium)).foregroundStyle(Color.textSecondary).lineLimit(1)
+                    }
+                    .frame(minHeight: 32).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
             if !isOwn {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) { otherActions }.fixedSize(horizontal: true, vertical: false)

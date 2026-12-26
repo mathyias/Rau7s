@@ -28,6 +28,10 @@ struct ProfileData: Codable {
     var messages = "everyone"
     /// A profile picture chosen from the gallery: the id of its file under avatars/{uid}/ in Storage.
     var avatarFile: String?
+    /// A private account: only friends see its posts.
+    var isPrivate = false
+    /// Who may see the list of friends: "everyone", "friends" or "nobody".
+    var friendsPolicy = "friends"
 
     static let handleCooldown: TimeInterval = 30 * 24 * 3600
 
@@ -202,6 +206,8 @@ struct Post: Identifiable, Codable, Equatable {
     /// Set on an answer to somebody's post: the post it challenges. The two are then a trend, and so is everything that
     /// is thrown in after them. It always names the first post, never another answer.
     var challenge: String?
+    /// Only the friends of its author can see it. Such a post takes no part in a trend.
+    var friendsOnly = false
     /// How many people other than the author have written under the post, as the server counts them.
     var talkers: Int?
     /// Posts from before the recordings were given up have files to delete along with them.
@@ -291,11 +297,12 @@ struct Library {
     func isBlocked(_ person: Person) -> Bool { blocked.contains(person) }
     var blockedPeople: [Person] { blocked.sorted { profile($0).handle < profile($1).handle } }
 
+    func knows(_ person: Person) -> Bool { profiles[person] != nil }
     func profile(_ person: Person) -> ProfileData { profiles[person] ?? person.placeholderProfile }
     func post(_ id: String) -> Post? { places[id].map { posts[$0] } }
     /// The post a trend began with. A post that challenges nobody, or one whose first post is gone, stands for itself.
     func root(of id: String) -> String {
-        guard let first = post(id)?.challenge, post(first) != nil else { return id }
+        guard let own = post(id), !own.friendsOnly, let first = own.challenge, let start = post(first), !start.friendsOnly else { return id }
         return first
     }
 

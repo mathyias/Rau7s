@@ -347,7 +347,7 @@ struct FeedView: View {
             selected = .messages
             if let person = store.messaging.conversations.first?.other ?? friend { messagesPath = [.chat(person)] }
         case "profile": selected = .profile
-        case "person":
+        case "person", "closed":
             selected = .discover
             if let friend { discoverPath = [.profile(friend)] }
         case let name where name.hasPrefix("camera") || name.hasPrefix("film-") || name.hasPrefix("studio"): store.openCamera()

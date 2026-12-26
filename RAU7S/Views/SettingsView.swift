@@ -364,11 +364,46 @@ struct PrivacySettings: View {
     @State private var saving = false
     @State private var message: String?
 
+    /// What the switch was moved to, until it is confirmed.
+    @State private var closing = false
+    @State private var opening = false
+
     private var everyone: Bool { store.acceptsInvites(store.viewer) }
+    private var watchers: String { store.isPrivate && store.friendsPolicy == "everyone" ? "friends" : store.friendsPolicy }
     private var writers: String { store.messagesPolicy }
 
     var body: some View {
         List {
+            Section {
+                Toggle(isOn: Binding(get: { store.isPrivate }, set: { if $0 { closing = true } else { opening = true } })) {
+                    SettingsRow(icon: "lock", title: "Konto prywatne")
+                }
+                .tint(Color.brand)
+                .disabled(saving)
+                .choice("Włączyć konto prywatne?",
+                        message: "Twoje posty zobaczą tylko znajomi, także te już dodane. Znikną z trendów, a Ty nie będziesz trendować cudzych postów.",
+                        isPresented: $closing) {
+                    Choice("Włącz") { setPrivate(true) }
+                }
+                ChoiceMenu {
+                    if !store.isPrivate { Choice("Wszyscy", "globe", watchers == "everyone" ? .chosen : .plain) { setFriends("everyone") } }
+                    Choice("Znajomi", "person.2.fill", watchers == "friends" ? .chosen : .plain) { setFriends("friends") }
+                    Choice("Tylko ja", "lock.fill", watchers == "nobody" ? .chosen : .plain) { setFriends("nobody") }
+                } label: {
+                    SettingsRow(icon: "person.2", title: "Kto widzi Twoich znajomych",
+                                value: watchers == "everyone" ? String(localized: "Wszyscy")
+                                    : watchers == "friends" ? String(localized: "Znajomi") : String(localized: "Tylko ja"))
+                }
+                .foregroundStyle(Color.textPrimary)
+                .disabled(saving)
+                .choice("Wyłączyć konto prywatne?", message: "Wszystkie Twoje posty, także dodane wcześniej, zobaczą wszyscy.",
+                        isPresented: $opening) {
+                    Choice("Wyłącz") { setPrivate(false) }
+                }
+            } header: { Text("Twoje konto") } footer: {
+                Text("Na koncie prywatnym inni widzą tylko zdjęcie profilowe, nazwę, nick i opis. Komentarze zostawione pod publicznymi postami dalej widzą wszyscy.")
+            }
+            .listRowBackground(Color.surface)
             Section {
                 ChoiceMenu {
                     Choice("Wszyscy", "globe", everyone ? .chosen : .plain) { setInvites(true) }
@@ -403,7 +438,11 @@ struct PrivacySettings: View {
             } header: { Text("Blokowanie") }
             .listRowBackground(Color.surface)
             Section {
-                SettingsRow(icon: "globe", title: "Posty i trendy", detail: "Widzą je wszyscy. Każdy może je trendować.")
+                if store.isPrivate {
+                    SettingsRow(icon: "person.2", title: "Posty", detail: "Widzą je tylko Twoi znajomi.")
+                } else {
+                    SettingsRow(icon: "globe", title: "Posty i trendy", detail: "Widzą je wszyscy. Każdy może je trendować.")
+                }
                 SettingsRow(icon: "bookmark", title: "Zapisane posty", detail: "Widzisz je tylko Ty.")
             } header: { Text("Kto co widzi") }
             .listRowBackground(Color.surface)
@@ -426,6 +465,24 @@ struct PrivacySettings: View {
         Task {
             defer { saving = false }
             do { try await store.setMessages(policy) }
+            catch { message = error.localizedDescription }
+        }
+    }
+
+    private func setPrivate(_ value: Bool) {
+        saving = true
+        Task {
+            defer { saving = false }
+            do { try await store.setPrivate(value) }
+            catch { message = error.localizedDescription }
+        }
+    }
+
+    private func setFriends(_ policy: String) {
+        saving = true
+        Task {
+            defer { saving = false }
+            do { try await store.setFriendsPolicy(policy) }
             catch { message = error.localizedDescription }
         }
     }

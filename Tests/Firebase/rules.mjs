@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import {
-  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDocFromServer, getDocsFromServer,
+  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDocFromServer, getDocsFromServer, query, where,
   serverTimestamp, setDoc, setLogLevel, Timestamp, updateDoc, writeBatch,
 } from 'firebase/firestore';
 import { deleteObject, getBytes, ref, uploadBytes } from 'firebase/storage';
@@ -97,7 +97,7 @@ try {
   await assertFails(read(bob, main)); // The shutter has fired, but there is no publication yet.
   const data = {
     author: 'alice', caption: 'Hello', published: serverTimestamp(), revision,
-    likedBy: [], thumb: true,
+    likedBy: [], thumb: true, audience: 'all',
   };
   await assertFails(setDoc(post(bob), data));
   await assertFails(setDoc(post(alice), { ...data, thumb: 'yes' }));
@@ -225,7 +225,7 @@ try {
 
   // A shared moment: a friend is named, only that friend answers, and only for a short while.
   const newPost = (who, key, extra) => setDoc(doc(who.db, 'posts', key), {
-    author: who.uid, caption: '', revision, likedBy: [], published: serverTimestamp(), ...extra });
+    author: who.uid, caption: '', revision, likedBy: [], published: serverTimestamp(), audience: 'all', ...extra });
   const shared = randomUUID().toUpperCase();
   await assertFails(newPost(alice, shared, { partner: 'bob' })); // not friends any more
   await assertSucceeds(pair(alice, 'sent', 'incoming'));
@@ -558,6 +558,75 @@ try {
   await assertFails(newPost(alice, soundID(), { music: own }));
   await assertSucceeds(deleteDoc(doc(bob.db, 'sounds', laugh)));
   await assertSucceeds(updateDoc(doc(alice.db, 'posts', loud), { caption: 'Bez dźwięku' }));
+
+  // Private accounts. Alice has friends only for Bob; Charlie is a stranger.
+  await env.withSecurityRulesDisabled(async (admin) => {
+    const db = admin.firestore();
+    await setDoc(doc(db, 'users/alice/edges/bob'), { status: 'friend' });
+    await setDoc(doc(db, 'users/bob/edges/alice'), { status: 'friend' });
+    await deleteDoc(doc(db, 'users/alice/edges/charlie'));
+    await deleteDoc(doc(db, 'users/charlie/edges/alice'));
+  });
+  const everybodys = (who) => getDocsFromServer(query(collection(who.db, 'posts'), where('audience', '==', 'all')));
+  const circle = (who) => getDocsFromServer(query(collection(who.db, 'posts'), where('author', '==', 'alice'), where('audience', '==', 'friends')));
+  await assertSucceeds(everybodys(charlie));
+  await assertFails(getDocsFromServer(collection(charlie.db, 'posts')));
+  await assertSucceeds(getDocsFromServer(query(collection(alice.db, 'posts'), where('author', '==', 'alice'))));
+  await assertSucceeds(read(charlie, main));
+  // Alice closes her account: everything she has posted in the same write as the profile.
+  const posted = (await getDocsFromServer(query(collection(alice.db, 'posts'), where('author', '==', 'alice')))).docs;
+  const many = [];
+  for (let i = 0; i < 25; i++) { many.push(randomUUID().toUpperCase()); await newPost(alice, many[i], {}); }
+  const turn = (audience, value) => {
+    const batch = writeBatch(alice.db);
+    batch.update(profile(alice), { private: value });
+    for (const key of [...posted.map((d) => d.id), ...many]) batch.update(doc(alice.db, 'posts', key), { audience });
+    return batch.commit();
+  };
+  await assertFails(turn('friends', 'yes'));
+  await assertFails(turn('nobody', true));
+  await assertSucceeds(turn('friends', true));
+  await assertFails(updateDoc(post(alice), { audience: 'all' }));
+  await assertFails(newPost(alice, randomUUID().toUpperCase(), {}));
+  await assertFails(setDoc(doc(alice.db, 'posts', randomUUID().toUpperCase()), {
+    author: 'alice', caption: '', revision, likedBy: [], published: serverTimestamp() }));
+  const quiet = randomUUID().toUpperCase();
+  await assertSucceeds(newPost(alice, quiet, { audience: 'friends' }));
+  await assertSucceeds(getDocFromServer(post(bob)));
+  await assertSucceeds(read(bob, main));
+  await assertSucceeds(circle(bob));
+  await assertSucceeds(updateDoc(post(bob), { likedBy: arrayUnion('bob') }));
+  await assertSucceeds(getDocsFromServer(collection(bob.db, 'posts', id, 'comments')));
+  for (const refused of [
+    () => getDocFromServer(post(charlie)), () => read(charlie, main), () => read(charlie, thumb), () => circle(charlie),
+    () => getBytes(reelFile(charlie)),
+    () => updateDoc(post(charlie), { likedBy: arrayUnion('charlie') }),
+    () => getDocsFromServer(collection(charlie.db, 'posts', id, 'comments')),
+    () => setDoc(doc(charlie.db, 'posts', id, 'comments', randomUUID().toUpperCase()), { author: 'charlie', text: 'Hej', created: serverTimestamp() }),
+    () => updateDoc(doc(bob.db, 'posts', id), { audience: 'all' }),
+    () => newPost(bob, randomUUID().toUpperCase(), { challenge: quiet }),
+    () => newPost(alice, randomUUID().toUpperCase(), { audience: 'friends', challenge: duel }),
+  ]) await assertFails(refused());
+  if ((await everybodys(charlie)).docs.some((d) => d.get('author') === 'alice')) throw new Error('a closed post is listed');
+  // Who sees the list of friends.
+  const friendList = (who) => getDocsFromServer(query(collection(who.db, 'users/alice/edges'), where('status', '==', 'friend')));
+  await assertSucceeds(friendList(alice));
+  await assertSucceeds(friendList(bob));
+  await assertFails(friendList(charlie));
+  await assertFails(getDocsFromServer(collection(bob.db, 'users/alice/edges')));
+  await assertFails(updateDoc(profile(alice), { friends: 'all' }));
+  await assertSucceeds(updateDoc(profile(alice), { friends: 'everyone' }));
+  await assertFails(friendList(charlie)); // a private account
+  // Bob is no friend any more.
+  await assertSucceeds(pair(alice, null, null));
+  await assertFails(circle(bob));
+  await assertFails(read(bob, main));
+  await assertFails(friendList(bob));
+  await assertSucceeds(turn('all', false));
+  await assertSucceeds(read(charlie, main));
+  await assertSucceeds(friendList(charlie));
+  await assertSucceeds(updateDoc(profile(alice), { friends: 'nobody' }));
+  await assertFails(friendList(charlie));
 
   await assertFails(deleteObject(path(bob, main)));
   await assertFails(deleteDoc(post(bob)));

@@ -39,6 +39,10 @@ struct LibraryTests {
         // A post whose first post is gone goes on by itself, and one nobody answered is no trend.
         check(library.trend(of: "orphan").map(\.id) == ["orphan"])
         check(library.trends.map(\.id) == ["first"])
+        // What only friends may see leaves the trend.
+        var hidden = answer
+        hidden.friendsOnly = true
+        check(Library(viewer: reader, profiles: [:], posts: [equal, hidden, first], edges: [:]).trend(of: "first").map(\.id) == ["equal", "first"])
         // One page for a trend, and a new answer brings it up again.
         check(library.feed.map(\.id) == ["first", "alone", "orphan"])
         // Nobody votes for themselves, and a person who writes a lot counts once.

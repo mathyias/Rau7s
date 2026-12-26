@@ -123,6 +123,7 @@ struct TourPage: View {
         case "settings": NavigationStack { SettingsView() }
         case "privacy", "privacymenu": NavigationStack { PrivacySettings() }
         case "notifications": NavigationStack { NotificationsView() }
+        case "friendlist": OwnFriends()
         case "pushsettings", "pushmenu": NavigationStack { NotificationSettings() }
         case "account": NavigationStack { AccountSettings() }
         case "appearance": NavigationStack { AppearanceSettings() }
@@ -133,7 +134,7 @@ struct TourPage: View {
         }
     }
 
-    static func covers(_ name: String?) -> Bool { ["settings", "privacy", "privacymenu", "notifications", "pushsettings", "pushmenu", "account", "appearance", "editprofile", "credits", "crop"].contains(name) }
+    static func covers(_ name: String?) -> Bool { ["settings", "privacy", "privacymenu", "friendlist", "notifications", "pushsettings", "pushmenu", "account", "appearance", "editprofile", "credits", "crop"].contains(name) }
 
     /// Something to crop.
     private static let drawing = UIGraphicsImageRenderer(size: CGSize(width: 900, height: 1200)).image { context in
@@ -141,6 +142,11 @@ struct TourPage: View {
             UIColor(hue: CGFloat(row) / 8, saturation: 0.5, brightness: 0.7, alpha: 1).setFill()
             context.fill(CGRect(x: 0, y: row * 150, width: 900, height: 150))
         }
+    }
+
+    private struct OwnFriends: View {
+        @EnvironmentObject private var store: SocialStore
+        var body: some View { NavigationStack { FriendsPage(person: store.viewer) } }
     }
 
     private struct EditorPage: View {
