@@ -35,6 +35,7 @@ jobs:
           cd functions
           npm install --no-audit --no-fund
           node --check index.js
+          node ../Tests/Firebase/push.cjs
       - name: Deploy functions
         run: |
           set -euo pipefail

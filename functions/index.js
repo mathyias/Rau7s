@@ -9,6 +9,7 @@ const { onDocumentCreated, onDocumentDeleted, onDocumentUpdated, onDocumentWritt
 const { refreshCommentPreview } = require('./preview');
 const { refreshLeader } = require('./trends');
 const sounds = require('./sounds');
+const choices = require('./push');
 
 initializeApp();
 const db = getFirestore();
@@ -18,37 +19,37 @@ const region = 'europe-west1';
 // gets English. Devices without one get Polish,
 // because the devices registered before the language was stored belong to Polish-speaking accounts.
 const TEXT = {
-  pl: { challenge: 'Twój post trenduje', challengeBody: '{who} trenduje Twój post. Zobacz odpowiedź.', takeover: 'Tracisz 1. miejsce', takeoverBody: '{who} prowadzi teraz w trendzie.',
+  pl: { friendpost: 'Nowy post', friendpostBody: '{who} dodaje nowy post', hidden: 'Otwórz Trendy, aby zobaczyć', challenge: 'Twój post trenduje', challengeBody: '{who} trenduje Twój post. Zobacz odpowiedź.', takeover: 'Tracisz 1. miejsce', takeoverBody: '{who} prowadzi teraz w trendzie.',
     joint: 'Wspólny moment', jointBody: '{who} czeka na Twoje zdjęcie. Masz 15 minut.', joinedBody: '{who} dodaje zdjęcie do wspólnego momentu',
     someone: 'Ktoś', request: 'Prośba o rozmowę od {who}', invite: 'Nowe zaproszenie', inviteBody: '{who} zaprasza Cię do znajomych',
     accepted: 'Zaproszenie przyjęte', acceptedBody: '{who} jest już Twoim znajomym', reply: '{who} odpowiedział(a)',
     comment: '{who} skomentował(a)', mention: '{who} oznaczył(a) Cię', like: 'Nowe polubienie', likeBody: '{who} polubił(a) Twój post',
     stamp: 'Reakcja na klatkę', stampBody: '{who} zareagował(a) na Twoją klatkę' },
-  en: { challenge: 'Your post is trending', challengeBody: '{who} trended your post. See the answer.', takeover: 'You lost 1st place', takeoverBody: '{who} now leads the trend. Take it back.',
+  en: { friendpost: 'New post', friendpostBody: '{who} shared a new post', hidden: 'Open Trendy to see it', challenge: 'Your post is trending', challengeBody: '{who} trended your post. See the answer.', takeover: 'You lost 1st place', takeoverBody: '{who} now leads the trend. Take it back.',
     joint: 'Shared moment', jointBody: '{who} is waiting for your photo. You have 15 minutes.', joinedBody: '{who} added a photo to your shared moment',
     someone: 'Someone', request: 'Chat request from {who}', invite: 'New invitation', inviteBody: '{who} invited you to be friends',
     accepted: 'Invitation accepted', acceptedBody: '{who} is now your friend', reply: '{who} replied',
     comment: '{who} commented', mention: '{who} tagged you', like: 'New like', likeBody: '{who} liked your post',
     stamp: 'Frame reaction', stampBody: '{who} reacted to your frame' },
-  de: { challenge: 'Dein Beitrag trendet', challengeBody: '{who} trendet deinen Beitrag mit. Sieh dir die Antwort an.', takeover: 'Platz 1 verloren', takeoverBody: '{who} führt jetzt im Trend. Hol ihn dir zurück.',
+  de: { friendpost: 'Neuer Beitrag', friendpostBody: '{who} hat etwas Neues gepostet', hidden: 'Öffne Trendy, um es zu sehen', challenge: 'Dein Beitrag trendet', challengeBody: '{who} trendet deinen Beitrag mit. Sieh dir die Antwort an.', takeover: 'Platz 1 verloren', takeoverBody: '{who} führt jetzt im Trend. Hol ihn dir zurück.',
     joint: 'Gemeinsamer Moment', jointBody: '{who} wartet auf dein Foto. Du hast 15 Minuten.', joinedBody: '{who} hat ein Foto zu eurem Moment hinzugefügt',
     someone: 'Jemand', request: 'Chat-Anfrage von {who}', invite: 'Neue Einladung', inviteBody: '{who} lädt dich zur Freundschaft ein',
     accepted: 'Einladung angenommen', acceptedBody: '{who} ist jetzt dein Freund', reply: '{who} hat geantwortet',
     comment: '{who} hat kommentiert', mention: '{who} hat dich markiert', like: 'Neues Like', likeBody: '{who} gefällt dein Beitrag',
     stamp: 'Reaktion auf ein Bild', stampBody: '{who} hat auf dein Bild reagiert' },
-  fr: { challenge: 'Ton post fait tendance', challengeBody: '{who} trende ta publication. Regarde sa réponse.', takeover: 'Tu perds la 1re place', takeoverBody: '{who} mène maintenant la tendance. Reprends-la.',
+  fr: { friendpost: 'Nouveau post', friendpostBody: '{who} a publié un nouveau post', hidden: 'Ouvre Trendy pour le voir', challenge: 'Ton post fait tendance', challengeBody: '{who} trende ta publication. Regarde sa réponse.', takeover: 'Tu perds la 1re place', takeoverBody: '{who} mène maintenant la tendance. Reprends-la.',
     joint: 'Moment partagé', jointBody: '{who} attend ta photo. Tu as 15 minutes.', joinedBody: '{who} a ajouté une photo à votre moment',
     someone: "Quelqu'un", request: 'Demande de conversation de {who}', invite: 'Nouvelle invitation', inviteBody: "{who} t'invite à devenir ami",
     accepted: 'Invitation acceptée', acceptedBody: '{who} est maintenant ton ami', reply: '{who} a répondu',
     comment: '{who} a commenté', mention: "{who} t'a identifié(e)", like: "Nouveau J'aime", likeBody: '{who} a aimé ta publication',
     stamp: 'Réaction à une image', stampBody: '{who} a réagi à ton image' },
-  es: { challenge: 'Tu publicación es tendencia', challengeBody: '{who} trendea tu publicación. Mira su respuesta.', takeover: 'Pierdes el 1.er puesto', takeoverBody: '{who} lidera ahora la tendencia. Recupéralo.',
+  es: { friendpost: 'Nueva publicación', friendpostBody: '{who} ha publicado algo nuevo', hidden: 'Abre Trendy para verlo', challenge: 'Tu publicación es tendencia', challengeBody: '{who} trendea tu publicación. Mira su respuesta.', takeover: 'Pierdes el 1.er puesto', takeoverBody: '{who} lidera ahora la tendencia. Recupéralo.',
     joint: 'Momento compartido', jointBody: '{who} espera tu foto. Tienes 15 minutos.', joinedBody: '{who} añadió una foto a vuestro momento',
     someone: 'Alguien', request: 'Solicitud de conversación de {who}', invite: 'Nueva invitación', inviteBody: '{who} te invita a ser amigos',
     accepted: 'Invitación aceptada', acceptedBody: '{who} ya es tu amigo', reply: '{who} respondió',
     comment: '{who} comentó', mention: '{who} te etiquetó', like: 'Nuevo me gusta', likeBody: 'A {who} le gustó tu publicación',
     stamp: 'Reacción a un fotograma', stampBody: '{who} reaccionó a tu fotograma' },
-  it: { challenge: 'Il tuo post fa tendenza', challengeBody: '{who} trenda il tuo post. Guarda la risposta.', takeover: 'Perdi il 1° posto', takeoverBody: '{who} ora guida la tendenza. Riprendilo.',
+  it: { friendpost: 'Nuovo post', friendpostBody: '{who} ha pubblicato un nuovo post', hidden: 'Apri Trendy per vederlo', challenge: 'Il tuo post fa tendenza', challengeBody: '{who} trenda il tuo post. Guarda la risposta.', takeover: 'Perdi il 1° posto', takeoverBody: '{who} ora guida la tendenza. Riprendilo.',
     joint: 'Momento condiviso', jointBody: '{who} aspetta la tua foto. Hai 15 minuti.', joinedBody: '{who} ha aggiunto una foto al vostro momento',
     someone: 'Qualcuno', request: 'Richiesta di conversazione da {who}', invite: 'Nuovo invito', inviteBody: '{who} ti invita a diventare amici',
     accepted: 'Invito accettato', acceptedBody: '{who} ora è tuo amico', reply: '{who} ha risposto',
@@ -64,12 +65,22 @@ const translator = (lang) => {
 async function notify(uid, id, fields, push) {
   const ref = db.doc(`users/${uid}/notifications/${id}`);
   await ref.set({ ...fields, read: false, created: FieldValue.serverTimestamp() });
-  if (!push) return;
+  if (push) await send(uid, fields, push);
+}
+
+async function isFriend(uid, other) {
+  return (await db.doc(`users/${uid}/edges/${other}`).get()).get('status') === 'friend';
+}
+
+// The push message alone, if the person wants it.
+async function send(uid, fields, push) {
   const devices = await db.collection(`users/${uid}/devices`).get();
   if (!devices.size) return;
+  const wanted = (await db.doc(`users/${uid}/settings/push`).get()).data();
+  if (!await choices.allows(wanted, fields.type, () => isFriend(uid, fields.from))) return;
   const data = Object.fromEntries(['type', 'from', 'thread', 'post']
     .filter((key) => fields[key]).map((key) => [key, String(fields[key])]));
-  const apns = { payload: { aps: { sound: 'default', 'thread-id': String(fields.thread || fields.post || fields.type) } } };
+  const apns = { payload: { aps: { ...(wanted?.sound === false ? {} : { sound: 'default' }), 'thread-id': String(fields.thread || fields.post || fields.type) } } };
   const byLanguage = new Map();
   for (const d of devices.docs) {
     const stored = d.get('lang');
@@ -77,7 +88,10 @@ async function notify(uid, id, fields, push) {
     byLanguage.set(lang, [...(byLanguage.get(lang) ?? []), d.id]);
   }
   for (const [lang, tokens] of byLanguage) {
-    const { title, body } = push(translator(lang));
+    const t = translator(lang);
+    const words = push(t);
+    // The words somebody wrote stay off the lock screen for those who want that.
+    const { title, body } = wanted?.preview === false && fields.text && words.body === fields.text ? { ...words, body: t('hidden') } : words;
     const result = await getMessaging().sendEachForMulticast({ tokens, notification: { title, body }, data, apns });
     // Forget tokens that are no longer valid.
     await Promise.all(result.responses.map((r, i) =>
@@ -204,6 +218,23 @@ exports.onChallenge = onDocumentCreated({ document: 'posts/{post}', region }, as
   await notify(root.author, `challenge_${event.params.post}`, {
     type: 'challenge', from: post.author, post: event.params.post, text: clip(root.caption ?? ''),
   }, (t) => ({ title: t('challenge'), body: t('challengeBody', who) }));
+});
+
+// A friend has posted something. It stands in the feed anyway, so there is only the push message.
+exports.onFriendPost = onDocumentCreated({ document: 'posts/{post}', region }, async (event) => {
+  const post = event.data.data();
+  const friends = await db.collection(`users/${post.author}/edges`).where('status', '==', 'friend').get();
+  if (!friends.size) return;
+  const who = await handleOf(post.author);
+  // Whoever is answered or tagged hears of the post for that reason.
+  const told = new Set(await mentioned(post.caption ?? ''));
+  if (post.challenge) told.add((await db.doc(`posts/${post.challenge}`).get()).get('author'));
+  const rest = friends.docs.filter((d) => !told.has(d.id));
+  for (let i = 0; i < rest.length; i += 20) {
+    await Promise.all(rest.slice(i, i + 20).map((d) => send(d.id, { type: 'friendpost', from: post.author, post: event.params.post, text: '' },
+      (t) => ({ title: t('friendpost'), body: t('friendpostBody', who) }))
+      .catch((error) => console.error('friend post push failed', error.message))));
+  }
 });
 
 // Hearts and comments move the places of a trend. Whoever loses the first one is told, once per trend until it is read.

@@ -473,6 +473,18 @@ try {
   await assertFails(updateDoc(doc(alice.db, 'users/alice/devices/token-1'), { created: serverTimestamp(), lang: 'de' }));
   await assertFails(updateDoc(doc(bob.db, 'users/alice/devices/token-1'), { lang: 'fr' }));
 
+  // Push choices: the owner's alone, and only what the functions understand.
+  const wishes = (actor) => doc(actor.db, 'users/alice/settings/push');
+  const all = { off: ['likes'], friendsOnly: false, preview: true, sound: true, quiet: true, from: 1320, to: 480, zone: 'Europe/Warsaw' };
+  await assertSucceeds(setDoc(wishes(alice), all));
+  await assertSucceeds(setDoc(wishes(alice), { ...all, off: [], paused: new Date() }));
+  await assertSucceeds(getDocFromServer(wishes(alice)));
+  await assertFails(getDocFromServer(wishes(bob)));
+  await assertFails(setDoc(wishes(bob), all));
+  await assertFails(setDoc(wishes(alice), { ...all, off: ['everything'] }));
+  await assertFails(setDoc(wishes(alice), { ...all, from: 1440 }));
+  await assertFails(setDoc(wishes(alice), { ...all, extra: 1 }));
+
   // Tag counters: readable when signed in, written only by the Cloud Functions.
   const tagDoc = (actor) => doc(actor.db, 'tags', 'wakacje');
   await env.withSecurityRulesDisabled(async (context) => {

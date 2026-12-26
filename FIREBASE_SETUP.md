@@ -213,6 +213,22 @@ service cloud.firestore {
           && request.resource.data.lang is string && request.resource.data.lang.size() <= 8;
       }
 
+      // Which push messages the owner wants (functions/push.js reads it). Nobody else sees it.
+      match /settings/push {
+        allow read, delete: if self(uid);
+        allow create, update: if self(uid) && validPush(request.resource.data);
+        function validPush(d) {
+          return d.keys().hasOnly(['off', 'friendsOnly', 'preview', 'sound', 'quiet', 'from', 'to', 'zone', 'paused'])
+            && d.off is list && d.off.size() <= 11
+            && d.off.hasOnly(['messages', 'requests', 'comments', 'replies', 'mentions', 'likes', 'challenge',
+                              'takeover', 'invites', 'accepted', 'friendposts'])
+            && d.friendsOnly is bool && d.preview is bool && d.sound is bool && d.quiet is bool
+            && d.from is int && d.from >= 0 && d.from < 1440 && d.to is int && d.to >= 0 && d.to < 1440
+            && d.zone is string && d.zone.size() <= 64
+            && (!('paused' in d) || d.paused is timestamp);
+        }
+      }
+
       // An invitation creates two directed edges in one batch. Only its recipient
       // can convert both into a friendship. A friendship always unlocks RAULS frames.
       match /edges/{other} {

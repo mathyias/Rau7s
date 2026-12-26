@@ -80,7 +80,7 @@ struct SettingsView: View {
                 SettingsRow(icon: "lock.shield", title: "Prywatność", detail: "Kto może Cię zapraszać i pisać")
             }
             NavigationLink { NotificationSettings() } label: {
-                SettingsRow(icon: "bell.badge", title: "Powiadomienia")
+                SettingsRow(icon: "bell.badge", title: "Powiadomienia", detail: "Co ma przychodzić i kiedy")
             }
             NavigationLink { AppearanceSettings() } label: {
                 SettingsRow(icon: "circle.lefthalf.filled", title: "Wygląd", detail: "Jasny, ciemny lub automatyczny")
@@ -440,34 +440,156 @@ struct PrivacySettings: View {
     }
 }
 
-private struct NotificationSettings: View {
+/// Whether the phone may ring at all, and then what for.
+struct NotificationSettings: View {
     @ObservedObject private var push = PushCenter.shared
+    @StateObject private var choices = PushChoices()
 
     var body: some View {
         List {
+            permission
+            Group {
+                Section {
+                    kind(.challenge, "flame", "Ktoś trenduje Twój post")
+                    kind(.takeover, "trophy", "Tracisz 1. miejsce w trendzie")
+                    kind(.likes, "heart", "Polubienia")
+                    kind(.comments, "text.bubble", "Komentarze")
+                    kind(.replies, "arrowshape.turn.up.left", "Odpowiedzi na komentarze")
+                    kind(.mentions, "at", "Oznaczenia")
+                } header: { Text("Posty i trendy") }
+                Section {
+                    kind(.friendposts, "photo", "Nowe posty znajomych")
+                    kind(.invites, "person.badge.plus", "Zaproszenia do znajomych")
+                    kind(.accepted, "person.2", "Przyjęte zaproszenia")
+                } header: { Text("Znajomi") }
+                Section {
+                    kind(.messages, "bubble.left", "Nowe wiadomości")
+                    kind(.requests, "tray", "Prośby o rozmowę")
+                } header: { Text("Wiadomości") }
+                Section {
+                    toggle("person.crop.circle.badge.checkmark", "Tylko od znajomych", detail: "Polubienia, komentarze i oznaczenia",
+                           on: choices.values.friendsOnly) { value in choices.change { $0.friendsOnly = value } }
+                    toggle("eye", "Pokazuj treść", detail: "Tekst wiadomości i komentarzy na zablokowanym ekranie",
+                           on: choices.values.preview) { value in choices.change { $0.preview = value } }
+                    toggle("speaker.wave.2", "Dźwięk", on: choices.values.sound) { value in choices.change { $0.sound = value } }
+                } header: { Text("Jak przychodzą") }
+                rest
+            }
+            .listRowBackground(Color.surface)
+            // Without the permission of the phone nothing comes, whatever is chosen here.
+            .disabled(!choices.loaded || !allowed)
+            .opacity(allowed ? 1 : 0.45)
             Section {
-                if push.allowed {
-                    SettingsRow(icon: "bell.badge", title: "Powiadomienia", value: String(localized: "Włączone"))
-                } else if push.status == .denied {
-                    Button {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                    } label: {
-                        SettingsRow(icon: "bell.slash", title: "Powiadomienia",
-                                    detail: "Wyłączone w ustawieniach iPhone'a. Stuknij, aby je otworzyć.")
-                    }
-                } else {
-                    Button { Task { await push.enable() } } label: {
-                        SettingsRow(icon: "bell", title: "Włącz powiadomienia",
-                                    detail: "Wiadomości, zaproszenia, komentarze i polubienia.")
-                    }
+                Button { open(UIApplication.openNotificationSettingsURLString) } label: {
+                    SettingsRow(icon: "gearshape", title: "Ustawienia iPhone'a", detail: "Banery, zablokowany ekran i plakietki")
                 }
+                .foregroundStyle(Color.textPrimary)
             } footer: {
-                Text("Dostaniesz powiadomienie, gdy ktoś do Ciebie napisze, zaprosi Cię, skomentuje, polubi lub potrenduje Twój post, przejmie Twoje miejsce w trendzie albo Cię oznaczy.")
+                Text("To, co wyłączysz, nadal znajdziesz na liście powiadomień w profilu.")
             }
             .listRowBackground(Color.surface)
         }
         .settingsPage("Powiadomienia")
+        .notice("Nie udało się zapisać zmian", $choices.problem)
         .task { await push.refresh() }
+        .onAppear { choices.start() }
+        .onDisappear { choices.stop() }
+    }
+
+    private var allowed: Bool {
+        #if DEBUG
+        if ScreenTour.screen != nil { return true }
+        #endif
+        return push.allowed
+    }
+
+    @ViewBuilder private var permission: some View {
+        Section {
+            if allowed {
+                ChoiceMenu(pose: "pushmenu") {
+                    if choices.values.paused != nil {
+                        Choice("Wznów teraz", "play.fill", .chosen) { choices.change { $0.paused = nil } }
+                    }
+                    Choice("Na godzinę", "clock") { pause(until: Date().addingTimeInterval(3600)) }
+                    Choice("Na 8 godzin", "moon.fill") { pause(until: Date().addingTimeInterval(8 * 3600)) }
+                    Choice("Do jutra rana", "sunrise.fill") { pause(until: tomorrow) }
+                } label: {
+                    if let paused = choices.values.paused {
+                        SettingsRow(icon: "bell.slash", title: "Wstrzymane",
+                                    value: String(localized: "do \(paused.formatted(date: .omitted, time: .shortened))"))
+                    } else {
+                        SettingsRow(icon: "bell.badge", title: "Wstrzymaj powiadomienia", value: String(localized: "Włączone"))
+                    }
+                }
+                .foregroundStyle(Color.textPrimary)
+                .disabled(!choices.loaded)
+            } else if push.status == .denied {
+                Button { open(UIApplication.openSettingsURLString) } label: {
+                    SettingsRow(icon: "bell.slash", title: "Powiadomienia",
+                                detail: "Wyłączone w ustawieniach iPhone'a. Stuknij, aby je otworzyć.")
+                }
+            } else {
+                Button { Task { await push.enable() } } label: {
+                    SettingsRow(icon: "bell", title: "Włącz powiadomienia", detail: "Potem wybierzesz, które chcesz dostawać.")
+                }
+            }
+        }
+        .listRowBackground(Color.surface)
+    }
+
+    /// The hours in which nothing comes.
+    private var rest: some View {
+        Section {
+            toggle("moon", "Cisza nocna", on: choices.values.quiet) { value in choices.change { $0.quiet = value } }
+            if choices.values.quiet {
+                hours("Od", "moon.zzz", now: choices.values.from, [20, 21, 22, 23, 0, 1]) { value in choices.change { $0.from = value } }
+                hours("Do", "sun.max", now: choices.values.to, [5, 6, 7, 8, 9, 10]) { value in choices.change { $0.to = value } }
+            }
+        } header: { Text("Cisza nocna") } footer: {
+            Text("W tych godzinach nic nie przychodzi. Rano wszystko czeka na liście w aplikacji.")
+        }
+    }
+
+    private func hours(_ title: LocalizedStringKey, _ symbol: String, now: Int, _ list: [Int], set: @escaping (Int) -> Void) -> some View {
+        ChoiceMenu {
+            for hour in list {
+                Choice(LocalizedStringKey(clock(hour * 60)), symbol, now == hour * 60 ? .chosen : .plain) { set(hour * 60) }
+            }
+        } label: {
+            SettingsRow(icon: symbol, title: title, value: clock(now))
+        }
+        .foregroundStyle(Color.textPrimary)
+    }
+
+    private func clock(_ minutes: Int) -> String {
+        let day = Calendar.current.startOfDay(for: Date())
+        let time = Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day) ?? day
+        return time.formatted(date: .omitted, time: .shortened)
+    }
+
+    private var tomorrow: Date {
+        let next = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date().addingTimeInterval(86_400)
+        return Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: next) ?? next
+    }
+
+    private func pause(until date: Date) { choices.change { $0.paused = date } }
+
+    private func open(_ address: String) {
+        if let url = URL(string: address) { UIApplication.shared.open(url) }
+    }
+
+    private func kind(_ kind: PushKind, _ icon: String, _ title: LocalizedStringKey) -> some View {
+        toggle(icon, title, on: !choices.values.off.contains(kind)) { value in
+            choices.change { values in
+                if value { _ = values.off.remove(kind) } else { _ = values.off.insert(kind) }
+            }
+        }
+    }
+
+    private func toggle(_ icon: String, _ title: LocalizedStringKey, detail: LocalizedStringKey? = nil, on: Bool,
+                        set: @escaping (Bool) -> Void) -> some View {
+        Toggle(isOn: Binding(get: { on }, set: { set($0) })) { SettingsRow(icon: icon, title: title, detail: detail) }
+            .tint(Color.brand)
     }
 }
 

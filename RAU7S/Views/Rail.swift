@@ -92,7 +92,7 @@ struct RailTileStyle: ButtonStyle {
     }
 }
 
-/// What the page is there for (save, next, publish): a filled circle with its sign, read out as its
+/// What the page is there for (save, next, publish): a circle of glass in the colour of the sign, read out as its
 /// word. In a bar it is the word itself.
 struct RailLabel: View {
     @Environment(\.onRail) private var onRail
@@ -109,11 +109,29 @@ struct RailLabel: View {
             Image(systemName: symbol).font(.system(size: 20, weight: .bold))
                 .foregroundStyle(.white)
                 .frame(width: Rail.side, height: Rail.side)
-                .background(Color.brand, in: Tile())
+                .signGlass()
                 .accessibilityLabel(title)
         } else {
             Text(title).fontWeight(.semibold)
         }
+    }
+}
+
+extension View {
+    /// A drop of glass in the colour of the sign. The system's tint alone lies flat on black, so the light on it is drawn:
+    /// brighter at the top, and an edge that catches it above and a little below, as the edge of the menu does.
+    fileprivate func signGlass() -> some View {
+        background {
+            Circle().fill(Color.brand)
+            Circle().fill(LinearGradient(colors: [.white.opacity(0.22), .clear, .black.opacity(0.14)],
+                                         startPoint: .top, endPoint: .bottom))
+        }
+        .overlay {
+            Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.6), .white.opacity(0.08), .white.opacity(0.3)],
+                                                 startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+        .liquidGlass(Circle(), tint: Color.brand, interactive: true)
     }
 }
 
@@ -181,7 +199,7 @@ private struct TrendButton: View {
                     TrendMark(height: 23)
                         .foregroundStyle(.white)
                         .frame(width: Rail.side, height: Rail.side)
-                        .background(Color.brand, in: Circle())
+                        .signGlass()
                         .contentShape(Circle())
                 }
                 .buttonStyle(RailPress())
