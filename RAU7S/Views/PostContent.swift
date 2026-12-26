@@ -122,12 +122,6 @@ struct PostPage: View {
         }
         #if DEBUG
         .task {
-            guard ScreenTour.screen == "reasonmenu", !ScreenTour.posed else { return }
-            ScreenTour.posed = true
-            try? await Task.sleep(for: .seconds(2))
-            reporting = true
-        }
-        .task {
             guard let screen = ScreenTour.screen, ["report", "ask"].contains(screen), !ScreenTour.posed else { return }
             ScreenTour.posed = true
             try? await Task.sleep(for: .seconds(2))
