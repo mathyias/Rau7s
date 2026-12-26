@@ -113,6 +113,12 @@ struct PhotoEditor: View {
             if !Task.isCancelled { preview = image }
         }
         .onDisappear { MusicPlayer.shared.stop(for: SongPicker.owner) }
+        .task(id: "\(music?.song ?? "") \(tool == .music)") {
+            guard tool != .music, let song = music?.song, var found = await music?.withWords(store),
+                  !Task.isCancelled, music?.song == song else { return }
+            found.words = false
+            music = found
+        }
         .onAppear {
             if let music, let song = SongBook.song(music) { MusicPlayer.shared.play(song, from: music.start, for: SongPicker.owner, span: music.span) }
         }
@@ -292,10 +298,13 @@ struct PhotoEditor: View {
             }
         }
         .overlay(alignment: .topLeading) {
-            if let target = store.challengeTarget, !busy, !covered {
+            if !busy, !covered {
                 VStack(alignment: .leading, spacing: -4) {
-                    StageNote(text: Text("Trenduj z \(store.nick(target.author))"), symbol: "arrow.up.forward")
-                    if let offered = store.offeredMusic, let song = SongBook.song(offered) { SameSong(offered: offered, song: song, music: $music) }
+                    if let target = store.challengeTarget {
+                        StageNote(text: Text("Trenduj z \(store.nick(target.author))"), symbol: "arrow.up.forward")
+                        if let offered = store.offeredMusic, let song = SongBook.song(offered) { SameSong(offered: offered, song: song, music: $music) }
+                    }
+                    if tool != .music, tool != .draw, music?.hasWords == true { WordsSwitch(title: "Tekst w poście", music: $music) }
                 }
             }
         }
@@ -617,6 +626,10 @@ struct PhotoEditor: View {
         case "studio-draw": tool = .draw
         case "film-studio-look": tool = .look; adjustments.look = .noir
         case "film-studio-caption": writing = true
+        case "film-studio-song":
+            art = Artwork()
+            music = SongBook.all.first.map { PostMusic($0) }
+            music?.words = false
         case "studio-look": tool = .look
         case "studio-songs", "studio-sounds": tool = .music; music = nil
         case "studio-sound-maker": tool = .music; music = nil; making = true
