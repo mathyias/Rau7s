@@ -42,10 +42,8 @@ enum WordPlacer {
     /// How much of the picture a line takes, about.
     static func size(_ text: String, _ style: WordStyle, scale: Double, width: Double) -> (width: Double, height: Double) {
         if style == .beat {
-            let part = SongLine(at: 0, text: text).beat
-            let key = keySize(part.key, scale: scale, width: width)
-            let rest = Double([part.before, part.after].filter { !$0.isEmpty }.count) * 0.068 * scale
-            return (width, key * 0.9 + rest)
+            // The same for all of them, whatever the words: so they have no reason to move.
+            return (width, 0.31 * scale)
         }
         let letter = 0.044 * (style == .karaoke ? 1.25 : 1) * scale
         let room = max(1, (width / letter).rounded(.down))
@@ -53,16 +51,15 @@ enum WordPlacer {
         return (min(width, Double(text.count) * letter), lines * 0.071 * scale + (style == .plate ? 0.035 : 0))
     }
 
-    /// How large the main word of a few may be, as a part of the width of the picture.
-    static func keySize(_ word: String, scale: Double, width: Double) -> Double {
-        min(0.19 * scale, width * 0.98 / (Double(max(1, word.count)) * 0.86))
-    }
-
     static func place(_ text: String, _ style: WordStyle, in grid: PersonGrid, home: (x: Double, y: Double),
                       last: WordSpot? = nil, top: Double = 0.1) -> WordSpot {
         var best = WordSpot(at: 0, x: home.x, y: home.y, scale: 1, width: wide)
         // Nobody there: the words stand where they were put.
-        guard !grid.isEmpty else { return best }
+        guard !grid.isEmpty else { return last ?? best }
+        func cost(x: Double, y: Double, scale: Double, width: Double) -> Double {
+            let hidden = covered(grid, x: x, y: y, size(text, style, scale: scale, width: width))
+            return hidden.body * 3 + hidden.face * 9 + (1 - scale) * 1.1 + (width < wide ? 0.12 : 0) + abs(y - home.y) * 0.15
+        }
         var least = Double.infinity
         let longest = text.split(separator: " ").map(\.count).max() ?? 0
         for scale in [1, 0.85, 0.7, 0.55] {
@@ -73,18 +70,18 @@ enum WordPlacer {
                 let size = Self.size(text, style, scale: scale, width: width)
                 var y = top + size.height / 2
                 while y <= 0.9 - size.height / 2 {
-                    let hidden = covered(grid, x: x, y: y, size)
-                    var cost = hidden.body * 3 + hidden.face * 9 + (1 - scale) * 1.1 + (width < wide ? 0.12 : 0)
-                    cost += abs(y - home.y) * 0.15
-                    if let last { cost += (abs(y - last.y) + abs(x - last.x)) * 0.15 }
-                    if cost < least {
-                        least = cost
+                    let price = cost(x: x, y: y, scale: scale, width: width)
+                    if price < least {
+                        least = price
                         best = WordSpot(at: 0, x: x, y: y, scale: scale, width: width)
                     }
                     y += 0.04
                 }
             }
         }
+        // Words that jump about cannot be read. They stay in their place until the person really stands on it.
+        if let last, last.y - size(text, style, scale: last.scale, width: last.width).height / 2 >= top - 0.01,
+           cost(x: last.x, y: last.y, scale: last.scale, width: last.width) < least + 0.5 { return last }
         return best
     }
 
@@ -114,12 +111,15 @@ enum WordPlacer {
     static func spots(_ lines: [SongLine], start: Double, music: (style: WordStyle, x: Double, y: Double),
                       looks: [(time: Double, grid: PersonGrid)], length: Double?) -> [WordSpot] {
         var result: [WordSpot] = []
+        // One place for the whole film, if there is one. Only where the person comes to stand on it do the words move.
+        let longest = lines.map(\.text).max { $0.count < $1.count } ?? ""
+        let whole = place(longest, music.style, in: .merged(looks.map(\.grid)), home: (music.x, music.y))
         for (index, line) in lines.enumerated() where !line.text.isEmpty {
             let from = line.at - start
             if let length, from >= length { break }
             let to = lines.indices.contains(index + 1) ? lines[index + 1].at - start : from + 4
             let seen = length == nil ? looks : looks.filter { $0.time >= from - 0.3 && $0.time <= to + 0.3 }
-            var spot = place(line.text, music.style, in: .merged(seen.map(\.grid)), home: (music.x, music.y), last: result.last)
+            var spot = place(line.text, music.style, in: .merged(seen.map(\.grid)), home: (music.x, music.y), last: result.last ?? whole)
             spot.at = max(0, from)
             result.append(spot)
         }

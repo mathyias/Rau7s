@@ -45,6 +45,14 @@ struct WordRoomTests {
                 check(spot.y - size.height / 2 > 0.05 && spot.y + size.height / 2 < 0.95)
             }
         }
+        // Somebody who sways a little does not move the words; somebody who walks onto them does.
+        for style in WordStyle.allCases {
+            let first = WordPlacer.place(text, style, in: middle, home: home)
+            let swayed = person(x: 0.55, y: 0.66, width: 0.2, height: 0.34, face: 0.1)
+            check(WordPlacer.place(text, style, in: swayed, home: home, last: first) == first)
+            check(WordPlacer.place(text, style, in: PersonGrid(), home: home, last: first) == first)
+            check(WordPlacer.place(text, style, in: person(x: 0.5, y: 0.4, width: 0.3, height: 0.4, face: 0.16), home: home, last: first) != first)
+        }
         // A place for every line, kept as text and read back.
         let lines = [SongLine(at: 10, text: "one"), SongLine(at: 12, text: ""), SongLine(at: 13, text: "two"), SongLine(at: 30, text: "late")]
         let spots = WordPlacer.spots(lines, start: 10, music: (.line, 0.5, 0.62), looks: [(0, middle), (3, left)], length: 9)

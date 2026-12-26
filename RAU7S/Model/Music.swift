@@ -562,35 +562,33 @@ struct WordLook: View {
     /// How wide it may be.
     let width: CGFloat
 
-    /// The main word as large as it fits, the others small on either side of it: never the same twice in a row.
+    /// The main word as large as it fits, the others small over and under it. The large one always stands in the same
+    /// place, so the eye rests while the words change.
     private var beat: some View {
         let part = line.beat
         let letters = Double(max(1, line.text.count))
         let sung = time.map { line.sung(at: $0, next: next) * letters } ?? letters
         let main = sung >= Double(part.before.count) * 0.7, last = sung >= Double(part.before.count + part.key.count) * 0.8
-        let turned = Int((line.at * 10).rounded()) % 2 == 1
         // The size of the letters is a part of the width of the picture; `size` is that of an ordinary line.
         let large = min(size * 2.58, width * 0.98 / (CGFloat(max(1, part.key.count)) * 0.86))
-        func small(_ text: String, _ side: Alignment, shown: Bool) -> some View {
+        let row = size * 1.05
+        func small(_ text: String, shown: Bool) -> some View {
             Text(verbatim: text.lowercased()).font(.system(size: size * 0.95, weight: .semibold, design: .serif).italic())
                 .lineLimit(1).minimumScaleFactor(0.5)
-                .frame(maxWidth: .infinity, alignment: side)
-                .opacity(shown ? 1 : 0).scaleEffect(shown ? 1 : 0.8)
+                .frame(height: row)
+                .opacity(shown ? 1 : 0)
         }
-        return VStack(spacing: -size * 0.12) {
-            if !part.before.isEmpty { small(part.before, turned ? .trailing : .leading, shown: true) }
-            Text(verbatim: part.key.uppercased()).font(.display(large))
-                .lineLimit(1).minimumScaleFactor(0.3)
-                .frame(maxWidth: .infinity, alignment: turned ? .leading : .trailing)
-                .opacity(main ? 1 : 0)
-                .scaleEffect(main ? 1 : 0.7)
-            if !part.after.isEmpty {
-                small(part.after, turned ? .trailing : .leading, shown: last)
-            }
-        }
-        .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.7), radius: size / 5, y: 1)
-        .animation(.snappy(duration: 0.14), value: [main, last])
+        return Text(verbatim: part.key.uppercased()).font(.display(large))
+            .lineLimit(1).minimumScaleFactor(0.3)
+            .opacity(main ? 1 : 0)
+            .scaleEffect(main ? 1 : 0.85, anchor: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .topLeading) { small(part.before, shown: true).offset(y: -row * 0.86) }
+            .overlay(alignment: .bottomLeading) { small(part.after, shown: last).offset(y: row * 0.86) }
+            .padding(.vertical, row)
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.7), radius: size / 5, y: 1)
+            .animation(.snappy(duration: 0.14), value: [main, last])
     }
 
     var body: some View {
