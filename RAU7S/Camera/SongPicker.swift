@@ -110,7 +110,7 @@ struct SongPicker: View {
         .task(id: Listing(shown: source == .people, order: order, attempt: attempt)) { await listSounds() }
         .choice("Dlaczego zgłaszasz ten dźwięk?", isPresented: Binding(get: { reported != nil }, set: { if !$0 { reported = nil } })) {
             if let sound = reported {
-                for reason in ReportReason.allCases { Choice(reason.title) { report(sound, reason) } }
+                for reason in ReportReason.allCases { Choice(reason.title, reason.symbol) { report(sound, reason) } }
             }
         }
         .sheet(isPresented: $making) { SoundMaker { sound in take(song(sound)); order = .mine; attempt += 1 } }

@@ -440,4 +440,13 @@ enum ReportReason: String, CaseIterable, Identifiable {
         case .other: "Inny powód"
         }
     }
+    var symbol: String {
+        switch self {
+        case .spam: "exclamationmark.bubble"
+        case .inappropriate: "eye.slash"
+        case .harassment: "hand.raised"
+        case .rights: "music.note"
+        case .other: "ellipsis"
+        }
+    }
 }
