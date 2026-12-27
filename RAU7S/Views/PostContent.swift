@@ -9,7 +9,7 @@ extension PostPage: Equatable {
 }
 
 /// One page of the app: a post, or a whole trend. The picture stands on the left from edge to edge, and beside it the
-/// spine: the places of the trend as a ladder of small pictures, what can be done, and the challenge at its foot.
+/// spine: the places of the trend as a ladder of small pictures, and what can be done.
 /// A sideways swipe, or a tap on the ladder, goes from one contender to the next while the spine stays where it is.
 struct PostPage: View {
     @EnvironmentObject private var store: SocialStore
@@ -266,7 +266,7 @@ struct PostPage: View {
             Spacer(minLength: 6)
             // A long nick gives way, the numbers do not.
             tools.layoutPriority(1)
-            if store.offersTrend(post), column == 0 { challenge.padding(.leading, 2).padding(.trailing, 8) } else { Color.clear.frame(width: 6, height: 1) }
+            Color.clear.frame(width: 6, height: 1)
         }
         .frame(width: media.width, height: 54)
         .dynamicTypeSize(...DynamicTypeSize.large)
@@ -341,7 +341,7 @@ struct PostPage: View {
             ladder.padding(.top, 6)
             Spacer(minLength: 4)
             tools
-            if column == 0 { challenge.padding(.top, 6) } else { Color.clear.frame(height: 8) }
+            Color.clear.frame(height: 8)
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
     }
@@ -403,6 +403,7 @@ struct PostPage: View {
                 if let onTalk { Button(action: onTalk) { sign } } else { NavigationLink(value: Route.comments(post.id)) { sign } }
             }
             .accessibilityLabel("Komentarze, \(post.commentsCount)")
+            if column == 0, store.offersTrend(post) { challenge }
             options
         }
         .buttonStyle(RailPress())
@@ -464,18 +465,15 @@ struct PostPage: View {
         .accessibilityLabel("Opcje posta")
     }
 
-    /// The one filled button of the page: answer this with a post of your own. On the Duo it stands over the menu instead
-    /// (TrendButton), and looks the same.
+    /// Answer this with a post of your own. On the Duo the button stands over the menu (TrendButton); where there is no
+    /// room for that, it is one of the signs of the post, in the colour of the app.
     private var challenge: some View {
         Button { store.challenge(post) } label: {
-            TrendMark(height: trend ? 23 : 19)
-                .foregroundStyle(.white)
-                .frame(width: trend ? Rail.side : 42, height: trend ? Rail.side : 42)
-                .signGlass()
-                .frame(width: trend ? spine : 46, height: trend ? 64 : 54)
+            TrendMark(height: 20)
+                .foregroundStyle(Color.brand)
+                .frame(width: trend ? spine : 42, height: 48)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(RailPress())
         .switchedOff(store.isPrivate)
         .accessibilityLabel("Trenduj ten post")
         .accessibilityHint("Odpowiedz swoim zdjęciem albo filmem i powalcz o miejsce w trendzie")
