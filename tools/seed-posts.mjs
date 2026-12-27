@@ -91,3 +91,17 @@ export const posts = [
   { key: 'ball', by: 'chris_p', hours: 58, clip: 744, at: 0.6, length: 8, x: 0.5, caption: 'Court at 6, who\'s in?',
     likes: ['finn_up', 'jake_rides'], talk: [['jake_rides', 'I\'m there', 1], ['finn_up', 'Bring two balls']] },
 ];
+
+export const drops = [
+  { key: 'd-latte', by: 'theo_brews', hours: 0.4, clip: 810, at: 0.3, length: 8, x: 0.5, caption: 'First one today.' },
+  { key: 'd-latte-done', by: 'theo_brews', hours: 0.3, clip: 810, at: 31, x: 0.45, photo: true, caption: 'Too good to drink.' },
+  { key: 'd-dance', by: 'nat_moves', hours: 1.2, clip: 452, at: 27, length: 8, x: 0.62, caption: 'Warm-up. Kind of.', music: ['wakeup', false] },
+  { key: 'd-dance-photo', by: 'nat_moves', hours: 1, clip: 452, at: 37.4, x: 0.35, photo: true, caption: 'Did you see that?' },
+  { key: 'd-dog', by: 'katie_89', hours: 3, clip: 1552, at: 18, x: 0.45, photo: true, caption: 'He heard the word "park".' },
+  { key: 'd-frisbee', by: 'katie_89', hours: 2.5, clip: 1557, at: 7, length: 6, x: 0.42, caption: '' },
+  { key: 'd-cat', by: 'maya_cat', hours: 6, clip: 22732, at: 5.5, length: 6, x: 0.42, caption: 'And gone.' },
+  { key: 'd-skate', by: 'marcus_w', hours: 9, clip: 1529, at: 33, x: 0.25, photo: true, caption: 'Saturday.' },
+  { key: 'd-meatballs', by: 'suzie_eats', hours: 14, clip: 3806, at: 9, length: 6, x: 0.5, caption: 'Round two.', music: ['letitin', false] },
+  { key: 'd-rock', by: 'liv_north', hours: 19, clip: 43300, at: 11, x: 0.55, photo: true, caption: 'Do not look down.' },
+  { key: 'd-surf', by: 'jake_rides', hours: 21, friends: true, clip: 1127, at: 1, length: 7, x: 0.45, caption: 'Friends only: the secret spot.' },
+];

@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { people, posts, uidOf } from './seed-posts.mjs';
+import { drops, people, posts, uidOf } from './seed-posts.mjs';
 
 const require = createRequire(import.meta.url);
 const [stage, target] = process.argv.slice(2);
@@ -28,9 +28,9 @@ async function fetchClip(id, folder) {
 }
 
 // Cuts the 4:5 the app shows. The cover is the first frame, so nothing jumps when the film starts.
-async function cut(folder) {
+async function cut(folder, list = posts) {
   mkdirSync(folder, { recursive: true });
-  for (const post of posts) {
+  for (const post of list) {
     const clip = await fetchClip(post.clip, folder);
     const out = `${folder}/${post.key}`;
     const x = post.x ?? 0.5, y = post.y ?? 0.5;
@@ -47,8 +47,8 @@ async function cut(folder) {
   }
 }
 
-if (stage === 'cut') {
-  await cut(target);
+if (stage === 'cut' || stage === 'cutdrops') {
+  await cut(target, stage === 'cut' ? posts : drops);
   process.exit(0);
 }
 
@@ -170,4 +170,29 @@ if (stage === 'posts') {
   const rest = (await db.collection('posts').get()).docs;
   console.log(`Deleted ${own.size} posts; left: ${rest.filter((d) => d.get('demo')).length} demo, ${rest.filter((d) => !d.get('demo')).length} other`);
 }
-if (!['clean', 'seed', 'fresh', 'faces', 'posts'].includes(stage)) throw new Error('Use clean, seed or fresh');
+// Drops of the demo people; they last 24 hours like any other. Those of an earlier run go first.
+if (stage === 'drops') {
+  const store = await bucket();
+  for (const old of (await db.collection('drops').where('demo', '==', true).get()).docs) {
+    await db.recursiveDelete(old.ref);
+    await store.deleteFiles({ prefix: `drops/${old.get('author')}/${old.id}/` });
+  }
+  await cut('media', drops);
+  for (const drop of drops) {
+    const uid = uidOf(drop.by), id = newId(), revision = newId();
+    if (!(await db.doc(`users/${uid}`).get()).exists) { console.log(`No ${drop.by}`); continue; }
+    const put = (file, name, contentType) => store.upload(`media/${file}`, { destination: `drops/${uid}/${id}/${name}`, metadata: { contentType } });
+    const files = [put(`${drop.key}.jpg`, `public_${revision}.jpg`, 'image/jpeg'), put(`${drop.key}-thumb.jpg`, `thumb_${revision}.jpg`, 'image/jpeg')];
+    if (!drop.photo) files.push(put(`${drop.key}.mp4`, `film_${revision}.mp4`, 'video/mp4'));
+    await Promise.all(files);
+    const fields = { author: uid, caption: drop.caption, revision, thumb: true, published: ago(drop.hours), audience: drop.friends ? 'friends' : 'all', demo: true };
+    if (!drop.photo) fields.film = { length: drop.seconds, sound: false };
+    if (drop.music) {
+      const song = JSON.parse(readFileSync('RAU7S/Music/songs.json', 'utf8')).find((s) => s.id === drop.music[0]);
+      if (song) fields.music = { song: song.id, start: song.start, words: drop.music[1] };
+    }
+    await db.doc(`drops/${id}`).set(fields);
+    console.log(`Dropped ${drop.key}`);
+  }
+}
+if (!['clean', 'seed', 'fresh', 'faces', 'posts', 'drops'].includes(stage)) throw new Error('Use clean, seed or fresh');
