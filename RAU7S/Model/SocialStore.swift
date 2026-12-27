@@ -207,6 +207,16 @@ final class SocialStore: ObservableObject {
         if !library.knows(person) { cloud.want([person]) }
         return library.profile(person)
     }
+    /// Whoever is seen on these posts is fetched ahead, so that their names and pictures are there with them.
+    /// True when all of them are here.
+    @discardableResult func meet(_ posts: [Post]) -> Bool {
+        let people = Set(posts.flatMap { post in
+            trend(of: post.id).map(\.author) + [post.author] + (post.previewComments ?? []).prefix(3).map(\.author)
+        })
+        let missing = people.filter { !library.knows($0) }
+        cloud.want(Array(missing))
+        return missing.isEmpty
+    }
     func name(_ person: Person) -> String { profile(person).name }
     func handle(_ person: Person) -> String { "@" + profile(person).handle }
     /// The nickname as it is shown to people: no "@" in front. `handle` keeps the "@" for mentions and lookups.

@@ -508,6 +508,8 @@ private struct Timeline: View {
     @State private var refreshing = false
     @State private var fetchingQuietly = false
     @State private var notice: String?
+    /// The people on the first post are here, so the feed can be shown.
+    @State private var met = false
     /// Counted up to take the feed back to its newest post.
     @State private var rises = 0
     /// Counted up to put the cursor in the comment field beside the feed.
@@ -566,6 +568,18 @@ private struct Timeline: View {
             focus.settle()
         }
         .onDisappear { focus.leave() }
+        .task(id: posts.isEmpty) {
+            guard !met, !posts.isEmpty else { return }
+            // Somebody who has left Trendy never comes, so it does not wait for long.
+            for turn in 0..<20 {
+                let first = listed
+                if turn == 0 { store.meet(Array(first.prefix(6))) }
+                if store.meet(Array(first.prefix(1))) { break }
+                try? await Task.sleep(for: .milliseconds(100))
+                if Task.isCancelled { return }
+            }
+            met = true
+        }
         .onChange(of: homeTaps) { goHome() }
         .onChange(of: arrival, initial: true) {
             guard let newest = visible.first?.id, newest != head || (!friendsOnly && arranged.count != visible.count) else { return }
@@ -603,7 +617,7 @@ private struct Timeline: View {
                     Button("Połącz ponownie") { store.reconnect() }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if store.loading {
+            } else if store.loading || (!met && !posts.isEmpty) {
                 FeedSkeleton()
             } else if posts.isEmpty {
                 empty.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -785,6 +799,7 @@ private struct Timeline: View {
         }
         // What is said about the next posts is there before they are.
         store.warmComments((index + 1...index + 3).filter { list.indices.contains($0) }.map { list[$0].id })
+        store.meet(Array(list[far]))
         MediaLoader.prefetch(far.filter { !near.contains($0) }.compactMap { store.preview(list[$0]) })
     }
 
