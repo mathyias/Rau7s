@@ -367,7 +367,7 @@ struct FeedView: View {
         case "trendpost": if let root = store.trends.first { homePath = [.post(store.trend(of: root.id)[1].id)] }
         case "challenge": if let root = store.trends.first { store.challenge(root) }
         case "post": if let busiest { homePath = [.post(busiest.id)] }
-        case "comments": if let busiest { homePath = [.comments(busiest.id)] }
+        case "comments", "muted": if let busiest { homePath = [.comments(busiest.id)] }
         case "discover", "discover-wall": selected = .discover
         case "tags":
             selected = .discover

@@ -226,7 +226,7 @@ struct PostPage: View {
         NavigationLink(value: Route.comments(post.id)) {
             Group {
                 if post.commentsCount == 0 {
-                    Text("Dodaj komentarz…").font(.footnote).foregroundStyle(Color.textSecondary)
+                    Text(post.closed ? "Komentarze są wyłączone" : "Dodaj komentarz…").font(.footnote).foregroundStyle(Color.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 } else {
                     CommentStream(comments: post.previewSource, key: focus.key + post.id, over: false)
@@ -238,7 +238,7 @@ struct PostPage: View {
             .contentShape(Rectangle())
         }
         .clipped()
-        .accessibilityLabel(post.commentsCount == 0 ? Text("Dodaj komentarz") : Text("Komentarze, \(post.commentsCount)"))
+        .accessibilityLabel(post.commentsCount == 0 ? Text(post.closed ? "Komentarze są wyłączone" : "Dodaj komentarz") : Text("Komentarze, \(post.commentsCount)"))
     }
 
     // MARK: Under the picture of an ordinary post
@@ -448,6 +448,9 @@ struct PostPage: View {
             }
             if mine {
                 Choice("Edytuj opis", "pencil") { editing = true }
+                Choice(post.closed ? "Włącz komentarze" : "Wyłącz komentarze", post.closed ? "text.bubble" : "bubble.left.and.exclamationmark.bubble.right") {
+                    store.close(post, !post.closed)
+                }
                 Choice("Usuń post", "trash", .destructive) { deleting = true }
             } else {
                 Choice("Zgłoś post", "flag", .destructive) { reporting = true }

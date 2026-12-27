@@ -571,6 +571,14 @@ final class SocialStore: ObservableObject {
         catch { throw CloudFailure(CloudFailure.describe(error)) }
     }
 
+    func close(_ post: Post, _ on: Bool) {
+        let cloud = self.cloud
+        Task {
+            do { try await cloud.close(post, on) }
+            catch { problem = CloudFailure.describe(error) }
+        }
+    }
+
     func remove(_ id: String) {
         guard let post = library.post(id) else { return }
         let cloud = self.cloud

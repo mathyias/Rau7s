@@ -468,6 +468,7 @@ final class FirebaseLibrary {
             post.trendHeat = data["trendHeat"] as? Int
             post.trendLeader = data["trendLeader"] as? String
             post.friendsOnly = data["audience"] as? String == "friends"
+            post.closed = data["closed"] as? Bool ?? false
             post.hasThumb = data["thumb"] as? Bool ?? false
             post.hasLive = data["live"] as? Bool ?? false
             post.hasFrames = data["live"] == nil
@@ -500,6 +501,7 @@ final class FirebaseLibrary {
                 }
             }
             #if DEBUG
+            if ScreenTour.screen == "muted" { post.closed = true }
             if ScreenTour.reel { post.film = PostFilm(length: 3, sound: true) }
             // For the pictures: a song on every post, so that the card can be seen with one.
             if ScreenTour.screen == "song", let song = SongBook.all.first {
@@ -878,6 +880,15 @@ final class FirebaseLibrary {
             return TagUsage(name: name, count: count)
         }
         return Array(rows.sorted { $0.count > $1.count }.prefix(limit))
+    }
+
+    /// Closes the conversation under a post of the viewer, or opens it again.
+    func close(_ post: Post, _ on: Bool) async throws {
+        try requireSession()
+        guard post.author == viewer else { throw LibraryError.forbidden }
+        try await posts.document(post.id).updateData(["closed": on])
+        // An older post is not followed, so what the server has now is fetched.
+        if let row = try? await posts.document(post.id).getDocument(source: .server), let fresh = timelinePost(row) { keep([fresh]) }
     }
 
     /// The few most used tags that start like the word being typed in a caption or comment.

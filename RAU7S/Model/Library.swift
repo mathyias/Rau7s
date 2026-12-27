@@ -214,6 +214,8 @@ struct Post: Identifiable, Codable, Equatable {
     var challenge: String?
     /// Only the friends of its author can see it. Such a post takes no part in a trend.
     var friendsOnly = false
+    /// Its author has closed the conversation: the comments stay, and nobody adds another.
+    var closed = false
     /// A Drop: it lasts a day and lies in a place of its own.
     var isDrop = false
     /// How many people other than the author have written under the post, as the server counts them.

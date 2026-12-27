@@ -354,6 +354,16 @@ try {
   const body = { author: 'bob', text: 'Hej', created: serverTimestamp() };
   await assertFails(setDoc(item(charlie), body));
   await assertSucceeds(setDoc(item(bob), body));
+  // The author closes the conversation and opens it again; nobody else can.
+  const written = (who) => setDoc(doc(who.db, 'posts', id, 'comments', randomUUID().toUpperCase()), { author: who.uid, text: 'Hej', created: serverTimestamp() });
+  await assertFails(updateDoc(post(bob), { closed: true }));
+  await assertFails(updateDoc(post(alice), { closed: 'yes' }));
+  await assertSucceeds(updateDoc(post(alice), { closed: true }));
+  await assertFails(written(bob));
+  await assertFails(written(alice));
+  await assertSucceeds(getDocFromServer(item(bob)));
+  await assertSucceeds(updateDoc(post(alice), { closed: false }));
+  await assertSucceeds(written(bob));
   // Likes on a comment: one's own uid in or out of the list, nothing else.
   await assertSucceeds(updateDoc(item(alice), { likedBy: arrayUnion('alice') }));
   await assertFails(updateDoc(item(alice), { likedBy: arrayUnion('alice') })); // twice

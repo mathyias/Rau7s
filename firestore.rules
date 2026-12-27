@@ -311,7 +311,8 @@ service cloud.firestore {
       // everything the post has.
       function edit() {
         return self(resource.data.author)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'revision', 'thumb', 'audience'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'revision', 'thumb', 'audience', 'closed'])
+          && request.resource.data.get('closed', false) is bool
           && validFields();
       }
       allow read: if signedIn() && open(resource.data);
@@ -376,7 +377,9 @@ service cloud.firestore {
           return open(get(post(id)).data);
         }
         allow read: if signedIn() && visible();
+        // The author can close the conversation: what is there stays, nothing new comes.
         allow create: if signedIn() && uuid(commentID) && visible() && exists(profile(request.auth.uid))
+          && !get(post(id)).data.get('closed', false)
           && request.resource.data.keys().hasOnly(['author', 'text', 'created', 'parent'])
           && validParent()
           && self(request.resource.data.author) && request.resource.data.created == request.time
