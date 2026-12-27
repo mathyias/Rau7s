@@ -24,8 +24,13 @@ const db = getFirestore();
     if (tags.length && post.get('tags') === undefined) await post.ref.update({ tags });
     // Hearts used to be a list on the post itself. The marks keep the functions from telling anybody about the move.
     await post.ref.update({ moving: true });
-    for (const uid of post.get('likedBy') ?? []) {
-      await post.ref.collection('likes').doc(uid).set({ uid, at: post.get('published'), moved: true });
+    const hearts = [...new Set(post.get('likedBy') ?? [])];
+    for (let i = 0; i < hearts.length; i += 400) {
+      const batch = db.batch();
+      for (const uid of hearts.slice(i, i + 400)) {
+        batch.set(post.ref.collection('likes').doc(uid), { uid, at: post.get('published'), moved: true });
+      }
+      await batch.commit();
     }
     if ((post.get('likedBy') ?? []).length) await post.ref.update({ likedBy: [] });
     await refreshHearts(db, post.id, true);
