@@ -1,7 +1,7 @@
 // One-off: gives every existing post its comment preview (commentCount and commentPreview), so that the cards of old
 // posts have something to show at once too. Run by the workflow "Backfill comment previews" with the service account.
 const { initializeApp } = require('firebase-admin/app');
-const { getFirestore } = require('firebase-admin/firestore');
+const { FieldValue, getFirestore } = require('firebase-admin/firestore');
 const { refreshCommentPreview } = require('./preview');
 const { refreshHearts } = require('./hearts');
 const { refreshLeader } = require('./trends');
@@ -22,14 +22,16 @@ const db = getFirestore();
     }
     const tags = post.get('audience') === 'friends' ? [] : tagsIn(post.get('caption'));
     if (tags.length && post.get('tags') === undefined) await post.ref.update({ tags });
-    // Hearts used to be a list on the post itself.
+    // Hearts used to be a list on the post itself. The marks keep the functions from telling anybody about the move.
+    await post.ref.update({ moving: true });
     for (const uid of post.get('likedBy') ?? []) {
-      await post.ref.collection('likes').doc(uid).set({ uid, at: post.get('published') });
+      await post.ref.collection('likes').doc(uid).set({ uid, at: post.get('published'), moved: true });
     }
     if ((post.get('likedBy') ?? []).length) await post.ref.update({ likedBy: [] });
     await refreshHearts(db, post.id, true);
     if (await refreshCommentPreview(db, post.id, true)) done += 1;
   }
+  for (const post of posts.docs) await post.ref.update({ moving: FieldValue.delete() });
   for (const root of new Set(posts.docs.map((post) => post.get('challenge')).filter(Boolean))) await refreshLeader(db, root);
   console.log(`Comment previews written for ${done} of ${posts.size} posts. Marked as public: ${opened}.`);
 })().catch((error) => { console.error(error.message); process.exit(1); });

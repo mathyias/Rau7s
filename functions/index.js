@@ -252,7 +252,8 @@ exports.onTrendScore = onDocumentUpdated({ document: 'posts/{post}', region }, a
   const { before, after } = event.data;
   const same = before.get('score') === after.get('score')
     && before.get('audience') === after.get('audience');
-  if (same) return;
+  // backfill.js is at work on this post: it ranks the trends itself at the end, and nobody is to hear of it.
+  if (same || after.get('moving')) return;
   const root = after.get('challenge') ?? event.params.post;
   // An ordinary post that nobody has answered.
   if (root === event.params.post && !after.get('trendCount')) return;
@@ -268,6 +269,8 @@ exports.onTrendScore = onDocumentUpdated({ document: 'posts/{post}', region }, a
 // author hears now and then, not every time.
 exports.onHeart = onDocumentWritten({ document: 'posts/{post}/likes/{uid}', region }, async (event) => {
   const { post, uid } = event.params;
+  // An old heart moved here by backfill.js, which also counts it. Its author was told long ago.
+  if (event.data.after.get('moved') && !event.data.before.exists) return;
   await refreshHearts(db, post);
   if (event.data.before.exists || !event.data.after.exists) return;
   const about = await db.doc(`posts/${post}`).get();
