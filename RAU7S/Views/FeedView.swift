@@ -10,6 +10,9 @@ enum Route: Hashable {
     case tag(String)
     case chat(Person)
     case newMessage
+    /// Everything that leads on to a person or a post is a route itself: a page pushed in the other way does not take them.
+    case friends(Person)
+    case notifications
 }
 
 /// Whether the feed is being scrolled. Read by the pages when they want to start work: a page that only passes by
@@ -77,7 +80,6 @@ private struct SideMenu: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var selected: SectionTab
     let logo: Bool
-    let requests: Int
     @Namespace private var place
 
     var body: some View {
@@ -93,10 +95,10 @@ private struct SideMenu: View {
                     .accessibilityHidden(true)
             }
             item(.feed, "house.fill", "Feed")
-            item(.discover, "magnifyingglass", "Odkrywaj", count: requests)
+            item(.discover, "magnifyingglass", "Odkrywaj")
             item(.create, "plus", "Utwórz")
             item(.messages, "bubble.left.fill", "Wiadomości", count: store.unreadMessages)
-            item(.profile, nil, "Profil", count: store.notifications.unreadCount)
+            item(.profile, nil, "Profil", count: selected == .profile ? 0 : store.notifications.newCount)
         }
         .padding(5)
         .frame(width: Self.width)
@@ -174,9 +176,10 @@ struct FeedView: View {
 
     /// How wide the column of the system at the trailing edge is, where the Duo has its clock. The menu stands in it.
     @State private var column: CGFloat = 0
+    /// Why a link leads nowhere.
+    @State private var deadLink: String?
 
     var body: some View {
-        let requests = store.people.filter { store.relation(to: $0) == .incoming }.count
         // On the Duo the menu is our own (SideMenu); other iPhones have the tab bar of the system.
         let bar: Visibility = column > 0 ? .hidden : .automatic
         TabView(selection: tabSelection) {
@@ -194,7 +197,6 @@ struct FeedView: View {
             }
             .toolbar(bar, for: .tabBar)
             .tabItem { Label("Odkrywaj", systemImage: "magnifyingglass") }
-            .badge(requests)
             .tag(SectionTab.discover)
 
             Color.canvas
@@ -221,7 +223,7 @@ struct FeedView: View {
                     Label("Profil", systemImage: "person")
                 }
             }
-            .badge(store.notifications.unreadCount)
+            .badge(selected == .profile ? 0 : store.notifications.newCount)
             .tag(SectionTab.profile)
         }
         // The profile item shows the picture of the account when it has one.
@@ -236,7 +238,7 @@ struct FeedView: View {
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.trailing } action: { column = $0 >= 40 ? $0 : 0 }
         .overlay {
             if column > 0 {
-                SideMenu(selected: tabSelection, logo: selected == .feed && homePath.isEmpty, requests: requests)
+                SideMenu(selected: tabSelection, logo: selected == .feed && homePath.isEmpty)
                     // In the middle of the clock above it.
                     .padding(.trailing, Rail.middle(column) - SideMenu.width / 2).padding(.bottom, Rail.low)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
@@ -272,10 +274,15 @@ struct FeedView: View {
 
         .modifier(SocialError())
         .notice("Zgłoszenie wysłane", $store.notice)
+        .notice("Nie można otworzyć linku", $deadLink)
         // A tagged @handle anywhere in the app opens that person's profile in the tab being used.
         .environment(\.openURL, OpenURLAction { url in
             if url.scheme == "rauls", url.host == "t" {
                 open(.tag(url.lastPathComponent.lowercased()))
+                return .handled
+            }
+            if let link = AppLink(url) {
+                follow(link)
                 return .handled
             }
             // A page on the web: a song, a licence.
@@ -315,6 +322,24 @@ struct FeedView: View {
                 open(target)
             }
         }
+        .onChange(of: push.link, initial: true) { _, link in
+            guard let link else { return }
+            push.link = nil
+            Task {
+                for _ in 0..<150 where store.loading { try? await Task.sleep(for: .milliseconds(100)) }
+                store.cameraPresented = false
+                store.watching = nil
+                // One that was published a moment ago may still be on its way.
+                if case .post(let id) = link {
+                    for _ in 0..<20 where store.library.post(id) == nil { try? await Task.sleep(for: .milliseconds(100)) }
+                }
+                follow(link)
+            }
+        }
+        // Opening the profile takes the number off the menu, also for what comes in while it is open.
+        .onChange(of: selected == .profile ? store.notifications.newCount : 0) { _, count in
+            if count > 0 { store.notifications.notice() }
+        }
         .onChange(of: store.unreadMessages, initial: true) { _, count in push.setBadge(count) }
     }
 
@@ -350,6 +375,10 @@ struct FeedView: View {
             selected = .messages
             if let person = store.messaging.conversations.first?.other ?? friend { messagesPath = [.chat(person)] }
         case "profile": selected = .profile
+        case "friendopen":
+            selected = .profile
+            if let friend { profilePath = [.friends(store.viewer), .profile(friend)] }
+        case "link": if let busiest { push.link = AppLink(AppLink.post(busiest.id).url) }
         case "drop", "drophold", "dropown":
             if let person = screen != "dropown" ? store.droppers.first : store.viewer { store.watch(person, row: true) }
         case "person", "closed":
@@ -368,6 +397,24 @@ struct FeedView: View {
         case .discover: discoverPath.append(route)
         case .messages: messagesPath.append(route)
         default: profilePath.append(route)
+        }
+    }
+
+    /// A link to a post or a person, from another app or from a message.
+    private func follow(_ link: AppLink) {
+        switch link {
+        case .post(let id):
+            guard store.library.post(id) != nil else {
+                deadLink = String(localized: "Tego posta nie ma albo widzą go tylko znajomi autora.")
+                return
+            }
+            open(.post(id))
+        case .person(let nick):
+            guard let person = store.person(handle: nick) else {
+                deadLink = String(localized: "Nie ma takiego profilu.")
+                return
+            }
+            open(.profile(person))
         }
     }
 
@@ -405,6 +452,8 @@ struct FeedView: View {
             case .tag(let name): TagPage(tag: name)
             case .chat(let person): ChatView(person: person)
             case .newMessage: NewMessageView()
+            case .friends(let person): FriendsPage(person: person)
+            case .notifications: NotificationsView()
             }
         }
         .backTile()

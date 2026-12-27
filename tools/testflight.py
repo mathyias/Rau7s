@@ -180,13 +180,15 @@ def find_certificate_id(api, certificate):
                        "certificate of this team")
 
 
-OPTIONAL_ENTITLEMENTS = ("aps-environment", "com.apple.developer.applesignin")
+DOMAINS = "com.apple.developer.associated-domains"
+OPTIONAL_ENTITLEMENTS = ("aps-environment", "com.apple.developer.applesignin", DOMAINS)
 
 
 def enable_capabilities(api, bundle_id):
     """A profile carries a capability only if the App ID has it. Enabling one a second time is harmless."""
     wanted = [
         ("PUSH_NOTIFICATIONS", None),
+        ("ASSOCIATED_DOMAINS", None),
         ("APPLE_ID_AUTH", [{"key": "APPLE_ID_AUTH_APP_CONSENT", "options": [{"key": "PRIMARY_APP_CONSENT"}]}]),
     ]
     for capability, settings in wanted:
@@ -260,6 +262,9 @@ def install_profile(work, raw, certificate, bundle_id, stack):
         file.write(raw)
     # Only entitlements the profile really grants may be signed in, or the archive fails.
     granted = {key: info["Entitlements"][key] for key in OPTIONAL_ENTITLEMENTS if key in info["Entitlements"]}
+    # A profile allows any domain; the app has to name its own.
+    if DOMAINS in granted:
+        granted[DOMAINS] = ["applinks:whostrendy.com"]
     for key in OPTIONAL_ENTITLEMENTS:
         if key not in granted:
             print(f"::warning::The provisioning profile has no {key}. The build goes out without it. "

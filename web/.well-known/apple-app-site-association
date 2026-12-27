@@ -1,0 +1,19 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "MYKQP8MRF3.pl.rauls"
+        ],
+        "components": [
+          {
+            "/": "/p/*"
+          },
+          {
+            "/": "/u/*"
+          }
+        ]
+      }
+    ]
+  }
+}

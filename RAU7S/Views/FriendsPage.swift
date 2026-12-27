@@ -50,7 +50,6 @@ struct FriendsPage: View {
         .scrollDismissesKeyboard(.interactively)
         .background(Color.canvas.ignoresSafeArea())
         .centeredTitle("Znajomi")
-        .backTile()
         .task {
             guard !own else { return }
             friends = await store.friends(of: person)

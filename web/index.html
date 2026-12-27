@@ -126,6 +126,7 @@
 <script>
   document.getElementById('year').textContent = new Date().getFullYear();
   const c = window.TRENDY || {};
+  const link = /^\/(p|u)\/([A-Za-z0-9._-]{1,128})\/?$/.exec(location.pathname);
   document.addEventListener('site-lang', (e) => {
     const T = window.SITE_I18N.T, say = (key) => T[e.detail][key] ?? T.en[key];
     document.title = 'Who’s Trendy? ' + say('hero.title');
@@ -137,6 +138,8 @@
         document.getElementById(id).append(node);
       };
       document.getElementById(id).replaceChildren();
+      // Somebody followed a link to a post or a profile and the app did not take it: not installed, or a browser inside another app.
+      if (link) add('a', 'open.button', `trendy://${link[1]}/${link[2]}`);
       if (c.appStoreUrl) add('a', 'cta.appstore', c.appStoreUrl);
       if (c.testflightUrl) add('a', 'cta.testflight', c.testflightUrl);
       if (!c.appStoreUrl && !c.testflightUrl) add('span', 'cta.soon');

@@ -56,40 +56,37 @@ struct DropRow: View {
 
     var body: some View {
         TimelineView(.everyMinute) { _ in
-            HStack(spacing: 6) {
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 6) {
+                    if !store.drops(of: store.viewer).isEmpty {
+                        Button { store.watch(store.viewer, row: false) } label: { face(store.viewer) }
+                            .buttonStyle(RailPress())
+                            .accessibilityLabel("Twój Drop")
+                    }
+                    ForEach(store.droppers) { person in
+                        Button { store.watch(person, row: true) } label: { face(person) }
+                            .buttonStyle(RailPress())
+                            .accessibilityLabel("Drop: \(store.nick(person))")
+                    }
+                }
+                .animation(.snappy(duration: 0.35), value: store.droppers)
+            }
+            .scrollIndicators(.hidden)
+            // The last one can be drawn out from under the glass.
+            .contentMargins(.trailing, size + 8, for: .scrollContent)
+            // The row ends in the round edge of the glass button, and its pictures slide in under it.
+            .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: size / 2 + 3, topTrailingRadius: size / 2 + 3))
+            .overlay(alignment: .trailing) {
                 Button { store.openCameraForDrop() } label: {
                     Image(systemName: "plus").font(.system(size: 19, weight: .bold)).foregroundStyle(Color.textPrimary)
                         .frame(width: size, height: size)
-                        .background(Color.ink.opacity(0.1), in: Circle())
+                        .liquidGlass(Circle(), interactive: true)
                         .contentShape(Circle())
                 }
-                .buttonStyle(RailPress())
+                .buttonStyle(.plain)
                 .accessibilityLabel("Dodaj Drop")
-                ScrollView(.horizontal) {
-                    LazyHStack(spacing: 6) {
-                        if !store.drops(of: store.viewer).isEmpty {
-                            Button { store.watch(store.viewer, row: false) } label: { face(store.viewer) }
-                                .buttonStyle(RailPress())
-                                .accessibilityLabel("Twój Drop")
-                        }
-                        ForEach(store.droppers) { person in
-                            Button { store.watch(person, row: true) } label: { face(person) }
-                                .buttonStyle(RailPress())
-                                .accessibilityLabel("Drop: \(store.nick(person))")
-                        }
-                    }
-                    .padding(.trailing, 14)
-                    .animation(.snappy(duration: 0.35), value: store.droppers)
-                }
-                .scrollIndicators(.hidden)
-                // The row runs out softly, so that one sees that it goes on.
-                .mask {
-                    HStack(spacing: 0) {
-                        Color.black
-                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 16)
-                    }
-                }
             }
+            .padding(.trailing, 8)
         }
         .frame(height: size + 6)
         .opacity(quiet ? 0 : 1)
