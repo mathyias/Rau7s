@@ -13,7 +13,7 @@ async function refreshCommentPreview(db, postId, always = false) {
   const rows = (await comments.orderBy('created', 'desc').limit(60).get()).docs
     .map((doc) => ({ id: doc.id, ...doc.data() }))
     .filter((row) => !row.parent);
-  const likes = (row) => (row.likedBy ?? []).length;
+  const likes = (row) => (row.likeCount ?? 0) + (row.likedBy ?? []).length;
   const chosen = new Map();
   for (const row of [...rows.slice(0, 2), ...[...rows].sort((a, b) => likes(b) - likes(a)).slice(0, 2)]) {
     chosen.set(row.id, {

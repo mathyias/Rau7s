@@ -202,6 +202,7 @@ final class SocialStore: ObservableObject {
     }
 
     func hideComments(_ id: String) { cloud.hideComments(id) }
+    func moreComments(_ id: String) { cloud.moreComments(id) }
     /// Whoever is shown is fetched by being shown: the profile is a placeholder until it has come.
     private func profile(_ person: Person) -> ProfileData {
         if !library.knows(person) { cloud.want([person]) }

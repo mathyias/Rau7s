@@ -68,6 +68,25 @@ const like = (id, uid) => db.doc(`posts/${id}/likes/${uid}`).set({ uid, at: Time
   await db.doc('posts/second').delete();
   await refreshLeader(db, 'root');
   assert.equal((await db.doc('posts/root').get()).get('trendCount'), 0);
+  // Hearts under comments.
+  const { countCommentHearts, heartsMoved } = require('./functions/commenthearts');
+  await post('talk', 'gus', 1);
+  const key = (n) => `A343A66A-CDFF-4F86-9502-D7EE9C302F0${n}`;
+  const said = (n) => db.doc(`posts/talk/comments/${key(n)}`);
+  for (let n = 1; n <= 5; n += 1) await said(n).set({ author: 'bob', text: `${n}`, created: Timestamp.fromMillis(n), likedBy: n === 2 ? ['old'] : [] });
+  await countCommentHearts(db, 'talk', undefined, { ids: [key(1), key(2), key(9), '../x'] });
+  await countCommentHearts(db, 'talk', undefined, { ids: [key(1)] });
+  await countCommentHearts(db, 'talk', { ids: [key(1), key(2)] }, { ids: [key(2)] });
+  assert.deepEqual(await Promise.all([1, 2, 9].map(async (n) => (await said(n).get()).data()?.likeCount)), [1, 1, undefined]);
+  await refreshCommentPreview(db, 'talk');
+  const preview = async () => (await db.doc('posts/talk').get()).get('commentPreview').map((row) => `${row.text}:${row.likes}`).sort();
+  assert.deepEqual(await preview(), ['1:1', '2:2', '4:0', '5:0']);
+  await said(5).update({ likeCount: 3 });
+  await heartsMoved(db, 'talk', key(5), (await said(5).get()).data());
+  assert.deepEqual(await preview(), ['1:1', '2:2', '4:0', '5:3']);
+  await said(3).update({ likeCount: 9 });
+  await heartsMoved(db, 'talk', key(3), (await said(3).get()).data());
+  assert.deepEqual(await preview(), ['3:9', '4:0', '5:3']);
   // What friends have put up.
   const now = Timestamp.now();
   const home = async (uid) => (await db.collection(`users/${uid}/home`).orderBy('at', 'desc').get()).docs.map((row) => `${row.get('kind')} ${row.id}`).sort();

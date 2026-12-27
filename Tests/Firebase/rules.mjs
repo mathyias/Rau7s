@@ -350,6 +350,16 @@ try {
   await assertFails(getDocFromServer(heart(charlie, 'bob')));
   await assertFails(deleteDoc(heart(charlie, 'bob')));
   await assertSucceeds(deleteDoc(heart(bob)));
+  // Hearts under comments: a list of one's own.
+  const list = (actor, uid = actor.uid) => doc(actor.db, 'posts', id, 'commentLikes', uid);
+  await assertSucceeds(setDoc(list(bob), { uid: 'bob', ids: arrayUnion(comment) }, { merge: true }));
+  await assertSucceeds(getDocFromServer(list(bob)));
+  await assertFails(getDocFromServer(list(charlie, 'bob')));
+  await assertFails(setDoc(list(charlie, 'bob'), { uid: 'bob', ids: [] }));
+  await assertFails(setDoc(list(charlie), { uid: 'bob', ids: [] }));
+  await assertFails(setDoc(list(charlie), { uid: 'charlie', ids: 'x' }));
+  await assertFails(setDoc(list(charlie), { uid: 'charlie', ids: Array(1001).fill('x') }));
+  await assertFails(setDoc(list(guest, 'guest'), { uid: 'guest', ids: [] }));
   const item = (actor) => doc(actor.db, 'posts', id, 'comments', comment);
   const body = { author: 'bob', text: 'Hej', created: serverTimestamp() };
   await assertFails(setDoc(item(charlie), body));
