@@ -275,15 +275,7 @@ exports.onLike = onDocumentUpdated({ document: 'posts/{post}', region }, async (
 // Tag counters: tags/{tag} = { name, count } is the number of captions and comments that use the tag (once each).
 // A tag is an invisible mark (U+2063; the earlier visible raised seven U+2077 still counts) followed by letters, digits
 // or "_" (the app puts the mark in by a button, so an ordinary "7" never makes one). Same rule as Tags.swift.
-const MARK = /[\u2063\u2077]/;
-function tagsIn(text) {
-  const found = [];
-  for (const part of String(text ?? '').split(MARK).slice(1)) {
-    const word = (part.match(/^[\p{L}\p{N}_]+/u) ?? [''])[0].toLowerCase();
-    if (word && [...word].length <= 30 && !found.includes(word)) found.push(word);
-  }
-  return found;
-}
+const { tagsIn } = require('./tags');
 async function bumpTags(tags, delta) {
   await Promise.all(tags.map((tag) => db.doc(`tags/${tag}`).set(
     { name: tag, count: FieldValue.increment(delta) }, { merge: true })));
@@ -297,11 +289,15 @@ async function commentTags(event) {
   return post.exists && post.get('audience') !== 'friends' ? tags : [];
 }
 exports.onTagPost = onDocumentCreated({ document: 'posts/{post}', region }, async (event) => {
-  await bumpTags(publicTags(event.data), 1);
+  const tags = publicTags(event.data);
+  // The page of a tag asks for the posts by this field.
+  if (tags.length) await event.data.ref.update({ tags });
+  await bumpTags(tags, 1);
 });
 exports.onTagPostEdit = onDocumentUpdated({ document: 'posts/{post}', region }, async (event) => {
   const before = publicTags(event.data.before);
   const after = publicTags(event.data.after);
+  if (before.length !== after.length || after.some((tag) => !before.includes(tag))) await event.data.after.ref.update({ tags: after });
   await bumpTags(after.filter((tag) => !before.includes(tag)), 1);
   await bumpTags(before.filter((tag) => !after.includes(tag)), -1);
 });

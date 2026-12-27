@@ -119,6 +119,12 @@ struct FriendsView: View {
             }
             tagList = await store.tagList(prefix: key, limit: 50)
         }
+        // Somebody who is not on this phone yet is looked for on the server.
+        .task(id: query) {
+            guard scope != .tags, !query.isEmpty else { return }
+            try? await Task.sleep(for: .milliseconds(300))
+            if !Task.isCancelled { await store.search(query) }
+        }
         #if DEBUG
         .onAppear { if ScreenTour.screen == "tags" { scope = .tags } }
         #endif
@@ -306,6 +312,7 @@ struct TagPage: View {
         }
         .background(Color.canvas.ignoresSafeArea())
         .centeredTitle("Znacznik")
+        .task { await store.fetchPosts(tagged: tag) }
     }
 }
 
@@ -423,6 +430,8 @@ struct ProfileView: View {
         .tint(Color.brand)
         // Becoming a friend can open the list, and ending it can close it.
         .task(id: store.relation(to: person)) { if !isOwn { circle = await store.friends(of: person) } }
+        .task { await store.fetchPosts(of: person) }
+        .task(id: tab) { if isOwn, tab == .saved { await store.fetchSaved() } }
         .rail {
             if isOwn {
                 NavigationLink { SettingsView() } label: { Image(systemName: "gearshape") }

@@ -214,7 +214,9 @@ struct Post: Identifiable, Codable, Equatable {
     var talkers: Int?
     /// Posts from before the recordings were given up have files to delete along with them.
     var hasFrames = false
-    var commentsCount: Int { commentsLoaded ? comments.count : max(comments.count, commentTotal ?? 0) }
+    /// No more than this many of the latest comments are loaded; past it the server's count is the true one.
+    static let threadLimit = 200
+    var commentsCount: Int { commentsLoaded && comments.count < Self.threadLimit * 3 / 4 ? comments.count : max(comments.count, commentTotal ?? 0) }
     /// The comments a card shows: the whole thread once it is loaded, the preview from the post until then.
     var previewSource: [Comment] { commentsLoaded || !comments.isEmpty ? topLevelComments : (previewComments ?? []) }
 

@@ -21,7 +21,7 @@ struct PostDetail: View {
                     }
                 }
             } else {
-                Color.clear.onAppear { dismiss() }
+                Fetching(id: id) { dismiss() }
             }
         }
         .background(Color.canvas.ignoresSafeArea())
@@ -60,6 +60,21 @@ struct PostDetail: View {
     }
 }
 
+/// A post that is not among those already here is fetched when its page is opened. If there is none, the page closes.
+private struct Fetching: View {
+    @EnvironmentObject private var store: SocialStore
+    let id: String
+    let missing: () -> Void
+
+    var body: some View {
+        RaulsLoader(size: 46, glass: true).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .task {
+                if store.library.post(id) == nil { await store.fetch(post: id) }
+                if !Task.isCancelled, store.library.post(id) == nil { missing() }
+            }
+    }
+}
+
 /// A post opened from anywhere: its trend with this contender in view, and under it the older posts of the same person, to
 /// go on scrolling. Unfolded, the conversation stands beside it.
 struct PostCardPage: View {
@@ -82,7 +97,7 @@ struct PostCardPage: View {
         let posts = posts
         GeometryReader { proxy in
             if posts.isEmpty {
-                Color.clear.onAppear { dismiss() }
+                Fetching(id: id) { dismiss() }
             } else {
                 let wide = proxy.size.width >= 630 && !typeSize.isAccessibilitySize
                 let panel = wide ? min(420, proxy.size.width * 0.44) : 0
@@ -106,6 +121,11 @@ struct PostCardPage: View {
             focus.settle()
         }
         .onDisappear { focus.leave() }
+        // The rest of its trend, and what else its author has posted.
+        .task {
+            await store.fetch(post: id)
+            if let author = store.library.post(id)?.author { await store.fetchPosts(of: author) }
+        }
     }
 
     private func pages(_ posts: [Post], size: CGSize, wide: Bool) -> some View {

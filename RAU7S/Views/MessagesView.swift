@@ -480,6 +480,12 @@ struct NewMessageView: View {
                     .padding(.horizontal, 16).padding(.vertical, 10)
             }
         }
+        // Whoever is not on this phone yet is looked for on the server.
+        .task(id: query) {
+            guard !query.isEmpty else { return }
+            try? await Task.sleep(for: .milliseconds(300))
+            if !Task.isCancelled { await store.search(query) }
+        }
         .background { if !embedded { Color.canvas.ignoresSafeArea() } }
         .modifier(NewMessageTitle(embedded: embedded))
     }

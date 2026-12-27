@@ -99,8 +99,24 @@ final class SocialStore: ObservableObject {
 
     func person(handle: String) -> Person? {
         let target = "@" + handle.lowercased()
-        return ([viewer] + people).first { self.handle($0).lowercased() == target }
+        if let known = ([viewer] + people).first(where: { self.handle($0).lowercased() == target }) { return known }
+        let cloud = self.cloud
+        Task { await cloud.find(nick: handle) }
+        return nil
     }
+
+    // What a screen needs beyond the newest posts.
+    func find(nick: String) async -> Person? { await cloud.find(nick: nick) }
+    func search(_ term: String) async { await cloud.search(term) }
+    func fetch(post id: String) async { await cloud.fetchTrend(of: id) }
+    func fetchPosts(of person: Person) async {
+        await cloud.refreshProfile(person)
+        await cloud.fetchPosts(of: person)
+    }
+    func fetchPosts(tagged tag: String) async { await cloud.fetchPosts(tagged: tag) }
+    func fetchSaved() async { await cloud.fetchSaved() }
+    /// The next page of older posts; false when there are none left.
+    func older() async -> Bool { await cloud.older() }
 
     /// Returns true when the request was sent.
     func sendSupport(subject: String, message: String) async -> Bool {
@@ -185,10 +201,15 @@ final class SocialStore: ObservableObject {
     }
 
     func hideComments(_ id: String) { cloud.hideComments(id) }
-    func name(_ person: Person) -> String { library.profile(person).name }
-    func handle(_ person: Person) -> String { "@" + library.profile(person).handle }
+    /// Whoever is shown is fetched by being shown: the profile is a placeholder until it has come.
+    private func profile(_ person: Person) -> ProfileData {
+        if !library.knows(person) { cloud.want([person]) }
+        return library.profile(person)
+    }
+    func name(_ person: Person) -> String { profile(person).name }
+    func handle(_ person: Person) -> String { "@" + profile(person).handle }
     /// The nickname as it is shown to people: no "@" in front. `handle` keeps the "@" for mentions and lookups.
-    func nick(_ person: Person) -> String { library.profile(person).handle }
+    func nick(_ person: Person) -> String { profile(person).handle }
     /// Opens the page of a person in the tab being used (FeedView).
     func link(to person: Person) -> URL? { URL(string: "rauls://u/" + nick(person).lowercased()) }
     func bio(_ person: Person) -> String { library.profile(person).bio }
@@ -262,7 +283,7 @@ final class SocialStore: ObservableObject {
     /// The friends of anybody, by nick, or nil when they are not shown to the viewer.
     func friends(of person: Person) async -> [Person]? {
         guard person != viewer else { return friends }
-        return await cloud.friends(of: person)?.filter { !isBlocked($0) && library.knows($0) }.sorted { nick($0) < nick($1) }
+        return await cloud.friends(of: person)?.filter { !isBlocked($0) }.sorted { nick($0) < nick($1) }
     }
 
     func setPrivate(_ value: Bool) async throws {
@@ -468,7 +489,7 @@ final class SocialStore: ObservableObject {
         Task { await cloud.sawDrop(drop) }
     }
 
-    func watchers(of drop: Post) async -> [Person] { await cloud.watchers(of: drop).filter { library.knows($0) && !isBlocked($0) } }
+    func watchers(of drop: Post) async -> [Person] { await cloud.watchers(of: drop).filter { !isBlocked($0) } }
 
     func removeDrop(_ drop: Post) async -> Bool {
         do { try await cloud.removeDrop(drop); return true } catch { problem = CloudFailure.describe(error); return false }

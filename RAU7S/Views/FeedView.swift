@@ -287,9 +287,8 @@ struct FeedView: View {
             }
             // A page on the web: a song, a licence.
             guard url.scheme == "rauls" else { return .systemAction }
-            guard url.host == "u",
-                  let person = store.person(handle: url.lastPathComponent) else { return .handled }
-            open(.profile(person))
+            guard url.host == "u" else { return .handled }
+            Task { if let person = await store.find(nick: url.lastPathComponent) { open(.profile(person)) } }
             return .handled
         })
         #if DEBUG
@@ -317,7 +316,10 @@ struct FeedView: View {
                 // for the posts, and for one that has only just been published.
                 for _ in 0..<150 where store.loading { try? await Task.sleep(for: .milliseconds(100)) }
                 if let id = target.post {
-                    for _ in 0..<30 where store.library.post(id) == nil { try? await Task.sleep(for: .milliseconds(100)) }
+                    for _ in 0..<4 where store.library.post(id) == nil {
+                        await store.fetch(post: id)
+                        if store.library.post(id) == nil { try? await Task.sleep(for: .milliseconds(700)) }
+                    }
                 }
                 open(target)
             }
@@ -330,8 +332,13 @@ struct FeedView: View {
                 store.cameraPresented = false
                 store.watching = nil
                 // One that was published a moment ago may still be on its way.
-                if case .post(let id) = link {
-                    for _ in 0..<20 where store.library.post(id) == nil { try? await Task.sleep(for: .milliseconds(100)) }
+                switch link {
+                case .post(let id):
+                    for _ in 0..<3 where store.library.post(id) == nil {
+                        await store.fetch(post: id)
+                        if store.library.post(id) == nil { try? await Task.sleep(for: .milliseconds(700)) }
+                    }
+                case .person(let nick): _ = await store.find(nick: nick)
                 }
                 follow(link)
             }
@@ -495,6 +502,8 @@ private struct Timeline: View {
     /// How many of the newest posts are in the feed.
     @State private var shown = Timeline.batch
     @State private var loadingMore = false
+    /// There are no older posts on the server.
+    @State private var exhausted = false
     @State private var refreshing = false
     @State private var fetchingQuietly = false
     @State private var notice: String?
@@ -531,7 +540,7 @@ private struct Timeline: View {
             let layout = FeedLayout(size: proxy.size, regular: horizontalClass == .regular, accessibility: typeSize.isAccessibilitySize)
             let wide = layout.split && !posts.isEmpty
             HStack(spacing: 0) {
-                page(posts, more: all.count > posts.count, side: side, wide: wide, topInset: proxy.safeAreaInsets.top)
+                page(posts, more: all.count > posts.count || !exhausted, side: side, wide: wide, topInset: proxy.safeAreaInsets.top)
                     .frame(maxWidth: .infinity)
                     // Writing a comment beside the feed must not push the feed about.
                     .ignoresSafeArea(wide ? .keyboard : [], edges: .bottom)
@@ -657,8 +666,15 @@ private struct Timeline: View {
         arranged = store.arranged()
     }
 
+    /// Older posts go under those that are there already, which keep their places.
+    private func append() {
+        let there = Set(arranged)
+        arranged += store.arranged().filter { !there.contains($0) }
+    }
+
     private func startOver() {
         shown = Timeline.batch
+        exhausted = false
         arrange()
         head = visible.first?.id
         rises += 1
@@ -740,6 +756,13 @@ private struct Timeline: View {
         loadingMore = true
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(450))
+            // At the end of what is here the next older posts are fetched and put in under the others. The feed of the
+            // friends may need a few pages before one of theirs turns up.
+            for _ in 0..<12 where listed.count <= shown && !exhausted {
+                exhausted = await !store.older()
+                if !friendsOnly { append() }
+            }
+            if listed.count <= shown { exhausted = true }
             shown = min(listed.count, shown + Timeline.batch)
             loadingMore = false
         }

@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import {
-  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDocFromServer, getDocsFromServer, query, where,
+  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, documentId, getDocFromServer, getDocsFromServer, limit, orderBy, query, where,
   serverTimestamp, setDoc, setLogLevel, Timestamp, updateDoc, writeBatch,
 } from 'firebase/firestore';
 import { deleteObject, getBytes, ref, uploadBytes } from 'firebase/storage';
@@ -568,6 +568,18 @@ try {
     await deleteDoc(doc(db, 'users/charlie/edges/alice'));
   });
   const everybodys = (who) => getDocsFromServer(query(collection(who.db, 'posts'), where('audience', '==', 'all')));
+  // How the app really asks: a page at a time, by person, by trend and by tag. People come by their ids or a nick's start.
+  const page = [orderBy('published', 'desc'), limit(60)];
+  const ask = (who, ...parts) => getDocsFromServer(query(collection(who.db, 'posts'), ...parts, ...page));
+  await assertSucceeds(ask(bob, where('audience', '==', 'all')));
+  await assertSucceeds(ask(bob, where('author', '==', 'alice'), where('audience', '==', 'all')));
+  await assertSucceeds(ask(alice, where('author', '==', 'alice')));
+  await assertSucceeds(ask(bob, where('challenge', '==', id), where('audience', '==', 'all')));
+  await assertSucceeds(ask(bob, where('audience', '==', 'all'), where('tags', 'array-contains', 'kot')));
+  await assertFails(ask(charlie, where('author', '==', 'alice')));
+  await assertSucceeds(getDocsFromServer(query(collection(bob.db, 'users'), where(documentId(), 'in', ['alice', 'charlie']))));
+  await assertSucceeds(getDocsFromServer(query(collection(bob.db, 'users'), where('handle', '>=', 'al'), where('handle', '<=', 'al\uf8ff'), limit(30))));
+  await assertFails(getDocsFromServer(query(collection(guest.db, 'users'), where(documentId(), 'in', ['alice']))));
   const circle = (who) => getDocsFromServer(query(collection(who.db, 'posts'), where('author', '==', 'alice'), where('audience', '==', 'friends')));
   await assertSucceeds(everybodys(charlie));
   await assertFails(getDocsFromServer(collection(charlie.db, 'posts')));

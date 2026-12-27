@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-cp firebase.json firestore.rules storage.rules Tests/Firebase/rules.mjs "$work/"
+cp firebase.json firestore.indexes.json firestore.rules storage.rules Tests/Firebase/rules.mjs "$work/"
 cd "$work"
 npm install --prefix "$work" --ignore-scripts --no-save --no-audit --no-fund \
   firebase-tools@14.27.0 firebase@12.19.0 @firebase/rules-unit-testing@5.0.2
