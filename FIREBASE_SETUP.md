@@ -933,7 +933,7 @@ Jednorazowo, z telefonu:
 
 ## Mail, sign-ins and the contact form
 
-`functions/account.js` gives every account a code that stands in all mail from us and in the app (Settings → Security), tells
+`functions/account.js` gives every account a sign (five coloured tiles, the T on one of them) that stands in all mail from us and in the app (Settings → Security), tells
 people about sign-ins on new devices, sends links for a new password and takes the contact form of `whostrendy.com/support`.
 
 Mail goes out through a Google Workspace mailbox. Until the two secrets are there, nothing is sent and the app uses the plain

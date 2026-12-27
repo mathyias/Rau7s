@@ -1,4 +1,4 @@
-// What an account asks the server for: its code for mail, a new password, word of a sign-in on another device; and the
+// What an account asks the server for: its sign for mail, a new password, word of a sign-in on another device; and the
 // contact form of the site, which needs no account.
 const { createHash } = require('crypto');
 const { FieldValue } = require('firebase-admin/firestore');

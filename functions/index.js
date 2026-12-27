@@ -465,7 +465,7 @@ exports.passkey = onCall({ region, maxInstances: 20, serviceAccount: 'firebase-a
 const { onRequest } = require('firebase-functions/v2/https');
 exports.admin = onRequest({ region }, (req, res) => require('./admin').handle(req, res, { notify }));
 
-// The code in our mail, new passwords, word of sign-ins and the contact form. See account.js.
+// The sign in our mail, new passwords, word of sign-ins and the contact form. See account.js.
 let account;
 exports.account = onCall({ region, maxInstances: 20, serviceAccount: 'firebase-adminsdk-fbsvc@' }, (request) => {
   account ??= require('./account').make({ db, auth: getAuth(), notify });
