@@ -4,7 +4,8 @@
 # The logs of a public repository are public and the pictures show people's photos and messages, so they only ever
 # leave the machine encrypted: AES for the pictures, and the AES key for the holder of the private half of TOUR_KEY
 # (a base64 public key in PEM; by default tools/pictures-public-key.txt). Log lines: KEY <base64>, IMG <name> <iv> <base64 part>.
-# The screens are taken on the iPhone Duo, first folded and then unfolded (tools/hinge.c moves the hinge).
+# The screens are taken on the iPhone Duo, first folded and then unfolded (tools/hinge.c moves the hinge); with
+# TOUR_PHONE=plain on an ordinary iPhone, upright.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ ! -f RAU7S/GoogleService-Info.plist || -z "${TOUR_EMAIL:-}" || -z "${TOUR_PASSWORD:-}" ]]; then
@@ -31,12 +32,15 @@ limit() {
 step() { echo "$(date -u +%T) $*"; }
 choose_device() {
   xcrun simctl list devices available -j | python3 -c '
-import json, sys
+import json, re, sys
 rows = [dict(d, runtime=runtime) for runtime, ds in json.load(sys.stdin)["devices"].items() if ".iOS-27-" in runtime
         for d in ds if d["name"].startswith(sys.argv[1])]
 rows.sort(key=lambda d: d["runtime"], reverse=True) # the newest system first
-rows.sort(key=lambda d: "Duo" not in d["name"])
-print(rows[0]["udid"] if rows else "")' "$1"
+if sys.argv[2] == "plain": # an ordinary iPhone, the small one of its year
+    rows = [d for d in rows if re.fullmatch(r"iPhone \d+", d["name"])] or [d for d in rows if "Duo" not in d["name"]]
+else: rows.sort(key=lambda d: "Duo" not in d["name"])
+if rows: print(rows[0]["name"], file=sys.stderr)
+print(rows[0]["udid"] if rows else "")' "$1" "${TOUR_PHONE:-duo}"
 }
 xcodegen generate
 step build
@@ -117,9 +121,11 @@ limit 180 xcrun simctl install "$device" "$app" || { echo "no install"; exit 1; 
 step "installed"
 limit 30 xcrun simctl ui "$device" appearance dark || true
 shoot "$device" "start" feed pl 40 # signs in, in whatever posture the simulator started
-for turn in "folded 0 1" "open 180 3"; do
+turns=("folded 0 1" "open 180 3")
+[[ "${TOUR_PHONE:-}" != plain ]] || turns=("plain - -")
+for turn in "${turns[@]}"; do
   read -r name degrees screen_id <<< "$turn"
-  posture "$device" "$degrees" "$screen_id" || continue
+  [[ "$name" == plain ]] || posture "$device" "$degrees" "$screen_id" || continue
   [[ "$name" != folded ]] || shoot "$device" "$name-first" feed pl 25 # the first start on a screen takes longer
   for screen in $screens; do
     # The website is in English first; "fallback" is a phone in a language the app does not have, which gets English too.
