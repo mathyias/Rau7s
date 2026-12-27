@@ -46,7 +46,7 @@ const { make } = require('./functions/account');
   const enter = (device, country = 'PL') => call(ann, { action: 'signedIn', device, model: 'iPhone <b>', system: 'iOS 27', lang: 'pl', zone: 'Europe/Warsaw' }, from(country));
 
   const { code, on } = await call(ann, { action: 'code', lang: 'pl' });
-  assert.ok(on && /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code), code);
+  assert.ok(on && /^[OYGBVP]{5}[1-5]$/.test(code), code);
   assert.equal((await call(ann, { action: 'code', lang: 'pl' })).code, code);
   await enter('one');
   await enter('one');
@@ -54,8 +54,9 @@ const { make } = require('./functions/account');
   await enter('two', 'DE');
   assert.deepEqual([sent.length, notices], [1, [['ann', 'login', 'iPhone <b> · DE']]]);
   assert.equal(sent[0].to, 'ann@example.com');
-  for (const part of [code, 'Niemcy', 'Europe/Warsaw', '&#60;b&#62;']) assert.ok(sent[0].html.includes(part), part);
-  assert.ok(sent[0].text.includes(code) && !sent[0].html.includes('<b>'));
+  const words = code.slice(0, 5).split('').map((c, i) => mail.WORDS.pl.colours[c] + (i + 1 === Number(code[5]) ? ' T' : '')).join(', ');
+  for (const part of [words, 'Niemcy', 'Europe/Warsaw', '&#60;b&#62;']) assert.ok(sent[0].html.includes(part), part);
+  assert.ok(sent[0].text.includes(words) && !sent[0].html.includes('<b>'));
   assert.equal((await call(ann, { action: 'logins' })).items.length, 2);
   // After signing the others out this device is still known, the others are new again.
   await call(ann, { action: 'forgetOthers', device: 'one' });
@@ -72,8 +73,7 @@ const { make } = require('./functions/account');
   assert.equal(sent.length, 3);
   assert.ok(sent[0].text.includes('https://whostrendy.com/__/auth/action?mode=resetPassword&oobCode=1&lang=pl'));
   await call(ann, { action: 'changeEmail', email: 'new@example.com' }, from('PL'));
-  const now = (await call(ann, { action: 'code' })).code;
-  assert.ok(sent[3].to === 'new@example.com' && !sent[3].text.includes(now)); // not proven to be theirs yet
+  assert.ok(sent[3].to === 'new@example.com' && !sent[3].text.includes(`${mail.WORDS.pl.code}:`)); // not proven to be theirs yet
   await refused(call({ ...ann, token: { ...ann.token, auth_time: 1 } }, { action: 'changeEmail', email: 'a@b.co' }, from('PL')), 'failed-precondition');
   await refused(call(null, { action: 'code' }), 'unauthenticated');
   await refused(call(null, { action: 'constructor' }), 'invalid-argument');
