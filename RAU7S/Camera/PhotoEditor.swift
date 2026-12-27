@@ -96,7 +96,7 @@ struct PhotoEditor: View {
                 } else {
                     title.padding(.horizontal, 14).placed(plan.header, alignment: .leading)
                     below(plan, covered: covered)
-                        .frame(width: writing ? plan.screen.width : plan.panel.width, height: plan.screen.height, alignment: .bottom)
+                        .frame(width: writing ? plan.screen.width : plan.panel.width, height: plan.screen.height - (writing ? 0 : plan.foot), alignment: .bottom)
                         // Something moved on the picture must not go under an open tool.
                         .opacity(busy && tool != nil ? 0 : 1)
                         .allowsHitTesting(!busy)

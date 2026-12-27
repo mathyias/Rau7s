@@ -302,7 +302,7 @@ struct CameraView: View {
                 .placed(plan.panel)
             } else {
                 heading.padding(.horizontal, 14).placed(plan.header)
-                shutter.placed(CGRect(origin: plan.panel.origin, size: CGSize(width: plan.picture.width, height: plan.panel.height)))
+                shutter.placed(CGRect(origin: plan.panel.origin, size: CGSize(width: plan.row ? plan.panel.width : plan.picture.width, height: plan.panel.height)))
                     // Its white would shine through the glass of the music.
                     .opacity(choosingMusic ? 0 : 1)
                     .animation(.easeOut(duration: 0.2), value: choosingMusic)

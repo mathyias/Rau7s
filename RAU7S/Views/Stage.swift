@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Where things stand while a post is made: exactly as they do on its page in the feed. The picture begins at the leading
 /// edge under the words at the top, what belongs to it is below (beside it on the unfolded screen), and the buttons stand
-/// in the column of the menu. Nothing jumps between the camera, the cut and the studio.
+/// in the column of the menu; an iPhone without that column has them in a row at the bottom, where its menu is, and the
+/// picture takes the whole width. Nothing jumps between the camera, the cut and the studio.
 struct StagePlan {
     let wide: Bool
     let screen: CGSize
@@ -12,15 +13,20 @@ struct StagePlan {
     /// The line of words over the picture, folded.
     let header: CGRect
     static let line: CGFloat = 40
+    /// The buttons stand in a row at the bottom, and this much of the page belongs to them.
+    let row: Bool
+    let foot: CGFloat
 
     init(_ proxy: GeometryProxy, column: CGFloat) {
         let inset = proxy.safeAreaInsets
         // A keyboard makes the page lower and the inset as much higher, so the picture stays where it is.
         screen = CGSize(width: proxy.size.width + inset.leading + inset.trailing,
                         height: proxy.size.height + inset.top + inset.bottom)
-        let side = column > 0 ? column : 2 * Rail.middle(0)
-        let room = max(1, screen.width - side)
         wide = screen.width > screen.height * 1.1
+        row = column == 0 && !wide
+        foot = row ? Rail.width + max(inset.bottom, 12) + 8 : 0
+        let side = column > 0 ? column : row ? 0 : 2 * Rail.middle(0)
+        let room = max(1, screen.width - side)
         if wide {
             let width = min(screen.height * 0.8, room * 0.68)
             picture = CGRect(x: 0, y: (screen.height - width * 1.25) / 2, width: width, height: width * 1.25)
@@ -28,10 +34,10 @@ struct StagePlan {
             header = .zero
         } else {
             let top = max(inset.top, 10)
-            let width = max(1, min(room, (screen.height - top - Self.line - 6 - 126) * 0.8))
+            let width = max(1, min(room, (screen.height - top - Self.line - 6 - 126 - foot) * 0.8))
             header = CGRect(x: 0, y: top, width: room, height: Self.line)
-            picture = CGRect(x: 0, y: top + Self.line + 6, width: width, height: width * 1.25)
-            panel = CGRect(x: 0, y: picture.maxY, width: room, height: max(0, screen.height - picture.maxY))
+            picture = CGRect(x: row ? (screen.width - width) / 2 : 0, y: top + Self.line + 6, width: width, height: width * 1.25)
+            panel = CGRect(x: 0, y: picture.maxY, width: room, height: max(0, screen.height - foot - picture.maxY))
         }
     }
 }
@@ -47,11 +53,24 @@ struct Stage<Content: View, Buttons: View>: View {
 
     var body: some View {
         GeometryReader { proxy in
+            // Read here as well: the environment knows the column only after the first layout.
+            let edge = proxy.safeAreaInsets.trailing
+            let column = self.column > 0 ? self.column : edge >= 40 ? edge : 0
             let plan = StagePlan(proxy, column: column)
             ZStack(alignment: .topLeading) { content(plan, proxy.safeAreaInsets.bottom) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .overlay(alignment: .bottom) {
+                    if buttonsShown, plan.row {
+                        HStack(spacing: 4) { buttons(false) }
+                            .buttonStyle(RailPress())
+                            .padding(5)
+                            .liquidGlass(Capsule())
+                            .padding(.bottom, plan.foot - Rail.width - 8)
+                            .transition(.opacity)
+                    }
+                }
                 .overlay(alignment: .bottomTrailing) {
-                    if buttonsShown {
+                    if buttonsShown, !plan.row {
                         VStack(spacing: 4) { buttons(plan.wide) }
                             .buttonStyle(RailPress())
                             .padding(5)

@@ -120,7 +120,7 @@ struct RailLabel: View {
 extension View {
     /// A drop of glass in the colour of the sign. The system's tint alone lies flat on black, so the light on it is drawn:
     /// brighter at the top, and an edge that catches it above and a little below, as the edge of the menu does.
-    fileprivate func signGlass() -> some View {
+    func signGlass() -> some View {
         background {
             Circle().fill(Color.brand)
             Circle().fill(LinearGradient(colors: [.white.opacity(0.22), .clear, .black.opacity(0.14)],

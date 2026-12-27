@@ -264,8 +264,9 @@ struct PostPage: View {
             .accessibilityLabel("Profil \(store.name(post.author))")
             InviteTile(person: post.author, size: 28).padding(.leading, 8)
             Spacer(minLength: 6)
-            tools
-            if store.offersTrend(post), column == 0 { challenge.padding(.leading, 6) } else { Color.clear.frame(width: 6, height: 1) }
+            // A long nick gives way, the numbers do not.
+            tools.layoutPriority(1)
+            if store.offersTrend(post), column == 0 { challenge.padding(.leading, 2).padding(.trailing, 8) } else { Color.clear.frame(width: 6, height: 1) }
         }
         .frame(width: media.width, height: 54)
         .dynamicTypeSize(...DynamicTypeSize.large)
@@ -418,6 +419,7 @@ struct PostPage: View {
                 .font(.caption.weight(.bold)).monospacedDigit().lineLimit(1)
                 .foregroundStyle(Color.textPrimary)
                 .contentTransition(.numericText()).animation(.snappy, value: count)
+                .fixedSize()
                 .opacity(count > 0 ? 1 : 0) }
         }
         .padding(.horizontal, trend ? 0 : 6)
@@ -462,19 +464,18 @@ struct PostPage: View {
         .accessibilityLabel("Opcje posta")
     }
 
-    /// The one filled block of the page: answer this with a post of your own. Square on purpose, flush with the picture.
-    /// On the Duo it stands over the menu instead (TrendButton).
+    /// The one filled button of the page: answer this with a post of your own. On the Duo it stands over the menu instead
+    /// (TrendButton), and looks the same.
     private var challenge: some View {
         Button { store.challenge(post) } label: {
-            VStack(spacing: trend ? 6 : 4) {
-                TrendMark(height: trend ? 24 : 18)
-                Text("Trenduj").font(.system(size: 12, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 5)
-            }
-            .foregroundStyle(.white)
-            .frame(width: spine, height: trend ? 72 : 54)
-            .background(Color.brand, in: Rectangle())
-            .contentShape(Rectangle())
+            TrendMark(height: trend ? 23 : 19)
+                .foregroundStyle(.white)
+                .frame(width: trend ? Rail.side : 42, height: trend ? Rail.side : 42)
+                .signGlass()
+                .frame(width: trend ? spine : 46, height: trend ? 64 : 54)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(RailPress())
         .switchedOff(store.isPrivate)
         .accessibilityLabel("Trenduj ten post")
         .accessibilityHint("Odpowiedz swoim zdjęciem albo filmem i powalcz o miejsce w trendzie")
