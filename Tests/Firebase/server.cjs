@@ -13,6 +13,34 @@ const post = (id, author, at, extra = {}) => db.doc(`posts/${id}`).set({ author,
 const like = (id, uid) => db.doc(`posts/${id}/likes/${uid}`).set({ uid, at: Timestamp.now() });
 
 (async () => {
+  // Numbers that everybody pushes at once: few writes when they are high, and still right on average.
+  const tally = require('./functions/tally');
+  let number = 0, writes = 0;
+  for (let i = 0; i < 100000; i += 1) { const more = tally.share(number); number += more; writes += more ? 1 : 0; }
+  assert.ok(Math.abs(number - 100000) < 40000 && writes < 4000, `${number} ${writes}`);
+  for (let i = 0; i < 3; i += 1) await tally.push(db.doc('tags/sun'), 'count', 1, { name: 'sun' });
+  await tally.push(db.doc('tags/sun'), 'count', -1, { name: 'sun' });
+  assert.deepEqual((await db.doc('tags/sun').get()).data(), { name: 'sun', count: 2 });
+
+  // A post that takes off, and somebody with a thousand friends.
+  const { due } = require('./functions/hearts');
+  assert.ok(due(199, 0.99) && !due(20000, 0.5) && due(20000, 0.001));
+  await post('viral', 'zoe', 5);
+  const crowd = Array.from({ length: 1000 }, (_, i) => `fan${i}`);
+  const timed = async (name, work) => { const from = Date.now(); await work(); console.log(`${name}: ${Date.now() - from} ms`); };
+  for (let i = 0; i < crowd.length; i += 250) {
+    const batch = db.batch();
+    for (const uid of crowd.slice(i, i + 250)) {
+      batch.set(db.doc(`posts/viral/likes/${uid}`), { uid, at: Timestamp.now() });
+      batch.set(db.doc(`users/zoe/edges/${uid}`), { status: 'friend' });
+    }
+    await batch.commit();
+  }
+  await timed('40 counts of 1000 hearts at once', () => Promise.all(Array.from({ length: 40 }, () => refreshHearts(db, 'viral', true))));
+  assert.equal((await db.doc('posts/viral').get()).get('likeCount'), 1000);
+  await timed('a post laid out for 1000 friends', () => deliver(db, 'post', 'viral', { author: 'zoe', published: Timestamp.now() }));
+  assert.equal((await db.collectionGroup('home').where('author', '==', 'zoe').count().get()).data().count, 1000);
+
   await post('root', 'ann', 1);
   await post('second', 'bob', 2, { challenge: 'root' });
   await post('third', 'cat', 3, { challenge: 'root' });
