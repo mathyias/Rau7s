@@ -136,7 +136,7 @@ struct TourPage: View {
         }
     }
 
-    static func covers(_ name: String?) -> Bool { ["settings", "privacy", "privacymenu", "friendlist", "notifications", "pushsettings", "pushmenu", "account", "appearance", "editprofile", "credits", "crop", "island"].contains(name) }
+    static func covers(_ name: String?) -> Bool { ["plus", "settings", "privacy", "privacymenu", "friendlist", "notifications", "pushsettings", "pushmenu", "account", "appearance", "editprofile", "credits", "crop", "island"].contains(name) }
 
     /// What the lock screen and the Dynamic Island show of a post and of a Drop on their way.
     private var islands: some View {
