@@ -5,6 +5,7 @@ const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 const { refreshHearts } = require('./functions/hearts');
 const { refreshCommentPreview } = require('./functions/preview');
 const { refreshLeader } = require('./functions/trends');
+const { deliver, recall, introduce, part } = require('./functions/home');
 
 initializeApp({ projectId: 'demo-server' });
 const db = getFirestore();
@@ -39,6 +40,22 @@ const like = (id, uid) => db.doc(`posts/${id}/likes/${uid}`).set({ uid, at: Time
   await db.doc('posts/second').delete();
   await refreshLeader(db, 'root');
   assert.equal((await db.doc('posts/root').get()).get('trendCount'), 0);
+  // What friends have put up.
+  const now = Timestamp.now();
+  const home = async (uid) => (await db.collection(`users/${uid}/home`).orderBy('at', 'desc').get()).docs.map((row) => `${row.get('kind')} ${row.id}`).sort();
+  for (const [a, b, status] of [['ann', 'bob', 'friend'], ['bob', 'ann', 'friend'], ['ann', 'cat', 'sent']]) await db.doc(`users/${a}/edges/${b}`).set({ status });
+  await deliver(db, 'post', 'new', { author: 'ann', published: now });
+  assert.deepEqual(await home('bob'), ['post new']);
+  assert.deepEqual(await home('cat'), []);
+  await recall(db, 'new', 'ann');
+  assert.deepEqual(await home('bob'), []);
+  await db.doc('drops/fresh').set({ author: 'ann', published: now });
+  await db.doc('drops/stale').set({ author: 'ann', published: Timestamp.fromMillis(Date.now() - 25 * 3600 * 1000) });
+  await introduce(db, 'bob', 'ann');
+  assert.deepEqual(await home('bob'), ['drop fresh', 'post root']);
+  assert.ok((await db.doc('users/bob/home/fresh').get()).get('gone').toMillis() - now.toMillis() <= 24 * 3600 * 1000);
+  await part(db, 'bob', 'ann');
+  assert.deepEqual(await home('bob'), []);
   console.log('server numbers passed');
   process.exit(0);
 })().catch((error) => { console.error(error); process.exit(1); });

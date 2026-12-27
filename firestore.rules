@@ -248,6 +248,10 @@ service cloud.firestore {
         allow delete: if participant() && !existsAfter(edge(other, uid));
       }
 
+      // What friends have put up (functions/home.js); only the server writes it.
+      match /home/{id} {
+        allow read: if self(uid);
+      }
       match /saved/{id} {
         allow read, delete: if self(uid);
         allow create, update: if self(uid) && exists(post(id))
