@@ -190,6 +190,7 @@ struct FriendsView: View {
                                 Text(store.nick(person)).font(.caption).lineLimit(1).frame(width: 74)
                             }
                             .contentShape(Rectangle())
+                            .shrinksAtEnds()
                         }
                         .buttonStyle(.plain)
                     }
@@ -197,6 +198,7 @@ struct FriendsView: View {
                 .frame(height: 92)
             }
             .scrollIndicators(.hidden)
+            .modifier(ShrinkingRow())
             .scrollClipDisabled()
         }
     }

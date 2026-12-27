@@ -379,7 +379,7 @@ struct FeedView: View {
             selected = .profile
             if let friend { profilePath = [.friends(store.viewer), .profile(friend)] }
         case "link": if let busiest { push.link = AppLink(AppLink.post(busiest.id).url) }
-        case "drop", "drophold", "dropown":
+        case "drop", "drophold", "dropown", "dropvisit":
             if let person = screen != "dropown" ? store.droppers.first : store.viewer { store.watch(person, row: true) }
         case "person", "closed":
             selected = .discover
@@ -414,7 +414,21 @@ struct FeedView: View {
                 deadLink = String(localized: "Nie ma takiego profilu.")
                 return
             }
-            open(.profile(person))
+            if person == store.viewer {
+                selected = .profile
+                profilePath = []
+            } else if currentPath.last != .profile(person) {
+                open(.profile(person))
+            }
+        }
+    }
+
+    private var currentPath: [Route] {
+        switch selected {
+        case .feed: homePath
+        case .discover: discoverPath
+        case .messages: messagesPath
+        default: profilePath
         }
     }
 

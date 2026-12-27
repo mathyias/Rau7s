@@ -452,6 +452,50 @@ extension View {
 
 }
 
+/// A row that is moved sideways and never cuts what is in it: at either end a thing grows smaller by as much as it has run
+/// over the edge, so that it always fits into the room that is left, and is gone when there is none. The scroll view takes
+/// ShrinkingRow, each thing in it shrinksAtEnds.
+struct ShrinkingRow: ViewModifier {
+    static let space = "shrinking-row"
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.rowWidth, width)
+            .coordinateSpace(.named(Self.space))
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+private struct RowWidthKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
+
+extension EnvironmentValues {
+    fileprivate(set) var rowWidth: CGFloat {
+        get { self[RowWidthKey.self] }
+        set { self[RowWidthKey.self] = newValue }
+    }
+}
+
+private struct Shrinking: ViewModifier {
+    @Environment(\.rowWidth) private var row
+
+    func body(content: Content) -> some View {
+        let row = row
+        return content.visualEffect { thing, place in
+            let spot = place.frame(in: .named("shrinking-row"))
+            let left = max(0, -spot.minX), right = row > 0 ? max(0, spot.maxX - row) : 0
+            let rest = max(0, 1 - max(left, right) / max(spot.width, 1))
+            return thing
+                .scaleEffect(max(rest, 0.01), anchor: left > 0 ? .trailing : .leading)
+                .opacity(min(1, rest * 1.6))
+        }
+    }
+}
+
+extension View {
+    func shrinksAtEnds() -> some View { modifier(Shrinking()) }
+}
+
 /// The shape of everything that floats: buttons, fields and notes. Round at the ends: a circle when it is as wide as it
 /// is high, a capsule otherwise.
 struct Tile: InsettableShape {
