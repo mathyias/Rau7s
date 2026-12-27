@@ -107,3 +107,12 @@ main.page p, main.page li { color:var(--muted); }
 }
 @media (max-width:480px) { header.top nav a { display:none; } .caps { height:186px; } }
 @media (prefers-reduced-motion:reduce) { .js .reveal { opacity:1; transform:none; transition:none; } .cap3, .shots i { transition:none; } }
+
+/* The strip that leads to the store, where the browser has none of its own */
+.appbar { display:flex; align-items:center; gap:12px; padding:10px 16px; background:#17171a; border-bottom:1px solid var(--line); }
+.appbar[hidden] { display:none; }
+.appbar button { width:32px; height:44px; margin-left:-8px; padding:0; border:0; background:none; color:var(--muted); font-size:22px; }
+.appbar img { width:42px; height:42px; border-radius:10px; }
+.appbar span { flex:1; min-width:0; line-height:1.25; }
+.appbar small { display:block; color:var(--muted); font-size:13px; }
+.appbar a { padding:9px 18px; border-radius:99px; background:var(--brand); color:#fff; font-weight:700; font-size:15px; text-decoration:none; }

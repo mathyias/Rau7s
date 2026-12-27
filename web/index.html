@@ -11,12 +11,23 @@
 <meta property="og:url" content="https://whostrendy.com/">
 <link rel="canonical" href="https://whostrendy.com/">
 <meta name="theme-color" content="#000000">
+<script>
+  // The strip of Safari itself: "Open" with the app, "View" without it. It appears once the app is in the App Store,
+  // and hands the address of the page over, so that a post or a profile opens right away.
+  (() => {
+    const strip = document.createElement('meta');
+    strip.name = 'apple-itunes-app';
+    strip.content = 'app-id=6846598149, app-argument=' + location.origin + location.pathname;
+    document.head.append(strip);
+  })();
+</script>
 <link rel="icon" href="/icon.png">
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="preload" href="/fonts/archivo-expanded.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<div id="appbar" class="appbar" hidden><button type="button" aria-label="Close">×</button><img src="/icon.png" alt=""><span><b>Trendy</b><small></small></span><a data-i18n="bar.get"></a></div>
 <div class="wrap">
   <header class="top">
     <img src="/wordmark.png" alt="Trendy">
@@ -127,6 +138,17 @@
   document.getElementById('year').textContent = new Date().getFullYear();
   const c = window.TRENDY || {};
   const link = /^\/(p|u)\/([A-Za-z0-9._-]{1,128})\/?$/.exec(location.pathname);
+  // Android has no such strip, nor have the other browsers of the iPhone: there it is one of our own.
+  const ua = navigator.userAgent, android = /Android/.test(ua), apple = /iPhone|iPad|iPod/.test(ua);
+  const safari = apple && /Version\/[\d.]+.*Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPT\/|DuckDuckGo/.test(ua);
+  const store = android ? c.playStoreUrl : apple && !safari ? c.appStoreUrl : '';
+  if (store) {
+    const bar = document.getElementById('appbar');
+    bar.hidden = false;
+    bar.querySelector('small').dataset.i18n = android ? 'bar.play' : 'bar.apple';
+    bar.querySelector('a').href = store;
+    bar.querySelector('button').onclick = () => { bar.hidden = true; };
+  }
   document.addEventListener('site-lang', (e) => {
     const T = window.SITE_I18N.T, say = (key) => T[e.detail][key] ?? T.en[key];
     document.title = 'Who’s Trendy? ' + say('hero.title');
@@ -140,9 +162,10 @@
       document.getElementById(id).replaceChildren();
       // Somebody followed a link to a post or a profile and the app did not take it: not installed, or a browser inside another app.
       if (link) add('a', 'open.button', `trendy://${link[1]}/${link[2]}`);
-      if (c.appStoreUrl) add('a', 'cta.appstore', c.appStoreUrl);
+      if (c.appStoreUrl && !(android && c.playStoreUrl)) add('a', 'cta.appstore', c.appStoreUrl);
+      if (c.playStoreUrl && !apple) add('a', 'cta.play', c.playStoreUrl);
       if (c.testflightUrl) add('a', 'cta.testflight', c.testflightUrl);
-      if (!c.appStoreUrl && !c.testflightUrl) add('span', 'cta.soon');
+      if (!c.appStoreUrl && !c.playStoreUrl && !c.testflightUrl) add('span', 'cta.soon');
     }
   });
   // What is below the first screen comes in once.
