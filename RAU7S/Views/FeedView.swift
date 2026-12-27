@@ -612,14 +612,17 @@ private struct Timeline: View {
 
     /// On Duo the wordmark leaves the top (which is cramped) and stands above the menu.
     private func header(side: Bool, topInset: CGFloat) -> some View {
-        HStack(spacing: 10) {
-            if !side { Wordmark().frame(width: 72, height: 18).padding(.trailing, 4) }
-            GlassTabs(items: [.init(value: false, title: "Dla Ciebie"), .init(value: true, title: "Znajomi")],
-                      selected: friendsOnly) { friendsOnly = $0 }
-                // The Drops take what is left; the words are never cut for them.
-                .fixedSize(horizontal: true, vertical: false).layoutPriority(1)
-            DropRow(quiet: notice != nil || store.upload != nil)
-                .overlay(alignment: .trailing) { HeaderIsland(store: store, notice: notice) }
+        VStack(spacing: 2) {
+            HStack(spacing: 10) {
+                if !side { Wordmark().frame(width: 72, height: 18).padding(.trailing, 4) }
+                GlassTabs(items: [.init(value: false, title: "Dla Ciebie"), .init(value: true, title: "Znajomi")],
+                          selected: friendsOnly) { friendsOnly = $0 }
+                    .layoutPriority(1)
+                Spacer(minLength: 0)
+            }
+            // It may lie over the words: it only speaks for a moment.
+            .overlay(alignment: .trailing) { HeaderIsland(store: store, notice: notice) }
+            DropRow()
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
         .padding(.horizontal, 14)
