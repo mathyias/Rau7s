@@ -363,7 +363,7 @@ struct PostPage: View {
 
     /// The places around this one, as small pictures; the ladder climbs along when somebody overtakes.
     private var ladder: some View {
-        let room = max(2, min(5, Int((size.height - (column == 0 ? 300 : 230)) / 46)))
+        let room = max(2, min(5, Int((size.height - (column == 0 ? 300 : 278)) / 46)))
         let start = max(0, min(place - 1 - room / 2, posts.count - room))
         return VStack(spacing: 5) {
             ForEach(Array(posts.dropFirst(start).prefix(room))) { item in
@@ -403,7 +403,7 @@ struct PostPage: View {
                 if let onTalk { Button(action: onTalk) { sign } } else { NavigationLink(value: Route.comments(post.id)) { sign } }
             }
             .accessibilityLabel("Komentarze, \(post.commentsCount)")
-            if column == 0, store.offersTrend(post) { challenge }
+            if store.offersTrend(post) { challenge }
             options
         }
         .buttonStyle(RailPress())
@@ -465,8 +465,7 @@ struct PostPage: View {
         .accessibilityLabel("Opcje posta")
     }
 
-    /// Answer this with a post of your own. On the Duo the button stands over the menu (TrendButton); where there is no
-    /// room for that, it is one of the signs of the post, in the colour of the app.
+    /// Answer this with a post of your own: one of the signs of the post, in the colour of the app.
     private var challenge: some View {
         Button { store.challenge(post) } label: {
             TrendMark(height: 20)

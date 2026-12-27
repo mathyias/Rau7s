@@ -111,7 +111,6 @@ struct PostCardPage: View {
             }
         }
         .background(Color.canvas.ignoresSafeArea())
-        .trendButton(focus)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
