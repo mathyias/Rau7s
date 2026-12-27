@@ -540,7 +540,7 @@ struct ProfileView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Avatar(person: person, size: 96)
+                DropAvatar(person: person, size: 96)
             }
             if !store.isClosed(person) || friends != nil {
                 HStack(alignment: .top, spacing: 0) {

@@ -27,6 +27,11 @@ struct LibraryTests {
     }
 
     private static func trends() {
+        var drop = entry("drop", by: "ania", hearts: 0, at: 1000)
+        check(drop.remaining(now: Date(timeIntervalSince1970: 1000 + 6 * 3600)) == 0.75)
+        check(drop.remaining(now: Date(timeIntervalSince1970: 1000 + 30 * 3600)) == 0)
+        drop.published = nil
+        check(drop.remaining() == 1)
         let first = entry("first", by: "ania", hearts: 1, at: 10)
         let alone = entry("alone", by: "ewa", hearts: 9, at: 20)
         let answer = entry("answer", by: "marek", hearts: 3, at: 30, answers: "first")

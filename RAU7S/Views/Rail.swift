@@ -183,6 +183,11 @@ extension View {
     func measuresRail() -> some View { modifier(RailMeasure()) }
 }
 
+extension View {
+    /// A button that is there but cannot be used now: grey and quiet.
+    func switchedOff(_ off: Bool) -> some View { disabled(off).saturation(off ? 0 : 1).opacity(off ? 0.4 : 1) }
+}
+
 /// The one filled button of the column: answer the post on the screen with one of your own. It stays where it is while the
 /// posts go by, and leaves for the viewer's own.
 private struct TrendButton: View {
@@ -192,7 +197,7 @@ private struct TrendButton: View {
 
     var body: some View {
         let post = focus.active.flatMap { store.library.post($0) }
-        let on = post.map { $0.author != store.viewer && !$0.friendsOnly } ?? false
+        let on = post.map { store.offersTrend($0) } ?? false
         ZStack {
             if on, let post {
                 Button { store.challenge(post) } label: {
@@ -203,6 +208,7 @@ private struct TrendButton: View {
                         .contentShape(Circle())
                 }
                 .buttonStyle(RailPress())
+                .switchedOff(store.isPrivate)
                 .accessibilityLabel("Trenduj ten post")
                 .accessibilityHint("Odpowiedz swoim zdjęciem albo filmem i powalcz o miejsce w trendzie")
                 .accessibilityIdentifier("challenge-\(post.id)")

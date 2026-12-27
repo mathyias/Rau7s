@@ -3,12 +3,17 @@ import AVFoundation
 import PhotosUI
 
 /// Everything that goes out with a new post.
+/// Who sees a Drop.
+enum DropAudience: Sendable { case friends, everyone }
+
 struct NewPhoto {
     let main: Data
     let caption: String
     let music: PostMusic?
     /// Set when the post is a film: `main` is then its first picture, and the film itself is made on the way up.
     var film: FilmRecipe?
+    /// Set when it goes out as a Drop, for a day.
+    var drop: DropAudience?
 }
 
 @MainActor

@@ -20,6 +20,12 @@ final class SocialStore: ObservableObject {
     @Published private(set) var challengeTarget: Post?
     /// The music of the post that is being answered or whose sound somebody wants to use.
     @Published private(set) var offeredMusic: PostMusic?
+    /// The camera has been opened for a Drop.
+    @Published private(set) var dropping = false
+    /// The Drops being watched.
+    @Published var watching: DropQueue?
+    /// Drops the viewer has seen on this phone.
+    @Published private(set) var seenDrops: Set<String> = []
     /// False while the songs of Apple are turned off for everybody.
     @Published var appleMusic = true
     private let liveUpload = LiveUpload()
@@ -37,12 +43,14 @@ final class SocialStore: ObservableObject {
         messaging.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &forwarding)
         notifications.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &forwarding)
         hiddenPosts = Set(UserDefaults.standard.stringArray(forKey: "hidden-posts-" + cloud.viewer.id) ?? [])
+        seenDrops = Set(UserDefaults.standard.stringArray(forKey: "seen-drops-" + cloud.viewer.id) ?? [])
         suited = !UserDefaults.standard.bool(forKey: "unsuited-" + cloud.viewer.id)
         taste = UserDefaults.standard.data(forKey: "taste-" + cloud.viewer.id)
             .flatMap { try? JSONDecoder().decode(Taste.self, from: $0) } ?? Taste()
         messaging.start()
         notifications.start()
         cloud.start(self)
+        Task { await cloud.clearOldDrops() }
     }
 
     /// Posts the viewer reported are hidden for them on this device and never come back.
@@ -329,13 +337,13 @@ final class SocialStore: ObservableObject {
         }
     }
 
+    /// Whether a post has the button for trends. On a private account it is there but switched off (isPrivate), because
+    /// trends are for everybody to see.
+    func offersTrend(_ post: Post) -> Bool { post.author != viewer && !post.friendsOnly }
+
     /// The camera for an answer that competes with a post.
     func challenge(_ post: Post) {
-        guard !post.friendsOnly else { return }
-        guard !isPrivate else {
-            problem = String(localized: "Trendy widzą wszyscy, a Twoje konto jest prywatne. Aby trendować, wyłącz konto prywatne w Ustawieniach.")
-            return
-        }
+        guard offersTrend(post), !isPrivate else { return }
         openCamera()
         guard cameraPresented else { return }
         challengeTarget = library.post(library.root(of: post.id)) ?? post
@@ -358,6 +366,7 @@ final class SocialStore: ObservableObject {
     func openCamera() {
         challengeTarget = nil
         offeredMusic = nil
+        dropping = false
         if let upload, upload.failure == nil, !upload.finished {
             problem = String(localized: "Poczekaj, aż zakończy się publikowanie poprzedniego zdjęcia.")
             return
@@ -406,13 +415,13 @@ final class SocialStore: ObservableObject {
                 }
                 let id = try await cloud.publish(main: job.photo.main, thumb: thumb, film: renderedFilm,
                                                  caption: job.photo.caption, music: job.photo.music,
-                                                 challenge: answered?.id) { value in
+                                                 challenge: answered?.id, drop: job.photo.drop) { value in
                     Task { @MainActor [weak self] in self?.report(making + value * (1 - making)) }
                 }
                 job.photo.film?.film.discard()
                 pendingUpload = nil
                 renderedFilm = nil
-                lastPublished = id
+                if job.photo.drop == nil { lastPublished = id }
                 upload = UploadState(progress: 1, finished: true)
                 liveUpload.finish(success: true)
                 try? await Task.sleep(for: .seconds(2.5))
@@ -420,6 +429,91 @@ final class SocialStore: ObservableObject {
             } catch {
                 upload = UploadState(progress: 0, failure: CloudFailure.describe(error))
                 liveUpload.finish(success: false)
+            }
+        }
+    }
+
+    // MARK: Drops
+
+    /// What a person has dropped and still shows, the oldest first.
+    func drops(of person: Person) -> [Post] {
+        (library.drops[person] ?? []).filter { $0.remaining() > 0 && !hiddenPosts.contains($0.id) }
+    }
+
+    func unseen(_ person: Person) -> Bool { person != viewer && drops(of: person).contains { !seenDrops.contains($0.id) } }
+
+    /// Everybody with a Drop: the new ones first, friends before the others, the latest first.
+    var droppers: [Person] {
+        let rows = library.drops.keys.filter { $0 != viewer }.compactMap { person -> (person: Person, rank: Int, last: Date)? in
+            guard let last = drops(of: person).last else { return nil }
+            return (person, (unseen(person) ? 0 : 2) + (relation(to: person) == .friend ? 0 : 1), last.published ?? .distantFuture)
+        }
+        return rows.sorted { $0.rank != $1.rank ? $0.rank < $1.rank : $0.last > $1.last }.map(\.person)
+    }
+
+    /// Opens the Drops of a person, followed by those of the people after them in the row.
+    func watch(_ person: Person, row: Bool) {
+        guard !drops(of: person).isEmpty else { return }
+        let people = row && person != viewer ? Array(droppers.drop { $0 != person }) : [person]
+        watching = DropQueue(people: people)
+    }
+
+    func sawDrop(_ drop: Post) {
+        guard drop.author != viewer, !seenDrops.contains(drop.id) else { return }
+        // Those that are gone need not be remembered.
+        let present = Set(library.drops.values.joined().map(\.id))
+        seenDrops = seenDrops.intersection(present).union([drop.id])
+        UserDefaults.standard.set(Array(seenDrops), forKey: "seen-drops-" + viewer.id)
+        let cloud = self.cloud
+        Task { await cloud.sawDrop(drop) }
+    }
+
+    func watchers(of drop: Post) async -> [Person] { await cloud.watchers(of: drop).filter { library.knows($0) && !isBlocked($0) } }
+
+    func removeDrop(_ drop: Post) async -> Bool {
+        do { try await cloud.removeDrop(drop); return true } catch { problem = CloudFailure.describe(error); return false }
+    }
+
+    func openCameraForDrop() {
+        openCamera()
+        dropping = cameraPresented
+    }
+
+    /// True when the answer to a Drop went to the conversation with its author.
+    func answer(_ drop: Post, _ text: String) async -> Bool {
+        do {
+            try await messaging.send("↩︎ Drop: " + text, to: drop.author, friend: relation(to: drop.author) == .friend)
+            return true
+        } catch { problem = CloudFailure.describe(error); return false }
+    }
+
+    /// A Drop of the viewer goes out once more as an ordinary post, which stays and can be trended.
+    func keepAsPost(_ drop: Post) {
+        if let upload, upload.failure == nil, !upload.finished {
+            problem = String(localized: "Poczekaj, aż zakończy się publikowanie poprzedniego zdjęcia.")
+            return
+        }
+        guard drop.author == viewer, let picture = photo(drop) else { return }
+        pendingUpload = nil
+        upload = UploadState(progress: 0.02)
+        let film = filmFile(drop), cloud = self.cloud
+        Task {
+            do {
+                let main = try await MediaLoader.data(picture)
+                var made: RenderedFilm?
+                if let film, let about = drop.film {
+                    made = RenderedFilm(data: try await MediaLoader.data(film), length: about.length, sound: about.sound)
+                }
+                let thumb = await PhotoProcessor.shared.thumbnail(from: main)
+                lastPublished = try await cloud.publish(main: main, thumb: thumb, film: made, caption: drop.caption, music: drop.music) { value in
+                    Task { @MainActor [weak self] in self?.report(value) }
+                }
+                upload = UploadState(progress: 1, finished: true)
+                try? await Task.sleep(for: .seconds(2.5))
+                if upload?.finished == true { upload = nil }
+            } catch {
+                upload = nil
+                problem = CloudFailure.describe(error)
             }
         }
     }

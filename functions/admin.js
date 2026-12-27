@@ -30,9 +30,9 @@ async function profile(uid) {
 }
 
 // A small preview of a post so the moderator sees what was reported (no signing permission needed).
-async function preview(author, post) {
+async function preview(author, post, folder = 'media') {
   try {
-    const [files] = await getStorage().bucket().getFiles({ prefix: `media/${author}/${post}/`, maxResults: 20 });
+    const [files] = await getStorage().bucket().getFiles({ prefix: `${folder}/${author}/${post}/`, maxResults: 20 });
     const file = files.find((f) => /thumb_/.test(f.name)) ?? files.find((f) => /public_/.test(f.name));
     if (!file || Number(file.metadata.size) > 600000) return null;
     const [data] = await file.download();
@@ -41,8 +41,8 @@ async function preview(author, post) {
 }
 
 // The film of a post, or null when it is a photo.
-async function film(author, post) {
-  const [files] = await getStorage().bucket().getFiles({ prefix: `media/${author}/${post}/`, maxResults: 20 });
+async function film(author, post, folder = 'media') {
+  const [files] = await getStorage().bucket().getFiles({ prefix: `${folder}/${author}/${post}/`, maxResults: 20 });
   return files.find((f) => /\/film_/.test(f.name)) ?? null;
 }
 
@@ -54,7 +54,18 @@ async function recording(owner, id) {
   } catch { return null; }
 }
 
+// What was reported: a post or a Drop, and the folder of its files.
+async function reported(id) {
+  for (const [name, folder] of [['posts', 'media'], ['drops', 'drops']]) {
+    const doc = await db.doc(`${name}/${id}`).get();
+    if (doc.exists) return { post: doc.data(), folder };
+  }
+  return { post: undefined, folder: 'media' };
+}
+
 async function removePost(author, post) {
+  // The files of a Drop go after it (onDropDeleted).
+  await db.doc(`drops/${post}`).delete();
   await db.recursiveDelete(db.doc(`posts/${post}`));
   await getStorage().bucket().deleteFiles({ prefix: `media/${author}/${post}/` }).catch(() => {});
 }
@@ -101,13 +112,13 @@ const routes = {
         });
         continue;
       }
-      const post = (await db.doc(`posts/${r.post}`).get()).data();
+      const { post, folder } = await reported(r.post);
       items.push({
         id: doc.id, status, reason: r.reason, created: iso(r.created), postId: r.post,
         author: await profile(r.author), reporter: await profile(r.reporter),
         caption: post?.caption ?? null, postExists: Boolean(post),
-        image: status === 'open' && post ? await preview(r.author, r.post) : null,
-        film: status === 'open' && post ? Boolean(await film(r.author, r.post).catch(() => null)) : false,
+        image: status === 'open' && post ? await preview(r.author, r.post, folder) : null,
+        film: status === 'open' && post ? Boolean(await film(r.author, r.post, folder).catch(() => null)) : false,
         handledBy: r.handledBy ?? null,
       });
     }
@@ -117,7 +128,7 @@ const routes = {
   // The film is heavy, so it is sent only when the moderator asks for it.
   'GET /reports/:id/film': async (_req, _body, _who, params) => {
     const report = (await db.doc(`reports/${params.id}`).get()).data();
-    const file = report?.post ? await film(report.author, report.post) : null;
+    const file = report?.post ? await film(report.author, report.post, (await reported(report.post)).folder) : null;
     if (!file) return [404, { error: 'Nie ma tego filmu.' }];
     const [data] = await file.download();
     return { film: `data:video/mp4;base64,${data.toString('base64')}` };
