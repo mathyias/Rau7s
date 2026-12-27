@@ -107,6 +107,26 @@ final class AppSession: ObservableObject {
         } catch { throw CloudFailure(CloudFailure.describe(error)) }
     }
 
+    /// The server has checked the passkey and gives a token for the account it belongs to.
+    func signInWithPasskey(token: String) async throws {
+        do {
+            let result = try await Auth.auth().signIn(withCustomToken: token)
+            try await open(result.user.uid, byHand: true)
+        } catch { throw CloudFailure(CloudFailure.describe(error)) }
+    }
+
+    /// Sends a link to the new address; the old one works until it is opened.
+    func change(email: String, password: String) async throws {
+        guard let user = Auth.auth().currentUser, let old = user.email else { throw LibraryError.forbidden }
+        do {
+            try await user.reauthenticate(with: EmailAuthProvider.credential(withEmail: old, password: password))
+            try await user.sendEmailVerification(beforeUpdatingEmail: email)
+        } catch { throw CloudFailure(CloudFailure.describe(error)) }
+    }
+
+    /// Whether the person has a password here at all, or comes with Apple or Google.
+    static var hasPassword: Bool { Auth.auth().currentUser?.providerData.contains { $0.providerID == "password" } == true }
+
     /// Google's token becomes a Firebase credential, as Apple's does.
     func signInWithGoogle(idToken: String, accessToken: String) async throws {
         do {

@@ -83,7 +83,10 @@ struct SettingsView: View {
         }
         Section {
             NavigationLink { AccountSettings() } label: {
-                SettingsRow(icon: "person.crop.circle", title: "Konto", detail: "Nick, e-mail i hasło")
+                SettingsRow(icon: "person.crop.circle", title: "Konto", detail: "Nick i e-mail")
+            }
+            NavigationLink { SecuritySettings() } label: {
+                SettingsRow(icon: "key", title: "Bezpieczeństwo", detail: "Klucz dostępu, hasło i urządzenia")
             }
             NavigationLink { PrivacySettings() } label: {
                 SettingsRow(icon: "lock.shield", title: "Prywatność", detail: "Kto może Cię zapraszać i pisać")
@@ -167,7 +170,6 @@ struct AccountSettings: View {
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var store: SocialStore
     @State private var message: String?
-    @State private var sendingReset = false
     @State private var deleting = false
     @State private var deletingNow = false
 
@@ -179,16 +181,13 @@ struct AccountSettings: View {
                 NavigationLink { NickEditor(nick: String(store.handle(store.viewer).dropFirst())) } label: {
                     SettingsRow(icon: "at", title: "Nick", value: store.nick(store.viewer))
                 }
-                if !email.isEmpty { SettingsRow(icon: "envelope", title: "E-mail", value: email) }
-                Button {
-                    Task { await resetPassword() }
-                } label: {
-                    HStack {
-                        SettingsRow(icon: "key", title: "Zmień hasło", detail: "Wyślemy link na Twój e-mail.")
-                        if sendingReset { RaulsLoader() }
+                if !email.isEmpty {
+                    if AppSession.hasPassword {
+                        NavigationLink { EmailEditor(current: email) } label: { SettingsRow(icon: "envelope", title: "E-mail", value: email) }
+                    } else {
+                        SettingsRow(icon: "envelope", title: "E-mail", value: email)
                     }
                 }
-                .disabled(email.isEmpty || sendingReset)
             }
             .listRowBackground(Color.surface)
             Section {
@@ -213,6 +212,176 @@ struct AccountSettings: View {
         }
         .notice("Konto", $message)
     }
+}
+
+/// A new address for signing in. The link goes to it, so that nobody ends up with one that is not theirs.
+private struct EmailEditor: View {
+    let current: String
+    @EnvironmentObject private var session: AppSession
+    @State private var email = ""
+    @State private var password = ""
+    @State private var saving = false
+    @State private var message: String?
+
+    private var address: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var valid: Bool {
+        let parts = address.split(separator: "@", omittingEmptySubsequences: false)
+        return parts.count == 2 && !parts.contains(where: \.isEmpty) && !address.contains(where: \.isWhitespace) && address != current && !password.isEmpty
+    }
+
+    var body: some View {
+        List {
+            Section {
+                TextField("Nowy e-mail", text: $email)
+                    .keyboardType(.emailAddress).textContentType(.emailAddress)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                SecureField("Obecne hasło", text: $password).textContentType(.password)
+            } footer: {
+                Text("Teraz: \(current). Wyślemy link na nowy adres. Zmieni się, gdy go otworzysz.")
+            }
+            .listRowBackground(Color.surface)
+            .disabled(saving)
+        }
+        .settingsPage("E-mail")
+        .rail {
+            if saving { RailBusy() } else {
+                Button(action: save) { RailLabel("Zapisz", "checkmark") }.disabled(!valid)
+            }
+        }
+        .notice("E-mail", $message)
+    }
+
+    private func save() {
+        saving = true
+        Task {
+            defer { saving = false }
+            do {
+                try await session.change(email: address, password: password)
+                message = String(localized: "Wysłaliśmy link na \(address). Otwórz go, a potem zaloguj się nowym adresem.")
+                password = ""
+            } catch { message = error.localizedDescription }
+        }
+    }
+}
+
+/// Who can get into the account: passkeys, the password, other devices.
+struct SecuritySettings: View {
+    @EnvironmentObject private var session: AppSession
+    @Environment(\.authorizationController) private var authorization
+    @State private var keys: [Passkeys.Key]?
+    @State private var adding = false
+    @State private var removing: Passkeys.Key?
+    @State private var sendingReset = false
+    @State private var leaving = false
+    @State private var leavingNow = false
+    @State private var message: String?
+
+    private var email: String { Auth.auth().currentUser?.email ?? "" }
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(keys ?? []) { key in
+                    HStack {
+                        SettingsRow(icon: "person.badge.key", title: "\(key.name)", detail: detail(key))
+                        Spacer(minLength: 8)
+                        Button { removing = key } label: {
+                            Image(systemName: "trash").foregroundStyle(Color.textSecondary).frame(width: 44, height: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Usuń klucz dostępu")
+                    }
+                }
+                Button(action: add) {
+                    HStack {
+                        SettingsRow(icon: "faceid", title: "Dodaj klucz dostępu")
+                        if adding { Spacer(); RaulsLoader() }
+                    }
+                }
+                .disabled(adding)
+            } header: { Text("Klucz dostępu") } footer: {
+                Text("Logujesz się twarzą zamiast hasłem. Klucza nie da się podejrzeć ani wyłudzić, a na Twoich urządzeniach Apple jest od razu.")
+            }
+            .listRowBackground(Color.surface)
+            if AppSession.hasPassword {
+                Section {
+                    Button { Task { await resetPassword() } } label: {
+                        HStack {
+                            SettingsRow(icon: "key", title: "Zmień hasło", detail: "Wyślemy link na Twój e-mail.")
+                            if sendingReset { Spacer(); RaulsLoader() }
+                        }
+                    }
+                    .disabled(email.isEmpty || sendingReset)
+                }
+                .listRowBackground(Color.surface)
+            }
+            Section {
+                Button { leaving = true } label: {
+                    HStack {
+                        SettingsRow(icon: "iphone.slash", title: "Wyloguj inne urządzenia")
+                        if leavingNow { Spacer(); RaulsLoader() }
+                    }
+                }
+                .disabled(leavingNow)
+            } footer: { Text("Zrób to, gdy zgubisz telefon albo ktoś mógł poznać Twoje hasło. Tutaj zostaniesz zalogowany.") }
+            .listRowBackground(Color.surface)
+        }
+        .settingsPage("Bezpieczeństwo")
+        .task { await load() }
+        .choice("Usunąć klucz dostępu?", message: "Nie zalogujesz się już nim do Trendy. Usuń go też w aplikacji Hasła na iPhonie.",
+                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
+            if let key = removing {
+                Choice("Usuń klucz dostępu", nil, .destructive) {
+                    Task {
+                        do { try await Passkeys.remove(key); keys?.removeAll { $0 == key } }
+                        catch { message = error.localizedDescription }
+                    }
+                }
+            }
+        }
+        .choice("Wylogować inne urządzenia?", message: "Trzeba będzie się na nich zalogować od nowa. Mogą działać jeszcze do godziny.",
+                isPresented: $leaving) {
+            Choice("Wyloguj inne urządzenia", nil, .destructive) {
+                leavingNow = true
+                Task {
+                    defer { leavingNow = false }
+                    do {
+                        try await Passkeys.signOutOthers()
+                        message = String(localized: "Inne urządzenia zostały wylogowane.")
+                    } catch { message = error.localizedDescription }
+                }
+            }
+        }
+        .notice("Bezpieczeństwo", $message)
+    }
+
+    private func detail(_ key: Passkeys.Key) -> LocalizedStringKey {
+        let added = key.added.formatted(date: .abbreviated, time: .omitted)
+        guard let last = key.last?.formatted(date: .abbreviated, time: .omitted) else { return "Dodano \(added)" }
+        return "Dodano \(added), użyto \(last)"
+    }
+
+    private func load() async {
+        #if DEBUG
+        if ScreenTour.screen == "security" {
+            keys = [Passkeys.Key(id: "tour", name: "iPhone", created: 1_797_000_000_000, used: 1_798_000_000_000)]
+            return
+        }
+        #endif
+        if let found = try? await Passkeys.list() { keys = found }
+    }
+
+    private func add() {
+        adding = true
+        Task {
+            defer { adding = false }
+            do {
+                guard try await Passkeys.add(with: authorization) else { return }
+                await load()
+                message = String(localized: "Gotowe. Następnym razem zalogujesz się kluczem dostępu.")
+            } catch { message = error.localizedDescription }
+        }
+    }
 
     private func resetPassword() async {
         sendingReset = true
@@ -220,9 +389,7 @@ struct AccountSettings: View {
         do {
             try await session.reset(email: email)
             message = String(localized: "Wysłaliśmy link do zmiany hasła na \(email).")
-        } catch {
-            message = error.localizedDescription
-        }
+        } catch { message = error.localizedDescription }
     }
 }
 
@@ -702,7 +869,7 @@ private struct HelpCenter: View {
             Question(title: "Jak zmienić zdjęcie, nazwę albo nick?",
                      answer: "Zdjęcie, nazwę i opis zmienisz na swoim profilu: stuknij ołówek po prawej. Nick zmienisz w Ustawienia → Konto → Nick, raz na 30 dni."),
             Question(title: "Jak zmienić hasło?",
-                     answer: "Ustawienia → Konto → Zmień hasło. Wyślemy link na Twój e-mail."),
+                     answer: "Ustawienia → Bezpieczeństwo → Zmień hasło. Wyślemy link na Twój e-mail."),
             Question(title: "Jak usunąć konto?",
                      answer: "Ustawienia → Konto → Usuń konto. Zdjęcia, filmy, komentarze, znajomi i wiadomości zostaną skasowane. Tego nie można cofnąć."),
             Question(title: "Powiadomienia nie przychodzą.",
@@ -836,6 +1003,8 @@ private struct AboutView: View {
             Section("Zasady społeczności") {
                 Text("Szanuj innych: bez nękania, nienawiści i spamu. Publikuj tylko zdjęcia, do których masz prawo. Nie oznaczaj osób, które sobie tego nie życzą. Posty łamiące zasady usuwamy, a konta po powtarzających się naruszeniach blokujemy.")
                     .font(.subheadline).foregroundStyle(Color.textSecondary)
+                Link("Regulamin", destination: URL(string: "https://whostrendy.com/terms.html")!)
+                Link("Polityka prywatności", destination: URL(string: "https://whostrendy.com/privacy.html")!)
             }
             .listRowBackground(Color.surface)
         }
