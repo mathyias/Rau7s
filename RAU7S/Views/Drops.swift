@@ -53,7 +53,8 @@ struct DropRow: View {
     let quiet: Bool
     static let size: CGFloat = 50
     /// How wide the glass at the end of the row is.
-    private static let edge: CGFloat = 28
+    private static let edge: CGFloat = 32
+    @State private var width: CGFloat = 0
     private var size: CGFloat { Self.size }
 
     var body: some View {
@@ -67,15 +68,16 @@ struct DropRow: View {
                 }
                 .buttonStyle(RailPress())
                 .accessibilityLabel("Dodaj Drop")
+                ScrollViewReader { reader in
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 6) {
                         if !store.drops(of: store.viewer).isEmpty {
-                            Button { store.watch(store.viewer, row: false) } label: { face(store.viewer) }
+                            Button { store.watch(store.viewer, row: false) } label: { slides(face(store.viewer)) }
                                 .buttonStyle(RailPress())
                                 .accessibilityLabel("Twój Drop")
                         }
                         ForEach(store.droppers) { person in
-                            Button { store.watch(person, row: true) } label: { face(person) }
+                            Button { store.watch(person, row: true) } label: { slides(face(person)) }
                                 .buttonStyle(RailPress())
                                 .accessibilityLabel("Drop: \(store.nick(person))")
                         }
@@ -85,10 +87,16 @@ struct DropRow: View {
                 .scrollIndicators(.hidden)
                 // The last one can be drawn out from under the glass.
                 .contentMargins(.trailing, Self.edge + 6, for: .scrollContent)
-                // The row ends beside the camera in a strip of glass, and its pictures slide in under it.
-                .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: Self.edge / 2, topTrailingRadius: Self.edge / 2))
-                .overlay(alignment: .trailing) {
-                    Color.clear.frame(width: Self.edge).liquidGlass(Capsule()).allowsHitTesting(false)
+                .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: size / 2 + 3, topTrailingRadius: size / 2 + 3))
+                .coordinateSpace(.named("drops"))
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                #if DEBUG
+                .task {
+                    guard ScreenTour.screen == "dropslide" else { return }
+                    try? await Task.sleep(for: .seconds(2))
+                    if store.droppers.count > 3 { withAnimation { reader.scrollTo(store.droppers[1].id, anchor: UnitPoint(x: 0.12, y: 0.5)) } }
+                }
+                #endif
                 }
             }
         }
@@ -97,6 +105,31 @@ struct DropRow: View {
         .allowsHitTesting(!quiet)
         .accessibilityHidden(quiet)
         .animation(.easeOut(duration: 0.2), value: quiet)
+    }
+
+    /// The row ends beside the camera as if it ran in under clear glass: the part of a picture that lies there goes out of
+    /// focus, softly and within its own circle. Where there is no picture there is nothing to see.
+    private func slides(_ face: some View) -> some View {
+        let line = width - Self.edge, soft: CGFloat = 16
+        return ZStack {
+            face.blur(radius: 5).saturation(1.2).clipShape(Circle())
+                .mask {
+                    Rectangle().visualEffect { cover, place in
+                        cover.offset(x: max(0, line - place.frame(in: .named("drops")).minX))
+                    }
+                }
+                .accessibilityHidden(true)
+            face.mask {
+                Rectangle()
+                    .overlay(alignment: .trailing) {
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: soft).offset(x: soft)
+                    }
+                    .visualEffect { cover, place in
+                        cover.offset(x: min(0, line - place.frame(in: .named("drops")).maxX))
+                    }
+            }
+        }
     }
 
     private func face(_ person: Person) -> some View {
