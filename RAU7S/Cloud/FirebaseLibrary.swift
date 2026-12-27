@@ -32,7 +32,13 @@ final class FirebaseLibrary {
     /// What the timeline is made of: the posts for everybody, the viewer's own, and those of friends with a private account.
     private var open: [Post] = []
     private var mine: [Post] = []
-    private lazy var circles = FriendRows(read: { [weak self] in self?.timelinePosts($0) ?? [] }, changed: { [weak self] in self?.arrange(); self?.emit() })
+    /// What friends have put up, as the server lays it out for the viewer (functions/home.js): one list, however many friends.
+    private var homeDrops: [String] = []
+    private var homeReached: Date?
+    private var homeEnded = false
+    private var friendPosts: [String: Post] = [:]
+    private var friendDrops: [String: Post] = [:]
+    private var homeRead: Set<String> = []
     private lazy var dropRows = FriendRows(read: { [weak self] in
         (self?.timelinePosts($0) ?? []).map { var drop = $0; drop.isDrop = true; return drop }
     }, changed: { [weak self] in self?.emit() })
@@ -82,6 +88,7 @@ final class FirebaseLibrary {
             cloud.want(Array(cloud.relationships.keys))
             cloud.followCircles()
         }
+        followHome()
         observe(user.collection("blocks")) { cloud, rows in
             cloud.blocked = Set(rows.map { Person(rawValue: $0.documentID) })
             cloud.want(Array(cloud.blocked))
@@ -139,10 +146,14 @@ final class FirebaseLibrary {
     func fetch(_ ids: [String]) async {
         let missing = Set(ids).filter { id in UUID(uuidString: id) != nil && !timeline.contains { $0.id == id } }
         guard !missing.isEmpty else { return }
-        var found: [Post] = []
-        for id in missing.prefix(120) {
-            if let row = try? await posts.document(id).getDocument(), row.exists, let post = timelinePost(row) { found.append(post) }
+        let jobs = missing.prefix(120).map { id in
+            Task { @MainActor [weak self] () -> Post? in
+                guard let self, let row = try? await self.posts.document(id).getDocument(), row.exists else { return nil }
+                return self.timelinePost(row)
+            }
         }
+        var found: [Post] = []
+        for job in jobs { if let post = await job.value { found.append(post) } }
         keep(found)
     }
 
@@ -291,7 +302,7 @@ final class FirebaseLibrary {
     /// Every post once, the newest first.
     private func arrange() {
         var seen = Set<String>()
-        timeline = (mine + circles.values.flatMap { $0 } + open + Array(fetched.values)).filter { seen.insert($0.id).inserted }
+        timeline = (mine + Array(friendPosts.values) + open + Array(fetched.values)).filter { seen.insert($0.id).inserted }
             .sorted { a, b in
                 let (x, y) = (a.published ?? .distantFuture, b.published ?? .distantFuture)
                 return x == y ? a.id < b.id : x > y
@@ -312,20 +323,73 @@ final class FirebaseLibrary {
         #endif
     }
 
-    /// The posts of a private account, and the Drops for friends, come only by asking for that one friend.
+    /// The Drops for everybody and the viewer's own. Those of friends come with the home list.
     private func followCircles() {
-        let friends = Set(relationships.filter { $0.value == .friend }.keys)
-        circles.follow(Dictionary(uniqueKeysWithValues: friends.filter { profiles[$0]?.isPrivate == true }.map {
-            ($0.id, posts.whereField("author", isEqualTo: $0.id).whereField("audience", isEqualTo: "friends")
-                .order(by: "published", descending: true).limit(to: Self.window))
-        }))
-        var wanted = Dictionary(uniqueKeysWithValues: friends.map {
-            ($0.id, drops.whereField("author", isEqualTo: $0.id).whereField("audience", isEqualTo: "friends"))
-        })
-        wanted[""] = drops.whereField("audience", isEqualTo: "all").order(by: "published", descending: true).limit(to: 100)
-        wanted[viewer.id] = drops.whereField("author", isEqualTo: viewer.id)
-        dropRows.follow(wanted)
+        dropRows.follow([
+            "": drops.whereField("audience", isEqualTo: "all").order(by: "published", descending: true).limit(to: 100),
+            viewer.id: drops.whereField("author", isEqualTo: viewer.id),
+        ])
         arrange()
+    }
+
+    private static let homeWindow = 40
+    private func home(_ kind: String) -> Query {
+        user.collection("home").whereField("kind", isEqualTo: kind).order(by: "at", descending: true)
+    }
+
+    private func followHome() {
+        homeRows.follow(["post": home("post").limit(to: Self.homeWindow), "drop": home("drop").limit(to: 200)])
+    }
+
+    /// The home list says what there is; the posts themselves are read one by one, by their own rules.
+    private lazy var homeRows = HomeRows { [weak self] kind, rows in
+        guard let self else { return }
+        let ids = rows.map(\.id)
+        if kind == "drop" {
+            homeDrops = rows.filter { $0.at > Date().addingTimeInterval(-24 * 3600) }.map(\.id)
+            for id in friendDrops.keys where !homeDrops.contains(id) { friendDrops[id] = nil }
+        } else {
+            // One that is missing from among the newest has been taken away. Older pages stay.
+            let oldest = rows.count < Self.homeWindow ? .distantPast : rows.last?.at ?? .distantPast
+            for (id, post) in friendPosts where !ids.contains(id) && (post.published ?? .distantFuture) > oldest { friendPosts[id] = nil }
+            if homeReached == nil { homeReached = rows.last?.at; homeEnded = rows.count < Self.homeWindow }
+        }
+        Task { await self.readHome(kind, kind == "drop" ? self.homeDrops : ids) }
+    }
+
+    private func readHome(_ kind: String, _ ids: [String]) async {
+        let fresh = ids.filter { !homeRead.contains($0) }
+        homeRead.formUnion(fresh)
+        let place = kind == "drop" ? drops : posts
+        for start in stride(from: 0, to: fresh.count, by: 20) {
+            let jobs = fresh[start..<min(start + 20, fresh.count)].map { id in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    guard let row = try? await place.document(id).getDocument() else { self.homeRead.remove(id); return }
+                    guard row.exists, var post = self.timelinePost(row) else { return }
+                    if kind == "drop" { post.isDrop = true; self.friendDrops[id] = post } else { self.friendPosts[id] = post }
+                }
+            }
+            for job in jobs { await job.value }
+        }
+        guard owner != nil else { return }
+        arrange()
+        emit()
+        completeTrends()
+    }
+
+    /// The next page of what friends have posted. False when there is no more.
+    func olderOfFriends() async -> Bool {
+        guard !homeEnded, !turning, let homeReached else { return !homeEnded }
+        turning = true
+        defer { turning = false }
+        guard let page = try? await home("post").start(after: [Timestamp(date: homeReached)]).limit(to: Self.homeWindow)
+            .getDocuments(source: .server) else { return true }
+        let rows = page.documents.compactMap(HomeRow.init)
+        homeEnded = page.documents.count < Self.homeWindow
+        self.homeReached = rows.last?.at ?? homeReached
+        await readHome("post", rows.map(\.id))
+        return !homeEnded
     }
 
     /// The Drops of every person that still have time left, the oldest first.
@@ -343,7 +407,7 @@ final class FirebaseLibrary {
         }
         #endif
         var seen = Set<String>()
-        let all = (justDropped + dropRows.values.flatMap { $0 }).filter {
+        let all = (justDropped + dropRows.values.flatMap { $0 } + Array(friendDrops.values)).filter {
             !blocked.contains($0.author) && $0.remaining() > 0 && !dropsGone.contains($0.id) && seen.insert($0.id).inserted
         }
         return Dictionary(grouping: all, by: \.author)
@@ -589,7 +653,7 @@ final class FirebaseLibrary {
         owner = nil
         for registration in listeners { registration.remove() }
         for registration in commentListeners.values { registration.remove() }
-        circles.stop()
+        homeRows.stop()
         dropRows.stop()
         listeners = []
         commentListeners = [:]
@@ -861,6 +925,42 @@ final class FirebaseLibrary {
         let batch = posts.firestore.batch()
         for item in ids { batch.deleteDocument(posts.document(id).collection("comments").document(item.uuidString)) }
         try await batch.commit()
+    }
+}
+
+/// A line of the home list: something a friend has put up.
+struct HomeRow {
+    let id: String
+    let at: Date
+
+    init?(_ row: QueryDocumentSnapshot) {
+        guard UUID(uuidString: row.documentID) != nil, let at = row.data()["at"] as? Timestamp else { return nil }
+        id = row.documentID
+        self.at = at.dateValue()
+    }
+}
+
+/// Follows the home list. Without it the rest of the app still works, so an error is no reason to stop anything.
+@MainActor
+final class HomeRows {
+    private var listeners: [ListenerRegistration] = []
+    private let read: (String, [HomeRow]) -> Void
+
+    init(read: @escaping (String, [HomeRow]) -> Void) { self.read = read }
+
+    func follow(_ queries: [String: Query]) {
+        guard listeners.isEmpty else { return }
+        for (kind, query) in queries {
+            listeners.append(query.addSnapshotListener { [weak self] snapshot, _ in
+                guard let snapshot, !snapshot.metadata.isFromCache || !snapshot.isEmpty else { return }
+                Task { @MainActor in self?.read(kind, snapshot.documents.compactMap(HomeRow.init)) }
+            })
+        }
+    }
+
+    func stop() {
+        for listener in listeners { listener.remove() }
+        listeners = []
     }
 }
 

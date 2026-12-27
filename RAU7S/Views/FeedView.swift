@@ -772,9 +772,9 @@ private struct Timeline: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(450))
             // At the end of what is here the next older posts are fetched and put in under the others. The feed of the
-            // friends may need a few pages before one of theirs turns up.
+            // friends has pages of its own.
             for _ in 0..<12 where listed.count <= shown && !exhausted {
-                exhausted = await !store.older()
+                exhausted = await !store.older(ofFriends: friendsOnly)
                 if !friendsOnly { append() }
             }
             if listed.count <= shown { exhausted = true }
