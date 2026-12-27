@@ -57,14 +57,7 @@ struct DropRow: View {
     var body: some View {
         TimelineView(.everyMinute) { _ in
             HStack(spacing: 6) {
-                Button { store.openCameraForDrop() } label: {
-                    Image(systemName: "plus").font(.system(size: 19, weight: .bold)).foregroundStyle(Color.textPrimary)
-                        .frame(width: size, height: size)
-                        .background(Color.ink.opacity(0.1), in: Circle())
-                        .contentShape(Circle())
-                }
-                .buttonStyle(RailPress())
-                .accessibilityLabel("Dodaj Drop")
+                AddTile(store: store, size: size)
                 ScrollViewReader { reader in
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 6) {
@@ -83,6 +76,10 @@ struct DropRow: View {
                 }
                 .scrollIndicators(.hidden)
                 .modifier(ShrinkingRow())
+                .opacity(quiet ? 0 : 1)
+                .allowsHitTesting(!quiet)
+                .accessibilityHidden(quiet)
+                .animation(.easeOut(duration: 0.2), value: quiet)
                 #if DEBUG
                 .task {
                     guard ScreenTour.screen == "dropslide" else { return }
@@ -94,10 +91,6 @@ struct DropRow: View {
             }
         }
         .frame(height: size + 6)
-        .opacity(quiet ? 0 : 1)
-        .allowsHitTesting(!quiet)
-        .accessibilityHidden(quiet)
-        .animation(.easeOut(duration: 0.2), value: quiet)
     }
 
     private func face(_ person: Person) -> some View {
@@ -108,6 +101,52 @@ struct DropRow: View {
             .overlay { DropRing(left: store.drops(of: person).last?.remaining() ?? 0, fresh: fresh, width: 2.5) }
             .saturation(fresh ? 1 : 0).opacity(fresh ? 1 : 0.45)
             .contentShape(Circle())
+    }
+}
+
+/// The plus before the Drops. While something goes out it shows how far that is, so the row beside it stays as it was.
+private struct AddTile: View {
+    @ObservedObject var store: SocialStore
+    let size: CGFloat
+    @State private var failing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let upload = store.upload, going = upload != nil && upload?.failure == nil
+        Button { if upload?.failure != nil { failing = true } else { store.openCameraForDrop() } } label: {
+            Group {
+                if let upload {
+                    if upload.failure != nil { Image(systemName: "exclamationmark").foregroundStyle(Color.brand) }
+                    else if upload.finished { Image(systemName: "checkmark").foregroundStyle(Color.brand) }
+                    else {
+                        Text(verbatim: "\(Int(upload.progress * 100))").font(.system(size: 16, weight: .heavy).monospacedDigit())
+                            .contentTransition(.numericText(value: upload.progress))
+                    }
+                } else { Image(systemName: "plus") }
+            }
+            .font(.system(size: 19, weight: .bold)).foregroundStyle(Color.textPrimary)
+            .frame(width: size, height: size)
+            .background(Color.ink.opacity(0.1), in: Circle())
+            .overlay {
+                if let upload, upload.failure == nil {
+                    Circle().inset(by: 1.5).trim(from: 0, to: upload.finished ? 1 : max(0.03, upload.progress))
+                        .stroke(Color.brand, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+            }
+            .contentShape(Circle())
+            .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: upload)
+        }
+        .buttonStyle(RailPress())
+        .allowsHitTesting(!going)
+        .accessibilityLabel(upload == nil ? LocalizedStringKey("Dodaj Drop")
+                            : upload?.failure != nil ? LocalizedStringKey("Nie udało się opublikować")
+                            : upload?.finished == true ? LocalizedStringKey("Opublikowano")
+                            : LocalizedStringKey("Publikowanie \(Int((upload?.progress ?? 0) * 100)) procent"))
+        .choice("Nie udało się opublikować", message: LocalizedStringKey(upload?.failure ?? ""), isPresented: $failing) {
+            Choice("Ponów", "arrow.clockwise") { store.retryUpload() }
+            Choice("Odrzuć", "trash", .destructive) { store.dismissUpload() }
+        }
     }
 }
 
@@ -156,6 +195,7 @@ struct DropViewer: View {
     @State private var ready: String?
     @State private var held = false
     @State private var touched: Date?
+    @GestureState private var touching = false
     @State private var pull: CGFloat = 0
     @State private var width: CGFloat = 600
     @State private var answer = ""
@@ -194,6 +234,7 @@ struct DropViewer: View {
         .environment(\.colorScheme, .dark)
         .onAppear {
             resting = stage.current
+            stage.enterDrops()
             begin(from: 0)
             #if DEBUG
             if ScreenTour.screen == "drophold" { held = true }
@@ -203,11 +244,24 @@ struct DropViewer: View {
         .onDisappear {
             stage.hold(false)
             MusicPlayer.shared.stop()
+            stage.show(nil)
+            stage.leaveDrops()
             stage.show(resting)
         }
         // What lies under a cover may not hear of a link before the cover is gone, so the Drop closes by itself.
         .onReceive(PushCenter.shared.$link) { if $0 != nil { dismiss() } }
         .onChange(of: drop?.id, initial: true) { _, _ in arrive() }
+        // The system can take a touch away without its end. The Drop would then wait for ever, bare and without sound.
+        .onChange(of: touching) { _, on in
+            guard !on else { return }
+            Task {
+                try? await Task.sleep(for: .milliseconds(80))
+                guard !touching, touched != nil else { return }
+                touched = nil
+                held = false
+                withAnimation(reduceMotion ? nil : .snappy) { pull = 0 }
+            }
+        }
         .task(id: paused) {
             // A tap is not a hold: the sound does not stop for it.
             if paused { try? await Task.sleep(for: .milliseconds(150)) }
@@ -298,6 +352,7 @@ struct DropViewer: View {
 
     private func touch(_ width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 0)
+            .updating($touching) { _, on, _ in on = true }
             .onChanged { value in
                 if touched == nil { touched = Date() }
                 if typing { return }
@@ -445,6 +500,8 @@ struct DropViewer: View {
         MusicPlayer.shared.stop()
         stage.show("drop/" + drop.id)
         store.sawDrop(drop)
+        // The song is brought ahead, so that it is heard at once when the sound is turned on.
+        if let music = drop.music, let song = SongBook.song(music) { Task { try? await MusicPlayer.fetch(song) } }
         if drops.indices.contains(place + 1) {
             MediaLoader.prefetch([store.photo(drops[place + 1]), store.filmFile(drops[place + 1])].compactMap { $0 })
         }
