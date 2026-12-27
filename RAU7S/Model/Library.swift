@@ -190,6 +190,12 @@ struct Post: Identifiable, Codable, Equatable {
     var revision: UUID?
     var likedBy: Set<Person>?
     var savedBy: Set<Person>?
+    /// One of the counted hearts is the author's own: it shows, but does not help the post to a place.
+    var authorLiked = false
+    /// On the first post of a trend: how many posts are in it, how much is going on and who leads, as the server counts.
+    var trendCount: Int?
+    var trendHeat: Int?
+    var trendLeader: String?
     /// New posts carry a small preview file next to the full photo; older posts only have the full one.
     var hasThumb = false
     /// Posts from the time of the recordings have one in Storage; it goes when they are deleted.
@@ -214,7 +220,9 @@ struct Post: Identifiable, Codable, Equatable {
     var talkers: Int?
     /// Posts from before the recordings were given up have files to delete along with them.
     var hasFrames = false
-    var commentsCount: Int { commentsLoaded ? comments.count : max(comments.count, commentTotal ?? 0) }
+    /// No more than this many of the latest comments are loaded; past it the server's count is the true one.
+    static let threadLimit = 200
+    var commentsCount: Int { commentsLoaded && comments.count < Self.threadLimit * 3 / 4 ? comments.count : max(comments.count, commentTotal ?? 0) }
     /// The comments a card shows: the whole thread once it is loaded, the preview from the post until then.
     var previewSource: [Comment] { commentsLoaded || !comments.isEmpty ? topLevelComments : (previewComments ?? []) }
 
@@ -234,7 +242,7 @@ struct Post: Identifiable, Codable, Equatable {
 
     /// What decides the place in a trend: every other person counts once for a heart and once for writing something.
     var score: Int {
-        let hearts = (likedBy ?? []).subtracting([author]).count + likes
+        let hearts = (likedBy ?? []).subtracting([author]).count + likes - (authorLiked ? 1 : 0)
         let writers = commentsLoaded ? Set(comments.map(\.author)).subtracting([author]).count : 0
         return hearts + (commentsLoaded ? writers : talkers ?? 0)
     }
@@ -335,7 +343,7 @@ struct Library {
     var trends: [Post] {
         let roots: [Post] = posts.filter { (post: Post) -> Bool in
             guard let group = groups[post.id] else { return false }
-            return group.count > 1
+            return group.count > 1 || (post.trendCount ?? 0) > 1
         }
         return roots.sorted { (a: Post, b: Post) -> Bool in
             let x: Int = heat(a.id), y: Int = heat(b.id)
@@ -347,6 +355,7 @@ struct Library {
 
     private func newest(in id: String) -> Date { groups[id]?.compactMap(\.published).max() ?? .distantPast }
     private func heat(_ id: String) -> Int {
+        if let known = post(id)?.trendHeat { return known }
         var sum = 0
         for post in groups[id] ?? [] { sum += post.score + 2 }
         return sum

@@ -20,6 +20,15 @@ final class FirebaseLibrary {
     private var blocked: Set<Person> = []
     private var awaitingFirstSnapshot: Set<String> = []
     private var timeline: [Post] = []
+    /// Posts outside the newest ones: older pages of the feed and whatever a screen has asked for.
+    private var fetched: [String: Post] = [:]
+    /// How far back the feed has been read, and whether there is more.
+    private var reached: Date?
+    private var ended = false
+    private var turning = false
+    private var asked: Set<Person> = []
+    private var waiting: Set<Person> = []
+    private var askedNicks: Set<String> = []
     /// What the timeline is made of: the posts for everybody, the viewer's own, and those of friends with a private account.
     private var open: [Post] = []
     private var mine: [Post] = []
@@ -49,32 +58,9 @@ final class FirebaseLibrary {
             guard let self, let owner = self.owner, owner.loading, owner.syncError == nil else { return }
             owner.syncError = String(localized: "Oczekiwanie na połączenie trwa zbyt długo. Sprawdź dostęp do internetu.")
         }
-        observe(users) { cloud, rows in
-            var profiles: [Person: ProfileData] = [:]
-            for row in rows {
-                let data = row.data()
-                guard let name = data["name"] as? String, let handle = data["handle"] as? String else { continue }
-                let avatar = data["avatarPostID"] as? String ?? ""
-                profiles[Person(rawValue: row.documentID)] = ProfileData(
-                    name: name, handle: handle, bio: data["bio"] as? String ?? "",
-                    avatarPostID: avatar.isEmpty ? nil : avatar,
-                    handleChanged: (data["handleChanged"] as? Timestamp)?.dateValue(),
-                    invites: data["invites"] as? String ?? "everyone",
-                    messages: data["messages"] as? String ?? "everyone",
-                    avatarFile: (data["avatarFile"] as? String).flatMap { $0.isEmpty ? nil : $0 },
-                    isPrivate: data["private"] as? Bool ?? false,
-                    friendsPolicy: data["friends"] as? String ?? "friends"
-                )
-            }
-            #if DEBUG
-            if ScreenTour.clean {
-                profiles = profiles.filter { $0.key == cloud.viewer || ScreenTour.shows($0.key.id) }
-                // The test account has a private picture; the website shows its initials.
-                profiles[cloud.viewer]?.avatarFile = nil
-                profiles[cloud.viewer]?.avatarPostID = nil
-            }
-            #endif
-            cloud.profiles = profiles
+        // Only the viewer's own profile is followed. The others are fetched when somebody is about to be shown.
+        observe(users.whereField(FieldPath.documentID(), isEqualTo: viewer.id)) { cloud, rows in
+            cloud.keepProfiles(rows)
             cloud.followCircles()
         }
         listeners.append(db.collection("config").document("music").addSnapshotListener { [weak self] entry, _ in
@@ -93,26 +79,219 @@ final class FirebaseLibrary {
         }
         observe(user.collection("edges")) { cloud, rows in
             cloud.replaceEdges(rows)
+            cloud.want(Array(cloud.relationships.keys))
             cloud.followCircles()
         }
         observe(user.collection("blocks")) { cloud, rows in
             cloud.blocked = Set(rows.map { Person(rawValue: $0.documentID) })
+            cloud.want(Array(cloud.blocked))
         }
         // The rules hand out a list only when the question itself leaves the closed posts out.
-        observe(posts.whereField("audience", isEqualTo: "all")) { cloud, rows in
-            cloud.open = cloud.timelinePosts(rows)
-            cloud.arrange()
-        }
-        observe(posts.whereField("author", isEqualTo: viewer.id)) { cloud, rows in
+        observe(newest) { cloud, rows in cloud.moveWindow(cloud.timelinePosts(rows)) }
+        observe(posts.whereField("author", isEqualTo: viewer.id).order(by: "published", descending: true).limit(to: Self.window)) { cloud, rows in
             cloud.mine = cloud.timelinePosts(rows)
             cloud.arrange()
         }
     }
 
+    // MARK: What is fetched, and when
+
+    /// The newest posts are followed live, this many of them. Everything older comes page by page.
+    private static let window = 60
+    private var newest: Query {
+        posts.whereField("audience", isEqualTo: "all").order(by: "published", descending: true).limit(to: Self.window)
+    }
+
+    /// The newest posts have changed. One pushed out by newer ones is kept; one that is missing from among them is gone.
+    private func moveWindow(_ now: [Post]) {
+        let present = Set(now.map(\.id))
+        let oldest = now.count >= Self.window ? now.compactMap(\.published).min() : nil
+        for post in open where !present.contains(post.id) {
+            if let oldest, let published = post.published, published <= oldest { fetched[post.id] = post } else { fetched[post.id] = nil }
+        }
+        open = now
+        if reached == nil { reached = now.compactMap(\.published).min(); ended = now.count < Self.window }
+        arrange()
+        completeTrends()
+    }
+
+    private func keep(_ list: [Post]) {
+        for post in list { fetched[post.id] = post }
+        arrange()
+        emit()
+    }
+
+    /// The next page of older posts. False when there are no more.
+    func older() async -> Bool {
+        guard !ended, !turning, let reached else { return !ended }
+        turning = true
+        defer { turning = false }
+        guard let snapshot = try? await newest.start(after: [Timestamp(date: reached)]).getDocuments(source: .server) else { return true }
+        let list = timelinePosts(snapshot.documents)
+        ended = snapshot.documents.count < Self.window
+        self.reached = list.compactMap(\.published).min() ?? reached
+        keep(list)
+        completeTrends()
+        return !ended
+    }
+
+    /// Posts by their names, unless they are here already. What the viewer may not see is simply missing.
+    func fetch(_ ids: [String]) async {
+        let missing = Set(ids).filter { id in UUID(uuidString: id) != nil && !timeline.contains { $0.id == id } }
+        guard !missing.isEmpty else { return }
+        var found: [Post] = []
+        for id in missing.prefix(120) {
+            if let row = try? await posts.document(id).getDocument(), row.exists, let post = timelinePost(row) { found.append(post) }
+        }
+        keep(found)
+    }
+
+    /// The whole of the trend a post belongs to.
+    func fetchTrend(of id: String) async {
+        await fetch([id])
+        let root = timeline.first { $0.id == id }?.challenge ?? id
+        await fetch([root])
+        guard let rows = try? await posts.whereField("challenge", isEqualTo: root).whereField("audience", isEqualTo: "all")
+            .order(by: "published", descending: true).limit(to: 100).getDocuments() else { return }
+        keep(timelinePosts(rows.documents))
+    }
+
+    /// The feed shows a trend as one page, so an answer among the new posts brings the post it answers along.
+    private func completeTrends() {
+        let have = Set(timeline.map(\.id))
+        let roots = Set(timeline.compactMap(\.challenge)).subtracting(have)
+        guard !roots.isEmpty else { return }
+        Task { await fetch(Array(roots)) }
+    }
+
+    func fetchPosts(of person: Person) async {
+        guard let rows = try? await posts.whereField("author", isEqualTo: person.id).whereField("audience", isEqualTo: "all")
+            .order(by: "published", descending: true).limit(to: 90).getDocuments() else { return }
+        keep(timelinePosts(rows.documents))
+    }
+
+    func fetchPosts(tagged tag: String) async {
+        guard let rows = try? await posts.whereField("audience", isEqualTo: "all").whereField("tags", arrayContains: tag)
+            .order(by: "published", descending: true).limit(to: 90).getDocuments() else { return }
+        keep(timelinePosts(rows.documents))
+    }
+
+    func fetchSaved() async { await fetch(Array(saved)) }
+
+    private func keepProfiles(_ rows: [QueryDocumentSnapshot]) {
+        for row in rows {
+            let data = row.data()
+            guard let name = data["name"] as? String, let handle = data["handle"] as? String else { continue }
+            let avatar = data["avatarPostID"] as? String ?? ""
+            let person = Person(rawValue: row.documentID)
+            #if DEBUG
+            if ScreenTour.clean, person != viewer, !ScreenTour.shows(person.id) { continue }
+            #endif
+            asked.insert(person)
+            profiles[person] = ProfileData(
+                name: name, handle: handle, bio: data["bio"] as? String ?? "",
+                avatarPostID: avatar.isEmpty ? nil : avatar,
+                handleChanged: (data["handleChanged"] as? Timestamp)?.dateValue(),
+                invites: data["invites"] as? String ?? "everyone",
+                messages: data["messages"] as? String ?? "everyone",
+                avatarFile: (data["avatarFile"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+                isPrivate: data["private"] as? Bool ?? false,
+                friendsPolicy: data["friends"] as? String ?? "friends"
+            )
+        }
+        #if DEBUG
+        if ScreenTour.clean {
+            // The test account has a private picture; the website shows its initials.
+            profiles[viewer]?.avatarFile = nil
+            profiles[viewer]?.avatarPostID = nil
+        }
+        #endif
+        Task { [weak self] in await self?.bringFaces() }
+    }
+
+    /// Somebody is about to be shown. Everybody asked for within a moment is fetched together, thirty at a time.
+    func want(_ people: [Person]) {
+        let fresh = Set(people).subtracting(asked)
+        guard !fresh.isEmpty else { return }
+        asked.formUnion(fresh)
+        let first = waiting.isEmpty
+        waiting.formUnion(fresh)
+        guard first else { return }
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(40))
+            await self?.bringProfiles()
+        }
+    }
+
+    private func bringProfiles() async {
+        let ids = waiting.map(\.id).filter { !$0.isEmpty }
+        waiting = []
+        for start in stride(from: 0, to: ids.count, by: 30) {
+            let part = Array(ids[start..<min(start + 30, ids.count)])
+            guard let rows = try? await users.whereField(FieldPath.documentID(), in: part).getDocuments() else {
+                // Not reached: they may be asked for again.
+                asked.subtract(part.map { Person(rawValue: $0) })
+                continue
+            }
+            keepProfiles(rows.documents)
+        }
+        guard owner != nil else { return }
+        followCircles()
+        emit()
+    }
+
+    /// Some use a post of theirs as the profile picture. Those are kept apart, or the feed would show them as well.
+    private(set) var faces: [String: Post] = [:]
+    private var askedFaces: Set<String> = []
+    private func bringFaces() async {
+        let wanted = Set(profiles.values.compactMap { $0.avatarFile == nil ? $0.avatarPostID : nil })
+            .subtracting(askedFaces).filter { UUID(uuidString: $0) != nil }
+        guard !wanted.isEmpty else { return }
+        askedFaces.formUnion(wanted)
+        let jobs = wanted.map { id in
+            Task { @MainActor [weak self] in
+                guard let self, let row = try? await self.posts.document(id).getDocument() else { return }
+                if row.exists, let post = self.timelinePost(row) { self.faces[id] = post }
+            }
+        }
+        for job in jobs { await job.value }
+        guard owner != nil else { return }
+        emit()
+    }
+
+    /// A profile that is opened is read afresh.
+    func refreshProfile(_ person: Person) async {
+        guard let rows = try? await users.whereField(FieldPath.documentID(), isEqualTo: person.id).getDocuments() else { return }
+        keepProfiles(rows.documents)
+        followCircles()
+        emit()
+    }
+
+    /// Finds somebody by the whole nick, for mentions and links.
+    @discardableResult func find(nick: String) async -> Person? {
+        let nick = nick.lowercased()
+        if let known = profiles.first(where: { $0.value.handle == nick })?.key { return known }
+        guard nick.range(of: "^[a-z0-9._]{1,30}$", options: .regularExpression) != nil, nick != ".", nick != "..",
+              askedNicks.insert(nick).inserted else { return nil }
+        guard let row = try? await db.collection("handles").document(nick).getDocument() else { askedNicks.remove(nick); return nil }
+        guard let uid = row.data()?["uid"] as? String else { return nil }
+        await refreshProfile(Person(rawValue: uid))
+        return Person(rawValue: uid)
+    }
+
+    /// Brings the people whose nick begins like this.
+    func search(_ start: String) async {
+        let term = start.lowercased().filter { $0 != "@" }
+        guard !term.isEmpty, let rows = try? await users.whereField("handle", isGreaterThanOrEqualTo: term)
+            .whereField("handle", isLessThanOrEqualTo: term + "\u{f8ff}").limit(to: 30).getDocuments() else { return }
+        keepProfiles(rows.documents)
+        emit()
+    }
+
     /// Every post once, the newest first.
     private func arrange() {
         var seen = Set<String>()
-        timeline = (mine + circles.values.flatMap { $0 } + open).filter { seen.insert($0.id).inserted }
+        timeline = (mine + circles.values.flatMap { $0 } + open + Array(fetched.values)).filter { seen.insert($0.id).inserted }
             .sorted { a, b in
                 let (x, y) = (a.published ?? .distantFuture, b.published ?? .distantFuture)
                 return x == y ? a.id < b.id : x > y
@@ -137,12 +316,13 @@ final class FirebaseLibrary {
     private func followCircles() {
         let friends = Set(relationships.filter { $0.value == .friend }.keys)
         circles.follow(Dictionary(uniqueKeysWithValues: friends.filter { profiles[$0]?.isPrivate == true }.map {
-            ($0.id, posts.whereField("author", isEqualTo: $0.id).whereField("audience", isEqualTo: "friends"))
+            ($0.id, posts.whereField("author", isEqualTo: $0.id).whereField("audience", isEqualTo: "friends")
+                .order(by: "published", descending: true).limit(to: Self.window))
         }))
         var wanted = Dictionary(uniqueKeysWithValues: friends.map {
             ($0.id, drops.whereField("author", isEqualTo: $0.id).whereField("audience", isEqualTo: "friends"))
         })
-        wanted[""] = drops.whereField("audience", isEqualTo: "all")
+        wanted[""] = drops.whereField("audience", isEqualTo: "all").order(by: "published", descending: true).limit(to: 100)
         wanted[viewer.id] = drops.whereField("author", isEqualTo: viewer.id)
         dropRows.follow(wanted)
         arrange()
@@ -204,16 +384,23 @@ final class FirebaseLibrary {
     }
 
     private func timelinePosts(_ rows: [QueryDocumentSnapshot]) -> [Post] {
-        rows.compactMap { row -> Post? in
-            let data = row.data()
+        rows.compactMap { timelinePost($0) }
+    }
+
+    private func timelinePost(_ row: DocumentSnapshot) -> Post? {
+            guard let data = row.data() else { return nil }
             guard let author = data["author"] as? String,
                   let revision = UUID(uuidString: data["revision"] as? String ?? ""),
                   UUID(uuidString: row.documentID) != nil else { return nil }
-            let liked = (data["likedBy"] as? [String] ?? []).map { Person(rawValue: $0) }
             var post = Post(id: row.documentID, author: Person(rawValue: author),
                             caption: data["caption"] as? String ?? "",
                             published: (data["published"] as? Timestamp)?.dateValue(),
-                            revision: revision, likedBy: Set(liked))
+                            revision: revision)
+            post.likes = data["likeCount"] as? Int ?? 0
+            post.authorLiked = author != viewer.id && data["selfLiked"] as? Bool == true
+            post.trendCount = data["trendCount"] as? Int
+            post.trendHeat = data["trendHeat"] as? Int
+            post.trendLeader = data["trendLeader"] as? String
             post.friendsOnly = data["audience"] as? String == "friends"
             post.hasThumb = data["thumb"] as? Bool ?? false
             post.hasLive = data["live"] as? Bool ?? false
@@ -270,17 +457,15 @@ final class FirebaseLibrary {
             }
             #endif
             return post
-        }
     }
 
     /// Asks the server for the newest posts right now, instead of waiting for the live connection.
     /// Returns false when the server could not be reached.
     func refreshTimeline() async -> Bool {
         guard owner != nil,
-              let snapshot = try? await posts.whereField("audience", isEqualTo: "all").getDocuments(source: .server)
+              let snapshot = try? await newest.getDocuments(source: .server)
         else { return false }
-        open = timelinePosts(snapshot.documents)
-        arrange()
+        moveWindow(timelinePosts(snapshot.documents))
         emit()
         return true
     }
@@ -325,6 +510,7 @@ final class FirebaseLibrary {
     // Only keep listeners for onscreen threads (including a detail pushed over a page).
     func showComments(_ id: String) {
         commentViews[id, default: 0] += 1
+        askHeart(id)
         recentThreads.removeAll { $0 == id }
         guard commentListeners[id] == nil else { return }
         listenToComments(id, attempt: 0)
@@ -334,7 +520,7 @@ final class FirebaseLibrary {
     /// read, and a refused listener is dead for good, so it is dropped and tried again a moment later instead of
     /// leaving the thread empty until the page is reopened.
     private func listenToComments(_ id: String, attempt: Int) {
-        let query = posts.document(id).collection("comments").order(by: "created")
+        let query = posts.document(id).collection("comments").order(by: "created", descending: true).limit(to: Post.threadLimit)
         commentListeners[id] = query.addSnapshotListener { [weak self] snapshot, error in
             Task { @MainActor in
                 guard let self, self.owner != nil, self.commentViews[id] != nil else { return }
@@ -351,7 +537,7 @@ final class FirebaseLibrary {
                     return
                 }
                 guard let snapshot else { return }
-                let all = snapshot.documents.compactMap { row -> Comment? in
+                let all = snapshot.documents.reversed().compactMap { row -> Comment? in
                     guard let uuid = UUID(uuidString: row.documentID),
                           let author = row.data()["author"] as? String,
                           let text = row.data()["text"] as? String else { return nil }
@@ -389,6 +575,8 @@ final class FirebaseLibrary {
             var post = item
             post.comments = threads[item.id] ?? []
             post.commentsLoaded = threads[item.id] != nil
+            post.likes = others(item)
+            post.likedBy = hearts[item.id]?.on == true ? [viewer] : []
             post.savedBy = saved.contains(item.id) ? [viewer] : []
             return post
         }
@@ -552,9 +740,57 @@ final class FirebaseLibrary {
         try await batch.commit()
     }
 
+    /// The viewer's own heart on a post. The number on the post is the server's and follows a moment later, so until it
+    /// moves the others are counted as they were when the heart was tapped.
+    private struct Heart { var on: Bool; var others: Int?; var counted: Int? }
+    private var hearts: [String: Heart] = [:]
+    private var askedHearts: Set<String> = []
+
+    /// Whether the viewer has liked a post is asked only for posts that come on the screen.
+    private func askHeart(_ id: String) {
+        guard askedHearts.insert(id).inserted else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            guard let row = try? await self.posts.document(id).collection("likes").document(self.viewer.id).getDocument() else {
+                self.askedHearts.remove(id)
+                return
+            }
+            guard self.hearts[id] == nil else { return }
+            self.hearts[id] = Heart(on: row.exists)
+            if row.exists { self.emit() }
+        }
+    }
+
+    private func others(_ post: Post) -> Int {
+        guard let heart = hearts[post.id] else { return post.likes }
+        if let others = heart.others, heart.counted == post.likes { return others }
+        return max(0, post.likes - (heart.on ? 1 : 0))
+    }
+
     func like(_ value: Bool, id: String) async throws {
-        let update = value ? FieldValue.arrayUnion([viewer.id]) : FieldValue.arrayRemove([viewer.id])
-        try await posts.document(id).updateData(["likedBy": update])
+        try requireSession()
+        let before = hearts[id]
+        if let post = timeline.first(where: { $0.id == id }) {
+            hearts[id] = Heart(on: value, others: others(post), counted: post.likes)
+            emit()
+        }
+        let ref = posts.document(id).collection("likes").document(viewer.id)
+        do {
+            if value { try await ref.setData(["uid": viewer.id, "at": FieldValue.serverTimestamp()]) } else { try await ref.delete() }
+        } catch {
+            hearts[id] = before
+            emit()
+            throw error
+        }
+    }
+
+    /// The busiest trends of all, with whoever leads them.
+    func fetchTopTrends() async {
+        guard let rows = try? await posts.whereField("audience", isEqualTo: "all").order(by: "trendHeat", descending: true)
+            .limit(to: 5).getDocuments() else { return }
+        let list = timelinePosts(rows.documents)
+        keep(list)
+        await fetch(list.compactMap(\.trendLeader))
     }
 
     /// Tags from the most used down; with a prefix only the ones that start with it. The counters are kept by Cloud

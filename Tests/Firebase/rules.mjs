@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import {
-  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDocFromServer, getDocsFromServer, query, where,
+  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, documentId, getDocFromServer, getDocsFromServer, limit, orderBy, query, where,
   serverTimestamp, setDoc, setLogLevel, Timestamp, updateDoc, writeBatch,
 } from 'firebase/firestore';
 import { deleteObject, getBytes, ref, uploadBytes } from 'firebase/storage';
@@ -316,10 +316,19 @@ try {
   await assertFails(setDoc(kept(bob), { shift: 44, by: 'alice', at: serverTimestamp() }));
   await assertFails(setDoc(kept(bob), { shift: -4, by: 'bob', at: serverTimestamp() }));
   await assertFails(setDoc(kept(bob, 'abc'), { shift: 4, by: 'bob', at: serverTimestamp() }));
-  await assertFails(updateDoc(post(bob), { likedBy: ['charlie'] }));
-  await assertSucceeds(updateDoc(post(bob), { likedBy: arrayUnion('bob') }));
-  await assertFails(updateDoc(post(charlie), { likedBy: arrayRemove('bob') }));
-  await assertSucceeds(updateDoc(post(bob), { likedBy: arrayRemove('bob') }));
+  const heart = (actor, uid = actor.uid) => doc(actor.db, 'posts', id, 'likes', uid);
+  const give = (actor, uid = actor.uid) => setDoc(heart(actor, uid), { uid, at: serverTimestamp() });
+  await assertFails(updateDoc(post(bob), { likedBy: arrayUnion('bob') }));
+  await assertFails(updateDoc(post(alice), { likeCount: 99 }));
+  await assertFails(updateDoc(post(alice), { score: 99 }));
+  await assertSucceeds(give(bob));
+  await assertFails(give(charlie, 'bob'));
+  await assertFails(setDoc(heart(charlie), { uid: 'charlie', at: Timestamp.fromMillis(0) }));
+  await assertFails(give(guest, 'guest'));
+  await assertSucceeds(getDocFromServer(heart(bob)));
+  await assertFails(getDocFromServer(heart(charlie, 'bob')));
+  await assertFails(deleteDoc(heart(charlie, 'bob')));
+  await assertSucceeds(deleteDoc(heart(bob)));
   const item = (actor) => doc(actor.db, 'posts', id, 'comments', comment);
   const body = { author: 'bob', text: 'Hej', created: serverTimestamp() };
   await assertFails(setDoc(item(charlie), body));
@@ -568,6 +577,19 @@ try {
     await deleteDoc(doc(db, 'users/charlie/edges/alice'));
   });
   const everybodys = (who) => getDocsFromServer(query(collection(who.db, 'posts'), where('audience', '==', 'all')));
+  // How the app really asks: a page at a time, by person, by trend and by tag. People come by their ids or a nick's start.
+  const page = [orderBy('published', 'desc'), limit(60)];
+  const ask = (who, ...parts) => getDocsFromServer(query(collection(who.db, 'posts'), ...parts, ...page));
+  await assertSucceeds(ask(bob, where('audience', '==', 'all')));
+  await assertSucceeds(getDocsFromServer(query(collection(bob.db, 'posts'), where('audience', '==', 'all'), orderBy('trendHeat', 'desc'), limit(5))));
+  await assertSucceeds(ask(bob, where('author', '==', 'alice'), where('audience', '==', 'all')));
+  await assertSucceeds(ask(alice, where('author', '==', 'alice')));
+  await assertSucceeds(ask(bob, where('challenge', '==', id), where('audience', '==', 'all')));
+  await assertSucceeds(ask(bob, where('audience', '==', 'all'), where('tags', 'array-contains', 'kot')));
+  await assertFails(ask(charlie, where('author', '==', 'alice')));
+  await assertSucceeds(getDocsFromServer(query(collection(bob.db, 'users'), where(documentId(), 'in', ['alice', 'charlie']))));
+  await assertSucceeds(getDocsFromServer(query(collection(bob.db, 'users'), where('handle', '>=', 'al'), where('handle', '<=', 'al\uf8ff'), limit(30))));
+  await assertFails(getDocsFromServer(query(collection(guest.db, 'users'), where(documentId(), 'in', ['alice']))));
   const circle = (who) => getDocsFromServer(query(collection(who.db, 'posts'), where('author', '==', 'alice'), where('audience', '==', 'friends')));
   await assertSucceeds(everybodys(charlie));
   await assertFails(getDocsFromServer(collection(charlie.db, 'posts')));
@@ -595,12 +617,12 @@ try {
   await assertSucceeds(getDocFromServer(post(bob)));
   await assertSucceeds(read(bob, main));
   await assertSucceeds(circle(bob));
-  await assertSucceeds(updateDoc(post(bob), { likedBy: arrayUnion('bob') }));
+  await assertSucceeds(setDoc(doc(bob.db, 'posts', id, 'likes', 'bob'), { uid: 'bob', at: serverTimestamp() }));
   await assertSucceeds(getDocsFromServer(collection(bob.db, 'posts', id, 'comments')));
   for (const refused of [
     () => getDocFromServer(post(charlie)), () => read(charlie, main), () => read(charlie, thumb), () => circle(charlie),
     () => getBytes(reelFile(charlie)),
-    () => updateDoc(post(charlie), { likedBy: arrayUnion('charlie') }),
+    () => setDoc(doc(charlie.db, 'posts', id, 'likes', 'charlie'), { uid: 'charlie', at: serverTimestamp() }),
     () => getDocsFromServer(collection(charlie.db, 'posts', id, 'comments')),
     () => setDoc(doc(charlie.db, 'posts', id, 'comments', randomUUID().toUpperCase()), { author: 'charlie', text: 'Hej', created: serverTimestamp() }),
     () => updateDoc(doc(bob.db, 'posts', id), { audience: 'all' }),
