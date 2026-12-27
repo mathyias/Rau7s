@@ -45,12 +45,14 @@ struct DropAvatar: View {
     }
 }
 
-/// The Drops in a line of their own under the tabs of the feed, always one tap away: the viewer's own first, then
-/// everybody else's. The plus stays where it is while the others go by.
+/// The Drops at the top of the feed, always one tap away: the viewer's own first, then everybody else's. The plus stays
+/// where it is while the others go by.
 struct DropRow: View {
     @EnvironmentObject private var store: SocialStore
-    private let size: CGFloat = 50
-    private let height: CGFloat = 56
+    /// Something else speaks in this place.
+    let quiet: Bool
+    static let size: CGFloat = 50
+    private var size: CGFloat { Self.size }
 
     var body: some View {
         TimelineView(.everyMinute) { _ in
@@ -89,7 +91,11 @@ struct DropRow: View {
                 }
             }
         }
-        .frame(height: height)
+        .frame(height: size + 6)
+        .opacity(quiet ? 0 : 1)
+        .allowsHitTesting(!quiet)
+        .accessibilityHidden(quiet)
+        .animation(.easeOut(duration: 0.2), value: quiet)
     }
 
     private func face(_ person: Person) -> some View {

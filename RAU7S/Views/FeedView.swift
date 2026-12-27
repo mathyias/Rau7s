@@ -520,7 +520,7 @@ private struct Timeline: View {
 
     private func page(_ posts: [Post], more: Bool, side: Bool, wide: Bool, topInset: CGFloat) -> some View {
         VStack(spacing: 0) {
-            header(side: side, topInset: topInset)
+            header(side: side, wide: wide, topInset: topInset)
             if let error = store.syncError {
                 ContentUnavailableView {
                     Label("Nie udało się pobrać postów", systemImage: "icloud.slash")
@@ -610,19 +610,34 @@ private struct Timeline: View {
         }
     }
 
-    /// On Duo the wordmark leaves the top (which is cramped) and stands above the menu.
-    private func header(side: Bool, topInset: CGFloat) -> some View {
-        VStack(spacing: 2) {
-            HStack(spacing: 10) {
-                if !side { Wordmark().frame(width: 72, height: 18).padding(.trailing, 4) }
-                GlassTabs(items: [.init(value: false, title: "Dla Ciebie"), .init(value: true, title: "Znajomi")],
-                          selected: friendsOnly) { friendsOnly = $0 }
-                    .layoutPriority(1)
-                Spacer(minLength: 0)
+    /// Which feed it is, and the list to change it. One button, so that the rest of the line belongs to the Drops.
+    private func feedPicker(named: Bool) -> some View {
+        ChoiceMenu(pose: "feedmenu") {
+            Choice("Dla Ciebie", "sparkles", friendsOnly ? .plain : .chosen) { friendsOnly = false }
+            Choice("Znajomi", "person.2.fill", friendsOnly ? .chosen : .plain) { friendsOnly = true }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: friendsOnly ? "person.2.fill" : "sparkles").font(.system(size: 17, weight: .semibold))
+                if named { Text(friendsOnly ? "Znajomi" : "Dla Ciebie").font(.display(16)).lineLimit(1).fixedSize() }
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.textSecondary)
             }
-            // It may lie over the words: it only speaks for a moment.
-            .overlay(alignment: .trailing) { HeaderIsland(store: store, notice: notice) }
-            DropRow()
+            .foregroundStyle(Color.textPrimary)
+            .padding(.horizontal, named ? 14 : 12)
+            .frame(height: DropRow.size)
+            .background(Color.ink.opacity(0.1), in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(RailPress())
+        .accessibilityLabel(friendsOnly ? "Feed: Znajomi" : "Feed: Dla Ciebie")
+    }
+
+    /// On Duo the wordmark leaves the top (which is cramped) and stands above the menu.
+    private func header(side: Bool, wide: Bool, topInset: CGFloat) -> some View {
+        HStack(spacing: 6) {
+            if !side { Wordmark().frame(width: 72, height: 18).padding(.trailing, 4) }
+            feedPicker(named: wide)
+            DropRow(quiet: notice != nil || store.upload != nil)
+                .overlay(alignment: .trailing) { HeaderIsland(store: store, notice: notice) }
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
         .padding(.horizontal, 14)
