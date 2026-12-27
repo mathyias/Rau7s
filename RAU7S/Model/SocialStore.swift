@@ -406,6 +406,11 @@ final class SocialStore: ObservableObject {
         runUpload()
     }
 
+    #if DEBUG
+    /// Something on its way, for a picture of it.
+    func poseUpload() { upload = UploadState(progress: 0.43) }
+    #endif
+
     func retryUpload() { runUpload() }
 
     func dismissUpload() {
@@ -418,7 +423,6 @@ final class SocialStore: ObservableObject {
     private func runUpload() {
         guard let job = pendingUpload else { return }
         upload = UploadState(progress: 0.02)
-        liveUpload.start()
         let grant = BackgroundGrant()
         grant.begin()
         let cloud = self.cloud
@@ -427,6 +431,7 @@ final class SocialStore: ObservableObject {
         Task {
             defer { grant.end() }
             let thumb = await PhotoProcessor.shared.thumbnail(from: job.photo.main)
+            liveUpload.start(drop: job.photo.drop != nil, picture: thumb)
             do {
                 // A film is made first; that is about a third of the way.
                 let making = job.photo.film != nil && renderedFilm == nil ? 0.35 : 0
@@ -542,6 +547,8 @@ final class SocialStore: ObservableObject {
 
     private func report(_ value: Double) {
         guard upload != nil, upload?.failure == nil, upload?.finished != true else { return }
+        // A film is made again when the app was left meanwhile. The number then waits instead of starting over.
+        guard let shown = upload?.progress, value > shown else { return }
         upload?.progress = value
         liveUpload.update(value)
     }

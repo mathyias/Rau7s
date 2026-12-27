@@ -353,6 +353,7 @@ struct FeedView: View {
     #if DEBUG
     private func tour() async {
         guard let screen = ScreenTour.screen else { return }
+        if screen == "uploading" { store.poseUpload() }
         for _ in 0..<60 where store.loading { try? await Task.sleep(for: .milliseconds(250)) }
         let busiest = store.posts.max { $0.commentsCount < $1.commentsCount }
         let friend = store.people.first { store.relation(to: $0) == .friend }
@@ -715,8 +716,8 @@ private struct Timeline: View {
         HStack(spacing: 6) {
             if !side { Wordmark().frame(width: 72, height: 18).padding(.trailing, 4) }
             feedPicker(wide: wide)
-            DropRow(quiet: notice != nil || store.upload != nil)
-                .overlay(alignment: .trailing) { HeaderIsland(store: store, notice: notice) }
+            DropRow(quiet: notice != nil)
+                .overlay(alignment: .trailing) { HeaderIsland(notice: notice) }
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
         .padding(.horizontal, 14)
@@ -867,18 +868,13 @@ private struct FirstCapture: View {
     }
 }
 
-/// The small island at the end of the row with the feed tabs: what the feed has to say ("Zaktualizowano", "Nowe posty")
-/// and the progress of a post being published share it. When the feed speaks while a post is going up, the progress
-/// pill shrinks to its ring with a short wobble, the words slide out of it, stay a moment and draw back in, and the
-/// pill grows to its full size again.
+/// What the feed has to say ("Zaktualizowano", "Nowe posty"), at the end of the row with the Drops, for a moment.
 private struct HeaderIsland: View {
-    @ObservedObject var store: SocialStore
     let notice: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let speaking = notice != nil
-        HStack(spacing: 6) {
+        ZStack {
             if let notice {
                 Text(notice)
                     .font(.footnote.weight(.semibold))
@@ -886,68 +882,11 @@ private struct HeaderIsland: View {
                     .padding(.horizontal, 14)
                     .frame(minHeight: 40)
                     .liquidGlass(Tile())
-                    .transition(.asymmetric(
-                        insertion: .scale(scale: 0.3, anchor: .trailing).combined(with: .opacity),
-                        removal: .scale(scale: 0.3, anchor: .trailing).combined(with: .opacity)))
+                    .transition(.scale(scale: 0.3, anchor: .trailing).combined(with: .opacity))
                     .accessibilityAddTraits(.updatesFrequently)
             }
-            UploadPill(store: store, compact: speaking)
-                .keyframeAnimator(initialValue: 1.0, trigger: speaking) { view, scale in
-                    view.scaleEffect(reduceMotion ? 1 : scale)
-                } keyframes: { _ in
-                    KeyframeTrack {
-                        SpringKeyframe(0.82, duration: 0.14)
-                        SpringKeyframe(1.1, duration: 0.2, spring: .bouncy)
-                        SpringKeyframe(1.0, duration: 0.22)
-                    }
-                }
         }
-        .animation(reduceMotion ? nil : .bouncy(duration: 0.5, extraBounce: 0.18), value: speaking)
-        .animation(reduceMotion ? nil : .snappy, value: notice)
+        .animation(reduceMotion ? nil : .bouncy(duration: 0.5, extraBounce: 0.18), value: notice)
         .sensoryFeedback(.success, trigger: notice) { _, new in new != nil }
-    }
-}
-
-/// Progress of a post being published in the background, small enough to sit beside the feed tabs.
-private struct UploadPill: View {
-    @ObservedObject var store: SocialStore
-    /// Only the sign (the ring, the tick, the warning) while the feed has something to say beside it.
-    var compact = false
-
-    var body: some View {
-        if let upload = store.upload {
-            HStack(spacing: 7) {
-                if let failure = upload.failure {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                    if !compact {
-                        Button("Ponów") { store.retryUpload() }.font(.footnote.weight(.semibold))
-                        Button { store.dismissUpload() } label: { Image(systemName: "xmark").font(.caption.weight(.bold)) }
-                            .accessibilityLabel("Odrzuć")
-                            .accessibilityHint(failure)
-                    }
-                } else if upload.finished {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                    if !compact { Text("Gotowe").font(.footnote.weight(.semibold)) }
-                } else {
-                    Circle().stroke(Color.ink.opacity(0.18), lineWidth: 2.5)
-                        .overlay {
-                            Circle().trim(from: 0, to: max(0.03, upload.progress))
-                                .stroke(Color.ink, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                                .rotationEffect(.degrees(-90))
-                        }
-                        .frame(width: 16, height: 16)
-                    if !compact { Text("\(Int(upload.progress * 100))%").font(.footnote.weight(.semibold).monospacedDigit()) }
-                }
-            }
-            .foregroundStyle(Color.textPrimary)
-            .padding(.horizontal, compact ? 9 : 12)
-            .frame(minHeight: 40)
-            .liquidGlass(Tile())
-            .transition(.opacity.combined(with: .scale(scale: 0.9)))
-            .animation(.easeOut(duration: 0.2), value: upload)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(upload.failure != nil ? LocalizedStringKey("Nie udało się opublikować")
-                                : upload.finished ? LocalizedStringKey("Opublikowano") : LocalizedStringKey("Publikowanie \(Int(upload.progress * 100)) procent"))
-        }
     }
 }

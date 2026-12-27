@@ -20,6 +20,20 @@ final class FilmStage: ObservableObject {
         MusicPlayer.shared.hold(on)
     }
 
+    /// Drops have a sound of their own: turned on there, the feed stays as quiet as it was.
+    private var dropsLoud = false, feedLoud: Bool?
+    func enterDrops() {
+        guard feedLoud == nil else { return }
+        feedLoud = loud
+        loud = dropsLoud
+    }
+    func leaveDrops() {
+        guard let before = feedLoud else { return }
+        dropsLoud = loud
+        feedLoud = nil
+        loud = before
+    }
+
     func show(_ id: String?) { if current != id { current = id } }
     func cover(_ on: Bool) { if covered != on { covered = on } }
 }
@@ -113,7 +127,12 @@ struct FilmPlayer: View {
             if !Task.isCancelled { begin() }
         }
         .onChange(of: active) { _, now in if !now { loop?.player.pause() } }
-        .onChange(of: heard) { if active { begin() } }
+        // Also a song that lies on the film begins or stops there and then.
+        .onChange(of: stage.loud) { _, loud in
+            guard active else { return }
+            if !loud { MusicPlayer.shared.stop(for: post.id) }
+            begin()
+        }
         .onChange(of: stage.held) { _, held in
             guard active else { return }
             if held { loop?.player.pause() } else { loop?.player.play() }

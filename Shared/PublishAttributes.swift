@@ -11,4 +11,9 @@ struct PublishAttributes: ActivityAttributes {
     enum Phase: String, Codable, Hashable {
         case uploading, done, failed
     }
+
+    /// A Drop goes out for a day, everything else is a post.
+    var drop = false
+    /// A very small picture of it: an activity may carry four kilobytes in all.
+    var picture: Data?
 }
