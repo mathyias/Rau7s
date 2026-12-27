@@ -26,7 +26,7 @@ struct DiscussionPanel<Top: View>: View {
 
     var body: some View {
         conversation
-            .onChange(of: focusTick) { _, _ in writing = true }
+            .onChange(of: focusTick) { _, _ in writing = !post.closed }
     }
 
     private var conversation: some View {
@@ -45,7 +45,7 @@ struct DiscussionPanel<Top: View>: View {
                     .id("thread")
                     // Until the thread has come, the comments the card already showed stand in for it.
                     let roots = post.commentsLoaded ? post.topLevelComments : post.previewSource
-                    if roots.isEmpty && post.commentsCount == 0 {
+                    if roots.isEmpty && post.commentsCount == 0 && !post.closed {
                         VStack(spacing: 8) {
                             Image(systemName: "bubble.left.and.bubble.right")
                                 .font(.system(size: 30, weight: .light)).foregroundStyle(Color.textSecondary)
@@ -74,7 +74,13 @@ struct DiscussionPanel<Top: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollDismissesKeyboard(.interactively)
-            .softFooter { composer }
+            .softFooter {
+                if post.closed {
+                    Label("Komentarze są wyłączone", systemImage: "lock.fill")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(Color.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                } else { composer }
+            }
             .onAppear {
                 if jumpToComments { reader.scrollTo("thread", anchor: .top) }
             }
@@ -108,15 +114,17 @@ struct DiscussionPanel<Top: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                 HStack(spacing: 10) {
-                    Button {
-                        replyTarget = root ?? item
-                        writing = true
-                    } label: {
-                        Text("Odpowiedz").font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color.textSecondary)
-                            .frame(minHeight: 30, alignment: .leading)
+                    if !post.closed {
+                        Button {
+                            replyTarget = root ?? item
+                            writing = true
+                        } label: {
+                            Text("Odpowiedz").font(.footnote.weight(.semibold))
+                                .foregroundStyle(Color.textSecondary)
+                                .frame(minHeight: 30, alignment: .leading)
+                        }
+                        .accessibilityLabel("Odpowiedz użytkownikowi \(store.nick(item.author))")
                     }
-                    .accessibilityLabel("Odpowiedz użytkownikowi \(store.nick(item.author))")
                     // Beside the reply, not beside the heart: the name and the text get the width of the row.
                     if item.author == store.viewer || post.author == store.viewer {
                         ChoiceMenu {
