@@ -389,13 +389,12 @@ struct PostPage: View {
         .animation(reduceMotion ? nil : .snappy, value: posts.map(\.id))
     }
 
-    /// The next place of the trend, still free: here one's own picture could be. It does what the sign beside the heart
+    /// The next place of the trend, always the last of the ladder: here one's own picture could be. It does what the sign beside the heart
     /// does, so it is not read out a second time.
     private var vacancy: some View {
         Button { store.challenge(post) } label: {
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(Color.brand.opacity(0.75), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [4, 4]))
-                .overlay { TrendMark(height: 13).foregroundStyle(Color.brand) }
+            RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.ink.opacity(0.1))
+                .overlay { Image(systemName: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.textPrimary) }
                 .frame(width: 34, height: 40)
                 .frame(width: spine).contentShape(Rectangle())
         }
