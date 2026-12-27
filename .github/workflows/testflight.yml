@@ -9,6 +9,7 @@ on:
       - functions/**
       - firebase.json
       - firestore.rules
+      - firestore.indexes.json
       - storage.rules
       - FIREBASE_SETUP.md
       - Tests/Firebase/**
