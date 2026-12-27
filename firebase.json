@@ -40,11 +40,11 @@
       },
       {
         "source": "/p/**",
-        "destination": "/open.html"
+        "destination": "/index.html"
       },
       {
         "source": "/u/**",
-        "destination": "/open.html"
+        "destination": "/index.html"
       }
     ],
     "headers": [
