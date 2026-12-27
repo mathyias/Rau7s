@@ -91,7 +91,8 @@ async function passkey(action, more = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.result) throw new Error('Nie udało się sprawdzić klucza. Spróbuj ponownie.');
-  return data.result;
+  // What the server leaves out comes as null, which the browser refuses.
+  return JSON.parse(JSON.stringify(data.result), (_, value) => value ?? undefined);
 }
 
 async function useKey() {
