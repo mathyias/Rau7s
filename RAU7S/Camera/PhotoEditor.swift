@@ -82,7 +82,7 @@ struct PhotoEditor: View {
 
     var body: some View {
         NavigationStack {
-            Stage(buttonsShown: !writing) { plan, covered in
+            Stage(buttonsShown: !writing, covered: musicOpen) { plan, covered in
                 canvas(wide: plan.wide)
                     .onChange(of: plan.wide, initial: true) { _, now in narrow = !now }
                     .offset(y: lifted.map { -wordsLift(plan, $0) } ?? 0)
@@ -105,6 +105,7 @@ struct PhotoEditor: View {
             } buttons: { wide in bar(wide) }
             .animation(.snappy(duration: 0.28), value: tool)
             .animation(.snappy(duration: 0.28), value: writing)
+            .animation(.easeOut(duration: 0.2), value: musicOpen)
             .toolbar(.hidden, for: .navigationBar)
         }
         .overlay {

@@ -283,7 +283,7 @@ struct CameraView: View {
 
     /// The picture stands where a post has it in the feed, and it is all of the photo: nothing outside it is shown.
     private var finder: some View {
-        Stage { plan, _ in
+        Stage(covered: choosingMusic) { plan, _ in
             Group {
                 if case .unavailable(let message) = camera.phase { unavailable(message) } else { viewfinder }
             }

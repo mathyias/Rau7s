@@ -46,6 +46,8 @@ struct StagePlan {
 struct Stage<Content: View, Buttons: View>: View {
     @Environment(\.railColumn) private var column
     var buttonsShown = true
+    /// A window of glass lies over the bottom of the page: the row there would shine through it.
+    var covered = false
     /// The second value is how much of the bottom is covered: by the keyboard while it is up.
     @ViewBuilder let content: (StagePlan, CGFloat) -> Content
     /// Told whether the page is the wide one.
@@ -60,7 +62,7 @@ struct Stage<Content: View, Buttons: View>: View {
             ZStack(alignment: .topLeading) { content(plan, proxy.safeAreaInsets.bottom) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .overlay(alignment: .bottom) {
-                    if buttonsShown, plan.row {
+                    if buttonsShown, !covered, plan.row {
                         HStack(spacing: 4) { buttons(false) }
                             .buttonStyle(RailPress())
                             .padding(5)
