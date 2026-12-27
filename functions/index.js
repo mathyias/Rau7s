@@ -7,6 +7,7 @@ const { getMessaging } = require('firebase-admin/messaging');
 const { onDocumentCreated, onDocumentDeleted, onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 
 const { refreshCommentPreview } = require('./preview');
+const { deliver, recall, introduce, part } = require('./home');
 const { due, refreshHearts } = require('./hearts');
 const { refreshLeader } = require('./trends');
 const sounds = require('./sounds');
@@ -152,9 +153,15 @@ exports.onAccept = onDocumentUpdated({ document: 'users/{uid}/edges/{other}', re
   const after = event.data.after.get('status');
   if (before !== 'sent' || after !== 'friend') return;
   const { uid, other } = event.params;
+  await Promise.all([introduce(db, uid, other), introduce(db, other, uid)]);
   const who = await handleOf(other);
   await notify(uid, `accepted_${other}`, { type: 'accepted', from: other, text: '' },
     (t) => ({ title: t('accepted'), body: t('acceptedBody', who) }));
+});
+
+// The end of a friendship takes both edges away; each takes along what the other one had put up.
+exports.onPart = onDocumentDeleted({ document: 'users/{uid}/edges/{other}', region }, async (event) => {
+  if (event.data.get('status') === 'friend') await part(db, event.params.uid, event.params.other);
 });
 
 // Comments tell the post's author; replies also tell the author of the comment above.
@@ -233,6 +240,7 @@ exports.onChallenge = onDocumentCreated({ document: 'posts/{post}', region }, as
 // A friend has posted something. It stands in the feed anyway, so there is only the push message.
 exports.onFriendPost = onDocumentCreated({ document: 'posts/{post}', region }, async (event) => {
   const post = event.data.data();
+  await deliver(db, 'post', event.params.post, post);
   const friends = await db.collection(`users/${post.author}/edges`).where('status', '==', 'friend').get();
   if (!friends.size) return;
   const who = await handleOf(post.author);
@@ -283,6 +291,7 @@ exports.onHeart = onDocumentWritten({ document: 'posts/{post}/likes/{uid}', regi
 // A post that is deleted takes its hearts and comments along, and its trend is worked out anew.
 exports.onPostGone = onDocumentDeleted({ document: 'posts/{post}', region }, async (event) => {
   await db.recursiveDelete(event.data.ref);
+  await recall(db, event.params.post, event.data.get('author'));
   const root = event.data.get('challenge');
   if (root) await refreshLeader(db, root);
 });
@@ -366,10 +375,14 @@ async function sweepDrops() {
   const old = await db.collection('drops').where('published', '<=', Timestamp.fromMillis(Date.now() - 24 * 3600 * 1000)).limit(100).get();
   for (const drop of old.docs) await drop.ref.delete();
 }
-exports.onDropCreated = onDocumentCreated({ document: 'drops/{drop}', region }, sweepDrops);
+exports.onDropCreated = onDocumentCreated({ document: 'drops/{drop}', region }, async (event) => {
+  await deliver(db, 'drop', event.params.drop, event.data.data());
+  await sweepDrops();
+});
 exports.onDropSweep = onDocumentCreated({ document: 'posts/{post}', region }, sweepDrops);
 exports.onDropDeleted = onDocumentDeleted({ document: 'drops/{drop}', region }, async (event) => {
   await db.recursiveDelete(event.data.ref);
+  await recall(db, event.params.drop, event.data.get('author'));
   await getStorage().bucket().deleteFiles({ prefix: `drops/${event.data.get('author')}/${event.params.drop}/` });
 });
 

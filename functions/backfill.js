@@ -6,6 +6,7 @@ const { refreshCommentPreview } = require('./preview');
 const { refreshHearts } = require('./hearts');
 const { refreshLeader } = require('./trends');
 const { tagsIn } = require('./tags');
+const { introduce } = require('./home');
 
 initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID });
 const db = getFirestore();
@@ -38,5 +39,10 @@ const db = getFirestore();
   }
   for (const post of posts.docs) await post.ref.update({ moving: FieldValue.delete() });
   for (const root of new Set(posts.docs.map((post) => post.get('challenge')).filter(Boolean))) await refreshLeader(db, root);
+  // What friends have put up, for friendships from before functions/home.js.
+  for (const person of (await db.collection('users').select().get()).docs) {
+    const friends = await person.ref.collection('edges').where('status', '==', 'friend').select().get();
+    await Promise.all(friends.docs.map((edge) => introduce(db, person.id, edge.id)));
+  }
   console.log(`Comment previews written for ${done} of ${posts.size} posts. Marked as public: ${opened}.`);
 })().catch((error) => { console.error(error.message); process.exit(1); });
