@@ -309,6 +309,27 @@ try {
   await assertSucceeds(newPost(alice, randomUUID().toUpperCase(), { music }));
   await env.withSecurityRulesDisabled((admin) => setDoc(doc(admin.firestore(), 'config/music'), { apple: true }));
   await assertSucceeds(newPost(alice, randomUUID().toUpperCase(), { music: apple }));
+  // Advertisements: only those turned on can be read, nobody writes them, and each person marks one once.
+  await env.withSecurityRulesDisabled(async (admin) => {
+    await setDoc(doc(admin.firestore(), 'ads/shown'), { title: 'A', active: true });
+    await setDoc(doc(admin.firestore(), 'ads/waiting'), { title: 'B', active: false });
+  });
+  const shownAds = (who) => getDocsFromServer(query(collection(who.db, 'ads'), where('active', '==', true), limit(20)));
+  const mark = (who, ad, kind, uid = who.uid, more = {}) => setDoc(doc(who.db, 'ads', ad, kind, uid), { at: serverTimestamp(), ...more });
+  await assertSucceeds(shownAds(alice));
+  await assertFails(shownAds(guest));
+  await assertFails(getDocsFromServer(collection(alice.db, 'ads')));
+  await assertFails(getDocFromServer(doc(alice.db, 'ads/waiting')));
+  await assertFails(setDoc(doc(alice.db, 'ads/mine'), { title: 'C', active: true }));
+  await assertSucceeds(mark(alice, 'shown', 'views'));
+  await assertFails(mark(alice, 'shown', 'views'));
+  await assertSucceeds(mark(alice, 'shown', 'taps'));
+  await assertFails(mark(alice, 'shown', 'taps', 'bob'));
+  await assertFails(mark(bob, 'shown', 'views', 'bob', { x: 1 }));
+  await assertFails(mark(bob, 'shown', 'others'));
+  await assertFails(mark(bob, 'waiting', 'views'));
+  await assertFails(getDocFromServer(doc(alice.db, 'ads/shown/views/alice')));
+  await assertFails(uploadBytes(ref(alice.storage, 'ads/x.jpg'), new Uint8Array(200), { contentType: 'image/jpeg' }));
   const kept = (who, id = '1499378607') => doc(who.db, 'songs', id);
   await assertSucceeds(setDoc(kept(alice), { shift: 45, by: 'alice', at: serverTimestamp() }));
   await assertSucceeds(setDoc(kept(bob), { shift: 44.6, by: 'bob', at: serverTimestamp() }));

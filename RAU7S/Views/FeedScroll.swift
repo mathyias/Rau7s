@@ -22,7 +22,11 @@ final class FeedFocus: ObservableObject {
     private var seen: Set<String> = []
     private var settling: Task<Void, Never>?
 
-    var index: Int { current.flatMap { order.firstIndex(of: $0) } ?? 0 }
+    /// The place among the posts; an advertisement counts as the post after it.
+    var index: Int {
+        guard let current, let place = order.firstIndex(of: current) else { return 0 }
+        return order[..<place].filter { AdPlaces.number($0) == nil }.count
+    }
 
     /// The post that is looked at: the page the list rests on, or the contender chosen on it.
     var active: String? { current.map { chosen[$0] ?? $0 } }

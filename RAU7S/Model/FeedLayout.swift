@@ -27,3 +27,25 @@ extension FeedLayout {
     /// row against the rounded frame, so wide pages get more room; narrow ones keep the snug 12 pt.
     static func margin(forWidth width: CGFloat) -> CGFloat { width >= 630 ? 24 : 12 }
 }
+
+/// Where the advertisements stand among the posts of the feed.
+enum AdPlaces {
+    static let mark = "ad-"
+
+    /// The pages of the feed in their order: after every `every` posts one of them, never the last page. The number
+    /// says which one it is, counted from 0, so that a page keeps its name while older posts are added.
+    static func weave(_ posts: [String], every: Int, on: Bool) -> [String] {
+        guard on, every > 0, posts.count > every else { return posts }
+        var pages: [String] = []
+        for (index, id) in posts.enumerated() {
+            if index > 0, index.isMultiple(of: every) { pages.append(mark + String(index / every - 1)) }
+            pages.append(id)
+        }
+        return pages
+    }
+
+    /// The number of the advertisement, or nil for a post.
+    static func number(_ page: String) -> Int? {
+        page.hasPrefix(mark) ? Int(page.dropFirst(mark.count)) : nil
+    }
+}

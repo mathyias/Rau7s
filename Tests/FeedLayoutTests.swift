@@ -27,6 +27,10 @@ struct FeedLayoutTests {
         precondition(FeedLayout(size: unfolded, regular: true, accessibility: false).split)
         // The first row of a page keeps clear of the rounded frame once the screen is wide.
         precondition(FeedLayout.margin(forWidth: 390) == 12 && FeedLayout.margin(forWidth: 790) == 24)
+        let six = ["a", "b", "c", "d", "e", "f"]
+        precondition(AdPlaces.weave(six, every: 2, on: true) == ["a", "b", "ad-0", "c", "d", "ad-1", "e", "f"])
+        precondition(AdPlaces.weave(six, every: 6, on: true) == six && AdPlaces.weave(six, every: 2, on: false) == six)
+        precondition(AdPlaces.number("ad-3") == 3 && AdPlaces.number("a") == nil)
         print("FeedLayoutTests passed")
     }
 }

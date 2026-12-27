@@ -56,6 +56,18 @@ const like = (id, uid) => db.doc(`posts/${id}/likes/${uid}`).set({ uid, at: Time
   assert.ok((await db.doc('users/bob/home/fresh').get()).get('gone').toMillis() - now.toMillis() <= 24 * 3600 * 1000);
   await part(db, 'bob', 'ann');
   assert.deepEqual(await home('bob'), []);
+  // Advertisements.
+  const ads = require('./functions/ads');
+  assert.deepEqual(await ads.settings(db), { on: false, every: 10 });
+  assert.deepEqual(await ads.set(db, { on: true, every: 1 }, 'admin'), { on: true, every: 4 });
+  assert.deepEqual(await ads.settings(db), { on: true, every: 4 });
+  for (const link of ['http://a.b', 'javascript:alert(1)', 'https://me:pw@a.b', '']) assert.equal(typeof ads.read({ title: 'A', link }), 'string');
+  assert.equal(ads.read({ title: ' A  b ', link: 'https://a.b/c' }).title, 'A b');
+  assert.equal(ads.picture('data:image/jpeg;base64,AAAA'), null);
+  await db.doc('ads/one').set({ title: 'A', text: '', link: 'https://a.b', button: '', active: true, created: Timestamp.now() });
+  await Promise.all(['ann', 'bob'].map((uid) => db.doc(`ads/one/views/${uid}`).set({ at: Timestamp.now() })));
+  const [one] = await ads.list(db);
+  assert.deepEqual([one.views, one.taps, one.active], [2, 0, true]);
   console.log('server numbers passed');
   process.exit(0);
 })().catch((error) => { console.error(error); process.exit(1); });

@@ -67,6 +67,11 @@ service firebase.storage {
       allow delete: if request.auth != null && request.auth.uid == owner;
     }
 
+    // The picture of an advertisement; only the server puts one here.
+    match /ads/{file} {
+      allow get: if request.auth != null;
+    }
+
     // A sound somebody added. Its document in Firestore comes first, and there are five of those a day at most, so
     // nothing else can be stored here. A reported and hidden sound falls silent.
     match /sounds/{owner}/{file} {
