@@ -167,8 +167,11 @@ struct PhotoEditor: View {
         return min(max(0, place - seen * 0.6), max(0, plan.picture.height - seen))
     }
 
+    private var answers: Bool { store.challengeTarget != nil }
+
     private var title: some View {
-        Text("Nowy post").font(.display(18)).lineLimit(1).frame(minHeight: StagePlan.line).accessibilityAddTraits(.isHeader)
+        // What it will be is asked at the end, unless that is known already.
+        Text(store.dropping ? "Nowy Drop" : answers ? "Nowy post" : "Podgląd").font(.display(18)).lineLimit(1).frame(minHeight: StagePlan.line).accessibilityAddTraits(.isHeader)
     }
 
     /// Unfolded: the caption, the open tool and the way out, one under another beside the picture.
@@ -179,7 +182,7 @@ struct PhotoEditor: View {
             if !writing {
                 Rectangle().fill(Color.hairline).frame(height: 1)
                 panel(tool ?? .look, wide: true).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipped()
-                StageButton(title: "Opublikuj", busy: saving, action: place).padding(.horizontal, 16)
+                StageButton(title: answers ? "Opublikuj" : "Dalej", busy: saving, action: place).padding(.horizontal, 16)
             }
         }
         .padding(.vertical, 18)
@@ -233,7 +236,7 @@ struct PhotoEditor: View {
         } else if composing == nil {
             VStack(spacing: 8) {
                 captionLine
-                StageButton(title: "Opublikuj", busy: saving, action: place)
+                StageButton(title: answers ? "Opublikuj" : "Dalej", busy: saving, action: place)
             }
             .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 16)
             .frame(height: plan.panel.height, alignment: .top)
@@ -628,7 +631,7 @@ struct PhotoEditor: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Schowaj klawiaturę")
                     Button(action: place) {
-                        Text("Opublikuj").font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(answers ? "Opublikuj" : "Dalej").font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
                             .padding(.horizontal, 16).frame(height: 38)
                             .background(Color.brand, in: Tile())
                     }
@@ -642,7 +645,7 @@ struct PhotoEditor: View {
     private func place() {
         guard !saving else { return }
         writing = false
-        if store.challengeTarget != nil { save() } else { placing = true }
+        if answers { save() } else { placing = true }
     }
 
     private func save(as drop: DropAudience? = nil) {

@@ -350,8 +350,8 @@ struct FeedView: View {
             selected = .messages
             if let person = store.messaging.conversations.first?.other ?? friend { messagesPath = [.chat(person)] }
         case "profile": selected = .profile
-        case "drop", "dropown":
-            if let person = screen == "drop" ? store.droppers.first : store.viewer { store.watch(person, row: true) }
+        case "drop", "drophold", "dropown":
+            if let person = screen != "dropown" ? store.droppers.first : store.viewer { store.watch(person, row: true) }
         case "person", "closed":
             selected = .discover
             if let friend { discoverPath = [.profile(friend)] }

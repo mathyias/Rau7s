@@ -64,6 +64,7 @@ struct DropRow: View {
                     }
                 }
                 .padding(.trailing, 14)
+                .animation(.snappy(duration: 0.35), value: store.droppers)
             }
             .scrollIndicators(.hidden)
         }
@@ -102,11 +103,12 @@ struct DropRow: View {
     }
 
     private func face(_ person: Person) -> some View {
-        Avatar(person: person, size: size - 8)
+        // One that has been seen goes pale and to the end of the row.
+        let fresh = person == store.viewer || store.unseen(person)
+        return Avatar(person: person, size: size - 8)
             .padding(4)
-            .overlay {
-                DropRing(left: store.drops(of: person).last?.remaining() ?? 0, fresh: person == store.viewer || store.unseen(person), width: 2.5)
-            }
+            .overlay { DropRing(left: store.drops(of: person).last?.remaining() ?? 0, fresh: fresh, width: 2.5) }
+            .saturation(fresh ? 1 : 0).opacity(fresh ? 1 : 0.45)
             .frame(width: 44, height: 44).contentShape(Rectangle())
     }
 }
@@ -171,6 +173,7 @@ struct DropViewer: View {
     private var person: Person? { queue.people.indices.contains(turn) ? queue.people[turn] : nil }
     private var drop: Post? { drops.indices.contains(place) ? drops[place] : nil }
     private var mine: Bool { person == store.viewer }
+    private var bare: Bool { held && stage.held }
     private var paused: Bool { held || typing || sending || listing || asking || reporting || scene != .active }
 
     var body: some View {
@@ -194,12 +197,21 @@ struct DropViewer: View {
         .onAppear {
             resting = stage.current
             begin(from: 0)
+            #if DEBUG
+            if ScreenTour.screen == "drophold" { held = true }
+            #endif
         }
         .onDisappear {
+            stage.hold(false)
             MusicPlayer.shared.stop()
             stage.show(resting)
         }
         .onChange(of: drop?.id, initial: true) { _, _ in arrive() }
+        .task(id: paused) {
+            // A tap is not a hold: the sound does not stop for it.
+            if paused { try? await Task.sleep(for: .milliseconds(150)) }
+            if !Task.isCancelled { stage.hold(paused) }
+        }
         .task(id: "\(drop?.id ?? "") \(paused) \(ready == drop?.id)") { await run() }
     }
 
@@ -219,7 +231,8 @@ struct DropViewer: View {
                     .overlay { if let music = drop.music, music.words { SongWords(music: music, owner: drop.id) } }
                     .id(drop.id)
             }
-            .overlay(alignment: .top) { head(drop, person) }
+            // Held, only the picture is there.
+            .overlay(alignment: .top) { head(drop, person).opacity(bare ? 0 : 1) }
             .overlay(alignment: .bottomLeading) {
                 if !drop.caption.isEmpty {
                     MentionText(drop.caption, linked: false).font(.display(17)).foregroundStyle(.white).lineLimit(4)
@@ -227,8 +240,10 @@ struct DropViewer: View {
                         .padding(.horizontal, 14).padding(.top, 40).padding(.bottom, 14)
                         .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
                         .allowsHitTesting(false)
+                        .opacity(bare ? 0 : 1)
                 }
             }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: bare)
             .aspectRatio(0.8, contentMode: .fit)
             .onGeometryChange(for: CGFloat.self) { $0.size.width.rounded() } action: { width = $0 }
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
