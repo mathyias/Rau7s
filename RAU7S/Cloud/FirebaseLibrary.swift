@@ -70,6 +70,7 @@ final class FirebaseLibrary {
             cloud.followCircles()
         }
         AdShelf.shared.start()
+        TrendyPlus.shared.start()
         listeners.append(db.collection("config").document("music").addSnapshotListener { [weak self] entry, _ in
             // Without an answer everything stays as it is.
             guard let entry else { return }

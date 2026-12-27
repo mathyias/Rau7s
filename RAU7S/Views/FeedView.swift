@@ -515,6 +515,7 @@ private struct Timeline: View {
     /// Counted up to put the cursor in the comment field beside the feed.
     @State private var writes = 0
     @ObservedObject private var ads = AdShelf.shared
+    @ObservedObject private var plus = TrendyPlus.shared
 
     static let batch = 10
 
@@ -538,7 +539,7 @@ private struct Timeline: View {
     var body: some View {
         let all = listed
         let posts = Array(all.prefix(shown))
-        let ids = AdPlaces.weave(posts.map(\.id), every: ads.every, on: ads.on)
+        let ids = AdPlaces.weave(posts.map(\.id), every: ads.every, on: ads.on && !plus.active)
         GeometryReader { proxy in
             let side = prefersTrailingControls(proxy.safeAreaInsets, size: proxy.size)
             let layout = FeedLayout(size: proxy.size, regular: horizontalClass == .regular, accessibility: typeSize.isAccessibilitySize)
