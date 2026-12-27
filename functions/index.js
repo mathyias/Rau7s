@@ -7,6 +7,7 @@ const { getMessaging } = require('firebase-admin/messaging');
 const { onDocumentCreated, onDocumentDeleted, onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 
 const { refreshCommentPreview } = require('./preview');
+const { due, refreshHearts } = require('./hearts');
 const { refreshLeader } = require('./trends');
 const sounds = require('./sounds');
 const choices = require('./push');
@@ -218,6 +219,9 @@ exports.onJointPost = onDocumentCreated({ document: 'posts/{post}', region }, as
 exports.onChallenge = onDocumentCreated({ document: 'posts/{post}', region }, async (event) => {
   const post = event.data.data();
   if (!post.challenge) return;
+  // From now on it has a place, even without a single heart.
+  if (post.score === undefined) await event.data.ref.update({ score: 0 });
+  await refreshLeader(db, post.challenge);
   const root = (await db.doc(`posts/${post.challenge}`).get()).data();
   if (!root || root.author === post.author) return;
   const who = await handleOf(post.author);
@@ -246,11 +250,12 @@ exports.onFriendPost = onDocumentCreated({ document: 'posts/{post}', region }, a
 // Hearts and comments move the places of a trend. Whoever loses the first one is told, once per trend until it is read.
 exports.onTrendScore = onDocumentUpdated({ document: 'posts/{post}', region }, async (event) => {
   const { before, after } = event.data;
-  const same = (before.get('likedBy') ?? []).length === (after.get('likedBy') ?? []).length
-    && (before.get('talkers') ?? 0) === (after.get('talkers') ?? 0)
+  const same = before.get('score') === after.get('score')
     && before.get('audience') === after.get('audience');
   if (same) return;
   const root = after.get('challenge') ?? event.params.post;
+  // An ordinary post that nobody has answered.
+  if (root === event.params.post && !after.get('trendCount')) return;
   const change = await refreshLeader(db, root);
   if (!change?.before || change.before.author === change.leader.author) return;
   const who = await handleOf(change.leader.author);
@@ -259,17 +264,24 @@ exports.onTrendScore = onDocumentUpdated({ document: 'posts/{post}', region }, a
   }, (t) => ({ title: t('takeover'), body: t('takeoverBody', who) }));
 });
 
-// New likes: one notification per person and post.
-exports.onLike = onDocumentUpdated({ document: 'posts/{post}', region }, async (event) => {
-  const before = new Set(event.data.before.get('likedBy') ?? []);
-  const author = event.data.after.get('author');
-  for (const uid of event.data.after.get('likedBy') ?? []) {
-    if (before.has(uid) || uid === author) continue;
-    const who = await handleOf(uid);
-    await notify(author, `like_${event.params.post}_${uid}`, {
-      type: 'like', from: uid, post: event.params.post, text: '',
-    }, (t) => ({ title: t('like'), body: t('likeBody', who) }));
-  }
+// A heart is given or taken back (see hearts.js). One notification per person and post; of a post with very many hearts the
+// author hears now and then, not every time.
+exports.onHeart = onDocumentWritten({ document: 'posts/{post}/likes/{uid}', region }, async (event) => {
+  const { post, uid } = event.params;
+  await refreshHearts(db, post);
+  if (event.data.before.exists || !event.data.after.exists) return;
+  const about = await db.doc(`posts/${post}`).get();
+  if (!about.exists || about.get('author') === uid || !due(about.get('likeCount') ?? 0)) return;
+  const who = await handleOf(uid);
+  await notify(about.get('author'), `like_${post}_${uid}`, { type: 'like', from: uid, post, text: '' },
+    (t) => ({ title: t('like'), body: t('likeBody', who) }));
+});
+
+// A post that is deleted takes its hearts and comments along, and its trend is worked out anew.
+exports.onPostGone = onDocumentDeleted({ document: 'posts/{post}', region }, async (event) => {
+  await db.recursiveDelete(event.data.ref);
+  const root = event.data.get('challenge');
+  if (root) await refreshLeader(db, root);
 });
 
 // Tag counters: tags/{tag} = { name, count } is the number of captions and comments that use the tag (once each).
@@ -314,7 +326,7 @@ exports.onTagCommentDelete = onDocumentDeleted({ document: 'posts/{post}/comment
 // The talk of a post is written onto the post itself (see preview.js), so a card of the feed shows a few comments at
 // once. Any write to a comment (new, edited, liked, deleted) brings it up to date.
 exports.onCommentPreview = onDocumentWritten({ document: 'posts/{post}/comments/{id}', region }, async (event) => {
-  await refreshCommentPreview(db, event.params.post);
+  await refreshCommentPreview(db, event.params.post, !event.data.after.exists);
 });
 
 // Sounds people add: how often each is used, hiding those that several people report, and the file of a deleted one.
@@ -390,8 +402,8 @@ exports.deleteAccount = onCall({ region }, async (request) => {
   } catch (error) { console.warn('stamp cleanup skipped', error.code); }
 
   // Likes on other posts.
-  const liked = await db.collection('posts').where('likedBy', 'array-contains', uid).get();
-  for (const post of liked.docs) await post.ref.update({ likedBy: FieldValue.arrayRemove(uid) });
+  const liked = await db.collectionGroup('likes').where('uid', '==', uid).get();
+  for (const like of liked.docs) await like.ref.delete();
 
   // Mirrored edges, conversations, then the profile with its sub-collections and the handle.
   const edges = await profile.collection('edges').get();

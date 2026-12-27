@@ -421,13 +421,6 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'revision', 'thumb', 'audience'])
           && validFields();
       }
-      function react() {
-        let old = resource.data.likedBy;
-        let new = request.resource.data.likedBy;
-        let uid = request.auth.uid;
-        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy'])
-          && ((!(uid in old) && new == old.concat([uid])) || new == old.removeAll([uid]));
-      }
       allow read: if signedIn() && open(resource.data);
       allow create: if signedIn() && uuid(id) && validFields()
         && request.resource.data.keys().hasOnly(['author', 'caption', 'published', 'revision', 'likedBy', 'thumb',
@@ -435,8 +428,17 @@ service cloud.firestore {
         && soundExists() && appleAllowed() && validPartner() && validJoint() && validChallenge() && validMoment() && exists(profile(request.auth.uid))
         && self(request.resource.data.author) && request.resource.data.likedBy == []
         && request.resource.data.published == request.time;
-      allow update: if signedIn() && (edit() || (react() && open(resource.data)));
+      allow update: if signedIn() && edit();
       allow delete: if self(resource.data.author);
+
+      // Hearts lie one by one: everybody writes and sees only their own. The numbers on the post come from the server.
+      match /likes/{uid} {
+        allow get: if self(uid);
+        allow create: if self(uid) && open(get(post(id)).data)
+          && request.resource.data.keys().hasOnly(['uid', 'at'])
+          && request.resource.data.uid == uid && request.resource.data.at == request.time;
+        allow delete: if self(uid);
+      }
 
       // A stamp on one of the neighbouring frames (m2, m1, p1, p2). Only the author of the post and the friends who
       // may see the frames can read or leave one; there is one stamp per person and frame, so the document id is

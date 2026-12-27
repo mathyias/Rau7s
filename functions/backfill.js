@@ -3,13 +3,15 @@
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const { refreshCommentPreview } = require('./preview');
+const { refreshHearts } = require('./hearts');
+const { refreshLeader } = require('./trends');
 const { tagsIn } = require('./tags');
 
 initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID });
 const db = getFirestore();
 
 (async () => {
-  const posts = await db.collection('posts').select('audience', 'caption', 'tags').get();
+  const posts = await db.collection('posts').select('audience', 'caption', 'tags', 'likedBy', 'published', 'challenge').get();
   let done = 0;
   let opened = 0;
   for (const post of posts.docs) {
@@ -20,7 +22,14 @@ const db = getFirestore();
     }
     const tags = post.get('audience') === 'friends' ? [] : tagsIn(post.get('caption'));
     if (tags.length && post.get('tags') === undefined) await post.ref.update({ tags });
-    if (await refreshCommentPreview(db, post.id)) done += 1;
+    // Hearts used to be a list on the post itself.
+    for (const uid of post.get('likedBy') ?? []) {
+      await post.ref.collection('likes').doc(uid).set({ uid, at: post.get('published') });
+    }
+    if ((post.get('likedBy') ?? []).length) await post.ref.update({ likedBy: [] });
+    await refreshHearts(db, post.id, true);
+    if (await refreshCommentPreview(db, post.id, true)) done += 1;
   }
+  for (const root of new Set(posts.docs.map((post) => post.get('challenge')).filter(Boolean))) await refreshLeader(db, root);
   console.log(`Comment previews written for ${done} of ${posts.size} posts. Marked as public: ${opened}.`);
 })().catch((error) => { console.error(error.message); process.exit(1); });

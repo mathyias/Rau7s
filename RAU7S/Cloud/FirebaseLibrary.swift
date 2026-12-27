@@ -372,11 +372,15 @@ final class FirebaseLibrary {
             guard let author = data["author"] as? String,
                   let revision = UUID(uuidString: data["revision"] as? String ?? ""),
                   UUID(uuidString: row.documentID) != nil else { return nil }
-            let liked = (data["likedBy"] as? [String] ?? []).map { Person(rawValue: $0) }
             var post = Post(id: row.documentID, author: Person(rawValue: author),
                             caption: data["caption"] as? String ?? "",
                             published: (data["published"] as? Timestamp)?.dateValue(),
-                            revision: revision, likedBy: Set(liked))
+                            revision: revision)
+            post.likes = data["likeCount"] as? Int ?? 0
+            post.authorLiked = author != viewer.id && data["selfLiked"] as? Bool == true
+            post.trendCount = data["trendCount"] as? Int
+            post.trendHeat = data["trendHeat"] as? Int
+            post.trendLeader = data["trendLeader"] as? String
             post.friendsOnly = data["audience"] as? String == "friends"
             post.hasThumb = data["thumb"] as? Bool ?? false
             post.hasLive = data["live"] as? Bool ?? false
@@ -486,6 +490,7 @@ final class FirebaseLibrary {
     // Only keep listeners for onscreen threads (including a detail pushed over a page).
     func showComments(_ id: String) {
         commentViews[id, default: 0] += 1
+        askHeart(id)
         recentThreads.removeAll { $0 == id }
         guard commentListeners[id] == nil else { return }
         listenToComments(id, attempt: 0)
@@ -550,6 +555,8 @@ final class FirebaseLibrary {
             var post = item
             post.comments = threads[item.id] ?? []
             post.commentsLoaded = threads[item.id] != nil
+            post.likes = others(item)
+            post.likedBy = hearts[item.id]?.on == true ? [viewer] : []
             post.savedBy = saved.contains(item.id) ? [viewer] : []
             return post
         }
@@ -713,9 +720,57 @@ final class FirebaseLibrary {
         try await batch.commit()
     }
 
+    /// The viewer's own heart on a post. The number on the post is the server's and follows a moment later, so until it
+    /// moves the others are counted as they were when the heart was tapped.
+    private struct Heart { var on: Bool; var others: Int?; var counted: Int? }
+    private var hearts: [String: Heart] = [:]
+    private var askedHearts: Set<String> = []
+
+    /// Whether the viewer has liked a post is asked only for posts that come on the screen.
+    private func askHeart(_ id: String) {
+        guard askedHearts.insert(id).inserted else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            guard let row = try? await self.posts.document(id).collection("likes").document(self.viewer.id).getDocument() else {
+                self.askedHearts.remove(id)
+                return
+            }
+            guard self.hearts[id] == nil else { return }
+            self.hearts[id] = Heart(on: row.exists)
+            if row.exists { self.emit() }
+        }
+    }
+
+    private func others(_ post: Post) -> Int {
+        guard let heart = hearts[post.id] else { return post.likes }
+        if let others = heart.others, heart.counted == post.likes { return others }
+        return max(0, post.likes - (heart.on ? 1 : 0))
+    }
+
     func like(_ value: Bool, id: String) async throws {
-        let update = value ? FieldValue.arrayUnion([viewer.id]) : FieldValue.arrayRemove([viewer.id])
-        try await posts.document(id).updateData(["likedBy": update])
+        try requireSession()
+        let before = hearts[id]
+        if let post = timeline.first(where: { $0.id == id }) {
+            hearts[id] = Heart(on: value, others: others(post), counted: post.likes)
+            emit()
+        }
+        let ref = posts.document(id).collection("likes").document(viewer.id)
+        do {
+            if value { try await ref.setData(["uid": viewer.id, "at": FieldValue.serverTimestamp()]) } else { try await ref.delete() }
+        } catch {
+            hearts[id] = before
+            emit()
+            throw error
+        }
+    }
+
+    /// The busiest trends of all, with whoever leads them.
+    func fetchTopTrends() async {
+        guard let rows = try? await posts.whereField("audience", isEqualTo: "all").order(by: "trendHeat", descending: true)
+            .limit(to: 5).getDocuments() else { return }
+        let list = timelinePosts(rows.documents)
+        keep(list)
+        await fetch(list.compactMap(\.trendLeader))
     }
 
     /// Tags from the most used down; with a prefix only the ones that start with it. The counters are kept by Cloud

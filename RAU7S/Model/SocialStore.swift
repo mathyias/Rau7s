@@ -114,6 +114,7 @@ final class SocialStore: ObservableObject {
         await cloud.fetchPosts(of: person)
     }
     func fetchPosts(tagged tag: String) async { await cloud.fetchPosts(tagged: tag) }
+    func fetchTopTrends() async { await cloud.fetchTopTrends() }
     func fetchSaved() async { await cloud.fetchSaved() }
     /// The next page of older posts; false when there are none left.
     func older() async -> Bool { await cloud.older() }

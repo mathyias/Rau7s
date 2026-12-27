@@ -119,6 +119,7 @@ struct FriendsView: View {
             }
             tagList = await store.tagList(prefix: key, limit: 50)
         }
+        .task { await store.fetchTopTrends() }
         // Somebody who is not on this phone yet is looked for on the server.
         .task(id: query) {
             guard scope != .tags, !query.isEmpty else { return }
@@ -159,7 +160,7 @@ struct FriendsView: View {
                                     .font(.headline).lineLimit(2)
                                 Text("Prowadzi \(store.nick(leader.author))").foregroundStyle(Color.textSecondary)
                                     .font(.footnote).lineLimit(1)
-                                Text("Postów w trendzie: \(trend.count)").foregroundStyle(Color.textSecondary)
+                                Text("Postów w trendzie: \(max(trend.count, root.trendCount ?? 0))").foregroundStyle(Color.textSecondary)
                                     .font(.footnote).lineLimit(1)
                             }
                             .multilineTextAlignment(.leading)
