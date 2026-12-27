@@ -89,11 +89,19 @@ async function fetched(url, file, pause) {
 }
 // The 4:5 the app shows, and a small one; for a film its first frame.
 async function cut(item) {
+  try { return await made4(item); } catch (error) { console.log(`No file for ${item.media.key}: ${String(error.message).slice(0, 80)}`); return false; }
+}
+async function made4(item) {
   const m = item.media, out = `media/${m.key}`;
   if (existsSync(`${out}-thumb.jpg`)) return true;
   const source = item.film ? await fetched(`https://assets.mixkit.co/videos/${m.clip}/${m.clip}-720.mp4`, `media/clip${m.clip}.mp4`, 3)
     : await fetched(m.url, `media/${m.key}-raw.jpg`, 0.4);
   if (!source) { console.log(`No file for ${m.key}`); return false; }
+  if (item.film) {
+    // Some clips are shorter than planned.
+    const whole = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', source]).toString());
+    m.at = Math.max(0, Math.min(m.at, whole - m.length - 0.2));
+  }
   const frame = `crop='min(iw,ih*0.8)':'min(ih,iw*1.25)':'clip(iw*${m.x ?? 0.5}-ow/2,0,iw-ow)':'(ih-oh)/2',scale=1080:1350:flags=lanczos,setsar=1`;
   run(...(item.film ? ['-ss', `${m.at}`] : []), '-i', source, '-frames:v', '1', '-vf', frame, '-q:v', '3', `${out}.jpg`);
   if (item.film) {
