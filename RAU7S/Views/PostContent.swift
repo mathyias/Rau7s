@@ -427,14 +427,16 @@ struct PostPage: View {
     private var options: some View {
         ChoiceMenu(pose: "postmenu") {
             Choice(saved ? "Usuń z zapisanych" : "Zapisz post", saved ? "bookmark.fill" : "bookmark") { store.toggleSave(post.id) }
-            // What somebody shows to friends only is not passed on.
-            if post.friendsOnly, !mine {
-            } else if let film = store.filmFile(post) {
-                Choice("Udostępnij", "square.and.arrow.up") {
-                    Task { do { try await ShareSheet.film(film) } catch { store.problem = error.localizedDescription } }
+            // The link opens the post in the app. Of what is for friends only, others pass nothing on.
+            if !post.friendsOnly || mine {
+                Choice("Udostępnij", "square.and.arrow.up") { ShareSheet.show(AppLink.post(post.id).url) }
+                if let film = store.filmFile(post) {
+                    Choice("Wyślij film", "film") {
+                        Task { do { try await ShareSheet.film(film) } catch { store.problem = error.localizedDescription } }
+                    }
+                } else if let shareImage {
+                    Choice("Wyślij zdjęcie", "photo") { ShareSheet.show(UIImage(cgImage: shareImage.image)) }
                 }
-            } else if let shareImage {
-                Choice("Udostępnij", "square.and.arrow.up") { ShareSheet.show(UIImage(cgImage: shareImage.image)) }
             }
             if let song, song.online, let page = URL(string: song.link) {
                 Choice("Cały utwór", "arrow.up.right") { UIApplication.shared.open(page) }

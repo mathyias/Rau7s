@@ -103,6 +103,7 @@ struct RAU7SApp: App {
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.34)) { launching = false }
                 } catch { return }
             }
+            .onOpenURL { url in if let link = AppLink(url) { PushCenter.shared.link = link } }
             .preferredColorScheme(Appearance(rawValue: appearance)?.scheme)
             .environmentObject(session)
             .tint(Color.brand)

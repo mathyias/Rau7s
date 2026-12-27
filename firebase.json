@@ -26,7 +26,7 @@
     "public": "web",
     "ignore": [
       "firebase.json",
-      "**/.*",
+      "**/.DS_Store",
       "**/node_modules/**"
     ],
     "cleanUrls": true,
@@ -37,6 +37,14 @@
           "functionId": "admin",
           "region": "europe-west1"
         }
+      },
+      {
+        "source": "/p/**",
+        "destination": "/open.html"
+      },
+      {
+        "source": "/u/**",
+        "destination": "/open.html"
       }
     ],
     "headers": [
@@ -50,6 +58,15 @@
           {
             "key": "Cache-Control",
             "value": "no-store"
+          }
+        ]
+      },
+      {
+        "source": "/.well-known/apple-app-site-association",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
           }
         ]
       }

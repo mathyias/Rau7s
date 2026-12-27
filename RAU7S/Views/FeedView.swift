@@ -10,6 +10,9 @@ enum Route: Hashable {
     case tag(String)
     case chat(Person)
     case newMessage
+    /// Everything that leads on to a person or a post is a route itself: a page pushed in the other way does not take them.
+    case friends(Person)
+    case notifications
 }
 
 /// Whether the feed is being scrolled. Read by the pages when they want to start work: a page that only passes by
@@ -174,6 +177,8 @@ struct FeedView: View {
 
     /// How wide the column of the system at the trailing edge is, where the Duo has its clock. The menu stands in it.
     @State private var column: CGFloat = 0
+    /// Why a link leads nowhere.
+    @State private var deadLink: String?
 
     var body: some View {
         let requests = store.people.filter { store.relation(to: $0) == .incoming }.count
@@ -272,10 +277,15 @@ struct FeedView: View {
 
         .modifier(SocialError())
         .notice("Zgłoszenie wysłane", $store.notice)
+        .notice("Nie można otworzyć linku", $deadLink)
         // A tagged @handle anywhere in the app opens that person's profile in the tab being used.
         .environment(\.openURL, OpenURLAction { url in
             if url.scheme == "rauls", url.host == "t" {
                 open(.tag(url.lastPathComponent.lowercased()))
+                return .handled
+            }
+            if let link = AppLink(url) {
+                follow(link)
                 return .handled
             }
             // A page on the web: a song, a licence.
@@ -315,6 +325,20 @@ struct FeedView: View {
                 open(target)
             }
         }
+        .onChange(of: push.link, initial: true) { _, link in
+            guard let link else { return }
+            push.link = nil
+            Task {
+                for _ in 0..<150 where store.loading { try? await Task.sleep(for: .milliseconds(100)) }
+                store.cameraPresented = false
+                store.watching = nil
+                // One that was published a moment ago may still be on its way.
+                if case .post(let id) = link {
+                    for _ in 0..<20 where store.library.post(id) == nil { try? await Task.sleep(for: .milliseconds(100)) }
+                }
+                follow(link)
+            }
+        }
         .onChange(of: store.unreadMessages, initial: true) { _, count in push.setBadge(count) }
     }
 
@@ -350,6 +374,10 @@ struct FeedView: View {
             selected = .messages
             if let person = store.messaging.conversations.first?.other ?? friend { messagesPath = [.chat(person)] }
         case "profile": selected = .profile
+        case "friendopen":
+            selected = .profile
+            if let friend { profilePath = [.friends(store.viewer), .profile(friend)] }
+        case "link": if let busiest { push.link = AppLink(AppLink.post(busiest.id).url) }
         case "drop", "drophold", "dropown":
             if let person = screen != "dropown" ? store.droppers.first : store.viewer { store.watch(person, row: true) }
         case "person", "closed":
@@ -368,6 +396,24 @@ struct FeedView: View {
         case .discover: discoverPath.append(route)
         case .messages: messagesPath.append(route)
         default: profilePath.append(route)
+        }
+    }
+
+    /// A link to a post or a person, from another app or from a message.
+    private func follow(_ link: AppLink) {
+        switch link {
+        case .post(let id):
+            guard store.library.post(id) != nil else {
+                deadLink = String(localized: "Tego posta nie ma albo widzą go tylko znajomi autora.")
+                return
+            }
+            open(.post(id))
+        case .person(let nick):
+            guard let person = store.person(handle: nick) else {
+                deadLink = String(localized: "Nie ma takiego profilu.")
+                return
+            }
+            open(.profile(person))
         }
     }
 
@@ -405,6 +451,8 @@ struct FeedView: View {
             case .tag(let name): TagPage(tag: name)
             case .chat(let person): ChatView(person: person)
             case .newMessage: NewMessageView()
+            case .friends(let person): FriendsPage(person: person)
+            case .notifications: NotificationsView()
             }
         }
         .backTile()

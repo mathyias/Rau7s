@@ -132,7 +132,6 @@ struct NotificationsView: View {
         }
         .background(Color.canvas.ignoresSafeArea())
         .centeredTitle("Powiadomienia")
-        .backTile()
         .onAppear { store.notifications.markAllRead() }
     }
 

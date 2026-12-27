@@ -28,6 +28,8 @@ final class PushCenter: ObservableObject {
     static let shared = PushCenter()
 
     @Published var target: PushTarget?
+    /// A link that was opened. It waits here until somebody is signed in.
+    @Published var link: AppLink?
     @Published private(set) var status = UNAuthorizationStatus.notDetermined
     weak var messagingDelegate: MessagingDelegate?
     /// The person whose conversation is on screen: their messages need no banner over it.

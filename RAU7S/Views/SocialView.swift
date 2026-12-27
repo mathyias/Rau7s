@@ -357,7 +357,10 @@ private struct RelationshipControls: View {
 
     private var friendMenu: some View {
         Button { removing = true } label: {
-            Text("Znajomi")
+            HStack(spacing: 6) {
+                Text("Znajomi")
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.textSecondary)
+            }
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 16)
                 .frame(minHeight: 44)
@@ -422,7 +425,7 @@ struct ProfileView: View {
             if isOwn {
                 NavigationLink { SettingsView() } label: { Image(systemName: "gearshape") }
                     .accessibilityLabel("Ustawienia")
-                NavigationLink { NotificationsView() } label: {
+                NavigationLink(value: Route.notifications) {
                     Image(systemName: store.notifications.unreadCount > 0 ? "bell.badge" : "bell")
                 }
                 .accessibilityLabel(store.notifications.unreadCount > 0
@@ -431,6 +434,10 @@ struct ProfileView: View {
                     .accessibilityLabel("Edytuj profil")
             } else {
                 ChoiceMenu {
+                    Choice("Udostępnij profil", "square.and.arrow.up") { shareProfile() }
+                    if store.relation(to: person) == .friend {
+                        Choice("Usuń ze znajomych", "person.badge.minus", .destructive) { parting = true }
+                    }
                     if store.isBlocked(person) {
                         Choice("Odblokuj \(store.nick(person))", "hand.raised.slash") { setBlocked(false) }
                     } else {
@@ -442,11 +449,19 @@ struct ProfileView: View {
                 .accessibilityLabel("Więcej")
             }
         }
+        .choice("Usunąć \(store.nick(person)) ze znajomych?",
+                message: "Znikniecie z listy swoich znajomych. Możecie zaprosić się ponownie.", isPresented: $parting) {
+            Choice("Usuń ze znajomych", nil, .destructive) { store.setRelation(.stranger, to: person) }
+        }
         .choice("Zablokować \(store.nick(person))?",
                 message: "Ta osoba nie wyśle Ci zaproszenia ani wiadomości, a jej posty znikną z Twojego feedu. Znajomość zostanie zakończona.",
                 isPresented: $blocking) {
             Choice("Zablokuj", nil, .destructive) { setBlocked(true) }
         }
+    }
+
+    private func shareProfile() {
+        ShareSheet.show(AppLink.person(String(store.handle(person).dropFirst())).url)
     }
 
     private func setBlocked(_ value: Bool) {
@@ -458,6 +473,7 @@ struct ProfileView: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var blocking = false
+    @State private var parting = false
 
     @ViewBuilder private func gallery(_ posts: [Post], wide: Bool = false) -> some View {
         let current: ProfileTab = isOwn ? tab : .gallery
@@ -551,7 +567,7 @@ struct ProfileView: View {
                         metric("1. miejsca", leading, accent: leading > 0)
                     }
                     if let friends {
-                        NavigationLink { FriendsPage(person: person) } label: {
+                        NavigationLink(value: Route.friends(person)) {
                             metric("Znajomi", friends.count).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -562,7 +578,7 @@ struct ProfileView: View {
                 .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 1) }
             }
             if !mutual.isEmpty {
-                NavigationLink { FriendsPage(person: person) } label: {
+                NavigationLink(value: Route.friends(person)) {
                     HStack(spacing: 8) {
                         HStack(spacing: -8) {
                             ForEach(mutual.prefix(3)) { friend in
@@ -577,7 +593,10 @@ struct ProfileView: View {
                 }
                 .buttonStyle(.plain)
             }
-            if !isOwn {
+            if isOwn {
+                Button { shareProfile() } label: { Label("Udostępnij profil", systemImage: "square.and.arrow.up") }
+                    .buttonStyle(SoftButton())
+            } else {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) { otherActions }.fixedSize(horizontal: true, vertical: false)
                     VStack(alignment: .leading, spacing: 10) { otherActions }
