@@ -128,7 +128,7 @@
 <div class="wrap">
   <footer>
     <div>© <span id="year"></span> Trendy</div>
-    <div><a href="/support.html" data-i18n="nav.support">Support</a><a href="/privacy.html" data-i18n="foot.privacy">Privacy policy</a></div>
+    <div><a href="/support.html" data-i18n="nav.support">Support</a><a href="/privacy.html" data-i18n="foot.privacy">Privacy policy</a><a href="/terms.html" data-i18n="foot.terms">Terms</a></div>
   </footer>
 </div>
 <script src="/config.js"></script>
@@ -141,6 +141,13 @@
   // Android has no such strip, nor have the other browsers of the iPhone: there it is one of our own.
   const ua = navigator.userAgent, android = /Android/.test(ua), apple = /iPhone|iPad|iPod/.test(ua);
   const safari = apple && /Version\/[\d.]+.*Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPT\/|DuckDuckGo/.test(ua);
+  // Messenger, Instagram and others open links in a page of their own, which never hands them to the app by itself.
+  // So this page does it, once: going back to it must not open the app again. Safari has done it before it came here.
+  if (link && (/FBAN|FBAV|FB_IAB|Instagram|Messenger/.test(ua) || (apple && !/Safari\//.test(ua)))) {
+    let done = false;
+    try { done = sessionStorage.getItem(location.pathname) === '1'; sessionStorage.setItem(location.pathname, '1'); } catch { /* not kept */ }
+    if (!done) addEventListener('load', () => setTimeout(() => { location.href = `trendy://${link[1]}/${link[2]}`; }, 50));
+  }
   const store = android ? c.playStoreUrl : apple && !safari ? c.appStoreUrl : '';
   if (store) {
     const bar = document.getElementById('appbar');

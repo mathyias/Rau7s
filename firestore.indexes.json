@@ -219,6 +219,12 @@
       "fieldPath": "gone",
       "ttl": true,
       "indexes": []
+    },
+    {
+      "collectionGroup": "passkeyChallenges",
+      "fieldPath": "expires",
+      "ttl": true,
+      "indexes": []
     }
   ]
 }

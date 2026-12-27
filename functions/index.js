@@ -14,6 +14,7 @@ const { refreshLeader } = require('./trends');
 const { push } = require('./tally');
 const sounds = require('./sounds');
 const choices = require('./push');
+const passkeys = require('./passkeys');
 
 initializeApp();
 const db = getFirestore();
@@ -438,7 +439,15 @@ exports.deleteAccount = onCall({ region }, async (request) => {
   await db.recursiveDelete(profile);
   if (handle) await db.doc(`handles/${handle}`).delete();
   await getAuth().deleteUser(uid);
+  await passkeys.forget(db, uid);
   return { deleted: true };
+});
+
+// Passkeys, see passkeys.js. The account it runs as is the one that may sign tokens ("Service Account Token Creator").
+let passkey;
+exports.passkey = onCall({ region, maxInstances: 20, serviceAccount: 'firebase-adminsdk-fbsvc@' }, (request) => {
+  passkey ??= passkeys.make({ db, auth: getAuth() });
+  return passkey(request.auth, request.data);
 });
 
 // Back office for whostrendy.com/admin (reports, support requests, accounts). See admin.js.

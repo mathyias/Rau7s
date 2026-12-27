@@ -141,7 +141,10 @@ try {
   await assertFails(ticket(bob, { extra: 1 }));
   await assertFails(ticket(guest));
   await assertFails(getDocFromServer(doc(bob.db, 'support/' + randomUUID())));
-  await assertFails(getDocFromServer(doc(bob.db, 'admins/bob')));
+  for (const path of ['admins/bob', 'passkeys/bob', 'passkeyChallenges/bob', 'adminLog/bob']) {
+    await assertFails(getDocFromServer(doc(bob.db, path)));
+    await assertFails(setDoc(doc(bob.db, path), { uid: bob.uid ?? 'bob', role: 'admin' }));
+  }
   await assertFails(setDoc(doc(bob.db, 'admins/bob'), { role: 'admin' }));
   await assertFails(getDocFromServer(doc(bob.db, 'reports/' + randomUUID())));
   await assertFails(read(guest, main));
