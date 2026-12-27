@@ -130,11 +130,34 @@ struct TourPage: View {
         case "editprofile": NavigationStack { EditorPage() }
         case "credits": NavigationStack { SongCredits() }
         case "crop": AvatarCropView(image: Self.drawing) { _ in }
+        case "island": islands
         default: EmptyView()
         }
     }
 
-    static func covers(_ name: String?) -> Bool { ["settings", "privacy", "privacymenu", "friendlist", "notifications", "pushsettings", "pushmenu", "account", "appearance", "editprofile", "credits", "crop"].contains(name) }
+    static func covers(_ name: String?) -> Bool { ["settings", "privacy", "privacymenu", "friendlist", "notifications", "pushsettings", "pushmenu", "account", "appearance", "editprofile", "credits", "crop", "island"].contains(name) }
+
+    /// What the lock screen and the Dynamic Island show of a post and of a Drop on their way.
+    private var islands: some View {
+        let picture = Self.drawing.preparingThumbnail(of: CGSize(width: 96, height: 128))?.jpegData(compressionQuality: 0.5)
+        let post = PublishAttributes(picture: picture), drop = PublishAttributes(drop: true, picture: picture)
+        let going = PublishAttributes.ContentState(progress: 0.43, phase: .uploading)
+        let done = PublishAttributes.ContentState(progress: 1, phase: .done), failed = PublishAttributes.ContentState(progress: 0.43, phase: .failed)
+        return ScrollView {
+            VStack(spacing: 10) {
+                HStack(spacing: 60) {
+                    PublishPicture(item: drop, state: going, size: 24)
+                    PublishMark(state: going, size: 13)
+                }
+                .padding(.horizontal, 10).padding(.vertical, 6).background(.black, in: Capsule())
+                ForEach(Array([(drop, going), (drop, done), (drop, failed), (post, going), (post, done)].enumerated()), id: \.offset) { _, one in
+                    PublishBanner(item: one.0, state: one.1).background(.black, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                }
+            }
+            .frame(maxWidth: 380).padding(10)
+        }
+        .frame(maxWidth: .infinity).background(Color.gray)
+    }
 
     /// Something to crop.
     private static let drawing = UIGraphicsImageRenderer(size: CGSize(width: 900, height: 1200)).image { context in
