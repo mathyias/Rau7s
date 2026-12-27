@@ -50,6 +50,10 @@ final class Messaging: ObservableObject {
     private var chatListeners: [String: ListenerRegistration] = [:]
     private var chatViews: [String: Int] = [:]
     private var marking: Set<String> = []
+    /// The messages of open chats: the latest are followed, older ones come as somebody scrolls up to them.
+    private var lists: [String: PagedList<ChatMessage, DocumentSnapshot>] = [:]
+    private var turning: Set<String> = []
+    private static let page = 40
 
     init(me: Person) { self.me = me }
 
@@ -130,21 +134,48 @@ final class Messaging: ObservableObject {
         chatViews[id, default: 0] += 1
         guard chatListeners[id] == nil else { return }
         let query = db.collection("threads").document(id).collection("messages")
-            .order(by: "created").limit(toLast: 300)
+            .order(by: "created", descending: true).limit(to: Self.page)
         chatListeners[id] = query.addSnapshotListener { [weak self] snapshot, _ in
             Task { @MainActor in
                 guard let self, let snapshot, self.chatViews[id] != nil else { return }
-                // What was deleted stays gone: messages up to the moment of the deletion are not shown.
-                let cleared = self.threads.first { $0.id == id }?.cleared
-                self.messages[id] = snapshot.documents.compactMap { row -> ChatMessage? in
-                    let data = row.data(with: .estimate)
-                    guard let from = data["from"] as? String, let text = data["text"] as? String else { return nil }
-                    let created = (data["created"] as? Timestamp)?.dateValue()
-                    if let cleared, let created, created <= cleared { return nil }
-                    return ChatMessage(id: row.documentID, from: Person(rawValue: from), text: text, created: created)
-                }
+                self.lists[id, default: PagedList()].follow(snapshot.documents.compactMap(Self.message),
+                                                            full: snapshot.documents.count >= Self.page,
+                                                            last: snapshot.documents.last) { $0.created }
+                self.settle(id)
             }
         }
+    }
+
+    nonisolated private static func message(_ row: QueryDocumentSnapshot) -> ChatMessage? {
+        let data = row.data(with: .estimate)
+        guard let from = data["from"] as? String, let text = data["text"] as? String else { return nil }
+        return ChatMessage(id: row.documentID, from: Person(rawValue: from), text: text,
+                           created: (data["created"] as? Timestamp)?.dateValue())
+    }
+
+    /// Oldest first. What was deleted stays gone: messages up to the moment of the deletion are not shown, and nothing
+    /// older than that is asked for.
+    private func settle(_ id: String) {
+        guard let all = lists[id]?.items else { return }
+        let cleared = threads.first { $0.id == id }?.cleared
+        let shown = all.filter { item in
+            guard let cleared, let created = item.created else { return true }
+            return created > cleared
+        }
+        if shown.count < all.count { lists[id]?.close() }
+        messages[id] = shown.reversed()
+    }
+
+    func hasOlder(_ id: String) -> Bool { lists[id]?.more == true }
+
+    func older(_ id: String) async {
+        guard let list = lists[id], list.more, let cursor = list.cursor, turning.insert(id).inserted else { return }
+        defer { turning.remove(id) }
+        guard let page = try? await db.collection("threads").document(id).collection("messages")
+            .order(by: "created", descending: true).start(afterDocument: cursor).limit(to: Self.page).getDocuments(),
+              chatViews[id] != nil else { return }
+        lists[id]?.append(page.documents.compactMap(Self.message), full: page.documents.count >= Self.page, last: page.documents.last)
+        settle(id)
     }
 
     func close(_ id: String) {
@@ -153,6 +184,7 @@ final class Messaging: ObservableObject {
         chatViews[id] = nil
         chatListeners.removeValue(forKey: id)?.remove()
         messages[id] = nil
+        lists[id] = nil
     }
 
     func send(_ text: String, to other: Person, friend: Bool) async throws {

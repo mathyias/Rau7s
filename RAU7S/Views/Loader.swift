@@ -37,3 +37,30 @@ struct PatientLoader: View {
         }
     }
 }
+
+/// Stands at the end of a long list and fetches the next part when it comes near the screen, so nobody has to tap
+/// anything. The page takes it away once there is nothing more; without a connection it simply tries again.
+struct LoadsMore: View {
+    /// The other end of a chat: the list grows upwards, and has to come to rest at its newest message first.
+    var settle = Duration.zero
+    let load: () async -> Void
+    @State private var near = false
+
+    var body: some View {
+        RaulsLoader()
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .onGeometryChange(for: Bool.self) { proxy in
+                // A system list only makes the rows that are in view, and does not say where they are.
+                guard let seen = proxy.bounds(of: .scrollView) else { return true }
+                return seen.insetBy(dx: 0, dy: -300).intersects(CGRect(origin: .zero, size: proxy.size))
+            } action: { near = $0 }
+            .task(id: near) {
+                guard near else { return }
+                try? await Task.sleep(for: settle)
+                while !Task.isCancelled {
+                    await load()
+                    try? await Task.sleep(for: .milliseconds(600))
+                }
+            }
+    }
+}
