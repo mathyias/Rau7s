@@ -109,6 +109,11 @@ final class SocialStore: ObservableObject {
     func find(nick: String) async -> Person? { await cloud.find(nick: nick) }
     func search(_ term: String) async { await cloud.search(term) }
     func fetch(post id: String) async { await cloud.fetchTrend(of: id) }
+    /// The next places of a trend, for whoever has come this far down in it.
+    func climb(_ root: String, past place: Int) async {
+        guard let first = library.post(root), (first.trendCount ?? 0) > 1 || library.trend(of: root).count > 1 else { return }
+        await cloud.climb(root, past: place)
+    }
     func fetchPosts(of person: Person) async {
         await cloud.refreshProfile(person)
         await cloud.fetchPosts(of: person)

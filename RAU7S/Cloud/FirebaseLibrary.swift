@@ -18,6 +18,8 @@ final class FirebaseLibrary {
     private var shelfEnds: [String: DocumentSnapshot] = [:]
     private var shelfSeen: Set<String> = []
     private var turningShelves: Set<String> = []
+    /// How many places of a trend have been read, from the top.
+    private var climbed: [String: Int] = [:]
     /// The comments of a post: the latest are followed, older ones come as somebody scrolls down to them.
     private var talks: [String: PagedList<Comment, DocumentSnapshot>] = [:]
     private var turningTalks: Set<String> = []
@@ -178,15 +180,39 @@ final class FirebaseLibrary {
         await fetch([id])
         let root = timeline.first { $0.id == id }?.challenge ?? id
         await fetch([root])
-        guard let rows = try? await posts.whereField("challenge", isEqualTo: root).whereField("audience", isEqualTo: "all")
-            .order(by: "published", descending: true).limit(to: 100).getDocuments() else { return }
-        keep(timelinePosts(rows.documents))
+        await climb(root, past: 1)
+        // Down to the place of the post itself, so that its number is right; not for ever, though.
+        guard root != id, let score = timeline.first(where: { $0.id == id })?.score else { return }
+        let steps = ladder(root)
+        for _ in 0..<5 {
+            guard let end = shelfEnds[steps.key], (end.get("score") as? Int ?? 0) >= score else { return }
+            await turn([steps], size: Self.rungs)
+        }
+    }
+
+    // A trend from its best answer down, a few places ahead of whoever looks through it.
+    private static let rungs = 20
+    private func ladder(_ root: String) -> Shelf {
+        Shelf(key: "^" + root, query: posts.whereField("challenge", isEqualTo: root).whereField("audience", isEqualTo: "all")
+            .order(by: "score", descending: true).order(by: "published"))
+    }
+
+    func climb(_ root: String, past place: Int) async {
+        let steps = ladder(root)
+        if !shelfSeen.contains(steps.key) {
+            guard turningShelves.insert(steps.key).inserted else { return }
+            defer { turningShelves.remove(steps.key) }
+            await start([steps], size: Self.rungs)
+        } else if place + 6 > climbed[steps.key] ?? 0 {
+            await turn([steps], size: Self.rungs)
+        }
     }
 
     /// The feed shows a trend as one page, so an answer among the new posts brings the post it answers along.
     private func completeTrends() {
         let have = Set(timeline.map(\.id))
-        let roots = Set(timeline.compactMap(\.challenge)).subtracting(have)
+        // And whoever leads it, for the page begins with them.
+        let roots = Set(timeline.compactMap(\.challenge)).union(timeline.compactMap(\.trendLeader)).subtracting(have)
         guard !roots.isEmpty else { return }
         Task { await fetch(Array(roots)) }
     }
@@ -225,25 +251,27 @@ final class FirebaseLibrary {
         return sum
     }
 
-    private func start(_ shelves: [Shelf]) async {
+    private func start(_ shelves: [Shelf], size first: Int = 60) async {
         for shelf in shelves {
             // Coming back to a page only brings what is new.
-            let again = shelfSeen.contains(shelf.key), size = again ? 30 : 60
+            let again = shelfSeen.contains(shelf.key), size = again ? 30 : first
             guard let rows = try? await shelf.query.limit(to: size).getDocuments() else { continue }
             if !again {
                 shelfSeen.insert(shelf.key)
                 shelfEnds[shelf.key] = rows.documents.count >= size ? rows.documents.last : nil
+                climbed[shelf.key] = rows.documents.count
             }
             keep(timelinePosts(rows.documents))
         }
     }
 
-    private func turn(_ shelves: [Shelf]) async {
+    private func turn(_ shelves: [Shelf], size: Int = 45) async {
         for shelf in shelves {
             guard let end = shelfEnds[shelf.key], turningShelves.insert(shelf.key).inserted else { continue }
             defer { turningShelves.remove(shelf.key) }
-            guard let rows = try? await shelf.query.start(afterDocument: end).limit(to: 45).getDocuments() else { continue }
-            shelfEnds[shelf.key] = rows.documents.count >= 45 ? rows.documents.last : nil
+            guard let rows = try? await shelf.query.start(afterDocument: end).limit(to: size).getDocuments() else { continue }
+            shelfEnds[shelf.key] = rows.documents.count >= size ? rows.documents.last : nil
+            climbed[shelf.key, default: 0] += rows.documents.count
             keep(timelinePosts(rows.documents))
         }
     }

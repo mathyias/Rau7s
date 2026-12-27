@@ -42,6 +42,8 @@ struct PostPage: View {
     private var post: Post { posts.first { $0.id == chosen } ?? posts[0] }
     private var root: String { store.library.root(of: posts[0].id) }
     private var trend: Bool { posts.count > 1 }
+    /// How many there are, also those that have not been loaded.
+    private var total: Int { max(posts.count, store.library.post(root)?.trendCount ?? 0) }
     private var place: Int { (posts.firstIndex { $0.id == post.id } ?? 0) + 1 }
     private var mine: Bool { post.author == store.viewer }
     private var liked: Bool { post.liked(by: store.viewer) }
@@ -99,6 +101,15 @@ struct PostPage: View {
             store.showComments(post.id)
             // The next contender is ready before the swipe.
             if posts.indices.contains(place) { MediaLoader.prefetch([store.photo(posts[place])].compactMap { $0 }) }
+        }
+        // The places further down are there before the swipe comes to them.
+        .task(id: "\(root) \(place)") {
+            while motion.moving, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(80)) }
+            guard !Task.isCancelled else { return }
+            let untouched = chosen == posts[0].id
+            await store.climb(root, past: place)
+            // Nobody has looked at this page yet: it begins with whoever leads.
+            if untouched, first == nil, focus.current != root, let best = store.trend(of: root).first?.id { chosen = best }
         }
         .onDisappear {
             if let listening { store.hideComments(listening) }
@@ -353,12 +364,12 @@ struct PostPage: View {
                 .foregroundStyle(place == 1 ? Color.brand : Color.textPrimary)
                 .contentTransition(.numericText())
                 .lineLimit(1).minimumScaleFactor(0.5)
-            Text("z \(posts.count)").font(.caption.weight(.semibold)).foregroundStyle(Color.textSecondary)
+            Text("z \(total)").font(.caption.weight(.semibold)).foregroundStyle(Color.textSecondary)
         }
         .animation(reduceMotion ? nil : .snappy, value: place)
         .padding(.top, 2)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Miejsce \(place) z \(posts.count)")
+        .accessibilityLabel("Miejsce \(place) z \(total)")
     }
 
     /// The places around this one, as small pictures; the ladder climbs along when somebody overtakes.
