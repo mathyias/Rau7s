@@ -1,0 +1,40 @@
+name: TEMP demo crowd
+
+# Temporary helper: a hundred demo accounts to look around in. The step stands in .github/crowd-stage.txt:
+# all, wipe, fill, drops, ties, news or none.
+on:
+  push:
+    paths:
+      - .github/crowd-stage.txt
+
+permissions:
+  contents: read
+
+jobs:
+  crowd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+          package-manager-cache: false
+      - name: Run the step
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          OWNER_HASH: a7461905af93d1e4b02eb800a04cd2a9ff93affe7734df5526553c6e8e04824b
+        run: |
+          set -euo pipefail
+          read -r stage < .github/crowd-stage.txt
+          [[ "$stage" =~ ^(all|wipe|fill|drops|ties|news)$ ]] || { echo "Nothing to do."; exit 0; }
+          mkdir -p "$RUNNER_TEMP/seed" && cp tools/crowd.mjs tools/crowd-data.mjs tools/crowd-photos.json tools/preview.js tools/trends.js "$RUNNER_TEMP/seed/"
+          cd "$RUNNER_TEMP/seed"
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null; }
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund firebase-admin@13 >/dev/null
+          cp -r "$GITHUB_WORKSPACE/RAU7S" .
+          node crowd.mjs "$stage"
