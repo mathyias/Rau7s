@@ -197,7 +197,7 @@ struct DropViewer: View {
             begin(from: 0)
             #if DEBUG
             if ScreenTour.screen == "drophold" { held = true }
-            if ScreenTour.screen == "dropvisit", let person { Task { try? await Task.sleep(for: .seconds(2)); visit(person) } }
+            if ScreenTour.screen == "dropvisit", let person = queue.people.first { Task { try? await Task.sleep(for: .seconds(2)); visit(person) } }
             #endif
         }
         .onDisappear {
@@ -205,6 +205,8 @@ struct DropViewer: View {
             MusicPlayer.shared.stop()
             stage.show(resting)
         }
+        // What lies under a cover may not hear of a link before the cover is gone, so the Drop closes by itself.
+        .onReceive(PushCenter.shared.$link) { if $0 != nil { dismiss() } }
         .onChange(of: drop?.id, initial: true) { _, _ in arrive() }
         .task(id: paused) {
             // A tap is not a hold: the sound does not stop for it.
