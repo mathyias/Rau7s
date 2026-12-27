@@ -13,6 +13,18 @@
 <main class="page">
   <h1 data-i18n="support.title">Support</h1>
   <p data-i18n="support.intro"></p>
+  <form id="contact" class="contact" novalidate>
+    <h2 data-i18n="support.form"></h2>
+    <label><span data-i18n="support.topic"></span><select name="topic">
+      <option value="account" data-i18n="support.t1"></option><option value="report" data-i18n="support.t2"></option><option value="rights" data-i18n="support.t3"></option><option value="privacy" data-i18n="support.t4"></option><option value="other" data-i18n="support.t5"></option>
+    </select></label>
+    <label><span data-i18n="support.email"></span><input name="email" type="email" maxlength="254" autocomplete="email" required></label>
+    <label><span data-i18n="support.message"></span><textarea name="message" rows="6" maxlength="3000" required></textarea></label>
+    <p class="hint" data-i18n="support.hint"></p>
+    <input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <button class="btn" type="submit" data-i18n="support.send"></button>
+    <p id="said" role="status"></p>
+  </form>
   <h2 data-i18n="support.h1"></h2><p data-i18n="support.p1"></p>
   <h2 data-i18n="support.h2"></h2><p data-i18n="support.p2"></p>
   <h2 data-i18n="support.h3"></h2><p data-i18n="support.p3"></p>
@@ -28,6 +40,27 @@
     const p = document.getElementById('mail'); p.hidden = false;
     const a = document.createElement('a'); a.href = 'mailto:' + mail; a.textContent = mail; p.appendChild(a);
   }
+
+  const form = document.getElementById('contact'), said = document.getElementById('said');
+  let lang = 'en', shown = null;
+  const tell = (key) => { shown = key; said.textContent = key ? window.SITE_I18N.T[lang][key] : ''; };
+  document.addEventListener('site-lang', (e) => { lang = e.detail; tell(shown); });
+  const topic = new URLSearchParams(location.search).get('topic');
+  if (topic && form.topic.querySelector(`option[value="${CSS.escape(topic)}"]`)) form.topic.value = topic;
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!form.checkValidity() || form.message.value.trim().length < 5) return tell('support.check');
+    const send = form.querySelector('button');
+    send.disabled = true;
+    tell(null);
+    try {
+      const answer = await fetch('/account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: {
+        action: 'contact', topic: form.topic.value, email: form.email.value.trim(), message: form.message.value.trim(), website: form.website.value, lang } }) });
+      if (answer.ok) { form.message.value = ''; tell('support.sent'); }
+      else tell(answer.status === 429 ? 'support.many' : answer.status === 400 ? 'support.check' : 'support.failed');
+    } catch { tell('support.failed'); }
+    send.disabled = false;
+  });
 </script>
 </body>
 </html>

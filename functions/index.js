@@ -24,37 +24,43 @@ const region = 'europe-west1';
 // gets English. Devices without one get Polish,
 // because the devices registered before the language was stored belong to Polish-speaking accounts.
 const TEXT = {
-  pl: { friendpost: 'Nowy post', friendpostBody: '{who} dodaje nowy post', hidden: 'Otwórz Trendy, aby zobaczyć', challenge: 'Twój post trenduje', challengeBody: '{who} trenduje Twój post. Zobacz odpowiedź.', takeover: 'Tracisz 1. miejsce', takeoverBody: '{who} prowadzi teraz w trendzie.',
+  pl: { login: "Nowe logowanie", loginBody: "Ktoś wszedł na Twoje konto z nowego urządzenia. To nie Ty? Otwórz Bezpieczeństwo.", held: "Twój post jest ukryty", heldBody: "Sprawdzamy zgłoszenie. Damy znać najpóźniej za 30 dni.", restored: "Twój post wrócił", restoredBody: "Sprawdziliśmy zgłoszenie. Post znów jest widoczny.", removed: "Usunęliśmy Twój post", removedBody: "Post łamał zasady Trendy. Odwołasz się w Ustawieniach → Pomoc.", reportheld: "Twoje zgłoszenie", reportheldBody: "Sprawa jest trudniejsza. Odpowiemy najpóźniej za 30 dni.", reportdoneBody: "Sprawdziliśmy Twoje zgłoszenie. Dziękujemy.", reportdone: "Twoje zgłoszenie",
+    friendpost: 'Nowy post', friendpostBody: '{who} dodaje nowy post', hidden: 'Otwórz Trendy, aby zobaczyć', challenge: 'Twój post trenduje', challengeBody: '{who} trenduje Twój post. Zobacz odpowiedź.', takeover: 'Tracisz 1. miejsce', takeoverBody: '{who} prowadzi teraz w trendzie.',
     joint: 'Wspólny moment', jointBody: '{who} czeka na Twoje zdjęcie. Masz 15 minut.', joinedBody: '{who} dodaje zdjęcie do wspólnego momentu',
     someone: 'Ktoś', request: 'Prośba o rozmowę od {who}', invite: 'Nowe zaproszenie', inviteBody: '{who} zaprasza Cię do znajomych',
     accepted: 'Zaproszenie przyjęte', acceptedBody: '{who} jest już Twoim znajomym', reply: '{who} odpowiedział(a)',
     comment: '{who} skomentował(a)', mention: '{who} oznaczył(a) Cię', like: 'Nowe polubienie', likeBody: '{who} polubił(a) Twój post',
     stamp: 'Reakcja na klatkę', stampBody: '{who} zareagował(a) na Twoją klatkę' },
-  en: { friendpost: 'New post', friendpostBody: '{who} shared a new post', hidden: 'Open Trendy to see it', challenge: 'Your post is trending', challengeBody: '{who} trended your post. See the answer.', takeover: 'You lost 1st place', takeoverBody: '{who} now leads the trend. Take it back.',
+  en: { login: "New sign-in", loginBody: "Someone entered your account on a new device. Not you? Open Security.", held: "Your post is hidden", heldBody: "We are looking into a report. You will hear from us within 30 days.", restored: "Your post is back", restoredBody: "We have looked into the report. The post can be seen again.", removed: "We removed your post", removedBody: "The post broke the rules of Trendy. You can appeal in Settings → Help.", reportheld: "Your report", reportheldBody: "This case is harder. We will answer within 30 days.", reportdoneBody: "We have looked into your report. Thank you.", reportdone: "Your report",
+    friendpost: 'New post', friendpostBody: '{who} shared a new post', hidden: 'Open Trendy to see it', challenge: 'Your post is trending', challengeBody: '{who} trended your post. See the answer.', takeover: 'You lost 1st place', takeoverBody: '{who} now leads the trend. Take it back.',
     joint: 'Shared moment', jointBody: '{who} is waiting for your photo. You have 15 minutes.', joinedBody: '{who} added a photo to your shared moment',
     someone: 'Someone', request: 'Chat request from {who}', invite: 'New invitation', inviteBody: '{who} invited you to be friends',
     accepted: 'Invitation accepted', acceptedBody: '{who} is now your friend', reply: '{who} replied',
     comment: '{who} commented', mention: '{who} tagged you', like: 'New like', likeBody: '{who} liked your post',
     stamp: 'Frame reaction', stampBody: '{who} reacted to your frame' },
-  de: { friendpost: 'Neuer Beitrag', friendpostBody: '{who} hat etwas Neues gepostet', hidden: 'Öffne Trendy, um es zu sehen', challenge: 'Dein Beitrag trendet', challengeBody: '{who} trendet deinen Beitrag mit. Sieh dir die Antwort an.', takeover: 'Platz 1 verloren', takeoverBody: '{who} führt jetzt im Trend. Hol ihn dir zurück.',
+  de: { login: "Neue Anmeldung", loginBody: "Jemand hat dein Konto auf einem neuen Gerät geöffnet. Nicht du? Öffne Sicherheit.", held: "Dein Beitrag ist verborgen", heldBody: "Wir prüfen eine Meldung. Du hörst spätestens in 30 Tagen von uns.", restored: "Dein Beitrag ist zurück", restoredBody: "Wir haben die Meldung geprüft. Der Beitrag ist wieder sichtbar.", removed: "Wir haben deinen Beitrag entfernt", removedBody: "Der Beitrag verstieß gegen die Regeln von Trendy. Einspruch: Einstellungen → Hilfe.", reportheld: "Deine Meldung", reportheldBody: "Dieser Fall ist schwieriger. Wir antworten spätestens in 30 Tagen.", reportdoneBody: "Wir haben deine Meldung geprüft. Danke.", reportdone: "Deine Meldung",
+    friendpost: 'Neuer Beitrag', friendpostBody: '{who} hat etwas Neues gepostet', hidden: 'Öffne Trendy, um es zu sehen', challenge: 'Dein Beitrag trendet', challengeBody: '{who} trendet deinen Beitrag mit. Sieh dir die Antwort an.', takeover: 'Platz 1 verloren', takeoverBody: '{who} führt jetzt im Trend. Hol ihn dir zurück.',
     joint: 'Gemeinsamer Moment', jointBody: '{who} wartet auf dein Foto. Du hast 15 Minuten.', joinedBody: '{who} hat ein Foto zu eurem Moment hinzugefügt',
     someone: 'Jemand', request: 'Chat-Anfrage von {who}', invite: 'Neue Einladung', inviteBody: '{who} lädt dich zur Freundschaft ein',
     accepted: 'Einladung angenommen', acceptedBody: '{who} ist jetzt dein Freund', reply: '{who} hat geantwortet',
     comment: '{who} hat kommentiert', mention: '{who} hat dich markiert', like: 'Neues Like', likeBody: '{who} gefällt dein Beitrag',
     stamp: 'Reaktion auf ein Bild', stampBody: '{who} hat auf dein Bild reagiert' },
-  fr: { friendpost: 'Nouveau post', friendpostBody: '{who} a publié un nouveau post', hidden: 'Ouvre Trendy pour le voir', challenge: 'Ton post fait tendance', challengeBody: '{who} trende ta publication. Regarde sa réponse.', takeover: 'Tu perds la 1re place', takeoverBody: '{who} mène maintenant la tendance. Reprends-la.',
+  fr: { login: "Nouvelle connexion", loginBody: "Quelqu’un est entré dans ton compte sur un nouvel appareil. Pas toi ? Ouvre Sécurité.", held: "Ton post est masqué", heldBody: "Nous examinons un signalement. Réponse sous 30 jours au plus.", restored: "Ton post est de retour", restoredBody: "Nous avons examiné le signalement. Le post est de nouveau visible.", removed: "Nous avons supprimé ton post", removedBody: "Le post enfreignait les règles de Trendy. Pour contester : Réglages → Aide.", reportheld: "Ton signalement", reportheldBody: "Ce cas est plus complexe. Réponse sous 30 jours au plus.", reportdoneBody: "Nous avons examiné ton signalement. Merci.", reportdone: "Ton signalement",
+    friendpost: 'Nouveau post', friendpostBody: '{who} a publié un nouveau post', hidden: 'Ouvre Trendy pour le voir', challenge: 'Ton post fait tendance', challengeBody: '{who} trende ta publication. Regarde sa réponse.', takeover: 'Tu perds la 1re place', takeoverBody: '{who} mène maintenant la tendance. Reprends-la.',
     joint: 'Moment partagé', jointBody: '{who} attend ta photo. Tu as 15 minutes.', joinedBody: '{who} a ajouté une photo à votre moment',
     someone: "Quelqu'un", request: 'Demande de conversation de {who}', invite: 'Nouvelle invitation', inviteBody: "{who} t'invite à devenir ami",
     accepted: 'Invitation acceptée', acceptedBody: '{who} est maintenant ton ami', reply: '{who} a répondu',
     comment: '{who} a commenté', mention: "{who} t'a identifié(e)", like: "Nouveau J'aime", likeBody: '{who} a aimé ta publication',
     stamp: 'Réaction à une image', stampBody: '{who} a réagi à ton image' },
-  es: { friendpost: 'Nueva publicación', friendpostBody: '{who} ha publicado algo nuevo', hidden: 'Abre Trendy para verlo', challenge: 'Tu publicación es tendencia', challengeBody: '{who} trendea tu publicación. Mira su respuesta.', takeover: 'Pierdes el 1.er puesto', takeoverBody: '{who} lidera ahora la tendencia. Recupéralo.',
+  es: { login: "Nuevo inicio de sesión", loginBody: "Alguien ha entrado en tu cuenta desde un dispositivo nuevo. ¿No eres tú? Abre Seguridad.", held: "Tu publicación está oculta", heldBody: "Estamos revisando una denuncia. Te diremos algo en 30 días como máximo.", restored: "Tu publicación ha vuelto", restoredBody: "Hemos revisado la denuncia. La publicación vuelve a verse.", removed: "Hemos eliminado tu publicación", removedBody: "Incumplía las normas de Trendy. Puedes reclamar en Ajustes → Ayuda.", reportheld: "Tu denuncia", reportheldBody: "El caso es más difícil. Responderemos en 30 días como máximo.", reportdoneBody: "Hemos revisado tu denuncia. Gracias.", reportdone: "Tu denuncia",
+    friendpost: 'Nueva publicación', friendpostBody: '{who} ha publicado algo nuevo', hidden: 'Abre Trendy para verlo', challenge: 'Tu publicación es tendencia', challengeBody: '{who} trendea tu publicación. Mira su respuesta.', takeover: 'Pierdes el 1.er puesto', takeoverBody: '{who} lidera ahora la tendencia. Recupéralo.',
     joint: 'Momento compartido', jointBody: '{who} espera tu foto. Tienes 15 minutos.', joinedBody: '{who} añadió una foto a vuestro momento',
     someone: 'Alguien', request: 'Solicitud de conversación de {who}', invite: 'Nueva invitación', inviteBody: '{who} te invita a ser amigos',
     accepted: 'Invitación aceptada', acceptedBody: '{who} ya es tu amigo', reply: '{who} respondió',
     comment: '{who} comentó', mention: '{who} te etiquetó', like: 'Nuevo me gusta', likeBody: 'A {who} le gustó tu publicación',
     stamp: 'Reacción a un fotograma', stampBody: '{who} reaccionó a tu fotograma' },
-  it: { friendpost: 'Nuovo post', friendpostBody: '{who} ha pubblicato un nuovo post', hidden: 'Apri Trendy per vederlo', challenge: 'Il tuo post fa tendenza', challengeBody: '{who} trenda il tuo post. Guarda la risposta.', takeover: 'Perdi il 1° posto', takeoverBody: '{who} ora guida la tendenza. Riprendilo.',
+  it: { login: "Nuovo accesso", loginBody: "Qualcuno è entrato nel tuo account da un nuovo dispositivo. Non sei tu? Apri Sicurezza.", held: "Il tuo post è nascosto", heldBody: "Stiamo esaminando una segnalazione. Ti diremo qualcosa entro 30 giorni.", restored: "Il tuo post è tornato", restoredBody: "Abbiamo esaminato la segnalazione. Il post è di nuovo visibile.", removed: "Abbiamo rimosso il tuo post", removedBody: "Il post violava le regole di Trendy. Puoi fare ricorso in Impostazioni → Aiuto.", reportheld: "La tua segnalazione", reportheldBody: "Il caso è più difficile. Risponderemo entro 30 giorni.", reportdoneBody: "Abbiamo esaminato la tua segnalazione. Grazie.", reportdone: "La tua segnalazione",
+    friendpost: 'Nuovo post', friendpostBody: '{who} ha pubblicato un nuovo post', hidden: 'Apri Trendy per vederlo', challenge: 'Il tuo post fa tendenza', challengeBody: '{who} trenda il tuo post. Guarda la risposta.', takeover: 'Perdi il 1° posto', takeoverBody: '{who} ora guida la tendenza. Riprendilo.',
     joint: 'Momento condiviso', jointBody: '{who} aspetta la tua foto. Hai 15 minuti.', joinedBody: '{who} ha aggiunto una foto al vostro momento',
     someone: 'Qualcuno', request: 'Richiesta di conversazione da {who}', invite: 'Nuovo invito', inviteBody: '{who} ti invita a diventare amici',
     accepted: 'Invito accettato', acceptedBody: '{who} ora è tuo amico', reply: '{who} ha risposto',
@@ -67,10 +73,11 @@ const translator = (lang) => {
 };
 
 // push is a function of the translator, so every device gets its own language.
-async function notify(uid, id, fields, push) {
+// `not` is the token of a device that need not hear of it.
+async function notify(uid, id, fields, push, not) {
   const ref = db.doc(`users/${uid}/notifications/${id}`);
   await ref.set({ ...fields, read: false, created: FieldValue.serverTimestamp() });
-  if (push) await send(uid, fields, push);
+  if (push) await send(uid, fields, push, not);
 }
 
 async function isFriend(uid, other) {
@@ -78,7 +85,7 @@ async function isFriend(uid, other) {
 }
 
 // The push message alone, if the person wants it.
-async function send(uid, fields, push) {
+async function send(uid, fields, push, not) {
   const devices = await db.collection(`users/${uid}/devices`).get();
   if (!devices.size) return;
   const wanted = (await db.doc(`users/${uid}/settings/push`).get()).data();
@@ -88,6 +95,7 @@ async function send(uid, fields, push) {
   const apns = { payload: { aps: { ...(wanted?.sound === false ? {} : { sound: 'default' }), 'thread-id': String(fields.thread || fields.post || fields.type) } } };
   const byLanguage = new Map();
   for (const d of devices.docs) {
+    if (d.id === not) continue;
     const stored = d.get('lang');
     const lang = !stored ? 'pl' : TEXT[stored] ? stored : 'en';
     byLanguage.set(lang, [...(byLanguage.get(lang) ?? []), d.id]);
@@ -112,7 +120,9 @@ async function handleOf(uid) {
 
 // Whether a person may see a post: one for friends stays among the friends of its author.
 async function maySee(post, uid) {
-  return post.audience !== 'friends' || uid === post.author || isFriend(post.author, uid);
+  if (uid === post.author) return true;
+  // One that is held back while it is looked into (see admin.js) is only its author's.
+  return post.audience !== 'held' && (post.audience !== 'friends' || isFriend(post.author, uid));
 }
 
 const clip = (text, n = 120) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
@@ -270,7 +280,8 @@ exports.onTrendScore = onDocumentUpdated({ document: 'posts/{post}', region }, a
   // An ordinary post that nobody has answered.
   if (root === event.params.post && !after.get('trendCount')) return;
   const change = await refreshLeader(db, root);
-  if (!change?.before || change.before.author === change.leader.author) return;
+  // Who lost the place because the post is being looked into is told that instead.
+  if (!change?.before || change.before.author === change.leader.author || after.get('audience') === 'held') return;
   const who = await handleOf(change.leader.author);
   await notify(change.before.author, `takeover_${root}`, {
     type: 'takeover', from: change.leader.author, post: change.leader.id, text: clip(change.leader.caption ?? ''),
@@ -308,12 +319,12 @@ async function bumpTags(tags, delta) {
   await Promise.all(tags.map((tag) => push(db.doc(`tags/${tag}`), 'count', delta, { name: tag })));
 }
 // The list of tags is public: what is written under a post for friends does not get onto it.
-const publicTags = (post) => (post.get('audience') === 'friends' ? [] : tagsIn(post.get('caption')));
+const publicTags = (post) => (['friends', 'held'].includes(post.get('audience')) ? [] : tagsIn(post.get('caption')));
 async function commentTags(event) {
   const tags = tagsIn(event.data.get('text'));
   if (!tags.length) return tags;
   const post = await db.doc(`posts/${event.params.post}`).get();
-  return post.exists && post.get('audience') !== 'friends' ? tags : [];
+  return post.exists && !['friends', 'held'].includes(post.get('audience')) ? tags : [];
 }
 exports.onTagPost = onDocumentCreated({ document: 'posts/{post}', region }, async (event) => {
   const tags = publicTags(event.data);
@@ -446,10 +457,17 @@ exports.deleteAccount = onCall({ region }, async (request) => {
 // Passkeys, see passkeys.js. The account it runs as is the one that may sign tokens ("Service Account Token Creator").
 let passkey;
 exports.passkey = onCall({ region, maxInstances: 20, serviceAccount: 'firebase-adminsdk-fbsvc@' }, (request) => {
-  passkey ??= passkeys.make({ db, auth: getAuth() });
+  passkey ??= passkeys.make({ db, auth: getAuth(), told: (uid, to) => require('./mail').tell(db, uid, to, 'passkey') });
   return passkey(request.auth, request.data);
 });
 
 // Back office for whostrendy.com/admin (reports, support requests, accounts). See admin.js.
 const { onRequest } = require('firebase-functions/v2/https');
-exports.admin = onRequest({ region }, (req, res) => require('./admin').handle(req, res));
+exports.admin = onRequest({ region }, (req, res) => require('./admin').handle(req, res, { notify }));
+
+// The code in our mail, new passwords, word of sign-ins and the contact form. See account.js.
+let account;
+exports.account = onCall({ region, maxInstances: 20, serviceAccount: 'firebase-adminsdk-fbsvc@' }, (request) => {
+  account ??= require('./account').make({ db, auth: getAuth(), notify });
+  return account(request.auth, request.data, request.rawRequest);
+});

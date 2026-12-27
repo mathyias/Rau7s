@@ -14,7 +14,7 @@ async function refreshLeader(db, rootId) {
   return db.runTransaction(async (tx) => {
     const first = await tx.get(root);
     // What only friends may see takes no part in a public trend.
-    if (!first.exists || first.get('audience') === 'friends') return null;
+    if (!first.exists || ['friends', 'held'].includes(first.get('audience'))) return null;
     if (!size) {
       if (first.get('trendCount')) tx.update(root, { trendCount: 0, trendHeat: 0, trendLeader: rootId });
       return null;

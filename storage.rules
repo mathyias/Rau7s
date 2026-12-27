@@ -11,7 +11,7 @@ service firebase.storage {
       }
       function published() {
         let post = firestore.get(/databases/(default)/documents/posts/$(id)).data;
-        return post.author == owner && (post.get('audience', 'all') == 'all' || sharedWithViewer()) && (
+        return post.author == owner && (post.get('audience', 'all') == 'all' || (post.audience != 'held' && sharedWithViewer())) && (
           file == 'public_' + post.revision + '.jpg' ||
           file == 'thumb_' + post.revision + '.jpg' ||
           file == 'film_' + post.revision + '.mp4' ||
@@ -43,7 +43,7 @@ service firebase.storage {
       function shown() {
         let drop = firestore.get(/databases/(default)/documents/drops/$(id)).data;
         return drop.author == owner && request.time < drop.published + duration.value(24, 'h')
-          && (drop.audience == 'all' || friend())
+          && (drop.audience == 'all' || (drop.audience != 'held' && friend()))
           && file in ['public_' + drop.revision + '.jpg', 'thumb_' + drop.revision + '.jpg', 'film_' + drop.revision + '.mp4'];
       }
       allow get: if request.auth != null && (author() || shown());
