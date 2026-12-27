@@ -611,21 +611,21 @@ private struct Timeline: View {
     }
 
     /// Which feed it is, and the list to change it. One button, so that the rest of the line belongs to the Drops.
-    private func feedPicker(named: Bool) -> some View {
+    private func feedPicker(wide: Bool) -> some View {
         ChoiceMenu(pose: "feedmenu") {
             Choice("Dla Ciebie", "sparkles", friendsOnly ? .plain : .chosen) { friendsOnly = false }
             Choice("Znajomi", "person.2.fill", friendsOnly ? .chosen : .plain) { friendsOnly = true }
         } label: {
-            HStack(spacing: 5) {
-                Image(systemName: friendsOnly ? "person.2.fill" : "sparkles").font(.system(size: 17, weight: .semibold))
-                if named { Text(friendsOnly ? "Znajomi" : "Dla Ciebie").font(.display(16)).lineLimit(1).fixedSize() }
-                Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.textSecondary)
+            // Set like the captions of the posts, in two short lines beside the round pictures.
+            HStack(alignment: .lastTextBaseline, spacing: 4) {
+                Text(verbatim: (friendsOnly ? String(localized: "Znajomi") : String(localized: "Dla Ciebie"))
+                    .replacingOccurrences(of: " ", with: wide ? " " : "\n"))
+                    .font(.display(wide ? 18 : 16)).lineSpacing(-2).lineLimit(2).multilineTextAlignment(.leading).fixedSize()
+                Image(systemName: "chevron.down").font(.system(size: 11, weight: .heavy)).foregroundStyle(Color.brand)
             }
             .foregroundStyle(Color.textPrimary)
-            .padding(.horizontal, named ? 14 : 12)
-            .frame(height: DropRow.size)
-            .background(Color.ink.opacity(0.1), in: Capsule())
-            .contentShape(Capsule())
+            .frame(height: DropRow.size).padding(.trailing, 8)
+            .contentShape(Rectangle())
         }
         .buttonStyle(RailPress())
         .accessibilityLabel(friendsOnly ? "Feed: Znajomi" : "Feed: Dla Ciebie")
@@ -635,7 +635,7 @@ private struct Timeline: View {
     private func header(side: Bool, wide: Bool, topInset: CGFloat) -> some View {
         HStack(spacing: 6) {
             if !side { Wordmark().frame(width: 72, height: 18).padding(.trailing, 4) }
-            feedPicker(named: wide)
+            feedPicker(wide: wide)
             DropRow(quiet: notice != nil || store.upload != nil)
                 .overlay(alignment: .trailing) { HeaderIsland(store: store, notice: notice) }
         }
