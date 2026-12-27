@@ -602,6 +602,9 @@ private struct Timeline: View {
             ads.pose(store.photo(first))
             try? await Task.sleep(for: .seconds(2))
             rises += 1
+            // A jump is no scroll, so nobody tells the focus that the list has come to rest.
+            try? await Task.sleep(for: .seconds(1))
+            focus.settle()
         }
         .task {
             guard ScreenTour.screen == "swipe" else { return }
@@ -843,13 +846,15 @@ struct PostPages: View {
     var onTalk: (() -> Void)?
 
     var body: some View {
-        if let pages, pages.count > posts.count {
-            let known = Dictionary(uniqueKeysWithValues: posts.map { ($0.id, $0) })
-            ForEach(pages, id: \.self) { id in
-                if let root = known[id] { page(root) } else { AdPage(page: id, size: size, focus: focus).id(id) }
+        // One list whether there are advertisements or not: a page that was built anew when they come would never say that
+        // it has left the screen.
+        let known = Dictionary(uniqueKeysWithValues: posts.map { ($0.id, $0) })
+        ForEach(pages ?? posts.map(\.id), id: \.self) { id in
+            if let root = known[id] {
+                page(root)
+            } else if AdPlaces.number(id) != nil {
+                AdPage(page: id, size: size, focus: focus).id(id)
             }
-        } else {
-            ForEach(posts) { page($0) }
         }
     }
 
