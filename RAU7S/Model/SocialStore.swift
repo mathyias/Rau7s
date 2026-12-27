@@ -210,8 +210,10 @@ final class SocialStore: ObservableObject {
     /// Whoever is seen on these posts is fetched ahead, so that their names and pictures are there with them.
     /// True when all of them are here.
     @discardableResult func meet(_ posts: [Post]) -> Bool {
-        let people = Set(posts.flatMap { post in
-            trend(of: post.id).map(\.author) + [post.author] + (post.previewComments ?? []).prefix(3).map(\.author)
+        let people = Set(posts.flatMap { (post: Post) -> [Person] in
+            // The page of a trend opens on whoever leads it, with the comments on that post.
+            let trend = trend(of: post.id), seen = [post] + trend.prefix(2)
+            return trend.map(\.author) + seen.flatMap { [$0.author] + ($0.previewComments ?? []).map(\.author) }
         })
         let missing = people.filter { !library.knows($0) }
         cloud.want(Array(missing))
