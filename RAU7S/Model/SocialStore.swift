@@ -227,7 +227,7 @@ final class SocialStore: ObservableObject {
     var handleUnlocks: Date? { library.profile(viewer).handleUnlocks() }
     func avatar(_ person: Person) -> URL? {
         if let file = library.profile(person).avatarFile { return cloud.avatarURL(person, file: file) }
-        guard let id = avatarPostID(person), let post = library.post(id), post.author == person else { return nil }
+        guard let id = avatarPostID(person), let post = library.post(id) ?? cloud.faces[id], post.author == person else { return nil }
         return preview(post)
     }
 

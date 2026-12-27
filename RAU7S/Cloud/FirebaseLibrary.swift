@@ -206,6 +206,7 @@ final class FirebaseLibrary {
             profiles[viewer]?.avatarPostID = nil
         }
         #endif
+        Task { [weak self] in await self?.bringFaces() }
     }
 
     /// Somebody is about to be shown. Everybody asked for within a moment is fetched together, thirty at a time.
@@ -236,6 +237,25 @@ final class FirebaseLibrary {
         }
         guard owner != nil else { return }
         followCircles()
+        emit()
+    }
+
+    /// Some use a post of theirs as the profile picture. Those are kept apart, or the feed would show them as well.
+    private(set) var faces: [String: Post] = [:]
+    private var askedFaces: Set<String> = []
+    private func bringFaces() async {
+        let wanted = Set(profiles.values.compactMap { $0.avatarFile == nil ? $0.avatarPostID : nil })
+            .subtracting(askedFaces).filter { UUID(uuidString: $0) != nil }
+        guard !wanted.isEmpty else { return }
+        askedFaces.formUnion(wanted)
+        let jobs = wanted.map { id in
+            Task { @MainActor [weak self] in
+                guard let self, let row = try? await self.posts.document(id).getDocument() else { return }
+                if row.exists, let post = self.timelinePost(row) { self.faces[id] = post }
+            }
+        }
+        for job in jobs { await job.value }
+        guard owner != nil else { return }
         emit()
     }
 
