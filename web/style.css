@@ -116,3 +116,10 @@ main.page p, main.page li { color:var(--muted); }
 .appbar span { flex:1; min-width:0; line-height:1.25; }
 .appbar small { display:block; color:var(--muted); font-size:13px; }
 .appbar a { padding:9px 18px; border-radius:99px; background:var(--brand); color:#fff; font-weight:700; font-size:15px; text-decoration:none; }
+.contact { display:grid; gap:16px; margin:28px 0 8px; } .contact h2 { margin:0; }
+.contact label { display:grid; gap:7px; font-size:15px; color:var(--muted); }
+.contact input, .contact select, .contact textarea { width:100%; box-sizing:border-box; padding:14px 16px; border:1px solid rgba(128,128,128,.4); border-radius:12px; background:transparent; color:inherit; font:inherit; font-size:16px; color-scheme:dark light; }
+.contact :is(input,select,textarea):focus-visible { outline:2px solid var(--brand); outline-offset:1px; }
+.contact .btn { justify-self:start; border:0; font:inherit; font-weight:700; cursor:pointer; } .contact .btn:disabled { opacity:.5; }
+.contact p { margin:0; font-size:14px; } .contact #said { font-size:16px; min-height:1.5em; }
+.contact .trap { position:absolute; left:-9999px; width:1px; }

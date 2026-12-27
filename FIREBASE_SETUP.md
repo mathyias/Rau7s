@@ -154,7 +154,7 @@ service cloud.firestore {
     }
     // A post is for everybody or for the friends of its author.
     function open(p) {
-      return p.audience == 'all' || self(p.author) || friendOf(p.author);
+      return p.audience == 'all' || self(p.author) || (p.audience != 'held' && friendOf(p.author));
     }
     function closed(uid) {
       return getAfter(profile(uid)).data.get('private', false);
@@ -422,6 +422,8 @@ service cloud.firestore {
       // everything the post has.
       function edit() {
         return self(resource.data.author)
+          // One held back by the back office can be deleted, not opened again by its author.
+          && resource.data.audience != 'held'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'revision', 'thumb', 'audience', 'closed'])
           && request.resource.data.get('closed', false) is bool
           && validFields();
@@ -690,7 +692,7 @@ service cloud.firestore {
         && validMusic() && validFilm() && validAudience() && soundExists() && appleAllowed()
         && exists(profile(request.auth.uid));
       // Closing the account closes its Drops as well.
-      allow update: if self(resource.data.author) && validAudience()
+      allow update: if self(resource.data.author) && validAudience() && resource.data.audience != 'held'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['audience']);
       allow delete: if self(resource.data.author);
 
@@ -750,7 +752,7 @@ service firebase.storage {
       }
       function published() {
         let post = firestore.get(/databases/(default)/documents/posts/$(id)).data;
-        return post.author == owner && (post.get('audience', 'all') == 'all' || sharedWithViewer()) && (
+        return post.author == owner && (post.get('audience', 'all') == 'all' || (post.audience != 'held' && sharedWithViewer())) && (
           file == 'public_' + post.revision + '.jpg' ||
           file == 'thumb_' + post.revision + '.jpg' ||
           file == 'film_' + post.revision + '.mp4' ||
@@ -782,7 +784,7 @@ service firebase.storage {
       function shown() {
         let drop = firestore.get(/databases/(default)/documents/drops/$(id)).data;
         return drop.author == owner && request.time < drop.published + duration.value(24, 'h')
-          && (drop.audience == 'all' || friend())
+          && (drop.audience == 'all' || (drop.audience != 'held' && friend()))
           && file in ['public_' + drop.revision + '.jpg', 'thumb_' + drop.revision + '.jpg', 'film_' + drop.revision + '.mp4'];
       }
       allow get: if request.auth != null && (author() || shown());
@@ -928,3 +930,15 @@ Jednorazowo, z telefonu:
 - Lost every passkey of an administrator: delete the documents with their `uid` in the Firestore collection `passkeys`,
   then sign in with the password and add a new one.
 - `adminLog` holds who changed what in the back office. None of these collections can be read from the app.
+
+## Mail, sign-ins and the contact form
+
+`functions/account.js` gives every account a code that stands in all mail from us and in the app (Settings → Security), tells
+people about sign-ins on new devices, sends links for a new password and takes the contact form of `whostrendy.com/support`.
+
+Mail goes out through a Google Workspace mailbox. Until the two secrets are there, nothing is sent and the app uses the plain
+messages of Firebase:
+
+1. In the mailbox account turn on 2-step verification, then make an app password (Google account → Security → App passwords).
+2. GitHub → Settings → Secrets and variables → Actions: `SMTP_USER` (the address) and `SMTP_PASSWORD` (the app password).
+3. Run the workflow *Firebase functions* by hand.

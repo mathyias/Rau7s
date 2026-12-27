@@ -39,7 +39,7 @@ async function guard(db, me) {
   if (await isStaff(db, me.uid) && await has(db, me.uid) && me.token.passkey !== true) fail('permission-denied', 'Sign in with your passkey first.');
 }
 
-function make({ db, auth }) {
+function make({ db, auth, told = async () => {} }) {
   // Somebody signed in with a passkey gets a token of ours that says so.
   const sign = (uid) => auth.createCustomToken(uid, { passkey: true });
   let signs = false;
@@ -80,6 +80,7 @@ function make({ db, auth }) {
         uid: me.uid, key: Buffer.from(credential.publicKey).toString('base64url'), counter: credential.counter,
         synced: credentialBackedUp, name: short(body.name, 60) ?? 'Passkey', created: Timestamp.now(), used: null,
       });
+      await told(me.uid, me.token.email);
       return { ok: true, token: await sign(me.uid) };
     },
 

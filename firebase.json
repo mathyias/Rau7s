@@ -47,6 +47,13 @@
         }
       },
       {
+        "source": "/account",
+        "function": {
+          "functionId": "account",
+          "region": "europe-west1"
+        }
+      },
+      {
         "source": "/p/**",
         "destination": "/index.html"
       },

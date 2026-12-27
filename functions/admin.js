@@ -9,6 +9,8 @@ const { randomUUID } = require('crypto');
 const sounds = require('./sounds');
 const ads = require('./ads');
 const passkeys = require('./passkeys');
+const mail = require('./mail');
+const { hold, letGo } = require('./hold');
 
 const db = getFirestore();
 
@@ -35,6 +37,7 @@ async function roleOf(req) {
   return { uid: token.uid, email: token.email ?? '', role, gate: gate(token, await passkeys.has(db, token.uid)) };
 }
 
+const waits = (status) => status === 'open' || status === 'held';
 const iso = (ts) => (ts?.toDate ? ts.toDate().toISOString() : null);
 
 async function profile(uid) {
@@ -83,6 +86,7 @@ async function removePost(author, post) {
   await getStorage().bucket().deleteFiles({ prefix: `media/${author}/${post}/` }).catch(() => {});
 }
 
+const DAYS = 30;
 const count = async (query) => (await query.count().get()).data().count;
 
 const routes = {
@@ -160,21 +164,21 @@ const routes = {
       if (r.sound) {
         const sound = (await db.doc(`sounds/${r.sound}`).get()).data();
         items.push({
-          id: doc.id, status, reason: r.reason, created: iso(r.created), sound: true,
+          id: doc.id, status, reason: r.reason, created: iso(r.created), due: iso(r.due), sound: true,
           author: await profile(r.author), reporter: await profile(r.reporter),
           caption: sound?.name ?? null, postExists: Boolean(sound), hidden: sound?.hidden === true, uses: sound?.uses ?? 0,
-          image: null, audio: status === 'open' && sound ? await recording(sound.author, r.sound) : null,
+          image: null, audio: waits(status) && sound ? await recording(sound.author, r.sound) : null,
           handledBy: r.handledBy ?? null,
         });
         continue;
       }
       const { post, folder } = await reported(r.post);
       items.push({
-        id: doc.id, status, reason: r.reason, created: iso(r.created), postId: r.post,
+        id: doc.id, status, reason: r.reason, created: iso(r.created), due: iso(r.due), postId: r.post,
         author: await profile(r.author), reporter: await profile(r.reporter),
         caption: post?.caption ?? null, postExists: Boolean(post),
-        image: status === 'open' && post ? await preview(r.author, r.post, folder) : null,
-        film: status === 'open' && post ? Boolean(await film(r.author, r.post, folder).catch(() => null)) : false,
+        image: waits(status) && post ? await preview(r.author, r.post, folder) : null,
+        film: waits(status) && post ? Boolean(await film(r.author, r.post, folder).catch(() => null)) : false,
         handledBy: r.handledBy ?? null,
       });
     }
@@ -190,9 +194,11 @@ const routes = {
     return { film: `data:video/mp4;base64,${data.toString('base64')}` };
   },
 
-  // action: dismiss (support or admin) | remove (admin only: deletes the post and its photo files)
-  'POST /reports/:id': async (_req, body, who, params) => {
+  // action: hold (hidden for up to 30 days while a hard case is looked into) | dismiss (support or admin) | remove (admin only: deletes the post and its photo files)
+  'POST /reports/:id': async (_req, body, who, params, { notify }) => {
     const ref = db.doc(`reports/${params.id}`);
+    const say = (uid, type, fields = {}) => uid && notify(uid, `${type}_${params.id}`, { type, text: '', ...fields }, (t) => ({ title: t(type), body: t(`${type}Body`) }))
+      .catch((error) => console.error('not told', type, error.message));
     const report = (await ref.get()).data();
     if (!report) return [404, { error: 'Nie ma takiego zgłoszenia.' }];
     if (body.action === 'remove') {
@@ -201,12 +207,25 @@ const routes = {
       if (report.sound) await db.doc(`sounds/${report.sound}`).delete();
       else await removePost(report.author, report.post);
       await ref.update({ status: 'removed', handledBy: who.email, handled: FieldValue.serverTimestamp() });
+      if (!report.sound) await say(report.author, 'removed');
+      await say(report.reporter, 'reportdone');
     } else if (body.action === 'dismiss') {
       if (report.sound) {
         const sound = db.doc(`sounds/${report.sound}`);
         if ((await sound.get()).exists) await sound.update({ hidden: false });
       }
+      const back = report.post ? await letGo(db, report.post, params.id) : null;
       await ref.update({ status: 'dismissed', handledBy: who.email, handled: FieldValue.serverTimestamp() });
+      if (back) await say(back, 'restored', { post: report.post });
+      await say(report.reporter, 'reportdone');
+    } else if (body.action === 'hold') {
+      const due = Timestamp.fromMillis((report.created?.toMillis() ?? Date.now()) + DAYS * 86400000);
+      if (report.sound) await db.doc(`sounds/${report.sound}`).update({ hidden: true });
+      const author = report.post ? await hold(db, report.post) : null;
+      if (report.post && !author) return [404, { error: 'Post już nie istnieje.' }];
+      await ref.update({ status: 'held', due, handledBy: who.email, handled: FieldValue.serverTimestamp() });
+      if (author) await say(author, 'held', { post: report.post });
+      await say(report.reporter, 'reportheld');
     } else {
       return [400, { error: 'Nieznana akcja.' }];
     }
@@ -218,14 +237,31 @@ const routes = {
     const items = [];
     for (const doc of snap.docs) {
       const t = doc.data();
-      let email = '';
-      try { email = (await getAuth().getUser(t.uid)).email ?? ''; } catch { /* account may be gone */ }
+      let email = t.email ?? '';
+      if (t.uid) try { email = (await getAuth().getUser(t.uid)).email ?? ''; } catch { /* account may be gone */ }
       items.push({
         id: doc.id, status: t.status ?? 'open', subject: t.subject, message: t.message, created: iso(t.created),
-        user: await profile(t.uid), email, note: t.note ?? '', handledBy: t.handledBy ?? null,
+        user: t.uid ? await profile(t.uid) : null, email, replies: (t.replies ?? []).map((r) => ({ text: r.text, by: r.by, at: iso(r.at) })), note: t.note ?? '', handledBy: t.handledBy ?? null,
       });
     }
-    return { items };
+    return { items, mail: mail.on() };
+  },
+
+  // An answer in the look of our mail, with the code of the account.
+  'POST /support/:id/reply': async (_req, body, who, params) => {
+    const ref = db.doc(`support/${params.id}`), t = (await ref.get()).data();
+    const answer = String(body.reply ?? '').trim().slice(0, 5000);
+    if (!t) return [404, { error: 'Nie ma takiego zgłoszenia.' }];
+    if (!answer) return [400, { error: 'Napisz odpowiedź.' }];
+    if (!mail.on()) return [400, { error: 'Poczta nie jest jeszcze podłączona.' }];
+    const account = t.uid ? await getAuth().getUser(t.uid).catch(() => null) : null;
+    const to = account?.email ?? t.email;
+    if (!to) return [400, { error: 'Ta osoba nie ma adresu e-mail.' }];
+    const mine = account ? await mail.codeOf(db, account.uid) : { lang: t.lang || 'en' };
+    const title = (mail.WORDS[mine.lang] ?? mail.WORDS.en).reply[0];
+    await mail.send(to, mail.compose(mine.lang, { title, body: answer, quote: t.message, code: mine.code }));
+    await ref.update({ status: 'done', replies: FieldValue.arrayUnion({ text: answer, by: who.email, at: Timestamp.now() }), handledBy: who.email, handled: FieldValue.serverTimestamp() });
+    return { ok: true };
   },
 
   'POST /support/:id': async (_req, body, who, params) => {
@@ -278,7 +314,7 @@ function match(method, path) {
   return null;
 }
 
-exports.handle = async (req, res) => {
+exports.handle = async (req, res, tools = {}) => {
   const who = await roleOf(req);
   if (!who) return send(res, 401, { error: 'Zaloguj się kontem z uprawnieniami.' });
   const path = req.path.replace(/^\/api/, '').replace(/\/$/, '') || '/';
@@ -286,7 +322,7 @@ exports.handle = async (req, res) => {
   if (!found) return send(res, 404, { error: 'Nie ma takiej akcji.' });
   if (who.gate !== 'open' && path !== '/me') return send(res, 403, { error: 'Zaloguj się kluczem dostępu.' });
   try {
-    const result = await found.handler(req, req.body ?? {}, who, found.params);
+    const result = await found.handler(req, req.body ?? {}, who, found.params, tools);
     if (req.method !== 'GET' && !Array.isArray(result)) {
       const how = ['action', 'status', 'disabled', 'apple'].filter((k) => k in (req.body ?? {})).map((k) => `${k}: ${String(req.body[k]).slice(0, 20)}`);
       await db.collection('adminLog').add({ who: who.email || who.uid, what: [path, ...how].join(' · '), at: FieldValue.serverTimestamp() });
