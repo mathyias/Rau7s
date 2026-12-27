@@ -8,6 +8,7 @@ const { getStorage } = require('firebase-admin/storage');
 const { randomUUID } = require('crypto');
 const sounds = require('./sounds');
 const ads = require('./ads');
+const passkeys = require('./passkeys');
 
 const db = getFirestore();
 
@@ -15,13 +16,23 @@ function send(res, status, body) {
   res.status(status).set('Cache-Control', 'no-store').json(body);
 }
 
+// A password alone opens nothing here: 'setup' has no passkey yet, 'passkey' has to use it, 'open' has done so today.
+const HOURS = 12;
+function gate(token, hasKey, now = Date.now()) {
+  if (!hasKey) return 'setup';
+  return token.passkey === true && now / 1000 - token.auth_time < HOURS * 3600 ? 'open' : 'passkey';
+}
+exports.gate = gate;
+
 async function roleOf(req) {
   const header = req.get('Authorization') ?? '';
   if (!header.startsWith('Bearer ')) return null;
   let token;
-  try { token = await getAuth().verifyIdToken(header.slice(7)); } catch { return null; }
+  // Asks the server too, so that a blocked or signed out account is out at once.
+  try { token = await getAuth().verifyIdToken(header.slice(7), true); } catch { return null; }
   const role = (await db.doc(`admins/${token.uid}`).get()).get('role');
-  return role === 'admin' || role === 'support' ? { uid: token.uid, email: token.email ?? '', role } : null;
+  if (role !== 'admin' && role !== 'support') return null;
+  return { uid: token.uid, email: token.email ?? '', role, gate: gate(token, await passkeys.has(db, token.uid)) };
 }
 
 const iso = (ts) => (ts?.toDate ? ts.toDate().toISOString() : null);
@@ -76,6 +87,13 @@ const count = async (query) => (await query.count().get()).data().count;
 
 const routes = {
   'GET /me': async (_req, _body, who) => who,
+
+  // Who changed what here.
+  'GET /log': async (_req, _body, who) => {
+    if (who.role !== 'admin') return { items: [] };
+    const rows = await db.collection('adminLog').orderBy('at', 'desc').limit(30).get();
+    return { items: rows.docs.map((d) => ({ who: d.get('who'), what: d.get('what'), at: iso(d.get('at')) })) };
+  },
 
   'GET /stats': async () => ({
     users: await count(db.collection('users')),
@@ -266,8 +284,13 @@ exports.handle = async (req, res) => {
   const path = req.path.replace(/^\/api/, '').replace(/\/$/, '') || '/';
   const found = match(req.method, path);
   if (!found) return send(res, 404, { error: 'Nie ma takiej akcji.' });
+  if (who.gate !== 'open' && path !== '/me') return send(res, 403, { error: 'Zaloguj się kluczem dostępu.' });
   try {
     const result = await found.handler(req, req.body ?? {}, who, found.params);
+    if (req.method !== 'GET' && !Array.isArray(result)) {
+      const how = ['action', 'status', 'disabled', 'apple'].filter((k) => k in (req.body ?? {})).map((k) => `${k}: ${String(req.body[k]).slice(0, 20)}`);
+      await db.collection('adminLog').add({ who: who.email || who.uid, what: [path, ...how].join(' · '), at: FieldValue.serverTimestamp() });
+    }
     return Array.isArray(result) ? send(res, result[0], result[1]) : send(res, 200, result);
   } catch (error) {
     console.error(error);

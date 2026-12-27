@@ -15,5 +15,10 @@
         ]
       }
     ]
+  },
+  "webcredentials": {
+    "apps": [
+      "MYKQP8MRF3.pl.rauls"
+    ]
   }
 }

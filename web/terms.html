@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terms of use | Trendy</title>
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap"><header class="top"><a href="/"><img src="/wordmark.png" alt="Trendy"></a><nav><a href="/support.html" data-i18n="nav.support">Support</a><select id="lang" class="lang" aria-label="Language"></select></nav></header></div>
+<main class="page"><div id="pl" hidden>
+  <h1>Regulamin i zasady</h1>
+  <p>Zakładając konto w Trendy, zgadzasz się na te zasady. Obowiązują razem z <a href="/privacy.html">polityką prywatności</a>.</p>
+  <h2>Kto może korzystać</h2>
+  <p>Trendy jest dla osób, które mają co najmniej 13 lat, a tam, gdzie prawo wymaga więcej (np. 16 lat w części krajów UE), tyle, ile ono wymaga, albo zgodę rodzica. Dbaj o swoje konto i nie udostępniaj go innym.</p>
+  <h2>Twoje treści</h2>
+  <p>To, co publikujesz, dalej należy do Ciebie. Pozwalasz nam to przechowywać i pokazywać w aplikacji zgodnie z Twoimi ustawieniami, dopóki tego nie usuniesz. Publikuj tylko to, do czego masz prawa, także cudzy wizerunek i dźwięk. Na publiczny post każdy może odpowiedzieć swoim w trendzie, a dodany dźwięk mogą wykorzystać inni w swoich postach.</p>
+  <h2>Czego nie wolno</h2>
+  <ul>
+    <li>nękania, gróźb, mowy nienawiści i nawoływania do przemocy</li>
+    <li>nagości i treści seksualnych</li>
+    <li>jakichkolwiek treści krzywdzących lub seksualizujących dzieci: usuwamy je od razu i zgłaszamy odpowiednim służbom</li>
+    <li>zachęcania do samookaleczenia, niebezpiecznych wyzwań i przestępstw</li>
+    <li>podszywania się pod innych, oszustw, spamu i kupowania serc</li>
+    <li>publikowania cudzych prywatnych danych, zdjęć i utworów bez zgody</li>
+  </ul>
+  <p>Nie tolerujemy obraźliwych treści ani osób, które krzywdzą innych.</p>
+  <h2>Zgłaszanie i konsekwencje</h2>
+  <p>Każdy post, Drop i dźwięk zgłosisz w jego menu, a osobę zablokujesz na jej profilu. Zgłoszenia sprawdzamy w ciągu 24 godzin. Możemy usunąć treść, a za poważne lub powtarzane naruszenia zablokować konto. Jeśli uważasz, że to pomyłka, napisz do <a href="/support.html">wsparcia</a>, sprawdzimy to ponownie.</p>
+  <h2>Aplikacja</h2>
+  <p>Staramy się, żeby Trendy działało bez przerw, ale nie możemy tego obiecać. Funkcje mogą się zmieniać. Nic tutaj nie ogranicza praw, które daje Ci prawo Twojego kraju.</p>
+  <h2>Zakończenie</h2>
+  <p>Konto usuniesz w każdej chwili: Profil → zębatka → Konto → Usuń konto. O ważnych zmianach zasad powiemy w aplikacji, zanim zaczną obowiązywać.</p>
+  <h2>Kontakt</h2>
+  <p>Trendy wydaje osoba lub firma wskazana na stronie aplikacji w App Store. Napisz przez <a href="/support.html">stronę wsparcia</a>.</p>
+</div><div id="en">
+  <h1>Terms and rules</h1>
+  <p>By creating an account in Trendy you agree to these rules. They apply together with the <a href="/privacy.html">privacy policy</a>.</p>
+  <h2>Who can use it</h2>
+  <p>Trendy is for people who are at least 13, or older where the law asks for it (16 in some EU countries), or who have a parent’s consent. Look after your account and do not share it.</p>
+  <h2>Your content</h2>
+  <p>What you post stays yours. You let us store it and show it in the app according to your settings until you delete it. Post only what you have the rights to, including other people’s likeness and sound. Anyone can answer a public post with their own in a trend, and others can use a sound you add in their posts.</p>
+  <h2>What is not allowed</h2>
+  <ul>
+    <li>harassment, threats, hate speech and calls for violence</li>
+    <li>nudity and sexual content</li>
+    <li>anything that harms or sexualises children: we remove it at once and report it to the authorities</li>
+    <li>encouraging self-harm, dangerous challenges or crime</li>
+    <li>impersonation, fraud, spam and buying hearts</li>
+    <li>posting other people’s private data, pictures or works without their consent</li>
+  </ul>
+  <p>There is no tolerance for objectionable content or for people who abuse others.</p>
+  <h2>Reports and consequences</h2>
+  <p>You can report every post, Drop and sound in its menu, and block a person on their profile. We review reports within 24 hours. We may remove content and, for serious or repeated violations, block the account. If you think it was a mistake, write to <a href="/support.html">support</a> and we will look again.</p>
+  <h2>The app</h2>
+  <p>We do our best to keep Trendy running, but we cannot promise it always will. Features may change. Nothing here limits the rights the law of your country gives you.</p>
+  <h2>Ending it</h2>
+  <p>You can delete your account at any time: Profile → gear → Account → Delete account. We will tell you in the app about important changes to these rules before they apply.</p>
+  <h2>Contact</h2>
+  <p>Trendy is published by the person or company named on its App Store page. Write to us through the <a href="/support.html">support page</a>.</p>
+</div></main>
+<script src="/i18n.js"></script>
+<script>
+  // The terms are written in Polish and English; every other language shows the English text.
+  document.addEventListener('site-lang', (e) => {
+    document.getElementById('pl').hidden = e.detail !== 'pl';
+    document.getElementById('en').hidden = e.detail === 'pl';
+  });
+</script>
+</body>
+</html>

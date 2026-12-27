@@ -918,3 +918,13 @@ Jednorazowo, z telefonu:
 6. **Linki.** W `web/config.js` ustaw `testflightUrl` (publiczny link TestFlight) i `supportEmail`, jeśli chcesz je
    pokazać na stronie. Zgłoszenia i wsparcie z aplikacji trafiają do kolekcji `reports` i `support`.
 
+
+## Passkeys and the back office
+
+- `functions/passkeys.js` (function `passkey`) makes and checks passkeys for the app and for `/admin`. It runs as
+  `firebase-adminsdk-fbsvc@…`, which needs the role **Service Account Token Creator** (it has it by default). Without it
+  no passkey can be added; `{"data":{"action":"ready"}}` posted to `/passkey` answers whether it works.
+- `/admin` opens only with a passkey, used within the last 12 hours. The first sign-in with a password asks to add one.
+- Lost every passkey of an administrator: delete the documents with their `uid` in the Firestore collection `passkeys`,
+  then sign in with the password and add a new one.
+- `adminLog` holds who changed what in the back office. None of these collections can be read from the app.
