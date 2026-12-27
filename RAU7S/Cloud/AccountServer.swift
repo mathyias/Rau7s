@@ -2,13 +2,13 @@ import FirebaseAuth
 import SwiftUI
 import UIKit
 
-/// What an account asks the server for (functions/account.js): the code that stands in our mail, the devices it was opened
+/// What an account asks the server for (functions/account.js): the sign that stands in our mail (MailSign), the devices it was opened
 /// on, a new password. It goes by our own domain, which is what tells the server the country a sign-in comes from.
 @MainActor
 enum AccountServer {
     struct Code: Decodable, Equatable {
         let code: String
-        /// Whether mail with the code goes out already. Until then the plain messages of Firebase do.
+        /// Whether mail with the sign goes out already. Until then the plain messages of Firebase do.
         let on: Bool
     }
     struct Login: Decodable, Identifiable, Equatable {
@@ -57,7 +57,7 @@ enum AccountServer {
 
     private static func sent(_ answer: Sent?) throws -> Bool {
         guard let answer else { return false }
-        // Mail without the code would look like somebody else's, so it is not sent the other way.
+        // Mail without the sign would look like somebody else's, so it is not sent the other way.
         if !answer.sent, answer.on == true { throw CloudFailure(String(localized: "Nie wysłaliśmy maila. Spróbuj ponownie za chwilę.")) }
         return answer.sent
     }

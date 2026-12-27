@@ -318,24 +318,22 @@ struct SecuritySettings: View {
                 }
                 .listRowBackground(Color.surface)
             }
-            if let code, code.on {
+            if let code, code.on, let sign = MailSign(code.code) {
                 Section {
-                    HStack(spacing: 12) {
-                        SettingsTile(icon: "envelope.badge.shield.half.filled")
-                        Text(verbatim: code.code).font(.system(.title3, design: .monospaced).weight(.bold)).foregroundStyle(Color.brand)
-                            .lineLimit(1).minimumScaleFactor(0.7).textSelection(.enabled)
-                            .accessibilityLabel(Text(verbatim: code.code.map(String.init).joined(separator: " ")))
-                        Spacer(minLength: 8)
-                        if renewing { RaulsLoader() } else {
+                    HStack(alignment: .top, spacing: 8) {
+                        sign
+                        Spacer(minLength: 0)
+                        if renewing { RaulsLoader().frame(width: 44, height: 44) } else {
                             Button { renew() } label: {
                                 Image(systemName: "arrow.clockwise").foregroundStyle(Color.textSecondary).frame(width: 44, height: 44).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("Zmień kod")
+                            .accessibilityLabel("Zmień znak")
                         }
                     }
-                } header: { Text("Twój kod w mailach") } footer: {
-                    Text("Ten kod jest w każdym mailu od nas na Twoje konto. Jeśli się nie zgadza albo go nie ma, ktoś się podszywa: niczego nie klikaj. Nigdy o niego nie pytamy.")
+                    .padding(.vertical, 6)
+                } header: { Text("Twój znak") } footer: {
+                    Text("Te same kolory w tej samej kolejności są w każdym mailu od nas na Twoje konto. Jeśli są inne albo ich nie ma, ktoś się podszywa: niczego nie klikaj.")
                 }
                 .listRowBackground(Color.surface)
             }
@@ -400,7 +398,7 @@ struct SecuritySettings: View {
     private func load() async {
         #if DEBUG
         if ScreenTour.screen == "security" {
-            code = .init(code: "K7QH-3MXA", on: true)
+            code = .init(code: "BGYPO3", on: true)
             logins = [.init(id: "a", model: "iPhone", system: "iOS 27.0", country: "PL", last: 1_798_300_000_000),
                       .init(id: "b", model: "iPad", system: "iOS 27.0", country: "DE", last: 1_798_000_000_000)]
             keys = [Passkeys.Key(id: "tour", name: "iPhone", created: 1_797_000_000_000, used: 1_798_000_000_000)]
