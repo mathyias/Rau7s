@@ -633,7 +633,7 @@ private struct Timeline: View {
                     ScrollViewReader { reader in
                         ScrollView {
                             LazyVStack(spacing: 0) {
-                                PostPages(posts: posts, pages: pages, focus: focus, size: proxy.size, beside: wide) { writes += 1 }
+                                PostPages(posts: posts, pages: pages, focus: focus, size: proxy.size, beside: wide, chances: !friendsOnly) { writes += 1 }
                                 foot(more: more)
                             }
                             .scrollTargetLayout()
@@ -688,7 +688,7 @@ private struct Timeline: View {
         guard !friendsOnly else { return }
         // The post on the screen has been looked at too.
         focus.look(at: nil)
-        arranged = store.arranged()
+        arranged = store.arranged(anew: true)
     }
 
     /// Older posts go under those that are there already, which keep their places.
@@ -838,6 +838,8 @@ struct PostPages: View {
     let size: CGSize
     var beside = false
     var zoom = false
+    /// A trend may open with a suggestion in place of its leader.
+    var chances = false
     /// The contender the first page opens with.
     var first: String?
     var onTalk: (() -> Void)?
@@ -858,6 +860,7 @@ struct PostPages: View {
     private func page(_ root: Post) -> some View {
         let trend = store.trend(of: root.id)
         return PostPage(posts: trend.isEmpty ? [root] : trend, size: size, focus: focus, beside: beside, zoom: zoom,
+                        chances: chances,
                         first: root.id == posts.first?.id ? first : nil, onTalk: beside ? onTalk : nil)
             .equatable()
             .environment(\.feedMotion, focus.motion)

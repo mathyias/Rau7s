@@ -197,12 +197,42 @@ final class FirebaseLibrary {
             .order(by: "score", descending: true).order(by: "published"))
     }
 
+    /// The places under a suggested post have a shelf of their own: what is between them and the top is not read.
+    private func lower(_ root: String) -> Shelf { Shelf(key: "v" + root, query: ladder(root).query) }
+
+    /// A handful of the answers of a trend, picked blindly: the names of posts are random, so any of them is as likely.
+    func sample(_ root: String) async {
+        let all = posts.whereField("challenge", isEqualTo: root).whereField("audience", isEqualTo: "all").order(by: FieldPath.documentID())
+        guard var rows = try? await all.start(at: [UUID().uuidString]).limit(to: 8).getDocuments().documents else { return }
+        if rows.count < 4, let first = try? await all.limit(to: 8 - rows.count).getDocuments().documents {
+            let have = Set(rows.map(\.documentID))
+            rows += first.filter { !have.contains($0.documentID) }
+        }
+        keep(timelinePosts(rows))
+    }
+
+    /// The true place of a post in its trend, counted by the server, with the next few under it brought along.
+    func place(of id: String, in root: String) async -> Int? {
+        guard let row = try? await posts.document(id).getDocument(), row.exists,
+              let first = timeline.first(where: { $0.id == root }), let own = timelinePost(row),
+              let above = try? await ladder(root).query.end(beforeDocument: row).count.getAggregation(source: .server) else { return nil }
+        let steps = lower(root)
+        shelfSeen.insert(steps.key)
+        shelfEnds[steps.key] = row
+        await turn([steps], size: 6)
+        // The first post of the trend is not among its answers.
+        return above.count.intValue + 1 + (Post.ranks(first, before: own) ? 1 : 0)
+    }
+
+    /// Further down from a suggested post.
+    func climbLower(_ root: String) async { await turn([lower(root)], size: Self.rungs) }
+
     func climb(_ root: String, past place: Int) async {
         let steps = ladder(root)
         if !shelfSeen.contains(steps.key) {
             guard turningShelves.insert(steps.key).inserted else { return }
             defer { turningShelves.remove(steps.key) }
-            await start([steps], size: Self.rungs)
+            await start([steps], size: 10)
         } else if place + 6 > climbed[steps.key] ?? 0 {
             await turn([steps], size: Self.rungs)
         }

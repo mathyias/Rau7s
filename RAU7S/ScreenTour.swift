@@ -29,7 +29,7 @@ enum ScreenTour {
         lyrics: "4.00 Pierwszy wers tej piosenki\n7.00 Drugi, trochę dłuższy wers\n10.00 I trzeci\n", shift: 45), style: .karaoke)
 
     /// The first posts are one trend.
-    static var trend: Bool { clean || screen == "trend" || screen == "discover" || screen == "discover-wall" || screen == "trendpost" }
+    static var trend: Bool { clean || screen == "trend" || screen == "chance" || screen == "discover" || screen == "discover-wall" || screen == "trendpost" }
 
     /// Signs the test account in when the script gives one and nobody is signed in yet.
     @MainActor static func signIn(_ session: AppSession) async {

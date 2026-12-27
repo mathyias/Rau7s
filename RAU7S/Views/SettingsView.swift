@@ -461,7 +461,7 @@ struct PrivacySettings: View {
                 }
                 .tint(Color.brand)
             } header: { Text("Dla Ciebie") } footer: {
-                Text("Feed układa się według tego, co oglądasz najdłużej, lubisz i komentujesz. Historia oglądania zostaje na tym telefonie. Po wyłączeniu znika, a posty idą od najnowszych.")
+                Text("Feed układa się według tego, co oglądasz najdłużej, lubisz, komentujesz i wyszukujesz. Czasem pokaże też kogoś z dalszego miejsca w trendzie. Ta historia zostaje na tym telefonie. Po wyłączeniu znika, a posty idą od najnowszych.")
             }
             .listRowBackground(Color.surface)
         }

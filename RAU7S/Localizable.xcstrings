@@ -30840,6 +30840,46 @@
           }
         }
       }
+    },
+    "Feed układa się według tego, co oglądasz najdłużej, lubisz, komentujesz i wyszukujesz. Czasem pokaże też kogoś z dalszego miejsca w trendzie. Ta historia zostaje na tym telefonie. Po wyłączeniu znika, a posty idą od najnowszych.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The feed is arranged by what you watch longest, like, comment on and search for. Sometimes it also shows someone from further down a trend. This history stays on this phone. Turned off, it is deleted and the newest posts come first."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Feed richtet sich danach, was du am längsten ansiehst, magst, kommentierst und suchst. Manchmal zeigt er auch jemanden von weiter unten in einem Trend. Dieser Verlauf bleibt auf diesem Telefon. Ausgeschaltet wird er gelöscht und die neuesten Beiträge stehen vorn."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fil suit ce que tu regardes le plus longtemps, aimes, commentes et recherches. Parfois, il montre aussi quelqu’un de plus bas dans une tendance. Cet historique reste sur ce téléphone. Désactivé, il est supprimé et les publications les plus récentes passent en premier."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El feed se ordena según lo que más tiempo miras, te gusta, comentas y buscas. A veces también muestra a alguien de más abajo en una tendencia. Este historial se queda en este teléfono. Si lo desactivas, se borra y aparecen primero las publicaciones más recientes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il feed segue ciò che guardi più a lungo, ti piace, commenti e cerchi. A volte mostra anche qualcuno più in basso in un trend. Questa cronologia resta su questo telefono. Se lo disattivi, viene eliminata e i post più recenti vengono prima."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feed układa się według tego, co oglądasz najdłużej, lubisz, komentujesz i wyszukujesz. Czasem pokaże też kogoś z dalszego miejsca w trendzie. Ta historia zostaje na tym telefonie. Po wyłączeniu znika, a posty idą od najnowszych."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

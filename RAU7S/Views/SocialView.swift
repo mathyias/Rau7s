@@ -128,6 +128,9 @@ struct FriendsView: View {
             guard scope != .tags, !query.isEmpty else { return }
             try? await Task.sleep(for: .milliseconds(300))
             if !Task.isCancelled { await store.search(query) }
+            // Left standing it was meant; the half words on the way to it are not.
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled { store.searched(query) }
         }
         #if DEBUG
         .onAppear { if ScreenTour.screen == "tags" { scope = .tags } }
@@ -317,7 +320,10 @@ struct TagPage: View {
         }
         .background(Color.canvas.ignoresSafeArea())
         .centeredTitle("Znacznik")
-        .task { await store.fetchPosts(tagged: tag) }
+        .task {
+            store.searched(tag)
+            await store.fetchPosts(tagged: tag)
+        }
     }
 }
 
