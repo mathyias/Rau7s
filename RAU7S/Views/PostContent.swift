@@ -274,7 +274,7 @@ struct PostPage: View {
             }
             .accessibilityLabel("Profil \(store.name(post.author))")
             InviteTile(person: post.author, size: 28).padding(.leading, 8)
-            Spacer(minLength: 6)
+            Spacer(minLength: 0)
             // A long nick gives way, the numbers do not.
             tools.layoutPriority(1)
             Color.clear.frame(width: 6, height: 1)
@@ -451,8 +451,8 @@ struct PostPage: View {
                 .fixedSize()
                 .opacity(count > 0 ? 1 : 0) }
         }
-        .padding(.horizontal, trend ? 0 : 6)
-        .frame(minWidth: trend ? spine : 42).frame(height: 48)
+        .padding(.horizontal, trend ? 0 : 5)
+        .frame(minWidth: trend ? spine : 38).frame(height: 48)
         .contentShape(Rectangle())
     }
 
@@ -488,7 +488,7 @@ struct PostPage: View {
             }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 19, weight: .semibold)).foregroundStyle(Color.textPrimary)
-                .frame(width: trend ? spine : 36, height: trend ? 38 : 48).contentShape(Rectangle())
+                .frame(width: trend ? spine : 34, height: trend ? 38 : 48).contentShape(Rectangle())
         }
         .accessibilityLabel("Opcje posta")
     }
@@ -498,7 +498,7 @@ struct PostPage: View {
         Button { store.challenge(post) } label: {
             TrendMark(height: 20)
                 .foregroundStyle(Color.brand)
-                .frame(width: trend ? spine : 42, height: 48)
+                .frame(width: trend ? spine : 36, height: 48)
                 .contentShape(Rectangle())
         }
         .switchedOff(store.isPrivate)
