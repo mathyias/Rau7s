@@ -501,7 +501,7 @@ final class FirebaseLibrary {
                 }
             }
             #if DEBUG
-            if ScreenTour.screen == "closed" { post.closed = true }
+            if ScreenTour.screen == "muted" { post.closed = true }
             if ScreenTour.reel { post.film = PostFilm(length: 3, sound: true) }
             // For the pictures: a song on every post, so that the card can be seen with one.
             if ScreenTour.screen == "song", let song = SongBook.all.first {
