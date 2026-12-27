@@ -485,7 +485,7 @@ final class SocialStore: ObservableObject {
         (library.drops[person] ?? []).filter { $0.remaining() > 0 && !hiddenPosts.contains($0.id) }
     }
 
-    func unseen(_ person: Person) -> Bool { person != viewer && drops(of: person).contains { !seenDrops.contains($0.id) } }
+    func unseen(_ person: Person) -> Bool { drops(of: person).contains { !seenDrops.contains($0.id) } }
 
     /// Everybody with a Drop: the new ones first, friends before the others, the latest first.
     var droppers: [Person] {
@@ -504,11 +504,13 @@ final class SocialStore: ObservableObject {
     }
 
     func sawDrop(_ drop: Post) {
-        guard drop.author != viewer, !seenDrops.contains(drop.id) else { return }
+        guard !seenDrops.contains(drop.id) else { return }
         // Those that are gone need not be remembered.
         let present = Set(library.drops.values.joined().map(\.id))
         seenDrops = seenDrops.intersection(present).union([drop.id])
         UserDefaults.standard.set(Array(seenDrops), forKey: "seen-drops-" + viewer.id)
+        // The viewer's own goes quiet as well, but nobody counts among those who saw it for that.
+        guard drop.author != viewer else { return }
         let cloud = self.cloud
         Task { await cloud.sawDrop(drop) }
     }

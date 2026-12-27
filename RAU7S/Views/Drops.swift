@@ -35,7 +35,7 @@ struct DropAvatar: View {
             Button { store.watch(person, row: false) } label: {
                 Avatar(person: person, size: size - 12)
                     .padding(6)
-                    .overlay { DropRing(left: last.remaining(), fresh: person == store.viewer || store.unseen(person), width: 3) }
+                    .overlay { DropRing(left: last.remaining(), fresh: store.unseen(person), width: 3) }
             }
             .buttonStyle(RailPress())
             .accessibilityLabel("Drop: \(store.nick(person))")
@@ -94,8 +94,8 @@ struct DropRow: View {
     }
 
     private func face(_ person: Person) -> some View {
-        // One that has been seen goes pale and to the end of the row.
-        let fresh = person == store.viewer || store.unseen(person)
+        // One that has been seen goes pale and to the end of the row; the viewer's own goes pale where it is.
+        let fresh = store.unseen(person)
         return Avatar(person: person, size: size - 9)
             .padding(4.5)
             .overlay { DropRing(left: store.drops(of: person).last?.remaining() ?? 0, fresh: fresh, width: 2.5) }
@@ -192,7 +192,10 @@ struct DropViewer: View {
     @State private var place = 0
     /// The Drops of the person being watched, as they were when their turn came: one that is deleted leaves by itself.
     @State private var drops: [Post] = []
-    @State private var ready: String?
+    /// Counts every time a Drop begins, also the same one anew: its picture, film, song and bar all start with it.
+    @State private var visit = 0
+    /// The visit whose picture is there.
+    @State private var ready: Int?
     @State private var held = false
     @State private var touched: Date?
     @GestureState private var touching = false
@@ -250,7 +253,7 @@ struct DropViewer: View {
         }
         // What lies under a cover may not hear of a link before the cover is gone, so the Drop closes by itself.
         .onReceive(PushCenter.shared.$link) { if $0 != nil { dismiss() } }
-        .onChange(of: drop?.id, initial: true) { _, _ in arrive() }
+        .onChange(of: visit) { _, _ in arrive() }
         // The system can take a touch away without its end. The Drop would then wait for ever, bare and without sound.
         .onChange(of: touching) { _, on in
             guard !on else { return }
@@ -267,15 +270,19 @@ struct DropViewer: View {
             if paused { try? await Task.sleep(for: .milliseconds(150)) }
             if !Task.isCancelled { stage.hold(paused) }
         }
-        .task(id: "\(drop?.id ?? "") \(paused) \(ready == drop?.id)") { await run() }
+        .task(id: "\(visit) \(paused) \(ready == visit)") { await run() }
     }
 
     // MARK: The picture
 
     private func card(_ drop: Post, _ person: Person) -> some View {
-        Color.black
+        let round = visit
+        return Color.black
             .overlay {
-                Photo(url: store.photo(drop), preview: store.preview(drop), onReady: { _, _ in ready = drop.id })
+                Photo(url: store.photo(drop), preview: store.preview(drop), onReady: { _, _ in
+                    // One that has been left must not speak for the next.
+                    if visit == round { ready = round }
+                })
                     .overlay {
                         if let film = drop.film, let url = store.filmFile(drop) {
                             FilmPlayer(post: drop, film: film, url: url, key: "drop/" + drop.id)
@@ -284,7 +291,7 @@ struct DropViewer: View {
                         }
                     }
                     .overlay { if let music = drop.music, music.words { SongWords(music: music, owner: drop.id) } }
-                    .id(drop.id)
+                    .id(round)
             }
             // Held, only the picture is there.
             .overlay(alignment: .top) { head(drop, person).opacity(bare ? 0 : 1) }
@@ -473,26 +480,32 @@ struct DropViewer: View {
         }
         turn = index
         drops = all
-        clock.part = 0
         // It begins with the first one that is new.
         place = last ? all.count - 1 : all.firstIndex { !store.seenDrops.contains($0.id) } ?? 0
+        start()
+    }
+
+    private func start() {
+        clock.part = 0
+        // The film of the visit before is of no use any more, even if it is the same one.
+        stage.plays(nil, as: nil)
+        visit += 1
     }
 
     private func next() {
-        if place + 1 < drops.count { clock.part = 0; place += 1 } else { nextPerson() }
+        if place + 1 < drops.count { place += 1; start() } else { nextPerson() }
     }
 
     private func back() {
-        if place > 0 { clock.part = 0; place -= 1 } else if turn > 0 { previousPerson() } else { clock.part = 0 }
+        if place > 0 { place -= 1; start() } else { previousPerson() }
     }
 
     private func nextPerson() { begin(from: turn + 1) }
-    private func previousPerson() { if turn > 0 { begin(from: turn - 1, last: true) } else { clock.part = 0 } }
+    private func previousPerson() { if turn > 0 { begin(from: turn - 1, last: true) } else { start() } }
 
     private func leave(_ drop: Post) {
         drops.removeAll { $0.id == drop.id }
-        clock.part = 0
-        if drops.isEmpty { dismiss() } else { place = min(place, drops.count - 1) }
+        if drops.isEmpty { dismiss() } else { place = min(place, drops.count - 1); start() }
     }
 
     private func arrive() {
@@ -507,20 +520,41 @@ struct DropViewer: View {
         }
     }
 
-    /// Time runs while the picture is there and nothing holds it.
+    /// Time runs while the picture is there and nothing holds it. With a film the bar goes by the film itself.
     private func run() async {
-        guard let drop, ready == drop.id, !paused else { return }
+        guard let drop, !paused else { return }
+        guard ready == visit else {
+            // A picture that does not come must not stop the rest.
+            try? await Task.sleep(for: .seconds(8))
+            if !Task.isCancelled { ready = visit }
+            return
+        }
         #if DEBUG
         if ScreenTour.screen?.hasPrefix("drop") == true { clock.part = 0.4; return }
         #endif
         let length = drop.film?.length ?? min(15, max(6, drop.music?.span ?? 6))
-        var before = Date()
+        let key = "drop/" + drop.id
+        var before = Date(), waited = 0.0, reached = 0.0
         while !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(40))
             guard !Task.isCancelled else { return }
             let now = Date()
-            clock.part = min(1, clock.part + now.timeIntervalSince(before) / length)
+            let passed = now.timeIntervalSince(before)
             before = now
+            if drop.film != nil, let player = stage.reel(of: key) {
+                // Something of the system may have stopped it.
+                if player.rate == 0, !stage.held { player.play() }
+                let time = player.currentTime().seconds
+                guard time.isFinite else { continue }
+                // Films go round: back at the beginning, it has been seen.
+                if time >= length - 0.05 || time + 0.5 < reached { next(); return }
+                reached = time
+                clock.part = max(0, time / length)
+                continue
+            }
+            // The film is on its way. If it does not come, its first picture is shown for as long.
+            if drop.film != nil, waited < 10 { waited += passed; continue }
+            clock.part = min(1, clock.part + passed / length)
             if clock.part >= 1 { next(); return }
         }
     }
