@@ -199,6 +199,13 @@ private enum Voice {
         }
     }
 
+    func pause() {
+        switch self {
+        case .file(let player): player.pause()
+        case .stream(let player): player.pause()
+        }
+    }
+
     func stop() {
         switch self {
         case .file(let player): player.stop()
@@ -246,6 +253,9 @@ final class MusicPlayer: ObservableObject {
     /// The film on which the song lies: the song goes with it, or lips would miss the words.
     private var film: (owner: String, player: () -> AVPlayer?)?
 
+    /// It waits where it is, for as long as a finger holds the picture.
+    private var held = false
+
     private init() {
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil,
                                                queue: .main) { _ in
@@ -258,6 +268,12 @@ final class MusicPlayer: ObservableObject {
 
     /// It is heard already, not only on its way.
     var sounds: Bool { player?.isPlaying == true && player?.isWaiting == false }
+
+    func hold(_ on: Bool) {
+        guard held != on else { return }
+        held = on
+        if on { player?.pause() } else { _ = player?.play() }
+    }
 
     func lie(on player: AVPlayer, for owner: String) { film = (owner, { [weak player] in player }) }
 
@@ -299,6 +315,7 @@ final class MusicPlayer: ObservableObject {
         next.volume(0, over: 0)
         guard next.play() else { return }
         next.volume(0.9, over: 0.25)
+        if held { next.pause() }
         player = next
         self.song = song
         self.start = start
@@ -309,6 +326,7 @@ final class MusicPlayer: ObservableObject {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(100))
                 guard !Task.isCancelled else { return }
+                if held { continue }
                 let place = next.time
                 // A call or another app can stop the sound; the sign on the card then has to say so.
                 guard next.isPlaying else { stop(for: owner); return }

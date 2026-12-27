@@ -45,69 +45,67 @@ struct DropAvatar: View {
     }
 }
 
-/// The Drops in the first line of the feed, beside its tabs: the viewer's own first, then everybody else's.
+/// The Drops at the top of the feed, always one tap away: the viewer's own first, then everybody else's. The plus stays
+/// where it is while the others go by.
 struct DropRow: View {
     @EnvironmentObject private var store: SocialStore
     /// Something else speaks in this place.
     let quiet: Bool
-    private let size: CGFloat = 38
+    static let size: CGFloat = 50
+    private var size: CGFloat { Self.size }
 
     var body: some View {
         TimelineView(.everyMinute) { _ in
-            ScrollView(.horizontal) {
-                HStack(spacing: 4) {
-                    mine
-                    ForEach(store.droppers) { person in
-                        Button { store.watch(person, row: true) } label: { face(person) }
-                            .buttonStyle(RailPress())
-                            .accessibilityLabel("Drop: \(store.nick(person))")
+            HStack(spacing: 6) {
+                Button { store.openCameraForDrop() } label: {
+                    Image(systemName: "plus").font(.system(size: 19, weight: .bold)).foregroundStyle(Color.textPrimary)
+                        .frame(width: size, height: size)
+                        .background(Color.ink.opacity(0.1), in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(RailPress())
+                .accessibilityLabel("Dodaj Drop")
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 6) {
+                        if !store.drops(of: store.viewer).isEmpty {
+                            Button { store.watch(store.viewer, row: false) } label: { face(store.viewer) }
+                                .buttonStyle(RailPress())
+                                .accessibilityLabel("Twój Drop")
+                        }
+                        ForEach(store.droppers) { person in
+                            Button { store.watch(person, row: true) } label: { face(person) }
+                                .buttonStyle(RailPress())
+                                .accessibilityLabel("Drop: \(store.nick(person))")
+                        }
+                    }
+                    .padding(.trailing, 14)
+                    .animation(.snappy(duration: 0.35), value: store.droppers)
+                }
+                .scrollIndicators(.hidden)
+                // The row runs out softly, so that one sees that it goes on.
+                .mask {
+                    HStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 16)
                     }
                 }
-                .padding(.trailing, 14)
-            }
-            .scrollIndicators(.hidden)
-        }
-        .frame(height: 44)
-        // The row runs out softly, so that one sees that it goes on.
-        .mask {
-            HStack(spacing: 0) {
-                Color.black
-                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 16)
             }
         }
+        .frame(height: size + 6)
         .opacity(quiet ? 0 : 1)
         .allowsHitTesting(!quiet)
         .accessibilityHidden(quiet)
         .animation(.easeOut(duration: 0.2), value: quiet)
     }
 
-    /// Opens the viewer's own Drops, or the camera when there are none. The plus always opens the camera.
-    private var mine: some View {
-        let some = !store.drops(of: store.viewer).isEmpty
-        return HStack(spacing: 2) {
-            if some {
-                Button { store.watch(store.viewer, row: false) } label: { face(store.viewer) }
-                    .buttonStyle(RailPress())
-                    .accessibilityLabel("Twój Drop")
-            }
-            Button { store.openCameraForDrop() } label: {
-                Image(systemName: "plus").font(.system(size: 16, weight: .bold)).foregroundStyle(Color.textPrimary)
-                    .frame(width: size, height: size)
-                    .background(Color.ink.opacity(0.1), in: Circle())
-                    .frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(RailPress())
-            .accessibilityLabel("Dodaj Drop")
-        }
-    }
-
     private func face(_ person: Person) -> some View {
-        Avatar(person: person, size: size - 8)
-            .padding(4)
-            .overlay {
-                DropRing(left: store.drops(of: person).last?.remaining() ?? 0, fresh: person == store.viewer || store.unseen(person), width: 2.5)
-            }
-            .frame(width: 44, height: 44).contentShape(Rectangle())
+        // One that has been seen goes pale and to the end of the row.
+        let fresh = person == store.viewer || store.unseen(person)
+        return Avatar(person: person, size: size - 9)
+            .padding(4.5)
+            .overlay { DropRing(left: store.drops(of: person).last?.remaining() ?? 0, fresh: fresh, width: 2.5) }
+            .saturation(fresh ? 1 : 0).opacity(fresh ? 1 : 0.45)
+            .contentShape(Circle())
     }
 }
 
@@ -171,6 +169,7 @@ struct DropViewer: View {
     private var person: Person? { queue.people.indices.contains(turn) ? queue.people[turn] : nil }
     private var drop: Post? { drops.indices.contains(place) ? drops[place] : nil }
     private var mine: Bool { person == store.viewer }
+    private var bare: Bool { held && stage.held }
     private var paused: Bool { held || typing || sending || listing || asking || reporting || scene != .active }
 
     var body: some View {
@@ -194,12 +193,21 @@ struct DropViewer: View {
         .onAppear {
             resting = stage.current
             begin(from: 0)
+            #if DEBUG
+            if ScreenTour.screen == "drophold" { held = true }
+            #endif
         }
         .onDisappear {
+            stage.hold(false)
             MusicPlayer.shared.stop()
             stage.show(resting)
         }
         .onChange(of: drop?.id, initial: true) { _, _ in arrive() }
+        .task(id: paused) {
+            // A tap is not a hold: the sound does not stop for it.
+            if paused { try? await Task.sleep(for: .milliseconds(150)) }
+            if !Task.isCancelled { stage.hold(paused) }
+        }
         .task(id: "\(drop?.id ?? "") \(paused) \(ready == drop?.id)") { await run() }
     }
 
@@ -219,7 +227,8 @@ struct DropViewer: View {
                     .overlay { if let music = drop.music, music.words { SongWords(music: music, owner: drop.id) } }
                     .id(drop.id)
             }
-            .overlay(alignment: .top) { head(drop, person) }
+            // Held, only the picture is there.
+            .overlay(alignment: .top) { head(drop, person).opacity(bare ? 0 : 1) }
             .overlay(alignment: .bottomLeading) {
                 if !drop.caption.isEmpty {
                     MentionText(drop.caption, linked: false).font(.display(17)).foregroundStyle(.white).lineLimit(4)
@@ -227,8 +236,10 @@ struct DropViewer: View {
                         .padding(.horizontal, 14).padding(.top, 40).padding(.bottom, 14)
                         .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
                         .allowsHitTesting(false)
+                        .opacity(bare ? 0 : 1)
                 }
             }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: bare)
             .aspectRatio(0.8, contentMode: .fit)
             .onGeometryChange(for: CGFloat.self) { $0.size.width.rounded() } action: { width = $0 }
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))

@@ -350,8 +350,8 @@ struct FeedView: View {
             selected = .messages
             if let person = store.messaging.conversations.first?.other ?? friend { messagesPath = [.chat(person)] }
         case "profile": selected = .profile
-        case "drop", "dropown":
-            if let person = screen == "drop" ? store.droppers.first : store.viewer { store.watch(person, row: true) }
+        case "drop", "drophold", "dropown":
+            if let person = screen != "dropown" ? store.droppers.first : store.viewer { store.watch(person, row: true) }
         case "person", "closed":
             selected = .discover
             if let friend { discoverPath = [.profile(friend)] }
@@ -520,7 +520,7 @@ private struct Timeline: View {
 
     private func page(_ posts: [Post], more: Bool, side: Bool, wide: Bool, topInset: CGFloat) -> some View {
         VStack(spacing: 0) {
-            header(side: side, topInset: topInset)
+            header(side: side, wide: wide, topInset: topInset)
             if let error = store.syncError {
                 ContentUnavailableView {
                     Label("Nie udało się pobrać postów", systemImage: "icloud.slash")
@@ -610,14 +610,32 @@ private struct Timeline: View {
         }
     }
 
+    /// Which feed it is, and the list to change it. One button, so that the rest of the line belongs to the Drops.
+    private func feedPicker(wide: Bool) -> some View {
+        ChoiceMenu(pose: "feedmenu") {
+            Choice("Dla Ciebie", "sparkles", friendsOnly ? .plain : .chosen) { friendsOnly = false }
+            Choice("Znajomi", "person.2.fill", friendsOnly ? .chosen : .plain) { friendsOnly = true }
+        } label: {
+            // Set like the captions of the posts, in two short lines beside the round pictures.
+            HStack(alignment: .lastTextBaseline, spacing: 4) {
+                Text(verbatim: (friendsOnly ? String(localized: "Znajomi") : String(localized: "Dla Ciebie"))
+                    .replacingOccurrences(of: " ", with: wide ? " " : "\n"))
+                    .font(.display(wide ? 18 : 16)).lineSpacing(-2).lineLimit(2).multilineTextAlignment(.leading).fixedSize()
+                Image(systemName: "chevron.down").font(.system(size: 11, weight: .heavy)).foregroundStyle(Color.brand)
+            }
+            .foregroundStyle(Color.textPrimary)
+            .frame(height: DropRow.size).padding(.trailing, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RailPress())
+        .accessibilityLabel(friendsOnly ? "Feed: Znajomi" : "Feed: Dla Ciebie")
+    }
+
     /// On Duo the wordmark leaves the top (which is cramped) and stands above the menu.
-    private func header(side: Bool, topInset: CGFloat) -> some View {
-        HStack(spacing: 10) {
+    private func header(side: Bool, wide: Bool, topInset: CGFloat) -> some View {
+        HStack(spacing: 6) {
             if !side { Wordmark().frame(width: 72, height: 18).padding(.trailing, 4) }
-            GlassTabs(items: [.init(value: false, title: "Dla Ciebie"), .init(value: true, title: "Znajomi")],
-                      selected: friendsOnly) { friendsOnly = $0 }
-                // The Drops take what is left; the words are never cut for them.
-                .fixedSize(horizontal: true, vertical: false).layoutPriority(1)
+            feedPicker(wide: wide)
             DropRow(quiet: notice != nil || store.upload != nil)
                 .overlay(alignment: .trailing) { HeaderIsland(store: store, notice: notice) }
         }

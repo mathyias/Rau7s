@@ -13,6 +13,13 @@ final class FilmStage: ObservableObject {
     /// Something covers everything, like the camera.
     @Published private(set) var covered = false
 
+    /// A finger holds the picture: the film and its song wait where they are.
+    @Published private(set) var held = false
+    func hold(_ on: Bool) {
+        if held != on { held = on }
+        MusicPlayer.shared.hold(on)
+    }
+
     func show(_ id: String?) { if current != id { current = id } }
     func cover(_ on: Bool) { if covered != on { covered = on } }
 }
@@ -107,6 +114,10 @@ struct FilmPlayer: View {
         }
         .onChange(of: active) { _, now in if !now { loop?.player.pause() } }
         .onChange(of: heard) { if active { begin() } }
+        .onChange(of: stage.held) { _, held in
+            guard active else { return }
+            if held { loop?.player.pause() } else { loop?.player.play() }
+        }
     }
 
     private func load() async {
@@ -133,7 +144,7 @@ struct FilmPlayer: View {
         guard let loop, active else { return }
         if heard { Speaker.loud() } else { Speaker.quiet() }
         loop.player.isMuted = !heard
-        loop.player.play()
+        if !stage.held { loop.player.play() }
         // A song belongs to the film as its sound does, so it is heard together with the others.
         if stage.loud, let music = post.music, let song = SongBook.song(music) {
             MusicPlayer.shared.lie(on: loop.player, for: post.id)
