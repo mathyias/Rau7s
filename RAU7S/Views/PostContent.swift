@@ -363,7 +363,9 @@ struct PostPage: View {
 
     /// The places around this one, as small pictures; the ladder climbs along when somebody overtakes.
     private var ladder: some View {
-        let room = max(2, min(5, Int((size.height - (column == 0 ? 300 : 230)) / 46)))
+        let open = store.offersTrend(post)
+        // The free place at the foot takes one step of the ladder.
+        let room = max(2, min(5, Int((size.height - (column == 0 ? 300 : 278)) / 46) - (open ? 1 : 0)))
         let start = max(0, min(place - 1 - room / 2, posts.count - room))
         return VStack(spacing: 5) {
             ForEach(Array(posts.dropFirst(start).prefix(room))) { item in
@@ -382,8 +384,24 @@ struct PostPage: View {
                 .accessibilityLabel("Pokaż post: \(store.nick(item.author))")
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
+            if open { vacancy }
         }
         .animation(reduceMotion ? nil : .snappy, value: posts.map(\.id))
+    }
+
+    /// The next place of the trend, still free: here one's own picture could be. It does what the sign beside the heart
+    /// does, so it is not read out a second time.
+    private var vacancy: some View {
+        Button { store.challenge(post) } label: {
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .strokeBorder(Color.brand.opacity(0.75), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [4, 4]))
+                .overlay { TrendMark(height: 13).foregroundStyle(Color.brand) }
+                .frame(width: 34, height: 40)
+                .frame(width: spine).contentShape(Rectangle())
+        }
+        .buttonStyle(RailPress())
+        .switchedOff(store.isPrivate)
+        .accessibilityHidden(true)
     }
 
     private var tools: some View {
@@ -403,7 +421,7 @@ struct PostPage: View {
                 if let onTalk { Button(action: onTalk) { sign } } else { NavigationLink(value: Route.comments(post.id)) { sign } }
             }
             .accessibilityLabel("Komentarze, \(post.commentsCount)")
-            if column == 0, store.offersTrend(post) { challenge }
+            if store.offersTrend(post) { challenge }
             options
         }
         .buttonStyle(RailPress())
@@ -465,8 +483,7 @@ struct PostPage: View {
         .accessibilityLabel("Opcje posta")
     }
 
-    /// Answer this with a post of your own. On the Duo the button stands over the menu (TrendButton); where there is no
-    /// room for that, it is one of the signs of the post, in the colour of the app.
+    /// Answer this with a post of your own: one of the signs of the post, in the colour of the app.
     private var challenge: some View {
         Button { store.challenge(post) } label: {
             TrendMark(height: 20)
