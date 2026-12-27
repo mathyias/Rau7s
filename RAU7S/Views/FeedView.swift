@@ -13,6 +13,7 @@ enum Route: Hashable {
     /// Everything that leads on to a person or a post is a route itself: a page pushed in the other way does not take them.
     case friends(Person)
     case notifications
+    case security
 }
 
 /// Whether the feed is being scrolled. Read by the pages when they want to start work: a page that only passes by
@@ -456,10 +457,16 @@ struct FeedView: View {
             guard let post = target.post else { return }
             selected = .feed
             homePath = [.comments(post)]
-        case "like", "mention", "stamp", "joint", "joined", "challenge", "takeover", "friendpost":
+        case "like", "mention", "stamp", "joint", "joined", "challenge", "takeover", "friendpost", "held", "restored":
             guard let post = target.post else { return }
             selected = .feed
             homePath = [.post(post)]
+        case "login":
+            selected = .profile
+            profilePath = [.security]
+        case "removed", "reportheld", "reportdone":
+            selected = .profile
+            profilePath = [.notifications]
         default:
             break
         }
@@ -476,6 +483,7 @@ struct FeedView: View {
             case .newMessage: NewMessageView()
             case .friends(let person): FriendsPage(person: person)
             case .notifications: NotificationsView()
+            case .security: SecuritySettings()
             }
         }
         .backTile()

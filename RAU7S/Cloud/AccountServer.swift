@@ -1,0 +1,78 @@
+import FirebaseAuth
+import SwiftUI
+import UIKit
+
+/// What an account asks the server for (functions/account.js): the code that stands in our mail, the devices it was opened
+/// on, a new password. It goes by our own domain, which is what tells the server the country a sign-in comes from.
+@MainActor
+enum AccountServer {
+    struct Code: Decodable, Equatable {
+        let code: String
+        /// Whether mail with the code goes out already. Until then the plain messages of Firebase do.
+        let on: Bool
+    }
+    struct Login: Decodable, Identifiable, Equatable {
+        let id: String, model: String, system: String
+        let country: String?
+        /// Milliseconds since 1970, as the server says them.
+        let last: Double
+        var date: Date { Date(timeIntervalSince1970: last / 1000) }
+        var place: String? { country.flatMap { Locale.current.localizedString(forRegionCode: $0) } }
+    }
+    private struct Answer<Value: Decodable>: Decodable { let result: Value }
+    private struct Logins: Decodable { let items: [Login] }
+    private struct Sent: Decodable { let sent: Bool, on: Bool? }
+    private struct Done: Decodable {}
+
+    private static var trouble: CloudFailure { CloudFailure(String(localized: "Nie udało się połączyć. Sprawdź dostęp do internetu.")) }
+
+    /// This installation, so that the server can tell a new device from a known one.
+    private static var device: String {
+        if let known = UserDefaults.standard.string(forKey: "installation") { return known }
+        let made = UUID().uuidString
+        UserDefaults.standard.set(made, forKey: "installation")
+        return made
+    }
+    private static var language: String { Bundle.main.preferredLocalizations.first ?? "en" }
+
+    /// Said each time somebody's account is opened here. A device not seen before is told to them everywhere else.
+    static func opened() async {
+        _ = try? await call("signedIn", [
+            "device": device, "model": UIDevice.current.model, "system": "iOS " + UIDevice.current.systemVersion,
+            "lang": language, "zone": TimeZone.current.identifier, "token": PushCenter.shared.token ?? ""]) as Done
+    }
+
+    static func code(renew: Bool = false) async throws -> Code { try await call("code", ["lang": language, "renew": renew]) }
+
+    static func logins() async throws -> [Login] {
+        let found: Logins = try await call("logins")
+        return found.items
+    }
+
+    static func forgetOthers() async throws { let _: Done = try await call("forgetOthers", ["device": device]) }
+
+    /// False when the message has to go out by Firebase instead.
+    static func reset(email: String) async throws -> Bool { try sent(try? await call("reset", ["email": email])) }
+    static func change(email: String) async throws -> Bool { try sent(try? await call("changeEmail", ["email": email])) }
+
+    private static func sent(_ answer: Sent?) throws -> Bool {
+        guard let answer else { return false }
+        // Mail without the code would look like somebody else's, so it is not sent the other way.
+        if !answer.sent, answer.on == true { throw CloudFailure(String(localized: "Nie wysłaliśmy maila. Spróbuj ponownie za chwilę.")) }
+        return answer.sent
+    }
+
+    private static func call<Value: Decodable>(_ action: String, _ more: [String: Any] = [:]) async throws -> Value {
+        guard let url = URL(string: "https://whostrendy.com/account") else { throw trouble }
+        var request = URLRequest(url: url, timeoutInterval: 30)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let user = Auth.auth().currentUser {
+            request.setValue("Bearer \(try await user.getIDToken())", forHTTPHeaderField: "Authorization")
+        }
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["data": more.merging(["action": action]) { $1 }])
+        let (data, answer) = try await URLSession.shared.data(for: request)
+        guard (answer as? HTTPURLResponse)?.statusCode == 200 else { throw trouble }
+        return try JSONDecoder().decode(Answer<Value>.self, from: data).result
+    }
+}

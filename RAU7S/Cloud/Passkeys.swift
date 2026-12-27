@@ -80,6 +80,7 @@ enum Passkeys {
     static func signOutOthers() async throws {
         let ticket: Ticket = try await call("signOutOthers", ["keep": PushCenter.shared.token ?? ""])
         try await renew(ticket.token)
+        try? await AccountServer.forgetOthers()
     }
 
     private static func renew(_ token: String) async throws { _ = try await Auth.auth().signIn(withCustomToken: token) }

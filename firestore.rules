@@ -43,7 +43,7 @@ service cloud.firestore {
     }
     // A post is for everybody or for the friends of its author.
     function open(p) {
-      return p.audience == 'all' || self(p.author) || friendOf(p.author);
+      return p.audience == 'all' || self(p.author) || (p.audience != 'held' && friendOf(p.author));
     }
     function closed(uid) {
       return getAfter(profile(uid)).data.get('private', false);
@@ -311,6 +311,8 @@ service cloud.firestore {
       // everything the post has.
       function edit() {
         return self(resource.data.author)
+          // One held back by the back office can be deleted, not opened again by its author.
+          && resource.data.audience != 'held'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'revision', 'thumb', 'audience', 'closed'])
           && request.resource.data.get('closed', false) is bool
           && validFields();
@@ -579,7 +581,7 @@ service cloud.firestore {
         && validMusic() && validFilm() && validAudience() && soundExists() && appleAllowed()
         && exists(profile(request.auth.uid));
       // Closing the account closes its Drops as well.
-      allow update: if self(resource.data.author) && validAudience()
+      allow update: if self(resource.data.author) && validAudience() && resource.data.audience != 'held'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['audience']);
       allow delete: if self(resource.data.author);
 

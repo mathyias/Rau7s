@@ -203,6 +203,8 @@ struct AuthView: View {
                 AccountButton(title: "Mam już konto", look: .bare) { go(.signIn) }
                 Text("Zakładając konto, akceptujesz [regulamin](https://whostrendy.com/terms.html) i [politykę prywatności](https://whostrendy.com/privacy.html).")
                     .font(.caption).foregroundStyle(Color.textSecondary).multilineTextAlignment(.center)
+                Link("Napisz do nas", destination: URL(string: "https://whostrendy.com/support.html")!)
+                    .font(.caption.weight(.semibold)).foregroundStyle(Color.textPrimary).frame(minHeight: 32)
             }
         }
         .disabled(working || google)

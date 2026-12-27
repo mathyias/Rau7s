@@ -91,7 +91,8 @@ async function passkey(action, more = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.result) throw new Error('Nie udało się sprawdzić klucza. Spróbuj ponownie.');
-  return data.result;
+  // What the server leaves out comes as null, which the browser refuses.
+  return JSON.parse(JSON.stringify(data.result), (_, value) => value ?? undefined);
 }
 
 async function useKey() {
@@ -156,7 +157,11 @@ function login(error = '') {
       const to = email.value.trim();
       if (!to) { err.textContent = 'Najpierw wpisz e-mail.'; email.focus(); return; }
       // The same answer whether there is such an account or not.
-      try { await sendPasswordResetEmail(auth, to); } catch (e) { if (e.code !== 'auth/user-not-found') { err.textContent = 'Nie udało się wysłać. Sprawdź adres.'; return; } }
+      try {
+        const answer = await fetch('/account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: { action: 'reset', email: to } }) });
+        // Until the mailbox is connected the plain message of Firebase goes out.
+        if (!answer.ok || !(await answer.json()).result.sent) await sendPasswordResetEmail(auth, to);
+      } catch (e) { if (e.code !== 'auth/user-not-found') { err.textContent = 'Nie udało się wysłać. Sprawdź adres.'; return; } }
       toast('Jeśli jest takie konto, wysłaliśmy link do nowego hasła.');
     } }),
     el('button', { type: 'button', className: 'link', textContent: 'Zaloguj kluczem dostępu', onclick: async () => {
@@ -207,7 +212,8 @@ function overview() {
 
 // Two lists: what waits and what is done.
 function list(id, items, draw, nothing) {
-  const waits = items.filter((i) => i.status === 'open'), done = items.filter((i) => i.status !== 'open');
+  const waiting = (i) => i.status === 'open' || i.status === 'held';
+  const waits = items.filter(waiting), done = items.filter((i) => !waiting(i));
   const shown = handled[id] ? done : waits;
   const choice = (label, value) => el('button', { type: 'button', className: handled[id] === value ? 'on' : '', textContent: label,
     ariaPressed: String(handled[id] === value), onclick: () => { handled[id] = value; page.replaceWith(list(id, items, draw, nothing)); } });
@@ -223,7 +229,7 @@ const person = (p) => p.handle
 async function reports() {
   const { items } = await api('/reports');
   return list('reports', items, (r) => {
-    const open = r.status === 'open';
+    const held = r.status === 'held', open = r.status === 'open' || held;
     const act = async (action, done) => { await api('/reports/' + r.id, { action }); toast(done); await shell(); };
     const media = r.sound || !open ? null : el('div', { className: 'media' },
       r.image ? el('img', { src: r.image, alt: 'Zgłoszony post' }) : el('div', { className: 'none', textContent: r.postExists ? 'Brak podglądu' : 'Post już nie istnieje' }),
@@ -236,12 +242,16 @@ async function reports() {
     return el('article', { className: 'item' + (media ? '' : ' flat') }, media, el('div', {},
       el('div', { className: 'row' }, el('h3', { textContent: reasons[r.reason] ?? r.reason }),
         !open && el('span', { className: 'state ' + (r.status === 'removed' ? 'bad' : 'good'), textContent: r.status === 'removed' ? (r.sound ? 'Dźwięk usunięty' : 'Post usunięty') : 'Zostawione' }),
-        r.hidden && el('span', { className: 'state warn', textContent: 'Ukryty po zgłoszeniach' })),
+        held && el('span', { className: 'state warn', textContent: `Ukryte, odpowiedz do ${new Date(r.due).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })}` }),
+        r.hidden && !held && el('span', { className: 'state warn', textContent: 'Ukryty po zgłoszeniach' })),
       el('p', { className: 'muted', style: 'margin:4px 0' }, r.sound ? 'Dźwięk dodał(a) ' : 'Post dodał(a) ', person(r.author), ' · zgłasza ', person(r.reporter), ' · ' + when(r.created)),
       r.postExists ? el('p', { className: 'msg', textContent: r.caption || 'Bez opisu' }) : text(r.sound ? 'Dźwięk już nie istnieje.' : 'Post już nie istnieje.'),
       r.audio && el('audio', { controls: true, src: r.audio }),
       r.sound && r.postExists && text(`Posty z tym dźwiękiem: ${r.uses}`),
-      open ? el('div', { className: 'row acts' }, button(r.postExists ? 'Zostaw' : 'Zamknij zgłoszenie', '', () => act('dismiss', 'Zgłoszenie zamknięte')),
+      open ? el('div', { className: 'row acts' }, button(!r.postExists ? 'Zamknij zgłoszenie' : held ? 'Przywróć' : 'Zostaw', '', () => act('dismiss', held ? 'Znów widoczne' : 'Zgłoszenie zamknięte')),
+        r.postExists && !held && button('Ukryj na czas sprawy', '', async () => {
+          if (await ask('Ukryć na czas sprawy?', 'Zobaczy to tylko autor. Autor i osoba zgłaszająca dowiedzą się, że odpowiemy najpóźniej za 30 dni od zgłoszenia.', 'Ukryj')) await act('hold', 'Ukryte');
+        }),
         r.postExists && me.role === 'admin' && button(r.sound ? 'Usuń dźwięk' : 'Usuń post', 'bad', async () => {
           const sure = await ask(r.sound ? 'Usunąć dźwięk?' : 'Usunąć post?', r.sound ? 'Posty zostaną, ale bez tego dźwięku. Tego nie można cofnąć.' : 'Zniknie razem ze zdjęciami, filmem i komentarzami. Tego nie można cofnąć.', 'Usuń');
           if (sure) await act('remove', r.sound ? 'Dźwięk usunięty' : 'Post usunięty');
@@ -250,15 +260,18 @@ async function reports() {
 }
 
 async function support() {
-  const { items } = await api('/support');
+  const { items, mail } = await api('/support');
   return list('support', items, (t) => {
     const note = el('textarea', { placeholder: 'Notatka tylko dla zespołu', ariaLabel: 'Notatka', value: t.note });
+    const reply = mail && t.email && el('textarea', { placeholder: 'Odpowiedź, wyślemy ją mailem', ariaLabel: 'Odpowiedź' });
     const save = (status, done) => async () => { await api('/support/' + t.id, { status, note: note.value }); t.note = note.value; toast(done); if (status !== t.status) await shell(); };
     return el('article', { className: 'item flat' }, el('div', {}, el('h3', { textContent: t.subject }),
-      el('p', { className: 'muted', style: 'margin:4px 0' }, person(t.user), ` · ${t.email || 'brak e-maila'} · ${when(t.created)}`),
-      el('p', { className: 'msg', textContent: t.message }), note,
+      el('p', { className: 'muted', style: 'margin:4px 0' }, t.user ? person(t.user) : 'Formularz na stronie', ` · ${t.email || 'brak e-maila'} · ${when(t.created)}`),
+      el('p', { className: 'msg', textContent: t.message }),
+      ...t.replies.map((r) => el('p', { className: 'msg', textContent: `${r.by}, ${when(r.at)}: ${r.text}` })), reply, note,
       el('div', { className: 'row acts' },
-        t.email && el('a', { className: 'act main', style: 'display:inline-flex;align-items:center', href: 'mailto:' + encodeURIComponent(t.email) + '?subject=' + encodeURIComponent('Re: ' + t.subject), textContent: 'Odpowiedz' }),
+        reply && button('Wyślij odpowiedź', 'main', async () => { await api(`/support/${t.id}/reply`, { reply: reply.value }); toast('Odpowiedź wysłana'); await shell(); }),
+        !reply && t.email && el('a', { className: 'act main', style: 'display:inline-flex;align-items:center', href: 'mailto:' + encodeURIComponent(t.email) + '?subject=' + encodeURIComponent('Re: ' + t.subject), textContent: 'Odpowiedz' }),
         t.status === 'done' ? button('Otwórz ponownie', '', save('open', 'Otwarte ponownie')) : button('Załatwione', '', save('done', 'Oznaczone jako załatwione')),
         button('Zapisz notatkę', '', save(t.status, 'Notatka zapisana'))),
       t.handledBy && text('Ostatnio: ' + t.handledBy)));

@@ -211,6 +211,11 @@ struct NotificationsView: View {
     }
 
     private func route(_ item: AppNotification) -> Route? {
+        switch item.type {
+        case "login": return .security
+        case "held", "restored": return item.post.map { Route.post($0) }
+        default: break
+        }
         guard let from = item.from else { return nil }
         switch item.type {
         case "message", "request": return .chat(from)
@@ -237,7 +242,29 @@ struct NotificationsView: View {
         case "challenge": return String(localized: "\(who) trenduje Twój post")
         case "takeover": return String(localized: "\(who) przejmuje 1. miejsce w trendzie")
         case "mention": return String(localized: "Oznaczenie od \(who)")
+        case "login": return String(localized: "Nowe logowanie na Twoje konto")
+        case "held": return String(localized: "Twój post jest ukryty")
+        case "restored": return String(localized: "Twój post znów jest widoczny")
+        case "removed": return String(localized: "Usunęliśmy Twój post")
+        case "reportheld", "reportdone": return String(localized: "Twoje zgłoszenie")
         default: return who
+        }
+    }
+
+    /// What we ourselves say, without a person: a sign on a tile and the words that go with it.
+    private func ours(_ item: AppNotification) -> (sign: String, words: String)? {
+        switch item.type {
+        case "login":
+            // "iPhone · DE", as the server writes it.
+            var parts = item.text.components(separatedBy: " · ")
+            if parts.count > 1, let code = parts.last, let place = Locale.current.localizedString(forRegionCode: code) { parts[parts.count - 1] = place }
+            return ("iphone", parts.joined(separator: " · ") + "\n" + String(localized: "To nie Ty? Wyloguj inne urządzenia i zmień hasło."))
+        case "held": return ("eye.slash", String(localized: "Sprawdzamy zgłoszenie. Damy znać najpóźniej za 30 dni."))
+        case "restored": return ("checkmark", String(localized: "Sprawdziliśmy zgłoszenie. Wszystko w porządku."))
+        case "removed": return ("trash", String(localized: "Łamał zasady Trendy. Odwołasz się w Ustawieniach → Pomoc."))
+        case "reportheld": return ("hourglass", String(localized: "Sprawa jest trudniejsza. Odpowiemy najpóźniej za 30 dni."))
+        case "reportdone": return ("checkmark", String(localized: "Sprawdziliśmy je. Dziękujemy."))
+        default: return nil
         }
     }
 
@@ -245,10 +272,16 @@ struct NotificationsView: View {
         HStack(spacing: 12) {
             if let from = item.from {
                 Avatar(person: from, size: 44)
+            } else if let sign = ours(item)?.sign {
+                Image(systemName: sign).font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.textPrimary)
+                    .frame(width: 44, height: 44).background(Color.ink.opacity(0.08), in: Circle())
+                    .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(title(item)).font(.subheadline.weight(item.read ? .regular : .semibold))
-                if !item.text.isEmpty {
+                if let words = ours(item)?.words {
+                    Text(verbatim: words).font(.footnote).foregroundStyle(.secondary)
+                } else if !item.text.isEmpty {
                     Text(item.text).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                 }
                 if let created = item.created {

@@ -275,6 +275,9 @@ struct SecuritySettings: View {
     @State private var leaving = false
     @State private var leavingNow = false
     @State private var message: String?
+    @State private var code: AccountServer.Code?
+    @State private var renewing = false
+    @State private var logins: [AccountServer.Login] = []
 
     private var email: String { Auth.auth().currentUser?.email ?? "" }
 
@@ -315,6 +318,38 @@ struct SecuritySettings: View {
                 }
                 .listRowBackground(Color.surface)
             }
+            if let code, code.on {
+                Section {
+                    HStack(spacing: 12) {
+                        SettingsTile(icon: "envelope.badge.shield.half.filled")
+                        Text(verbatim: code.code).font(.system(.title3, design: .monospaced).weight(.bold)).foregroundStyle(Color.brand)
+                            .lineLimit(1).minimumScaleFactor(0.7).textSelection(.enabled)
+                            .accessibilityLabel(Text(verbatim: code.code.map(String.init).joined(separator: " ")))
+                        Spacer(minLength: 8)
+                        if renewing { RaulsLoader() } else {
+                            Button { renew() } label: {
+                                Image(systemName: "arrow.clockwise").foregroundStyle(Color.textSecondary).frame(width: 44, height: 44).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Zmień kod")
+                        }
+                    }
+                } header: { Text("Twój kod w mailach") } footer: {
+                    Text("Ten kod jest w każdym mailu od nas na Twoje konto. Jeśli się nie zgadza albo go nie ma, ktoś się podszywa: niczego nie klikaj. Nigdy o niego nie pytamy.")
+                }
+                .listRowBackground(Color.surface)
+            }
+            if !logins.isEmpty {
+                Section {
+                    ForEach(logins) { login in
+                        SettingsRow(icon: "iphone", title: "\([login.model, login.system].filter { !$0.isEmpty }.joined(separator: ", "))",
+                                    detail: "\([login.place, login.date.formatted(date: .abbreviated, time: .shortened)].compactMap { $0 }.joined(separator: " · "))")
+                    }
+                } header: { Text("Gdzie używasz konta") } footer: {
+                    Text("O nowym urządzeniu od razu dajemy Ci znać. Kraj jest przybliżony, bo wynika z sieci.")
+                }
+                .listRowBackground(Color.surface)
+            }
             Section {
                 Button { leaving = true } label: {
                     HStack {
@@ -347,6 +382,7 @@ struct SecuritySettings: View {
                     defer { leavingNow = false }
                     do {
                         try await Passkeys.signOutOthers()
+                        logins = (try? await AccountServer.logins()) ?? logins
                         message = String(localized: "Inne urządzenia zostały wylogowane.")
                     } catch { message = error.localizedDescription }
                 }
@@ -364,11 +400,27 @@ struct SecuritySettings: View {
     private func load() async {
         #if DEBUG
         if ScreenTour.screen == "security" {
+            code = .init(code: "K7QH-3MXA", on: true)
+            logins = [.init(id: "a", model: "iPhone", system: "iOS 27.0", country: "PL", last: 1_798_300_000_000),
+                      .init(id: "b", model: "iPad", system: "iOS 27.0", country: "DE", last: 1_798_000_000_000)]
             keys = [Passkeys.Key(id: "tour", name: "iPhone", created: 1_797_000_000_000, used: 1_798_000_000_000)]
             return
         }
         #endif
-        if let found = try? await Passkeys.list() { keys = found }
+        async let found = try? await Passkeys.list()
+        async let mine = try? await AccountServer.code()
+        async let places = try? await AccountServer.logins()
+        if let found = await found { keys = found }
+        if let mine = await mine { code = mine }
+        if let places = await places { logins = places }
+    }
+
+    private func renew() {
+        renewing = true
+        Task {
+            defer { renewing = false }
+            do { code = try await AccountServer.code(renew: true) } catch { message = CloudFailure.describe(error) }
+        }
     }
 
     private func add() {
@@ -1005,6 +1057,7 @@ private struct AboutView: View {
                     .font(.subheadline).foregroundStyle(Color.textSecondary)
                 Link("Regulamin", destination: URL(string: "https://whostrendy.com/terms.html")!)
                 Link("Polityka prywatności", destination: URL(string: "https://whostrendy.com/privacy.html")!)
+                Link("Formularz kontaktu", destination: URL(string: "https://whostrendy.com/support.html")!)
             }
             .listRowBackground(Color.surface)
         }

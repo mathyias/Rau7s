@@ -22,6 +22,9 @@ jobs:
     env:
       FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
       FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+      # The mailbox that messages go out through (functions/mail.js). Without it none are sent.
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -45,7 +48,10 @@ jobs:
             exit 1
           fi
           key="$(mktemp "${RUNNER_TEMP}/firebase-key.XXXXXX")"
-          trap 'rm -f "$key"' EXIT
+          trap 'rm -f "$key" functions/.env' EXIT
+          for name in SMTP_USER SMTP_PASSWORD; do
+            if [[ -n "${!name}" ]]; then printf "%s='%s'\n" "$name" "${!name}" >> functions/.env; fi
+          done
           printf '%s' "${FIREBASE_SERVICE_ACCOUNT}" > "$key"
           export GOOGLE_APPLICATION_CREDENTIALS="$key"
           if npx --yes firebase-tools@14.27.0 deploy --only functions --force \

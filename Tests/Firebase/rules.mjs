@@ -141,7 +141,7 @@ try {
   await assertFails(ticket(bob, { extra: 1 }));
   await assertFails(ticket(guest));
   await assertFails(getDocFromServer(doc(bob.db, 'support/' + randomUUID())));
-  for (const path of ['admins/bob', 'passkeys/bob', 'passkeyChallenges/bob', 'adminLog/bob']) {
+  for (const path of ['admins/bob', 'passkeys/bob', 'passkeyChallenges/bob', 'adminLog/bob', 'limits/bob', 'users/bob/logins/x', 'users/bob/settings/mail']) {
     await assertFails(getDocFromServer(doc(bob.db, path)));
     await assertFails(setDoc(doc(bob.db, path), { uid: bob.uid ?? 'bob', role: 'admin' }));
   }
@@ -661,6 +661,15 @@ try {
   await assertSucceeds(getDocFromServer(post(bob)));
   await assertSucceeds(read(bob, main));
   await assertSucceeds(circle(bob));
+  // Held back by the back office: only the author sees it, and cannot open it again.
+  const from = (audience) => env.withSecurityRulesDisabled((admin) => updateDoc(doc(admin.firestore(), 'posts', id), { audience }));
+  await from('held');
+  await assertFails(getDocFromServer(post(bob)));
+  await assertFails(read(bob, main));
+  await assertSucceeds(getDocFromServer(post(alice)));
+  await assertSucceeds(read(alice, main));
+  for (const change of [{ audience: 'friends' }, { audience: 'all' }, { caption: 'x' }]) await assertFails(updateDoc(post(alice), change));
+  await from('friends');
   await assertSucceeds(setDoc(doc(bob.db, 'posts', id, 'likes', 'bob'), { uid: 'bob', at: serverTimestamp() }));
   await assertSucceeds(getDocsFromServer(collection(bob.db, 'posts', id, 'comments')));
   for (const refused of [

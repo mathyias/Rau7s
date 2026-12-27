@@ -584,7 +584,8 @@ final class FirebaseLibrary {
             post.trendCount = data["trendCount"] as? Int
             post.trendHeat = data["trendHeat"] as? Int
             post.trendLeader = data["trendLeader"] as? String
-            post.friendsOnly = data["audience"] as? String == "friends"
+            // "held" is a post the back office looks into: until then only its author sees it.
+            post.friendsOnly = ["friends", "held"].contains(data["audience"] as? String)
             post.closed = data["closed"] as? Bool ?? false
             post.hasThumb = data["thumb"] as? Bool ?? false
             post.hasLive = data["live"] as? Bool ?? false
@@ -944,7 +945,7 @@ final class FirebaseLibrary {
         let audience = value ? "friends" : "all"
         // Drops close together with the account. Opening it leaves them as they were chosen.
         let day = value ? try await drops.whereField("author", isEqualTo: viewer.id).getDocuments(source: .server).documents : []
-        let changing = (rows + day).filter { $0.get("audience") as? String != audience }.map(\.reference)
+        let changing = (rows + day).filter { ![audience, "held"].contains($0.get("audience") as? String) }.map(\.reference)
         var parts = stride(from: 0, to: changing.count, by: 400).map { Array(changing[$0..<min($0 + 400, changing.count)]) }
         if parts.isEmpty { parts = [[]] }
         for (index, part) in parts.enumerated() {
