@@ -52,8 +52,6 @@ struct DropRow: View {
     /// Something else speaks in this place.
     let quiet: Bool
     static let size: CGFloat = 50
-    /// How wide the row is.
-    @State private var width: CGFloat = 0
     private var size: CGFloat { Self.size }
 
     var body: some View {
@@ -71,12 +69,12 @@ struct DropRow: View {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 6) {
                         if !store.drops(of: store.viewer).isEmpty {
-                            Button { store.watch(store.viewer, row: false) } label: { slides(face(store.viewer)) }
+                            Button { store.watch(store.viewer, row: false) } label: { face(store.viewer).shrinksAtEnds() }
                                 .buttonStyle(RailPress())
                                 .accessibilityLabel("Twój Drop")
                         }
                         ForEach(store.droppers) { person in
-                            Button { store.watch(person, row: true) } label: { slides(face(person)) }
+                            Button { store.watch(person, row: true) } label: { face(person).shrinksAtEnds() }
                                 .buttonStyle(RailPress())
                                 .accessibilityLabel("Drop: \(store.nick(person))")
                         }
@@ -84,8 +82,7 @@ struct DropRow: View {
                     .animation(.snappy(duration: 0.35), value: store.droppers)
                 }
                 .scrollIndicators(.hidden)
-                .coordinateSpace(.named("drops"))
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                .modifier(ShrinkingRow())
                 #if DEBUG
                 .task {
                     guard ScreenTour.screen == "dropslide" else { return }
@@ -101,20 +98,6 @@ struct DropRow: View {
         .allowsHitTesting(!quiet)
         .accessibilityHidden(quiet)
         .animation(.easeOut(duration: 0.2), value: quiet)
-    }
-
-    /// At either end of the row a picture is never cut: it grows smaller by as much as it has run over the edge, so that it
-    /// always fits into the room that is left, and is gone when there is none.
-    private func slides(_ face: some View) -> some View {
-        let row = width, whole = size
-        return face.visualEffect { picture, place in
-            let spot = place.frame(in: .named("drops"))
-            let left = max(0, -spot.minX), right = row > 0 ? max(0, spot.maxX - row) : 0
-            let rest = max(0, 1 - max(left, right) / whole)
-            return picture
-                .scaleEffect(max(rest, 0.01), anchor: left > 0 ? .trailing : .leading)
-                .opacity(min(1, rest * 1.6))
-        }
     }
 
     private func face(_ person: Person) -> some View {
