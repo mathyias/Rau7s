@@ -70,6 +70,7 @@ struct DiscussionPanel<Top: View>: View {
                             Rectangle().fill(Color.hairline).frame(height: 0.5).padding(.leading, 62).padding(.trailing, 16)
                         }
                     }
+                    if post.moreComments { LoadsMore { await store.olderComments(post.id) } }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

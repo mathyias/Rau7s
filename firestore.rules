@@ -334,6 +334,17 @@ service cloud.firestore {
         allow delete: if self(uid);
       }
 
+      // The comments under this post that somebody has given a heart: one list, read and written by that person alone.
+      // The numbers on the comments come from the server.
+      match /commentLikes/{uid} {
+        allow get: if self(uid);
+        allow create, update: if self(uid) && open(get(post(id)).data)
+          && request.resource.data.keys().hasOnly(['uid', 'ids'])
+          && request.resource.data.uid == uid && request.resource.data.ids is list
+          && request.resource.data.ids.size() <= 1000;
+        allow delete: if self(uid);
+      }
+
       // A stamp on one of the neighbouring frames (m2, m1, p1, p2). Only the author of the post and the friends who
       // may see the frames can read or leave one; there is one stamp per person and frame, so the document id is
       // "<uid>_<frame>". Changing a stamp rewrites the document; nobody can edit anyone else's.

@@ -35,6 +35,8 @@ struct FriendsView: View {
     @State private var search = ""
     @State private var scope = DiscoverScope.all
     @State private var tagList: [TagUsage] = []
+    /// There are no older posts left for the wall.
+    @State private var ended = false
 
     private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -82,6 +84,7 @@ struct FriendsView: View {
                         if !posts.isEmpty {
                             if !query.isEmpty { SectionTitle(title: "Posty") }
                             Mosaic(posts: posts, width: proxy.size.width).padding(.horizontal, -margin)
+                            if query.isEmpty, !ended { LoadsMore { ended = await !store.older() } }
                         } else if scope == .posts {
                             empty("Brak postów", query.isEmpty ? "Gdy inni dodadzą zdjęcia, znajdziesz je tutaj." : "Nic nie pasuje do „\(query)”.")
                         }
@@ -306,6 +309,7 @@ struct TagPage: View {
                             .frame(maxWidth: .infinity)
                     } else {
                         Mosaic(posts: posts, width: proxy.size.width)
+                        if store.hasOlderPosts(tagged: tag) { LoadsMore { await store.olderPosts(tagged: tag) } }
                     }
                 }
                 .padding(.top, 6).padding(.bottom, 20)
@@ -393,6 +397,8 @@ struct ProfileView: View {
     @State private var tab = ProfileTab.gallery
     /// The friends of somebody else, when they are shown to the viewer.
     @State private var circle: [Person]?
+    /// How many posts there are, also those that have not been loaded.
+    @State private var total = 0
     let person: Person
 
     private var isOwn: Bool { person == store.viewer }
@@ -432,6 +438,7 @@ struct ProfileView: View {
         // Becoming a friend can open the list, and ending it can close it.
         .task(id: store.relation(to: person)) { if !isOwn { circle = await store.friends(of: person) } }
         .task { await store.fetchPosts(of: person) }
+        .task { total = await store.postCount(of: person) ?? total }
         .task(id: tab) { if isOwn, tab == .saved { await store.fetchSaved() } }
         .rail {
             if isOwn {
@@ -538,6 +545,7 @@ struct ProfileView: View {
                     NavigationLink(value: Route.post(post.id)) { thumbnail }
                         .accessibilityLabel(post.caption.isEmpty ? String(localized: "Otwórz zdjęcie") : post.caption)
                 }
+                if current == .gallery, store.hasOlderPosts(of: person) { LoadsMore { await store.olderPosts(of: person) } }
             }
         }
     }
@@ -583,7 +591,7 @@ struct ProfileView: View {
                 HStack(alignment: .top, spacing: 0) {
                     // The counts of a closed account would all say nothing.
                     if !store.isClosed(person) {
-                        metric("Posty", authored.count)
+                        metric("Posty", max(total, authored.count))
                         metric("Trendy", started)
                         metric("1. miejsca", leading, accent: leading > 0)
                     }

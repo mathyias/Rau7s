@@ -24,9 +24,9 @@ const friendsOf = async (db, uid) =>
   (await db.collection(`users/${uid}/edges`).where('status', '==', 'friend').select().get()).docs.map((edge) => edge.id);
 
 /** Something new: every friend of the author gets an entry. */
-async function deliver(db, kind, id, data) {
+async function deliver(db, kind, id, data, friends) {
   if (!data?.author || !data.published) return;
-  await inBatches(db, await friendsOf(db, data.author), (batch, uid) =>
+  await inBatches(db, friends ?? await friendsOf(db, data.author), (batch, uid) =>
     batch.set(db.doc(`users/${uid}/home/${id}`), entry(data.author, kind, data.published)));
 }
 
@@ -54,4 +54,4 @@ async function part(db, uid, author) {
   await inBatches(db, rows.docs, (batch, row) => batch.delete(row.ref));
 }
 
-module.exports = { deliver, recall, introduce, part };
+module.exports = { friendsOf, deliver, recall, introduce, part };

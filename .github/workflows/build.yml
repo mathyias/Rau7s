@@ -65,5 +65,7 @@ jobs:
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           only="$(sed -nE 's/.*\[pictures: ([a-z -]+)\].*/\1/p' <<< "$MESSAGE" | head -1)"
+          # [pictures: plain feed ...] takes them on an ordinary iPhone instead of the Duo.
+          if [[ "$only" == "plain "* ]]; then export TOUR_PHONE=plain; only="${only#plain }"; fi
           if [[ -n "$only" ]]; then export TOUR_SCREENS="$only" TOUR_LIGHT="${only%% *}"; fi
           ./tools/screens.sh

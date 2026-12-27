@@ -27,6 +27,11 @@ struct CommentOrderTests {
         // Once the thread is loaded it decides alone: a deleted comment is gone at once, from the count as well.
         post.commentsLoaded = true
         precondition(post.commentsCount == 1)
+        // Unless only the latest part of a long one is here.
+        post.moreComments = true
+        precondition(post.commentsCount == 5)
+        post.moreComments = false
+        precondition(Comment(author: me, text: "x", likedBy: [me], likes: 2).likeCount == 3)
         post.comments = []
         precondition(post.commentsCount == 0 && post.previewSource.isEmpty)
         print("CommentOrderTests passed")

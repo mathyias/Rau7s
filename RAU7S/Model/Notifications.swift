@@ -21,6 +21,10 @@ final class Notifications: ObservableObject {
     private let me: Person
     private let db = Firestore.firestore()
     private var listener: ListenerRegistration?
+    private var list = PagedList<AppNotification, DocumentSnapshot>()
+    private var turning = false
+    private static let page = 40
+    var more: Bool { list.more }
 
     /// The newest notification that was there when the profile was last open. The number on the menu counts from it, the
     /// one on the bell until the list itself has been opened.
@@ -50,23 +54,37 @@ final class Notifications: ObservableObject {
 
     func start() {
         guard listener == nil else { return }
-        listener = collection.order(by: "created", descending: true).limit(to: 60)
+        listener = collection.order(by: "created", descending: true).limit(to: Self.page)
             .addSnapshotListener { [weak self] snapshot, _ in
                 Task { @MainActor in
                     guard let self, let snapshot else { return }
-                    self.items = snapshot.documents.map { row in
-                        let data = row.data(with: .estimate)
-                        return AppNotification(
-                            id: row.documentID, type: data["type"] as? String ?? "",
-                            from: (data["from"] as? String).map { Person(rawValue: $0) },
-                            post: data["post"] as? String, thread: data["thread"] as? String,
-                            text: data["text"] as? String ?? "",
-                            created: (data["created"] as? Timestamp)?.dateValue(),
-                            read: data["read"] as? Bool ?? false
-                        )
-                    }
+                    self.list.follow(snapshot.documents.map(Self.read), full: snapshot.documents.count >= Self.page,
+                                     last: snapshot.documents.last) { $0.created }
+                    self.items = self.list.items
                 }
             }
+    }
+
+    nonisolated private static func read(_ row: QueryDocumentSnapshot) -> AppNotification {
+        let data = row.data(with: .estimate)
+        return AppNotification(
+            id: row.documentID, type: data["type"] as? String ?? "",
+            from: (data["from"] as? String).map { Person(rawValue: $0) },
+            post: data["post"] as? String, thread: data["thread"] as? String,
+            text: data["text"] as? String ?? "",
+            created: (data["created"] as? Timestamp)?.dateValue(),
+            read: data["read"] as? Bool ?? false
+        )
+    }
+
+    func older() async {
+        guard list.more, let cursor = list.cursor, !turning else { return }
+        turning = true
+        defer { turning = false }
+        guard let page = try? await collection.order(by: "created", descending: true).start(afterDocument: cursor)
+            .limit(to: Self.page).getDocuments() else { return }
+        list.append(page.documents.map(Self.read), full: page.documents.count >= Self.page, last: page.documents.last)
+        items = list.items
     }
 
     func stop() {
@@ -83,6 +101,8 @@ final class Notifications: ObservableObject {
     }
 
     func remove(_ id: String) {
+        list.remove(id)
+        items = list.items
         Task { try? await collection.document(id).delete() }
     }
 }
@@ -138,11 +158,15 @@ struct NotificationsView: View {
                     Text(dayTitle(group.day)).font(.footnote.weight(.semibold)).textCase(nil)
                 }
             }
+            if store.notifications.more {
+                LoadsMore { await store.notifications.older() }
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
+            }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .overlay {
-            if items.isEmpty && incoming.isEmpty && sent.isEmpty {
+            if items.isEmpty && !store.notifications.more && incoming.isEmpty && sent.isEmpty {
                 ContentUnavailableView("Brak powiadomień", systemImage: "bell",
                                        description: Text("Polubienia, komentarze i zaproszenia pojawią się tutaj."))
             }

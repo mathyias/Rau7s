@@ -7,7 +7,8 @@ const { getMessaging } = require('firebase-admin/messaging');
 const { onDocumentCreated, onDocumentDeleted, onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 
 const { refreshCommentPreview } = require('./preview');
-const { deliver, recall, introduce, part } = require('./home');
+const { countCommentHearts, heartsMoved, total } = require('./commenthearts');
+const { friendsOf, deliver, recall, introduce, part } = require('./home');
 const { due, refreshHearts } = require('./hearts');
 const { refreshLeader } = require('./trends');
 const { push } = require('./tally');
@@ -239,18 +240,19 @@ exports.onChallenge = onDocumentCreated({ document: 'posts/{post}', region }, as
 });
 
 // A friend has posted something. It stands in the feed anyway, so there is only the push message.
-exports.onFriendPost = onDocumentCreated({ document: 'posts/{post}', region }, async (event) => {
+// Somebody can have thousands of friends, so there is time for all of them.
+exports.onFriendPost = onDocumentCreated({ document: 'posts/{post}', region, timeoutSeconds: 300 }, async (event) => {
   const post = event.data.data();
-  await deliver(db, 'post', event.params.post, post);
-  const friends = await db.collection(`users/${post.author}/edges`).where('status', '==', 'friend').get();
-  if (!friends.size) return;
+  const friends = await friendsOf(db, post.author);
+  if (!friends.length) return;
+  await deliver(db, 'post', event.params.post, post, friends);
   const who = await handleOf(post.author);
   // Whoever is answered or tagged hears of the post for that reason.
   const told = new Set(await mentioned(post.caption ?? ''));
   if (post.challenge) told.add((await db.doc(`posts/${post.challenge}`).get()).get('author'));
-  const rest = friends.docs.filter((d) => !told.has(d.id));
-  for (let i = 0; i < rest.length; i += 20) {
-    await Promise.all(rest.slice(i, i + 20).map((d) => send(d.id, { type: 'friendpost', from: post.author, post: event.params.post, text: '' },
+  const rest = friends.filter((uid) => !told.has(uid));
+  for (let i = 0; i < rest.length; i += 100) {
+    await Promise.all(rest.slice(i, i + 100).map((uid) => send(uid, { type: 'friendpost', from: post.author, post: event.params.post, text: '' },
       (t) => ({ title: t('friendpost'), body: t('friendpostBody', who) }))
       .catch((error) => console.error('friend post push failed', error.message))));
   }
@@ -336,9 +338,14 @@ exports.onTagCommentDelete = onDocumentDeleted({ document: 'posts/{post}/comment
 });
 
 // The talk of a post is written onto the post itself (see preview.js), so a card of the feed shows a few comments at
-// once. Any write to a comment (new, edited, liked, deleted) brings it up to date.
+// once. A new or deleted comment brings it up to date; a heart only changes a number, which costs far less.
 exports.onCommentPreview = onDocumentWritten({ document: 'posts/{post}/comments/{id}', region }, async (event) => {
-  await refreshCommentPreview(db, event.params.post, !event.data.after.exists);
+  const { before, after } = event.data;
+  if (!before.exists || !after.exists) return refreshCommentPreview(db, event.params.post, !after.exists);
+  if (total(before.data()) !== total(after.data())) await heartsMoved(db, event.params.post, event.params.id, after.data());
+});
+exports.onCommentHeart = onDocumentWritten({ document: 'posts/{post}/commentLikes/{uid}', region }, async (event) => {
+  await countCommentHearts(db, event.params.post, event.data.before.data(), event.data.after.data());
 });
 
 // Sounds people add: how often each is used, hiding those that several people report, and the file of a deleted one.
@@ -420,6 +427,8 @@ exports.deleteAccount = onCall({ region }, async (request) => {
   // Likes on other posts.
   const liked = await db.collectionGroup('likes').where('uid', '==', uid).get();
   for (const like of liked.docs) await like.ref.delete();
+  const lists = await db.collectionGroup('commentLikes').where('uid', '==', uid).get();
+  for (const list of lists.docs) await list.ref.delete();
 
   // Mirrored edges, conversations, then the profile with its sub-collections and the handle.
   const edges = await profile.collection('edges').get();

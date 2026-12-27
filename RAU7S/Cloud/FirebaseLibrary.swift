@@ -14,6 +14,20 @@ final class FirebaseLibrary {
     private var commentViews: [String: Int] = [:]
     /// Threads of pages that are off screen but still kept, oldest first.
     private var recentThreads: [String] = []
+    /// How far the posts of a person or with a tag have been read; no entry when there are no more.
+    private var shelfEnds: [String: DocumentSnapshot] = [:]
+    private var shelfSeen: Set<String> = []
+    private var turningShelves: Set<String> = []
+    /// The comments of a post: the latest are followed, older ones come as somebody scrolls down to them.
+    private var talks: [String: PagedList<Comment, DocumentSnapshot>] = [:]
+    private var turningTalks: Set<String> = []
+    private static let talkPage = 40
+    /// Older comments that replies in the thread belong to; nil for one that has been deleted.
+    private var strays: [String: [UUID: Comment?]] = [:]
+    /// The comments the viewer has given a heart, by post, and the hearts of this visit with the number that stood there.
+    private var commentHearts: [String: Set<UUID>] = [:]
+    private var askedCommentHearts: Set<String> = []
+    private var touchedHearts: [String: [UUID: (on: Bool, counted: Int)]] = [:]
     private var profiles: [Person: ProfileData] = [:]
     private var relationships: [Person: Relation] = [:]
     private var saved: Set<String> = []
@@ -177,16 +191,61 @@ final class FirebaseLibrary {
         Task { await fetch(Array(roots)) }
     }
 
-    func fetchPosts(of person: Person) async {
-        guard let rows = try? await posts.whereField("author", isEqualTo: person.id).whereField("audience", isEqualTo: "all")
-            .order(by: "published", descending: true).limit(to: 90).getDocuments() else { return }
-        keep(timelinePosts(rows.documents))
+    // The posts of a person or with a tag: the newest at once, older ones as somebody scrolls down to them.
+    private struct Shelf { let key: String; let query: Query }
+
+    private func shelves(of person: Person) -> [Shelf] {
+        let own = posts.whereField("author", isEqualTo: person.id)
+        func shelf(_ audience: String) -> Shelf {
+            Shelf(key: person.id + "/" + audience, query: own.whereField("audience", isEqualTo: audience).order(by: "published", descending: true))
+        }
+        let near = person == viewer || relationships[person] == .friend
+        return near ? [shelf("all"), shelf("friends")] : [shelf("all")]
     }
 
-    func fetchPosts(tagged tag: String) async {
-        guard let rows = try? await posts.whereField("audience", isEqualTo: "all").whereField("tags", arrayContains: tag)
-            .order(by: "published", descending: true).limit(to: 90).getDocuments() else { return }
-        keep(timelinePosts(rows.documents))
+    private func shelves(tagged tag: String) -> [Shelf] {
+        [Shelf(key: "#" + tag, query: posts.whereField("audience", isEqualTo: "all").whereField("tags", arrayContains: tag)
+            .order(by: "published", descending: true))]
+    }
+
+    func fetchPosts(of person: Person) async { await start(shelves(of: person)) }
+    func fetchPosts(tagged tag: String) async { await start(shelves(tagged: tag)) }
+    func olderPosts(of person: Person) async { await turn(shelves(of: person)) }
+    func olderPosts(tagged tag: String) async { await turn(shelves(tagged: tag)) }
+    func hasOlderPosts(of person: Person) -> Bool { shelves(of: person).contains { shelfEnds[$0.key] != nil } }
+    func hasOlderPosts(tagged tag: String) -> Bool { shelves(tagged: tag).contains { shelfEnds[$0.key] != nil } }
+
+    /// How many posts of a person the viewer may see. The server counts them, so nobody has to load them for that.
+    func postCount(of person: Person) async -> Int? {
+        var sum = 0
+        for shelf in shelves(of: person) {
+            guard let answer = try? await shelf.query.count.getAggregation(source: .server) else { return nil }
+            sum += answer.count.intValue
+        }
+        return sum
+    }
+
+    private func start(_ shelves: [Shelf]) async {
+        for shelf in shelves {
+            // Coming back to a page only brings what is new.
+            let again = shelfSeen.contains(shelf.key), size = again ? 30 : 60
+            guard let rows = try? await shelf.query.limit(to: size).getDocuments() else { continue }
+            if !again {
+                shelfSeen.insert(shelf.key)
+                shelfEnds[shelf.key] = rows.documents.count >= size ? rows.documents.last : nil
+            }
+            keep(timelinePosts(rows.documents))
+        }
+    }
+
+    private func turn(_ shelves: [Shelf]) async {
+        for shelf in shelves {
+            guard let end = shelfEnds[shelf.key], turningShelves.insert(shelf.key).inserted else { continue }
+            defer { turningShelves.remove(shelf.key) }
+            guard let rows = try? await shelf.query.start(afterDocument: end).limit(to: 45).getDocuments() else { continue }
+            shelfEnds[shelf.key] = rows.documents.count >= 45 ? rows.documents.last : nil
+            keep(timelinePosts(rows.documents))
+        }
     }
 
     func fetchSaved() async { await fetch(Array(saved)) }
@@ -579,6 +638,7 @@ final class FirebaseLibrary {
     func showComments(_ id: String) {
         commentViews[id, default: 0] += 1
         askHeart(id)
+        askCommentHearts(id)
         recentThreads.removeAll { $0 == id }
         guard commentListeners[id] == nil else { return }
         listenToComments(id, attempt: 0)
@@ -588,7 +648,7 @@ final class FirebaseLibrary {
     /// read, and a refused listener is dead for good, so it is dropped and tried again a moment later instead of
     /// leaving the thread empty until the page is reopened.
     private func listenToComments(_ id: String, attempt: Int) {
-        let query = posts.document(id).collection("comments").order(by: "created", descending: true).limit(to: Post.threadLimit)
+        let query = posts.document(id).collection("comments").order(by: "created", descending: true).limit(to: Self.talkPage)
         commentListeners[id] = query.addSnapshotListener { [weak self] snapshot, error in
             Task { @MainActor in
                 guard let self, self.owner != nil, self.commentViews[id] != nil else { return }
@@ -605,24 +665,100 @@ final class FirebaseLibrary {
                     return
                 }
                 guard let snapshot else { return }
-                let all = snapshot.documents.reversed().compactMap { row -> Comment? in
-                    guard let uuid = UUID(uuidString: row.documentID),
-                          let author = row.data()["author"] as? String,
-                          let text = row.data()["text"] as? String else { return nil }
-                    let parent = (row.data()["parent"] as? String).flatMap { UUID(uuidString: $0) }
-                    let created = (row.data()["created"] as? Timestamp)?.dateValue()
-                    let likers = (row.data()["likedBy"] as? [String] ?? []).map { Person(rawValue: $0) }
-                    return Comment(id: uuid, author: Person(rawValue: author), text: text, parent: parent,
-                                   created: created, likedBy: Set(likers))
-                }
-                // A reply whose parent was removed is dropped from the thread.
-                let roots = Set(all.filter { $0.parent == nil }.map(\.id))
-                self.threads[id] = all.filter { $0.parent == nil || roots.contains($0.parent!) }
-                #if DEBUG
-                self.threads[id]?.removeAll { !ScreenTour.shows($0.author.id) }
-                #endif
-                self.emit()
+                self.talks[id, default: PagedList()].follow(snapshot.documents.compactMap { Self.comment($0) },
+                                                            full: snapshot.documents.count >= Self.talkPage,
+                                                            last: snapshot.documents.last) { $0.created }
+                self.settle(id)
+                self.fetchRoots(of: id)
             }
+        }
+    }
+
+    nonisolated private static func comment(_ row: DocumentSnapshot) -> Comment? {
+        guard let data = row.data(), let uuid = UUID(uuidString: row.documentID),
+              let author = data["author"] as? String, let text = data["text"] as? String else { return nil }
+        let likers = (data["likedBy"] as? [String] ?? []).map { Person(rawValue: $0) }
+        return Comment(id: uuid, author: Person(rawValue: author), text: text,
+                       parent: (data["parent"] as? String).flatMap { UUID(uuidString: $0) },
+                       created: (data["created"] as? Timestamp)?.dateValue(), likedBy: Set(likers),
+                       likes: (data["likeCount"] as? NSNumber)?.intValue)
+    }
+
+    /// Puts a thread together from what the listener has brought and the older comments that replies belong to.
+    private func settle(_ id: String) {
+        guard let rows = talks[id].map({ Array($0.items.reversed()) }) else { return }
+        let here = Set(rows.map(\.id))
+        let all = (strays[id] ?? [:]).values.compactMap { $0 }.filter { !here.contains($0.id) } + rows
+        // A reply whose parent was removed is dropped from the thread.
+        let roots = Set(all.filter { $0.parent == nil }.map(\.id))
+        threads[id] = all.filter { $0.parent == nil || roots.contains($0.parent!) }
+        #if DEBUG
+        threads[id]?.removeAll { !ScreenTour.shows($0.author.id) }
+        #endif
+        emit()
+    }
+
+    /// A reply can be among the latest comments while the one it answers is older; that one is fetched by itself.
+    private func fetchRoots(of id: String) {
+        guard let rows = talks[id].map({ Array($0.items.reversed()) }) else { return }
+        let here = Set(rows.map(\.id))
+        let missing = Set(rows.compactMap(\.parent)).filter { !here.contains($0) && strays[id]?[$0] == nil }
+        guard !missing.isEmpty else { return }
+        Task {
+            for parent in missing {
+                guard let row = try? await posts.document(id).collection("comments").document(parent.uuidString).getDocument() else { continue }
+                // One that is gone is remembered as gone, so that nobody asks for it again.
+                strays[id, default: [:]][parent] = .some(Self.comment(row))
+            }
+            settle(id)
+        }
+    }
+
+    /// The next older part of a long thread.
+    func olderComments(_ id: String) async {
+        guard let list = talks[id], list.more, let cursor = list.cursor, turningTalks.insert(id).inserted else { return }
+        defer { turningTalks.remove(id) }
+        guard let page = try? await posts.document(id).collection("comments").order(by: "created", descending: true)
+            .start(afterDocument: cursor).limit(to: Self.talkPage).getDocuments() else { return }
+        talks[id]?.append(page.documents.compactMap { Self.comment($0) }, full: page.documents.count >= Self.talkPage, last: page.documents.last)
+        settle(id)
+        fetchRoots(of: id)
+    }
+
+    /// The thread as it shows: with the viewer's own hearts, which lie in a list of their own.
+    private func talk(_ id: String) -> [Comment] {
+        guard let thread = threads[id] else { return [] }
+        let own = commentHearts[id] ?? []
+        let touched = touchedHearts[id] ?? [:]
+        guard !own.isEmpty || !touched.isEmpty else { return thread }
+        return thread.map { item in
+            var item = item
+            var counted = item.likes ?? 0
+            // The server has not counted this one yet.
+            if let touch = touched[item.id], touch.counted == counted { counted += touch.on ? 1 : -1 }
+            if own.contains(item.id), item.likedBy?.contains(viewer) != true {
+                item.likedBy = (item.likedBy ?? []).union([viewer])
+                counted -= 1
+            }
+            item.likes = max(0, counted)
+            return item
+        }
+    }
+
+    private func askCommentHearts(_ id: String) {
+        guard askedCommentHearts.insert(id).inserted else { return }
+        Task {
+            guard let row = try? await posts.document(id).collection("commentLikes").document(viewer.id).getDocument() else {
+                askedCommentHearts.remove(id)
+                return
+            }
+            var own = Set((row.data()?["ids"] as? [String] ?? []).compactMap { UUID(uuidString: $0) })
+            // A heart given while the list was on its way counts as well.
+            for (comment, touch) in touchedHearts[id] ?? [:] {
+                if touch.on { own.insert(comment) } else { own.remove(comment) }
+            }
+            commentHearts[id] = own
+            emit()
         }
     }
 
@@ -635,13 +771,19 @@ final class FirebaseLibrary {
         // listener brings in what has changed. The last thirty are kept.
         recentThreads.removeAll { $0 == id }
         recentThreads.append(id)
-        while recentThreads.count > 30 { threads[recentThreads.removeFirst()] = nil }
+        while recentThreads.count > 30 {
+            let old = recentThreads.removeFirst()
+            threads[old] = nil
+            talks[old] = nil
+            strays[old] = nil
+        }
     }
 
     private func emit() {
         let items = timeline.map { item -> Post in
             var post = item
-            post.comments = threads[item.id] ?? []
+            post.comments = talk(item.id)
+            post.moreComments = talks[item.id]?.more == true
             post.commentsLoaded = threads[item.id] != nil
             post.likes = others(item)
             post.likedBy = hearts[item.id]?.on == true ? [viewer] : []
@@ -902,8 +1044,33 @@ final class FirebaseLibrary {
     }
 
     func likeComment(_ value: Bool, _ comment: UUID, on id: String) async throws {
-        let update = value ? FieldValue.arrayUnion([viewer.id]) : FieldValue.arrayRemove([viewer.id])
-        try await posts.document(id).collection("comments").document(comment.uuidString).updateData(["likedBy": update])
+        try requireSession()
+        let item = threads[id]?.first { $0.id == comment }
+        let ref = posts.document(id)
+        // A heart from before the lists stands on the comment itself.
+        if !value, item?.likedBy?.contains(viewer) == true {
+            try await ref.collection("comments").document(comment.uuidString).updateData(["likedBy": FieldValue.arrayRemove([viewer.id])])
+            return
+        }
+        let before = (commentHearts[id], touchedHearts[id]?[comment])
+        // Taking back what has not been counted yet leaves the number as it was.
+        let counted = item?.likes ?? 0
+        if let touch = touchedHearts[id]?[comment], touch.counted == counted, touch.on != value {
+            touchedHearts[id]?[comment] = nil
+        } else {
+            touchedHearts[id, default: [:]][comment] = (on: value, counted: counted)
+        }
+        if value { commentHearts[id, default: []].insert(comment) } else { commentHearts[id]?.remove(comment) }
+        emit()
+        do {
+            let change = value ? FieldValue.arrayUnion([comment.uuidString]) : FieldValue.arrayRemove([comment.uuidString])
+            try await ref.collection("commentLikes").document(viewer.id).setData(["uid": viewer.id, "ids": change], merge: true)
+        } catch {
+            commentHearts[id] = before.0
+            touchedHearts[id, default: [:]][comment] = before.1
+            emit()
+            throw error
+        }
     }
 
     func bookmark(_ value: Bool, id: String) async throws {
@@ -937,6 +1104,10 @@ final class FirebaseLibrary {
     /// Removes a comment together with the replies under it in one batch.
     func removeComment(_ ids: [UUID], on id: String) async throws {
         let batch = posts.firestore.batch()
+        for item in ids {
+            strays[id]?[item] = .some(nil)
+            talks[id]?.remove(item)
+        }
         for item in ids { batch.deleteDocument(posts.document(id).collection("comments").document(item.uuidString)) }
         try await batch.commit()
     }

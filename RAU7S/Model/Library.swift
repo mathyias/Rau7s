@@ -62,10 +62,10 @@ struct Comment: Codable, Identifiable, Equatable {
     var parent: UUID?
     var created: Date?
     var likedBy: Set<Person>?
-    /// The number of likes as the preview on the post says it, before the whole thread is loaded.
+    /// The likes the server has counted, without those named in `likedBy`.
     var likes: Int?
 
-    var likeCount: Int { likedBy?.count ?? likes ?? 0 }
+    var likeCount: Int { (likedBy?.count ?? 0) + (likes ?? 0) }
     func liked(by person: Person) -> Bool { likedBy?.contains(person) == true }
 }
 
@@ -222,9 +222,10 @@ struct Post: Identifiable, Codable, Equatable {
     var talkers: Int?
     /// Posts from before the recordings were given up have files to delete along with them.
     var hasFrames = false
-    /// No more than this many of the latest comments are loaded; past it the server's count is the true one.
-    static let threadLimit = 200
-    var commentsCount: Int { commentsLoaded && comments.count < Self.threadLimit * 3 / 4 ? comments.count : max(comments.count, commentTotal ?? 0) }
+    /// The thread is long and only its latest part is here: the server's numbers are then the true ones.
+    var moreComments = false
+    private var wholeThread: Bool { commentsLoaded && !moreComments }
+    var commentsCount: Int { wholeThread ? comments.count : max(comments.count, commentTotal ?? 0) }
     /// The comments a card shows: the whole thread once it is loaded, the preview from the post until then.
     var previewSource: [Comment] { commentsLoaded || !comments.isEmpty ? topLevelComments : (previewComments ?? []) }
 
@@ -245,8 +246,8 @@ struct Post: Identifiable, Codable, Equatable {
     /// What decides the place in a trend: every other person counts once for a heart and once for writing something.
     var score: Int {
         let hearts = (likedBy ?? []).subtracting([author]).count + likes - (authorLiked ? 1 : 0)
-        let writers = commentsLoaded ? Set(comments.map(\.author)).subtracting([author]).count : 0
-        return hearts + (commentsLoaded ? writers : talkers ?? 0)
+        let writers = wholeThread ? Set(comments.map(\.author)).subtracting([author]).count : 0
+        return hearts + (wholeThread ? writers : talkers ?? 0)
     }
 
     /// The better one stands first; of two equal ones the one that was there first.

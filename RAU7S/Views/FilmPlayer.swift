@@ -20,6 +20,12 @@ final class FilmStage: ObservableObject {
         MusicPlayer.shared.hold(on)
     }
 
+    /// The film that plays now, for whoever shows how far it is.
+    private weak var reel: AVPlayer?
+    private var reelKey: String?
+    func plays(_ player: AVPlayer?, as key: String?) { reel = player; reelKey = key }
+    func reel(of key: String) -> AVPlayer? { reelKey == key ? reel : nil }
+
     /// Drops have a sound of their own: turned on there, the feed stays as quiet as it was.
     private var dropsLoud = false, feedLoud: Bool?
     func enterDrops() {
@@ -163,6 +169,7 @@ struct FilmPlayer: View {
         guard let loop, active else { return }
         if heard { Speaker.loud() } else { Speaker.quiet() }
         loop.player.isMuted = !heard
+        stage.plays(loop.player, as: key)
         if !stage.held { loop.player.play() }
         // A song belongs to the film as its sound does, so it is heard together with the others.
         if stage.loud, let music = post.music, let song = SongBook.song(music) {

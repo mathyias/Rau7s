@@ -19,3 +19,5 @@ swiftc -swift-version 5 -warnings-as-errors RAU7S/Model/Library.swift RAU7S/Mode
 "$temp/words"
 swiftc -swift-version 5 -warnings-as-errors RAU7S/Model/AppLink.swift Tests/AppLinkTests.swift -o "$temp/links"
 "$temp/links"
+swiftc -swift-version 5 -warnings-as-errors RAU7S/Model/PagedList.swift Tests/PagedListTests.swift -o "$temp/paged"
+"$temp/paged"

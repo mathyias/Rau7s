@@ -9,7 +9,7 @@ extension PostPage: Equatable {
 }
 
 /// One page of the app: a post, or a whole trend. The picture stands on the left from edge to edge, and beside it the
-/// spine: the places of the trend as a ladder of small pictures, what can be done, and the challenge at its foot.
+/// spine: the places of the trend as a ladder of small pictures, and what can be done.
 /// A sideways swipe, or a tap on the ladder, goes from one contender to the next while the spine stays where it is.
 struct PostPage: View {
     @EnvironmentObject private var store: SocialStore
@@ -264,8 +264,9 @@ struct PostPage: View {
             .accessibilityLabel("Profil \(store.name(post.author))")
             InviteTile(person: post.author, size: 28).padding(.leading, 8)
             Spacer(minLength: 6)
-            tools
-            if store.offersTrend(post), column == 0 { challenge.padding(.leading, 6) } else { Color.clear.frame(width: 6, height: 1) }
+            // A long nick gives way, the numbers do not.
+            tools.layoutPriority(1)
+            Color.clear.frame(width: 6, height: 1)
         }
         .frame(width: media.width, height: 54)
         .dynamicTypeSize(...DynamicTypeSize.large)
@@ -340,7 +341,7 @@ struct PostPage: View {
             ladder.padding(.top, 6)
             Spacer(minLength: 4)
             tools
-            if column == 0 { challenge.padding(.top, 6) } else { Color.clear.frame(height: 8) }
+            Color.clear.frame(height: 8)
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
     }
@@ -402,6 +403,7 @@ struct PostPage: View {
                 if let onTalk { Button(action: onTalk) { sign } } else { NavigationLink(value: Route.comments(post.id)) { sign } }
             }
             .accessibilityLabel("Komentarze, \(post.commentsCount)")
+            if column == 0, store.offersTrend(post) { challenge }
             options
         }
         .buttonStyle(RailPress())
@@ -418,6 +420,7 @@ struct PostPage: View {
                 .font(.caption.weight(.bold)).monospacedDigit().lineLimit(1)
                 .foregroundStyle(Color.textPrimary)
                 .contentTransition(.numericText()).animation(.snappy, value: count)
+                .fixedSize()
                 .opacity(count > 0 ? 1 : 0) }
         }
         .padding(.horizontal, trend ? 0 : 6)
@@ -462,18 +465,14 @@ struct PostPage: View {
         .accessibilityLabel("Opcje posta")
     }
 
-    /// The one filled block of the page: answer this with a post of your own. Square on purpose, flush with the picture.
-    /// On the Duo it stands over the menu instead (TrendButton).
+    /// Answer this with a post of your own. On the Duo the button stands over the menu (TrendButton); where there is no
+    /// room for that, it is one of the signs of the post, in the colour of the app.
     private var challenge: some View {
         Button { store.challenge(post) } label: {
-            VStack(spacing: trend ? 6 : 4) {
-                TrendMark(height: trend ? 24 : 18)
-                Text("Trenduj").font(.system(size: 12, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 5)
-            }
-            .foregroundStyle(.white)
-            .frame(width: spine, height: trend ? 72 : 54)
-            .background(Color.brand, in: Rectangle())
-            .contentShape(Rectangle())
+            TrendMark(height: 20)
+                .foregroundStyle(Color.brand)
+                .frame(width: trend ? spine : 42, height: 48)
+                .contentShape(Rectangle())
         }
         .switchedOff(store.isPrivate)
         .accessibilityLabel("Trenduj ten post")
