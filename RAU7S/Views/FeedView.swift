@@ -736,10 +736,10 @@ private struct Timeline: View {
         .accessibilityLabel(friendsOnly ? "Feed: Znajomi" : "Feed: Dla Ciebie")
     }
 
-    /// On Duo the wordmark leaves the top (which is cramped) and stands above the menu.
+    /// What the feed shows and the Drops. The name of the app stands above the menu of the Duo; here it would only take
+    /// their room.
     private func header(side: Bool, wide: Bool, topInset: CGFloat) -> some View {
         HStack(spacing: 6) {
-            if !side { Wordmark().frame(width: 72, height: 18).padding(.trailing, 4) }
             feedPicker(wide: wide)
             DropRow(quiet: notice != nil)
                 .overlay(alignment: .trailing) { HeaderIsland(notice: notice) }
