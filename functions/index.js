@@ -10,6 +10,7 @@ const { refreshCommentPreview } = require('./preview');
 const { deliver, recall, introduce, part } = require('./home');
 const { due, refreshHearts } = require('./hearts');
 const { refreshLeader } = require('./trends');
+const { push } = require('./tally');
 const sounds = require('./sounds');
 const choices = require('./push');
 
@@ -301,8 +302,7 @@ exports.onPostGone = onDocumentDeleted({ document: 'posts/{post}', region }, asy
 // or "_" (the app puts the mark in by a button, so an ordinary "7" never makes one). Same rule as Tags.swift.
 const { tagsIn } = require('./tags');
 async function bumpTags(tags, delta) {
-  await Promise.all(tags.map((tag) => db.doc(`tags/${tag}`).set(
-    { name: tag, count: FieldValue.increment(delta) }, { merge: true })));
+  await Promise.all(tags.map((tag) => push(db.doc(`tags/${tag}`), 'count', delta, { name: tag })));
 }
 // The list of tags is public: what is written under a post for friends does not get onto it.
 const publicTags = (post) => (post.get('audience') === 'friends' ? [] : tagsIn(post.get('caption')));
