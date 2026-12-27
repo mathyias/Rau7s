@@ -197,6 +197,7 @@ struct DropViewer: View {
             begin(from: 0)
             #if DEBUG
             if ScreenTour.screen == "drophold" { held = true }
+            if ScreenTour.screen == "dropvisit", let person { Task { try? await Task.sleep(for: .seconds(2)); visit(person) } }
             #endif
         }
         .onDisappear {
@@ -261,16 +262,23 @@ struct DropViewer: View {
         VStack(spacing: 8) {
             DropBars(clock: clock, count: drops.count, place: place)
             HStack(spacing: 8) {
-                Avatar(person: person, size: 32)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(store.nick(person)).font(.subheadline.weight(.bold))
-                    HStack(spacing: 4) {
-                        if let published = drop.published { AgeText(date: published, short: true) }
-                        if drop.friendsOnly { Image(systemName: "person.2.fill").imageScale(.small).accessibilityLabel("Tylko dla znajomych") }
+                Button { visit(person) } label: {
+                    HStack(spacing: 8) {
+                        Avatar(person: person, size: 32)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(store.nick(person)).font(.subheadline.weight(.bold))
+                            HStack(spacing: 4) {
+                                if let published = drop.published { AgeText(date: published, short: true) }
+                                if drop.friendsOnly { Image(systemName: "person.2.fill").imageScale(.small).accessibilityLabel("Tylko dla znajomych") }
+                            }
+                            .font(.caption).opacity(0.85)
+                        }
+                        .lineLimit(1)
                     }
-                    .font(.caption).opacity(0.85)
+                    .padding(.vertical, 6).padding(.trailing, 14).contentShape(Rectangle()).padding(.vertical, -6)
                 }
-                .lineLimit(1)
+                .buttonStyle(RailPress())
+                .accessibilityLabel("Profil \(store.name(person))")
                 Spacer(minLength: 0)
                 if drop.film?.sound == true || drop.music != nil { FilmSoundButton() }
             }
@@ -279,6 +287,11 @@ struct DropViewer: View {
         .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 26)
         .background(LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom))
         .dynamicTypeSize(...DynamicTypeSize.large)
+    }
+
+    /// Closes the Drop and opens the person's profile where the viewer was, the same way a link to it does.
+    private func visit(_ person: Person) {
+        PushCenter.shared.link = .person(String(store.handle(person).dropFirst()).lowercased())
     }
 
     private func touch(_ width: CGFloat) -> some Gesture {
@@ -319,7 +332,11 @@ struct DropViewer: View {
             }
             .buttonStyle(.plain)
             .task(id: drop.id) { seers = drop.isDrop ? await store.watchers(of: drop) : [] }
-            .sheet(isPresented: $listing) { SeenList(people: seers) { listing = false }.optionSheet(.dark) }
+            .sheet(isPresented: $listing) { SeenList(people: seers, open: { person in
+                    listing = false
+                    // The list has to be gone before what it lies on can go.
+                    Task { try? await Task.sleep(for: .milliseconds(450)); visit(person) }
+                }, close: { listing = false }).optionSheet(.dark) }
         } else if store.canMessage(person) || store.messaging.thread(with: person) != nil {
             HStack(spacing: 8) {
                 TextField("Odpowiedz…", text: $answer, axis: .vertical).lineLimit(1...3).focused($typing)
@@ -454,6 +471,7 @@ struct DropViewer: View {
 private struct SeenList: View {
     @EnvironmentObject private var store: SocialStore
     let people: [Person]
+    let open: (Person) -> Void
     let close: () -> Void
 
     var body: some View {
@@ -462,15 +480,20 @@ private struct SeenList: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(people) { person in
-                        HStack(spacing: 12) {
-                            Avatar(person: person, size: 42)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(store.nick(person)).font(.subheadline.weight(.semibold))
-                                Text(store.name(person)).font(.footnote).foregroundStyle(Color.textSecondary)
+                        Button { open(person) } label: {
+                            HStack(spacing: 12) {
+                                Avatar(person: person, size: 42)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(store.nick(person)).font(.subheadline.weight(.semibold))
+                                    Text(store.name(person)).font(.footnote).foregroundStyle(Color.textSecondary)
+                                }
+                                .lineLimit(1)
+                                Spacer(minLength: 0)
                             }
-                            .lineLimit(1)
+                            .padding(.vertical, 7).contentShape(Rectangle())
                         }
-                        .padding(.vertical, 7)
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Profil \(store.name(person))")
                     }
                     if people.isEmpty {
                         Text("Jeszcze nikt nie obejrzał.").font(.subheadline).foregroundStyle(Color.textSecondary)
