@@ -262,6 +262,7 @@ struct PostPage: View {
                 .padding(.leading, 12).frame(height: 54).contentShape(Rectangle())
             }
             .accessibilityLabel("Profil \(store.name(post.author))")
+            InviteTile(person: post.author, size: 28).padding(.leading, 8)
             Spacer(minLength: 6)
             tools
             if store.offersTrend(post), column == 0 { challenge.padding(.leading, 6) } else { Color.clear.frame(width: 6, height: 1) }
@@ -304,6 +305,7 @@ struct PostPage: View {
                 .frame(minHeight: 24).contentShape(Rectangle())
             }
             .layoutPriority(1)
+            InviteTile(person: post.author, size: 22)
             if let published = post.published { AgeText(date: published, short: true) }
         }
         .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
@@ -474,6 +476,35 @@ struct PostPage: View {
         .accessibilityLabel("Trenduj ten post")
         .accessibilityHint("Odpowiedz swoim zdjęciem albo filmem i powalcz o miejsce w trendzie")
         .accessibilityIdentifier("challenge-\(post.id)")
+    }
+}
+
+/// Beside the author's name when they are not a friend: one tap invites them, or accepts when they have asked. A second
+/// tap takes the invitation back.
+struct InviteTile: View {
+    @EnvironmentObject private var store: SocialStore
+    let person: Person
+    let size: CGFloat
+
+    var body: some View {
+        let relation = store.relation(to: person)
+        if person != store.viewer, relation != .friend, relation != .stranger || store.acceptsInvites(person) {
+            Button {
+                store.setRelation(relation == .stranger ? .sent : relation == .incoming ? .friend : .stranger, to: person)
+            } label: {
+                Image(systemName: relation == .sent ? "checkmark" : "person.fill.badge.plus")
+                    .font(.system(size: size * 0.46, weight: .bold))
+                    .foregroundStyle(relation == .sent ? Color.textSecondary : Color.brand)
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: size, height: size)
+                    .background(Color.ink.opacity(0.1), in: Circle())
+                    // Small beside the name, but easy to hit.
+                    .padding(7).contentShape(Rectangle()).padding(-7)
+            }
+            .buttonStyle(RailPress())
+            .accessibilityLabel(relation == .sent ? LocalizedStringKey("Cofnij zaproszenie")
+                                : relation == .incoming ? LocalizedStringKey("Akceptuj") : LocalizedStringKey("Zaproś do znajomych"))
+        }
     }
 }
 
