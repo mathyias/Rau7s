@@ -80,7 +80,6 @@ private struct SideMenu: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var selected: SectionTab
     let logo: Bool
-    let requests: Int
     @Namespace private var place
 
     var body: some View {
@@ -96,10 +95,10 @@ private struct SideMenu: View {
                     .accessibilityHidden(true)
             }
             item(.feed, "house.fill", "Feed")
-            item(.discover, "magnifyingglass", "Odkrywaj", count: requests)
+            item(.discover, "magnifyingglass", "Odkrywaj")
             item(.create, "plus", "Utwórz")
             item(.messages, "bubble.left.fill", "Wiadomości", count: store.unreadMessages)
-            item(.profile, nil, "Profil", count: store.notifications.unreadCount)
+            item(.profile, nil, "Profil", count: selected == .profile ? 0 : store.notifications.newCount)
         }
         .padding(5)
         .frame(width: Self.width)
@@ -181,7 +180,6 @@ struct FeedView: View {
     @State private var deadLink: String?
 
     var body: some View {
-        let requests = store.people.filter { store.relation(to: $0) == .incoming }.count
         // On the Duo the menu is our own (SideMenu); other iPhones have the tab bar of the system.
         let bar: Visibility = column > 0 ? .hidden : .automatic
         TabView(selection: tabSelection) {
@@ -199,7 +197,6 @@ struct FeedView: View {
             }
             .toolbar(bar, for: .tabBar)
             .tabItem { Label("Odkrywaj", systemImage: "magnifyingglass") }
-            .badge(requests)
             .tag(SectionTab.discover)
 
             Color.canvas
@@ -226,7 +223,7 @@ struct FeedView: View {
                     Label("Profil", systemImage: "person")
                 }
             }
-            .badge(store.notifications.unreadCount)
+            .badge(selected == .profile ? 0 : store.notifications.newCount)
             .tag(SectionTab.profile)
         }
         // The profile item shows the picture of the account when it has one.
@@ -241,7 +238,7 @@ struct FeedView: View {
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.trailing } action: { column = $0 >= 40 ? $0 : 0 }
         .overlay {
             if column > 0 {
-                SideMenu(selected: tabSelection, logo: selected == .feed && homePath.isEmpty, requests: requests)
+                SideMenu(selected: tabSelection, logo: selected == .feed && homePath.isEmpty)
                     // In the middle of the clock above it.
                     .padding(.trailing, Rail.middle(column) - SideMenu.width / 2).padding(.bottom, Rail.low)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
@@ -338,6 +335,10 @@ struct FeedView: View {
                 }
                 follow(link)
             }
+        }
+        // Opening the profile takes the number off the menu, also for what comes in while it is open.
+        .onChange(of: selected == .profile ? store.notifications.newCount : 0) { _, count in
+            if count > 0 { store.notifications.notice() }
         }
         .onChange(of: store.unreadMessages, initial: true) { _, count in push.setBadge(count) }
     }

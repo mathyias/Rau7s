@@ -426,7 +426,16 @@ struct ProfileView: View {
                 NavigationLink { SettingsView() } label: { Image(systemName: "gearshape") }
                     .accessibilityLabel("Ustawienia")
                 NavigationLink(value: Route.notifications) {
-                    Image(systemName: store.notifications.unreadCount > 0 ? "bell.badge" : "bell")
+                    Image(systemName: "bell").overlay(alignment: .topTrailing) {
+                        let count = store.notifications.unreadCount
+                        if count > 0 {
+                            Text(min(count, 99), format: .number).font(.system(size: 11, weight: .heavy)).monospacedDigit()
+                                .foregroundStyle(.white).fixedSize()
+                                .padding(.horizontal, 5).frame(minWidth: 17, minHeight: 17)
+                                .background(Color.brand, in: Tile())
+                                .offset(x: 10, y: -9)
+                        }
+                    }
                 }
                 .accessibilityLabel(store.notifications.unreadCount > 0
                                     ? LocalizedStringKey("Powiadomienia, nowe: \(store.notifications.unreadCount)") : LocalizedStringKey("Powiadomienia"))

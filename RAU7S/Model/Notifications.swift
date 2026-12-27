@@ -22,10 +22,27 @@ final class Notifications: ObservableObject {
     private let db = Firestore.firestore()
     private var listener: ListenerRegistration?
 
-    init(me: Person) { self.me = me }
+    /// The newest notification that was there when the profile was last open. The number on the menu counts from it, the
+    /// one on the bell until the list itself has been opened.
+    @Published private var noticed: Date
+
+    init(me: Person) {
+        self.me = me
+        noticed = UserDefaults.standard.object(forKey: "noticed-" + me.id) as? Date ?? .distantPast
+    }
+
+    var newCount: Int { unread.filter { ($0.created ?? .now) > noticed }.count }
+
+    func notice() {
+        guard newCount > 0, let newest = items.compactMap(\.created).max() else { return }
+        noticed = newest
+        UserDefaults.standard.set(newest, forKey: "noticed-" + me.id)
+    }
+
 
     /// Messages have a count of their own on the messages tab, so they are not counted twice.
-    var unreadCount: Int { items.filter { !$0.read && $0.type != "message" && $0.type != "request" }.count }
+    private var unread: [AppNotification] { items.filter { !$0.read && $0.type != "message" && $0.type != "request" } }
+    var unreadCount: Int { unread.count }
 
     private var collection: CollectionReference {
         db.collection("users").document(me.id).collection("notifications")
@@ -132,7 +149,8 @@ struct NotificationsView: View {
         }
         .background(Color.canvas.ignoresSafeArea())
         .centeredTitle("Powiadomienia")
-        .onAppear { store.notifications.markAllRead() }
+        // Those that arrive while the list is open are read as well.
+        .onChange(of: store.notifications.unreadCount, initial: true) { store.notifications.markAllRead() }
     }
 
     /// A friend request that has not been settled: mine to answer, or waiting for the other person.
