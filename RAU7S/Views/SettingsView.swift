@@ -67,11 +67,20 @@ private var appVersion: String {
 struct SettingsView: View {
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var store: SocialStore
+    @ObservedObject private var plus = TrendyPlus.shared
     @State private var signingOut = false
     @State private var message: String?
 
     /// Everything below the person: the areas, help, sign out.
     @ViewBuilder private var areas: some View {
+        if plus.offered || plus.active {
+            Section {
+                NavigationLink { PlusPage().backTile() } label: {
+                    SettingsRow(icon: "plus", title: "Trendy+", detail: plus.active ? "Masz Trendy+" : "Feed bez reklam")
+                }
+            }
+            .listRowBackground(Color.surface)
+        }
         Section {
             NavigationLink { AccountSettings() } label: {
                 SettingsRow(icon: "person.crop.circle", title: "Konto", detail: "Nick, e-mail i hasło")

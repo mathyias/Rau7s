@@ -69,6 +69,8 @@ final class FirebaseLibrary {
             cloud.keepProfiles(rows)
             cloud.followCircles()
         }
+        AdShelf.shared.start()
+        TrendyPlus.shared.start()
         listeners.append(db.collection("config").document("music").addSnapshotListener { [weak self] entry, _ in
             // Without an answer everything stays as it is.
             guard let entry else { return }
@@ -654,6 +656,7 @@ final class FirebaseLibrary {
         for registration in listeners { registration.remove() }
         for registration in commentListeners.values { registration.remove() }
         homeRows.stop()
+        AdShelf.shared.stop()
         dropRows.stop()
         listeners = []
         commentListeners = [:]

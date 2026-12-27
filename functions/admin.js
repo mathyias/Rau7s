@@ -5,7 +5,9 @@ const { getFirestore, FieldPath, FieldValue, Timestamp } = require('firebase-adm
 const { getAuth } = require('firebase-admin/auth');
 const { getStorage } = require('firebase-admin/storage');
 
+const { randomUUID } = require('crypto');
 const sounds = require('./sounds');
+const ads = require('./ads');
 
 const db = getFirestore();
 
@@ -93,6 +95,42 @@ const routes = {
     if (typeof body.apple !== 'boolean') return [400, { error: 'Brak ustawienia.' }];
     await db.doc('config/music').set({ apple: body.apple, by: who.uid, at: FieldValue.serverTimestamp() });
     return { apple: body.apple };
+  },
+
+  // Advertisements (ads.js). A new one waits until it is turned on.
+  'GET /ads': async () => ({ ...(await ads.settings(db)), items: await ads.list(db) }),
+
+  'POST /ads/settings': async (_req, body, who) => {
+    if (who.role !== 'admin') return [403, { error: 'Reklamy ustawia tylko administrator.' }];
+    return ads.set(db, body, who.uid);
+  },
+
+  'POST /ads': async (_req, body, who) => {
+    if (who.role !== 'admin') return [403, { error: 'Reklamy dodaje tylko administrator.' }];
+    const ad = ads.read(body);
+    if (typeof ad === 'string') return [400, { error: ad }];
+    const image = ads.picture(body.image);
+    if (!image) return [400, { error: 'Dodaj zdjęcie reklamy.' }];
+    const id = randomUUID().toUpperCase();
+    await getStorage().bucket().file(`ads/${id}.jpg`).save(image, { contentType: 'image/jpeg', resumable: false });
+    await db.doc(`ads/${id}`).set({ ...ad, active: false, created: FieldValue.serverTimestamp(), by: who.uid });
+    return { id };
+  },
+
+  // action: on | off | remove
+  'POST /ads/:id': async (_req, body, who, params) => {
+    if (who.role !== 'admin') return [403, { error: 'Reklamy zmienia tylko administrator.' }];
+    const ref = db.doc(`ads/${params.id}`);
+    if (!(await ref.get()).exists) return [404, { error: 'Nie ma takiej reklamy.' }];
+    if (body.action === 'remove') {
+      await db.recursiveDelete(ref);
+      await getStorage().bucket().file(`ads/${ref.id}.jpg`).delete({ ignoreNotFound: true });
+    } else if (body.action === 'on' || body.action === 'off') {
+      await ref.update({ active: body.action === 'on' });
+    } else {
+      return [400, { error: 'Nieznana akcja.' }];
+    }
+    return { ok: true };
   },
 
   'GET /reports': async () => {

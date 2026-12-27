@@ -605,6 +605,17 @@ service cloud.firestore {
       allow get: if signedIn();
     }
 
+    // Advertisements, written by the admin page through its Cloud Function (functions/ads.js). Whoever has seen or tapped
+    // one leaves a single mark that nobody can read back; an advertiser is only told how many there are.
+    match /ads/{id} {
+      allow read: if signedIn() && resource.data.active == true;
+      match /{mark}/{person} {
+        allow create: if self(person) && mark in ['views', 'taps']
+          && get(/databases/$(database)/documents/ads/$(id)).data.active == true
+          && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+      }
+    }
+
     // At which second of a song its preview begins. Apple does not say, so whoever sets the words by ear helps the rest.
     match /songs/{id} {
       allow get: if signedIn();
@@ -779,6 +790,11 @@ service firebase.storage {
         && request.resource.size > 0 && request.resource.size <= 3 * 1024 * 1024
         && request.resource.contentType == 'image/jpeg';
       allow delete: if request.auth != null && request.auth.uid == owner;
+    }
+
+    // The picture of an advertisement; only the server puts one here.
+    match /ads/{file} {
+      allow get: if request.auth != null;
     }
 
     // A sound somebody added. Its document in Firestore comes first, and there are five of those a day at most, so

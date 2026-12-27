@@ -514,6 +514,8 @@ private struct Timeline: View {
     @State private var rises = 0
     /// Counted up to put the cursor in the comment field beside the feed.
     @State private var writes = 0
+    @ObservedObject private var ads = AdShelf.shared
+    @ObservedObject private var plus = TrendyPlus.shared
 
     static let batch = 10
 
@@ -537,13 +539,13 @@ private struct Timeline: View {
     var body: some View {
         let all = listed
         let posts = Array(all.prefix(shown))
-        let ids = posts.map(\.id)
+        let ids = AdPlaces.weave(posts.map(\.id), every: ads.every, on: ads.on && !plus.active)
         GeometryReader { proxy in
             let side = prefersTrailingControls(proxy.safeAreaInsets, size: proxy.size)
             let layout = FeedLayout(size: proxy.size, regular: horizontalClass == .regular, accessibility: typeSize.isAccessibilitySize)
             let wide = layout.split && !posts.isEmpty
             HStack(spacing: 0) {
-                page(posts, more: all.count > posts.count || !exhausted, side: side, wide: wide, topInset: proxy.safeAreaInsets.top)
+                page(posts, ids, more: all.count > posts.count || !exhausted, side: side, wide: wide, topInset: proxy.safeAreaInsets.top)
                     .frame(maxWidth: .infinity)
                     // Writing a comment beside the feed must not push the feed about.
                     .ignoresSafeArea(wide ? .keyboard : [], edges: .bottom)
@@ -596,6 +598,12 @@ private struct Timeline: View {
             prefetch(around: focus.index)
         }
         #if DEBUG
+        .task(id: posts.isEmpty) {
+            guard ScreenTour.screen == "ad", let first = posts.first else { return }
+            ads.pose(store.photo(first))
+            try? await Task.sleep(for: .seconds(2))
+            rises += 1
+        }
         .task {
             guard ScreenTour.screen == "swipe" else { return }
             for _ in 0..<60 where store.loading { try? await Task.sleep(for: .milliseconds(250)) }
@@ -605,7 +613,7 @@ private struct Timeline: View {
         #endif
     }
 
-    private func page(_ posts: [Post], more: Bool, side: Bool, wide: Bool, topInset: CGFloat) -> some View {
+    private func page(_ posts: [Post], _ pages: [String], more: Bool, side: Bool, wide: Bool, topInset: CGFloat) -> some View {
         VStack(spacing: 0) {
             header(side: side, wide: wide, topInset: topInset)
             if let error = store.syncError {
@@ -626,7 +634,7 @@ private struct Timeline: View {
                     ScrollViewReader { reader in
                         ScrollView {
                             LazyVStack(spacing: 0) {
-                                PostPages(posts: posts, focus: focus, size: proxy.size, beside: wide) { writes += 1 }
+                                PostPages(posts: posts, pages: pages, focus: focus, size: proxy.size, beside: wide) { writes += 1 }
                                 foot(more: more)
                             }
                             .scrollTargetLayout()
@@ -645,6 +653,9 @@ private struct Timeline: View {
                         .onChange(of: rises) {
                             // From far away only the last posts are run through: building all of them on the way would stumble.
                             if focus.index > 3, posts.count > 2 { reader.scrollTo(posts[2].id, anchor: .top) }
+                            #if DEBUG
+                            if ScreenTour.screen == "ad" { withAnimation(.snappy(duration: 0.4)) { reader.scrollTo(AdPlaces.mark + "0", anchor: .top) }; return }
+                            #endif
                             if let first = posts.first?.id {
                                 withAnimation(reduceMotion ? nil : .snappy(duration: 0.4)) { reader.scrollTo(first, anchor: .top) }
                             }
@@ -822,6 +833,8 @@ struct PostPages: View {
     @EnvironmentObject private var store: SocialStore
     /// The first post of each page.
     let posts: [Post]
+    /// The order of the pages where there are others among the posts (advertisements).
+    var pages: [String]?
     let focus: FeedFocus
     let size: CGSize
     var beside = false
@@ -831,14 +844,25 @@ struct PostPages: View {
     var onTalk: (() -> Void)?
 
     var body: some View {
-        ForEach(posts) { root in
-            let trend = store.trend(of: root.id)
-            PostPage(posts: trend.isEmpty ? [root] : trend, size: size, focus: focus, beside: beside, zoom: zoom,
-                     first: root.id == posts.first?.id ? first : nil, onTalk: beside ? onTalk : nil)
-                .equatable()
-                .environment(\.feedMotion, focus.motion)
-                .id(root.id)
+        // One list whether there are advertisements or not: a page that was built anew when they come would never say that
+        // it has left the screen.
+        let known = Dictionary(uniqueKeysWithValues: posts.map { ($0.id, $0) })
+        ForEach(pages ?? posts.map(\.id), id: \.self) { id in
+            if let root = known[id] {
+                page(root)
+            } else if AdPlaces.number(id) != nil {
+                AdPage(page: id, size: size, focus: focus).id(id)
+            }
         }
+    }
+
+    private func page(_ root: Post) -> some View {
+        let trend = store.trend(of: root.id)
+        return PostPage(posts: trend.isEmpty ? [root] : trend, size: size, focus: focus, beside: beside, zoom: zoom,
+                        first: root.id == posts.first?.id ? first : nil, onTalk: beside ? onTalk : nil)
+            .equatable()
+            .environment(\.feedMotion, focus.motion)
+            .id(root.id)
     }
 }
 
@@ -858,6 +882,10 @@ struct ConversationPane: View {
                         store.showComments(id)
                     }
                     .onDisappear { store.hideComments(id) }
+            } else if focus.active.flatMap(AdPlaces.number) != nil {
+                Text("To jest reklama. Rozmowa wróci przy następnym poście.")
+                    .font(.subheadline).foregroundStyle(Color.textSecondary)
+                    .multilineTextAlignment(.center).frame(maxWidth: 240)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
