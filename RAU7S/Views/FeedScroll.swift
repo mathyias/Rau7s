@@ -215,6 +215,8 @@ struct InView: ViewModifier {
         if let report {
             if #available(iOS 18.0, *) {
                 content.onScrollVisibilityChange(threshold: 0.55) { report($0) }
+                    // A page the list takes down while it is still in view (a jump, a new order) says nothing else.
+                    .onDisappear { report(false) }
             } else {
                 content.onAppear { report(true) }.onDisappear { report(false) }
             }

@@ -603,9 +603,6 @@ private struct Timeline: View {
             ads.pose(store.photo(first))
             try? await Task.sleep(for: .seconds(2))
             rises += 1
-            // A jump is no scroll, so nobody tells the focus that the list has come to rest.
-            try? await Task.sleep(for: .seconds(1))
-            focus.settle()
         }
         .task {
             guard ScreenTour.screen == "swipe" else { return }
@@ -657,7 +654,7 @@ private struct Timeline: View {
                             // From far away only the last posts are run through: building all of them on the way would stumble.
                             if focus.index > 3, posts.count > 2 { reader.scrollTo(posts[2].id, anchor: .top) }
                             #if DEBUG
-                            if ScreenTour.screen == "ad" { reader.scrollTo(AdPlaces.mark + "0", anchor: .top); return }
+                            if ScreenTour.screen == "ad" { withAnimation(.snappy(duration: 0.4)) { reader.scrollTo(AdPlaces.mark + "0", anchor: .top) }; return }
                             #endif
                             if let first = posts.first?.id {
                                 withAnimation(reduceMotion ? nil : .snappy(duration: 0.4)) { reader.scrollTo(first, anchor: .top) }
