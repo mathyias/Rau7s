@@ -117,7 +117,7 @@ final class SocialStore: ObservableObject {
     func fetchTopTrends() async { await cloud.fetchTopTrends() }
     func fetchSaved() async { await cloud.fetchSaved() }
     /// The next page of older posts; false when there are none left.
-    func older() async -> Bool { await cloud.older() }
+    func older(ofFriends: Bool = false) async -> Bool { ofFriends ? await cloud.olderOfFriends() : await cloud.older() }
 
     /// Returns true when the request was sent.
     func sendSupport(subject: String, message: String) async -> Bool {
