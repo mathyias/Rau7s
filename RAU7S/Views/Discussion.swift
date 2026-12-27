@@ -70,13 +70,7 @@ struct DiscussionPanel<Top: View>: View {
                             Rectangle().fill(Color.hairline).frame(height: 0.5).padding(.leading, 62).padding(.trailing, 16)
                         }
                     }
-                    if post.moreComments {
-                        Button { store.moreComments(post.id) } label: {
-                            Text("Starsze komentarze").font(.footnote.weight(.semibold)).foregroundStyle(Color.brand)
-                                .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
+                    if post.moreComments { LoadsMore { await store.olderComments(post.id) } }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

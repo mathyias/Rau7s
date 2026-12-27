@@ -554,6 +554,14 @@ struct ChatView: View {
                             .multilineTextAlignment(.center)
                             .padding(.vertical, 24)
                     }
+                    if let thread, messaging.hasOlder(thread.id) {
+                        LoadsMore(settle: .milliseconds(500)) {
+                            let first = items.first?.id
+                            await messaging.older(thread.id)
+                            // The page grows upwards: what was being read stays where it was.
+                            if let first, first != items.first?.id { proxy.scrollTo(first, anchor: .top) }
+                        }
+                    }
                     let list = items
                     ForEach(Array(list.enumerated()), id: \.element.id) { index, item in
                         let previous = index > 0 ? list[index - 1] : nil

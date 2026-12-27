@@ -114,6 +114,11 @@ final class SocialStore: ObservableObject {
         await cloud.fetchPosts(of: person)
     }
     func fetchPosts(tagged tag: String) async { await cloud.fetchPosts(tagged: tag) }
+    func olderPosts(of person: Person) async { await cloud.olderPosts(of: person) }
+    func olderPosts(tagged tag: String) async { await cloud.olderPosts(tagged: tag) }
+    func hasOlderPosts(of person: Person) -> Bool { cloud.hasOlderPosts(of: person) }
+    func hasOlderPosts(tagged tag: String) -> Bool { cloud.hasOlderPosts(tagged: tag) }
+    func postCount(of person: Person) async -> Int? { await cloud.postCount(of: person) }
     func fetchTopTrends() async { await cloud.fetchTopTrends() }
     func fetchSaved() async { await cloud.fetchSaved() }
     /// The next page of older posts; false when there are none left.
@@ -202,7 +207,7 @@ final class SocialStore: ObservableObject {
     }
 
     func hideComments(_ id: String) { cloud.hideComments(id) }
-    func moreComments(_ id: String) { cloud.moreComments(id) }
+    func olderComments(_ id: String) async { await cloud.olderComments(id) }
     /// Whoever is shown is fetched by being shown: the profile is a placeholder until it has come.
     private func profile(_ person: Person) -> ProfileData {
         if !library.knows(person) { cloud.want([person]) }
@@ -480,7 +485,7 @@ final class SocialStore: ObservableObject {
         (library.drops[person] ?? []).filter { $0.remaining() > 0 && !hiddenPosts.contains($0.id) }
     }
 
-    func unseen(_ person: Person) -> Bool { person != viewer && drops(of: person).contains { !seenDrops.contains($0.id) } }
+    func unseen(_ person: Person) -> Bool { drops(of: person).contains { !seenDrops.contains($0.id) } }
 
     /// Everybody with a Drop: the new ones first, friends before the others, the latest first.
     var droppers: [Person] {
@@ -499,11 +504,13 @@ final class SocialStore: ObservableObject {
     }
 
     func sawDrop(_ drop: Post) {
-        guard drop.author != viewer, !seenDrops.contains(drop.id) else { return }
+        guard !seenDrops.contains(drop.id) else { return }
         // Those that are gone need not be remembered.
         let present = Set(library.drops.values.joined().map(\.id))
         seenDrops = seenDrops.intersection(present).union([drop.id])
         UserDefaults.standard.set(Array(seenDrops), forKey: "seen-drops-" + viewer.id)
+        // The viewer's own goes quiet as well, but nobody counts among those who saw it for that.
+        guard drop.author != viewer else { return }
         let cloud = self.cloud
         Task { await cloud.sawDrop(drop) }
     }
