@@ -53,7 +53,7 @@ struct DropRow: View {
     let quiet: Bool
     static let size: CGFloat = 50
     /// How wide the glass at the end of the row is.
-    private static let edge: CGFloat = 28
+    private static let edge: CGFloat = 32
     @State private var width: CGFloat = 0
     private var size: CGFloat { Self.size }
 
@@ -87,14 +87,14 @@ struct DropRow: View {
                 .scrollIndicators(.hidden)
                 // The last one can be drawn out from under the glass.
                 .contentMargins(.trailing, Self.edge + 6, for: .scrollContent)
-                .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: Self.edge / 2, topTrailingRadius: Self.edge / 2))
+                .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: size / 2 + 3, topTrailingRadius: size / 2 + 3))
                 .coordinateSpace(.named("drops"))
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                 #if DEBUG
                 .task {
                     guard ScreenTour.screen == "dropslide" else { return }
                     try? await Task.sleep(for: .seconds(2))
-                    if store.droppers.count > 5 { withAnimation { reader.scrollTo(store.droppers[5].id, anchor: UnitPoint(x: 0.4, y: 0.5)) } }
+                    if store.droppers.count > 3 { withAnimation { reader.scrollTo(store.droppers[1].id, anchor: UnitPoint(x: 0.12, y: 0.5)) } }
                 }
                 #endif
                 }
@@ -107,23 +107,28 @@ struct DropRow: View {
         .animation(.easeOut(duration: 0.2), value: quiet)
     }
 
-    /// The row ends beside the camera as if it ran in under clear glass: only the part of a picture that lies there is
-    /// blurred and a little enlarged. Where there is no picture there is nothing to see.
+    /// The row ends beside the camera as if it ran in under clear glass: the part of a picture that lies there goes out of
+    /// focus, softly and within its own circle. Where there is no picture there is nothing to see.
     private func slides(_ face: some View) -> some View {
-        let line = width - Self.edge
+        let line = width - Self.edge, soft: CGFloat = 16
         return ZStack {
-            face.mask {
-                Rectangle().visualEffect { cover, place in
-                    cover.offset(x: min(0, line - place.frame(in: .named("drops")).maxX))
-                }
-            }
-            face.scaleEffect(1.1).blur(radius: 5).saturation(1.25)
+            face.blur(radius: 5).saturation(1.2).clipShape(Circle())
                 .mask {
-                    Rectangle().padding([.vertical, .trailing], -8).visualEffect { cover, place in
+                    Rectangle().visualEffect { cover, place in
                         cover.offset(x: max(0, line - place.frame(in: .named("drops")).minX))
                     }
                 }
                 .accessibilityHidden(true)
+            face.mask {
+                Rectangle()
+                    .overlay(alignment: .trailing) {
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: soft).offset(x: soft)
+                    }
+                    .visualEffect { cover, place in
+                        cover.offset(x: min(0, line - place.frame(in: .named("drops")).maxX))
+                    }
+            }
         }
     }
 
