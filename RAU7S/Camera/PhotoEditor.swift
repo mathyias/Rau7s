@@ -180,9 +180,38 @@ struct PhotoEditor: View {
 
     private var answers: Bool { store.challengeTarget != nil }
 
+    /// What this page is, and beside it the song that has been chosen: a tap leads back to it.
     private var title: some View {
+        HStack(spacing: 14) {
+            name
+            Spacer(minLength: 0)
+            if let music, let song = SongBook.song(music) {
+                Button { selected = nil; writing = false; tool = .music } label: {
+                    HStack(spacing: 7) {
+                        SongCover(song: song, size: 24)
+                        HStack(spacing: 6) {
+                            Text(verbatim: song.title).fontWeight(.semibold).layoutPriority(1)
+                            Text(verbatim: song.artist).foregroundStyle(.white.opacity(0.6))
+                        }
+                        .font(.footnote).lineLimit(1)
+                    }
+                    .padding(.leading, 6).padding(.trailing, 13).frame(height: 36)
+                    .background(.white.opacity(0.12), in: Tile())
+                    // Smaller to the eye than to the finger.
+                    .frame(height: StagePlan.line).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Muzyka"))
+                .accessibilityValue(Text(verbatim: "\(song.title), \(song.artist)"))
+                .transition(.opacity)
+            }
+        }
+        .animation(.snappy(duration: 0.25), value: music?.song)
+    }
+
+    private var name: some View {
         // What it will be is asked at the end, unless that is known already.
-        Text(store.dropping ? "Nowy Drop" : answers ? "Nowy post" : "Podgląd").font(.display(18)).lineLimit(1).frame(minHeight: StagePlan.line).accessibilityAddTraits(.isHeader)
+        Text(store.dropping ? "Nowy Drop" : answers ? "Nowy post" : "Podgląd").font(.display(18)).lineLimit(1).fixedSize().frame(minHeight: StagePlan.line).accessibilityAddTraits(.isHeader)
     }
 
     /// Unfolded: the caption, the open tool and the way out, one under another beside the picture.
