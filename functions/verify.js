@@ -3,18 +3,23 @@
 // nothing else away. The badge is users/{uid}.verified, which nobody but the server writes:
 //   'official'   our own account (an administrator's), 'yes'   checked by us
 //   verifications/{uid} = { status, proof, name, handle, kind, link, about, note, until, given }   seen by the server only
+//     Before anybody can ask, the account has to stand on its own: needs() below. Then we want two places outside Trendy, one of
+//     them carrying the code, and from a person a photo taken there and then with the code in hand (Storage: verify/{uid}/live.jpg,
+//     read by the back office only and deleted with the decision).
 //     status   new | open (waits for us) | approved | refused      until   Trendy+ is paid for up to then
 //     given    an administrator gave the badge, whoever pays
 //   receipts/{purchase} = { uid }   one purchase serves one account
 //   config/verification = { open, paid }     whether it can be asked for, and whether that takes Trendy+
 const { X509Certificate, verify: check, randomInt } = require('crypto');
 const { FieldValue, Timestamp } = require('firebase-admin/firestore');
+const passkeys = require('./passkeys');
 
 const BUNDLE = 'pl.rauls', PRODUCTS = ['pl.rauls.plus.month'];
 // Apple Root CA - G3, which signs every receipt of the App Store.
 const APPLE = '63:34:3A:BF:B8:9A:6A:03:EB:B5:7E:9B:3F:5F:A7:BE:7C:4F:5C:75:6F:30:17:B3:A8:C4:88:C3:65:3E:91:79';
 // A renewal is told by the app when it is next opened, so the badge does not go on the very day.
 const GRACE = 7 * 86400000;
+const DAY = 86400000, AGE = 30, POSTS = 5, CLEAN = 90, AGAIN = 30;
 const KINDS = { person: 'Osoba', creator: 'Twórca', brand: 'Marka lub firma' };
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
@@ -78,32 +83,61 @@ async function badge(db, uid, on) {
 }
 
 const plus = (r) => (r.until?.toMillis?.() ?? 0) > Date.now();
-const show = (r, s) => ({ ...s, status: r.status, proof: r.proof, note: r.note ?? null, plus: plus(r), badge: r.status === 'approved' && (r.given === true || !s.paid || plus(r)) });
+const again = (r) => (r.status === 'refused' && r.asked ? r.decided.toMillis() + AGAIN * DAY : 0);
+const show = (r, s) => ({ ...s, again: again(r) > Date.now() ? again(r) : null, status: r.status, proof: r.proof, note: r.note ?? null, plus: plus(r), badge: r.status === 'approved' && (r.given === true || !s.paid || plus(r)) });
 
-async function state(db, uid) { return show(await record(db, uid), await settings(db)); }
+/** What an account must have before we look at it. The app shows the list with what is still missing. */
+async function needs(db, uid, auth) {
+  const [user, person, posts, key, removed] = await Promise.all([
+    auth.getUser(uid), db.doc(`users/${uid}`).get(), db.collection('posts').where('author', '==', uid).count().get(), passkeys.has(db, uid),
+    db.collection('reports').where('author', '==', uid).where('status', '==', 'removed').get()]);
+  return [
+    { id: 'age', ok: Date.now() - Date.parse(user.metadata.creationTime) >= AGE * DAY },
+    { id: 'profile', ok: Boolean((person.get('avatarFile') || person.get('avatarPostID')) && person.get('bio')) },
+    { id: 'posts', ok: posts.data().count >= POSTS },
+    { id: 'clean', ok: !removed.docs.some((r) => Date.now() - (r.get('handled')?.toMillis() ?? 0) < CLEAN * DAY) },
+    // Nobody takes over a checked account with a password alone.
+    { id: 'key', ok: key },
+  ];
+}
+
+async function state(db, uid, { auth }) {
+  const [r, s, list] = await Promise.all([record(db, uid), settings(db), needs(db, uid, auth)]);
+  return { ...show(r, s), needs: list };
+}
+
+function place(value) {
+  try {
+    const url = new URL(line(value, 300));
+    return /^https?:$/.test(url.protocol) && url.hostname.includes('.') ? url : null;
+  } catch { return null; }
+}
 
 const line = (value, most) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, most) : '');
 
 /** Returns the new state, or the reason why not. */
-async function apply(db, uid, body) {
+async function apply(db, uid, body, tools) {
   const now = await settings(db), person = await db.doc(`users/${uid}`).get();
   if (!now.open || !person.exists) return 'closed';
-  const link = line(body.link, 300), about = line(body.about, 500);
-  if (!Object.hasOwn(KINDS, body.kind ?? '') || about.length < 3) return 'form';
-  try { if (!/^https?:$/.test(new URL(link).protocol) || !new URL(link).hostname.includes('.')) return 'link'; } catch { return 'link'; }
+  const link = place(body.link), second = place(body.second), about = line(body.about, 500);
+  if (!Object.hasOwn(KINDS, body.kind ?? '') || about.length < 20) return 'form';
+  const site = (url) => url.hostname.replace(/^www\./, '');
+  if (!link || !second || site(link) === site(second)) return 'link';
   if (now.paid && !plus(await record(db, uid))) return 'plus';
-  await record(db, uid);
+  if (again(await record(db, uid)) > Date.now()) return 'wait';
+  if ((await needs(db, uid, tools.auth)).some((n) => !n.ok)) return 'needs';
+  if (body.kind !== 'brand' && !await tools.live.there(uid)) return 'live';
   await db.runTransaction(async (t) => {
     const status = (await t.get(one(db, uid))).get('status');
     if (['open', 'approved'].includes(status)) return;
-    t.update(one(db, uid), { status: 'open', kind: body.kind, link, about, note: null, asked: FieldValue.serverTimestamp(),
+    t.update(one(db, uid), { status: 'open', kind: body.kind, link: link.href, second: second.href, about, note: null, asked: FieldValue.serverTimestamp(),
       name: person.get('name'), handle: person.get('handle') });
   });
-  return state(db, uid);
+  return state(db, uid, tools);
 }
 
 /** A purchase of Trendy+, as the app got it from the App Store. Sent again each time the app opens. */
-async function pay(db, uid, jws, root) {
+async function pay(db, uid, jws, root, tools) {
   const bought = receipt(jws, root);
   if (!bought || bought.bundleId !== BUNDLE || !PRODUCTS.includes(bought.productId) || !/^\d{1,40}$/.test(bought.originalTransactionId ?? '')) return 'receipt';
   const claim = db.doc(`receipts/${bought.originalTransactionId}`);
@@ -116,10 +150,10 @@ async function pay(db, uid, jws, root) {
   const r = await record(db, uid), before = r.until?.toMillis?.() ?? 0;
   const until = bought.revocationDate ? 0 : Number(bought.expiresDate) + GRACE;
   // An older receipt does not shorten what is paid for; money given back does.
-  if (!(until > before) && !(bought.revocationDate && before)) return state(db, uid);
+  if (!(until > before) && !(bought.revocationDate && before)) return state(db, uid, tools);
   await one(db, uid).update({ until: until ? Timestamp.fromMillis(until) : null });
   await settle(db, uid);
-  return state(db, uid);
+  return state(db, uid, tools);
 }
 
 /** Puts the badge where the record says it belongs. */
@@ -137,7 +171,7 @@ async function settle(db, uid) {
 }
 
 /** Decided in the back office. Returns the kind of notice for the person, or an error for the panel. */
-async function decide(db, uid, action, note, who) {
+async function decide(db, uid, action, note, who, live) {
   const r = (await one(db, uid).get()).data(), person = await db.doc(`users/${uid}`).get();
   if (!r || r.status !== 'open') return [400, { error: 'Ta prośba nie czeka już na decyzję.' }];
   if (!person.exists) return [404, { error: 'Nie ma takiej osoby.' }];
@@ -146,6 +180,7 @@ async function decide(db, uid, action, note, who) {
     const why = line(note, 300);
     if (!why) return [400, { error: 'Napisz, dlaczego odmawiasz. Ta osoba to zobaczy.' }];
     await one(db, uid).update({ status: 'refused', note: why, ...by });
+    await live.drop(uid);
     return 'verifyno';
   }
   if (action !== 'approve') return [400, { error: 'Nieznana akcja.' }];
@@ -154,6 +189,7 @@ async function decide(db, uid, action, note, who) {
     return [409, { error: 'Ta osoba zmieniła w międzyczasie nazwę lub nick. Odśwież i sprawdź jeszcze raz.' }];
   }
   await one(db, uid).update({ status: 'approved', note: null, ...by });
+  await live.drop(uid);
   return await settle(db, uid) ? 'verified' : 'verifyend';
 }
 
@@ -180,8 +216,9 @@ async function sweep(db, notify) {
 }
 
 /** The account is gone. */
-async function gone(db, uid) {
+async function gone(db, uid, live) {
   await one(db, uid).delete();
+  await live.drop(uid);
   for (const row of (await db.collection('receipts').where('uid', '==', uid).get()).docs) await row.ref.delete();
 }
 
@@ -190,4 +227,14 @@ async function born(db, uid) {
   if ((await db.doc(`admins/${uid}`).get()).get('role') === 'admin') await db.doc(`users/${uid}`).update({ verified: 'official' });
 }
 
-module.exports = { settings, set, state, apply, pay, decide, give, sweep, born, gone, receipt, oid, KINDS };
+/** The photo with the code. `bucket` is asked for only when it is needed. */
+const photo = (bucket) => {
+  const file = (uid) => bucket().file(`verify/${uid}/live.jpg`);
+  return {
+    there: async (uid) => (await file(uid).exists())[0],
+    drop: (uid) => file(uid).delete({ ignoreNotFound: true }),
+    read: async (uid) => ((await file(uid).exists())[0] ? (await file(uid).download())[0] : null),
+  };
+};
+
+module.exports = { photo, settings, set, state, apply, pay, decide, give, sweep, born, gone, receipt, oid, KINDS };

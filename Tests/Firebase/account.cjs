@@ -35,12 +35,14 @@ function store() {
 async function badges(refused) {
   const verify = require('./functions/verify'), shop = store(), notices = [], day = 86400000;
   const notify = async (uid, id, fields) => { notices.push([uid, fields.type]); };
-  const call = make({ db, auth: {}, notify, root: shop.root });
+  const photos = new Set(['cat']), live = { there: async (uid) => photos.has(uid), drop: async (uid) => { photos.delete(uid); } };
+  let made = new Date(Date.now() - 40 * day).toUTCString();
+  const call = make({ db, auth: { getUser: async () => ({ metadata: { creationTime: made } }) }, notify, root: shop.root, live });
   const as = (uid, action, more = {}) => call({ uid, token: {} }, { action, ...more });
   const sale = (more = {}) => ({ bundleId: 'pl.rauls', productId: 'pl.rauls.plus.month', originalTransactionId: '100', expiresDate: Date.now() + 30 * day, ...more });
   const person = async (uid) => (await db.doc(`users/${uid}`).get()).data();
   for (const uid of ['cat', 'dan']) await db.doc(`users/${uid}`).set({ name: uid, handle: uid });
-  const ask = { kind: 'creator', link: 'https://example.com/cat', about: 'Śpiewam' };
+  const ask = { kind: 'creator', link: 'https://www.example.com/cat', second: 'https://press.example.org/cat', about: 'Śpiewam covery od dziesięciu lat.' };
   await refused(as('cat', 'verifyApply', ask), 'failed-precondition'); // not open yet
   await verify.set(db, { open: true, paid: true }, 'boss');
   await refused(as('cat', 'verifyApply', ask), 'failed-precondition'); // no Trendy+
@@ -55,16 +57,41 @@ async function badges(refused) {
   assert.deepEqual([bought.plus, bought.status, bought.badge], [true, 'new', false]); // Trendy+ at once, the badge not yet
   await refused(as('dan', 'verifyPay', { receipt: good }), 'failed-precondition'); // one purchase, one account
 
-  await refused(as('cat', 'verifyApply', { ...ask, link: 'javascript:1' }), 'failed-precondition');
+  // The account has to stand on its own first; each thing that is missing is named.
+  const missing = async () => (await as('cat', 'verification')).needs.filter((n) => !n.ok).map((n) => n.id);
+  const no1 = async (more, why) => assert.rejects(as('cat', 'verifyApply', { ...ask, ...more }), (error) => { assert.equal(error.message, why); return true; });
+  assert.deepEqual(await missing(), ['profile', 'posts', 'key']);
+  await no1({}, 'needs');
+  await db.doc('users/cat').update({ bio: 'Hej', avatarFile: 'X' });
+  for (let i = 0; i < 5; i += 1) await db.doc(`posts/cat${i}`).set({ author: 'cat' });
+  await db.doc('passkeys/K').set({ uid: 'cat' });
+  await db.doc('reports/bad').set({ author: 'cat', status: 'removed', handled: Timestamp.now() });
+  assert.deepEqual(await missing(), ['clean']);
+  await db.doc('reports/bad').update({ handled: Timestamp.fromMillis(Date.now() - 100 * day) });
+  made = new Date().toUTCString();
+  assert.deepEqual(await missing(), ['age']);
+  made = new Date(Date.now() - 40 * day).toUTCString();
+  await db.collection('limits').get().then((all) => Promise.all(all.docs.map((row) => row.ref.delete())));
+  await no1({ link: 'javascript:1' }, 'link');
+  await no1({ second: 'https://example.com/other' }, 'link');
+  await no1({ about: 'Cześć' }, 'form');
+  photos.clear();
+  await no1({}, 'live');
+  photos.add('cat');
+  await db.collection('limits').get().then((all) => Promise.all(all.docs.map((row) => row.ref.delete())));
   assert.equal((await as('cat', 'verifyApply', ask)).status, 'open');
-  assert.equal((await verify.decide(db, 'cat', 'refuse', '', 'boss'))[0], 400);
-  assert.equal(await verify.decide(db, 'cat', 'refuse', 'Brak kodu', 'boss'), 'verifyno');
+  assert.equal((await verify.decide(db, 'cat', 'refuse', '', 'boss', live))[0], 400);
+  assert.equal(await verify.decide(db, 'cat', 'refuse', 'Brak kodu', 'boss', live), 'verifyno');
   const no = await as('cat', 'verification');
   assert.deepEqual([no.plus, no.status, no.note, (await person('cat')).verified], [true, 'refused', 'Brak kodu', undefined]);
+  assert.equal(photos.size, 0); // gone with the decision
+  photos.add('cat');
+  await no1({}, 'wait');
+  await db.doc('verifications/cat').update({ decided: Timestamp.fromMillis(Date.now() - 31 * day) });
   await as('cat', 'verifyApply', ask);
   await db.doc('users/cat').update({ name: 'Famous' });
-  assert.equal((await verify.decide(db, 'cat', 'approve', '', 'boss'))[0], 409);
-  assert.equal(await verify.decide(db, 'cat', 'approve', '', 'boss'), 'verified');
+  assert.equal((await verify.decide(db, 'cat', 'approve', '', 'boss', live))[0], 409);
+  assert.equal(await verify.decide(db, 'cat', 'approve', '', 'boss', live), 'verified');
   assert.equal((await person('cat')).verified, 'yes');
 
   // It ends with the subscription and returns with it, unless the name has changed.
@@ -89,7 +116,7 @@ async function badges(refused) {
   await verify.born(db, 'dan');
   assert.equal((await verify.give(db, 'dan', false, 'boss'))[0], 400);
   assert.equal((await person('dan')).verified, 'official');
-  await verify.gone(db, 'cat');
+  await verify.gone(db, 'cat', live);
   assert.equal((await db.doc('receipts/100').get()).exists, false);
 }
 

@@ -9,6 +9,7 @@ const { randomUUID } = require('crypto');
 const sounds = require('./sounds');
 const ads = require('./ads');
 const verify = require('./verify');
+const live = verify.photo(() => getStorage().bucket());
 const passkeys = require('./passkeys');
 const mail = require('./mail');
 const { hold, letGo } = require('./hold');
@@ -117,8 +118,14 @@ const routes = {
     const items = rows.docs.filter((r) => r.get('asked')).sort((a, b) => b.get('asked').toMillis() - a.get('asked').toMillis());
     return { ...(await verify.settings(db)), items: await Promise.all(items.map(async (r) => ({
       id: r.id, status: r.get('status'), user: await profile(r.id), email: (await getAuth().getUser(r.id).catch(() => null))?.email ?? '',
-      kind: verify.KINDS[r.get('kind')] ?? '', link: r.get('link'), about: r.get('about'), proof: r.get('proof'), note: r.get('note') ?? '',
+      kind: verify.KINDS[r.get('kind')] ?? '', link: r.get('link'), second: r.get('second') ?? null, about: r.get('about'), proof: r.get('proof'), live: r.get('kind') !== 'brand', note: r.get('note') ?? '',
       asked: iso(r.get('asked')), until: iso(r.get('until')) }))) };
+  },
+
+  // The photo with the code, on demand. It is deleted with the decision.
+  'GET /verifications/:id/live': async (_req, _body, _who, params) => {
+    const data = await live.read(params.id);
+    return data ? { image: `data:image/jpeg;base64,${data.toString('base64')}` } : [404, { error: 'Nie ma zdjęcia.' }];
   },
 
   'POST /verifications/settings': async (_req, body, who) => {
@@ -128,7 +135,7 @@ const routes = {
 
   // action: approve | refuse, the latter with a reason that the person sees
   'POST /verifications/:id': async (_req, body, who, params, { notify }) => {
-    const said = await verify.decide(db, params.id, body.action, body.note, who.uid);
+    const said = await verify.decide(db, params.id, body.action, body.note, who.uid, live);
     if (typeof said !== 'string') return said;
     await notify(params.id, `${said}_${Date.now()}`, { type: said, text: '' }, (t) => ({ title: t(said), body: t(`${said}Body`) }));
     return { ok: true };
