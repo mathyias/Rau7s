@@ -402,9 +402,10 @@ exports.onDropSweep = onDocumentCreated({ document: 'posts/{post}', region }, sw
 
 // The badge of a verified account. See verify.js.
 const verify = require('./verify');
+const live = verify.photo(() => getStorage().bucket());
 exports.onVerifySweep = onDocumentCreated({ document: 'posts/{post}', region }, () => verify.sweep(db, notify));
 exports.onProfile = onDocumentCreated({ document: 'users/{uid}', region }, (event) => verify.born(db, event.params.uid));
-exports.onProfileGone = onDocumentDeleted({ document: 'users/{uid}', region }, (event) => verify.gone(db, event.params.uid));
+exports.onProfileGone = onDocumentDeleted({ document: 'users/{uid}', region }, (event) => verify.gone(db, event.params.uid, live));
 exports.onDropDeleted = onDocumentDeleted({ document: 'drops/{drop}', region }, async (event) => {
   await db.recursiveDelete(event.data.ref);
   await recall(db, event.params.drop, event.data.get('author'));
@@ -474,6 +475,6 @@ exports.admin = onRequest({ region }, (req, res) => require('./admin').handle(re
 // The sign in our mail, new passwords, word of sign-ins and the contact form. See account.js.
 let account;
 exports.account = onCall({ region, maxInstances: 20, serviceAccount: 'firebase-adminsdk-fbsvc@' }, (request) => {
-  account ??= require('./account').make({ db, auth: getAuth(), notify });
+  account ??= require('./account').make({ db, auth: getAuth(), notify, live });
   return account(request.auth, request.data, request.rawRequest);
 });

@@ -386,14 +386,24 @@ async function badges() {
     const why = el('textarea', { placeholder: 'Powód odmowy, ta osoba go zobaczy', ariaLabel: 'Powód odmowy' });
     const act = async (action, done) => { await api('/verifications/' + v.id, { action, note: why.value }); toast(done); await shell(); };
     const waits = v.status === 'open';
+    const checks = [`Kod ${v.proof} stoi na jednej z podanych stron`, 'Obie strony są prawdziwe, nie założone niedawno i mówią o tej samej osobie lub marce',
+      v.live && 'Na zdjęciu ta sama osoba trzyma kartkę z tym kodem', 'Nazwa, nick i zdjęcie profilowe zgadzają się z tym, co widać na stronach'].filter(Boolean).map((label) => {
+      const box = el('input', { type: 'checkbox', style: 'width:20px;height:20px;flex:none;margin:2px 0 0;accent-color:var(--brand)' });
+      return { box, row: el('label', { style: 'display:flex;gap:10px;margin:8px 0;cursor:pointer' }, box, label) };
+    });
     return el('article', { className: 'item flat' }, el('div', {},
       el('div', { className: 'row' }, el('h3', { textContent: v.user.name || 'Konto' }), !waits && el('span', { className: 'state ' + states[v.status][0], textContent: states[v.status][1] })),
       el('p', { className: 'muted', style: 'margin:4px 0' }, person(v.user), ` · ${v.kind} · ${v.email || 'brak e-maila'} · ${when(v.asked)}`),
       el('p', { className: 'msg', textContent: v.about }),
-      el('p', { className: 'msg' }, el('a', { href: v.link, target: '_blank', rel: 'noopener noreferrer', textContent: v.link })),
-      waits ? [text(`Na tej stronie albo w opisie tego profilu ma stać kod ${v.proof}. Bez niego to może być ktoś, kto się podszywa.`), why,
+      [v.link, v.second].filter(Boolean).map((href) => el('p', { className: 'msg' }, el('a', { href, target: '_blank', rel: 'noopener noreferrer', textContent: href }))),
+      waits ? [text('Zaznacz tylko to, co naprawdę widzisz. Jeśli czegoś brakuje, odmów.'),
+        ...checks.map((c) => c.row), v.live && button('Pokaż zdjęcie z kodem', '', async (b) => {
+          const { image } = await api(`/verifications/${v.id}/live`);
+          b.replaceWith(el('img', { src: image, alt: 'Zdjęcie osoby z kodem', style: 'display:block;max-width:min(100%,340px);border-radius:12px;margin:10px 0' }));
+        }), why,
         el('div', { className: 'row acts' }, button('Zatwierdź', 'main', async () => {
-          if (await ask('Zatwierdzić?', `Kod ${v.proof} stoi na podanej stronie, a nazwa i nick zgadzają się z tą osobą. Znaczek pojawi się od razu.`, 'Zatwierdź')) await act('approve', 'Zatwierdzone');
+          if (checks.some((c) => !c.box.checked)) { toast('Najpierw zaznacz wszystkie punkty.'); return; }
+          if (await ask('Zatwierdzić?', `Znaczek przy @${v.user.handle} pojawi się od razu, a zdjęcie z kodem zniknie na zawsze.`, 'Zatwierdź')) await act('approve', 'Zatwierdzone');
         }), button('Odmów', 'bad', () => act('refuse', 'Odmowa wysłana')))] : v.note && text('Powód: ' + v.note)));
   }, 'Nikt nie czeka na weryfikację.'));
 }
