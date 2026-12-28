@@ -30,7 +30,7 @@ const ours = (link) => {
   return `https://whostrendy.com/link?${searchParams}`;
 };
 
-function make({ db, auth, notify, root }) {
+function make({ db, auth, notify, root, live }) {
   const actions = {
     // The sign cannot be changed here: only the back office does it, when somebody asks (admin.js).
     code: async (me, body) => {
@@ -100,16 +100,16 @@ function make({ db, auth, notify, root }) {
     },
 
     // The badge of a verified account (verify.js).
-    verification: (me) => verify.state(db, me.uid),
+    verification: (me) => verify.state(db, me.uid, { auth }),
     verifyApply: async (me, body) => {
       if (!await allow(db, 'verify', me.uid, 5, 1440)) fail('resource-exhausted', 'Too many.');
-      const said = await verify.apply(db, me.uid, body);
+      const said = await verify.apply(db, me.uid, body, { auth, live });
       if (typeof said === 'string') fail('failed-precondition', said);
       return said;
     },
     verifyPay: async (me, body) => {
       if (!await allow(db, 'verifyPay', me.uid, 60, 60)) fail('resource-exhausted', 'Too many.');
-      const said = await verify.pay(db, me.uid, body.receipt, root);
+      const said = await verify.pay(db, me.uid, body.receipt, root, { auth });
       if (typeof said === 'string') fail('failed-precondition', said);
       return said;
     },

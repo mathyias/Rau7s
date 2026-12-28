@@ -85,6 +85,13 @@ try {
   await assertSucceeds(updateDoc(profile(alice), { name: 'Trendy' }));
   await badge(deleteField());
   await assertFails(getDocFromServer(doc(alice.db, 'verifications/alice')));
+  const live = (who, owner = who.uid) => ref(who.storage, `verify/${owner}/live.jpg`);
+  const snap = (who, owner, contentType = 'image/jpeg') => uploadBytes(live(who, owner), new Uint8Array([0xff, 0xd8]), { contentType });
+  await assertSucceeds(snap(alice));
+  await assertFails(snap(bob, 'alice'));
+  await assertFails(snap(alice, 'alice', 'text/html'));
+  await assertFails(getBytes(live(alice)));
+  await assertFails(getBytes(live(bob, 'alice')));
   // Nicks that would pass for ours are for our own account.
   const dora = client('dora');
   for (const nick of ['trendy', 'support', 'trendy.help', 'the_trendy']) await assertFails(register(dora, nick));

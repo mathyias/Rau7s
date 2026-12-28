@@ -784,6 +784,14 @@ service firebase.storage {
       allow delete: if author();
     }
 
+    // The photo with the code from somebody who asks for the badge. Nobody reads it but the back office, through its Cloud
+    // Function, which deletes it with the decision.
+    match /verify/{owner}/live.jpg {
+      allow create, update: if request.auth != null && request.auth.uid == owner
+        && request.resource.contentType == 'image/jpeg' && request.resource.size > 0 && request.resource.size <= 6 * 1024 * 1024;
+      allow delete: if request.auth != null && request.auth.uid == owner;
+    }
+
     // The files of a Drop close by themselves 24 hours after it was made.
     match /drops/{owner}/{id}/{file} {
       function author() {
@@ -957,7 +965,9 @@ messages of Firebase:
 ## Trendy+ and the badge of a verified account
 
 `functions/verify.js`. The subscription `pl.rauls.plus.month` (App Store Connect) gives Trendy+ at once; the app hands its signed
-receipt to the server, which checks Apple's signature. With Trendy+ somebody can ask for the badge: a link to a page or profile of
-theirs that carries the code from the app. Whoever works in the back office looks at it under *Weryfikacja*. Requests are taken
+receipt to the server, which checks Apple's signature. With Trendy+ somebody can ask for the badge once the account is 30 days old, has
+a picture, a description, five posts, a passkey, and nothing removed in 90 days. They give two places outside Trendy, one of
+which carries the code from the app, and a photo taken on the spot with the code in hand (deleted with the decision). After a
+refusal they can ask again in 30 days. Whoever works in the back office looks at it under *Weryfikacja*. Requests are taken
 only after *Zacznij przyjmować*. A refusal leaves the rest of Trendy+ alone. The account of an administrator has the badge from
 the moment its profile is made, and only it can take nicks such as `trendy` or `support`.

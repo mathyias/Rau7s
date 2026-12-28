@@ -32,6 +32,14 @@ service firebase.storage {
       allow delete: if author();
     }
 
+    // The photo with the code from somebody who asks for the badge. Nobody reads it but the back office, through its Cloud
+    // Function, which deletes it with the decision.
+    match /verify/{owner}/live.jpg {
+      allow create, update: if request.auth != null && request.auth.uid == owner
+        && request.resource.contentType == 'image/jpeg' && request.resource.size > 0 && request.resource.size <= 6 * 1024 * 1024;
+      allow delete: if request.auth != null && request.auth.uid == owner;
+    }
+
     // The files of a Drop close by themselves 24 hours after it was made.
     match /drops/{owner}/{id}/{file} {
       function author() {
