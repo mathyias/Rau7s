@@ -27,8 +27,8 @@ private enum StudioTool: String, CaseIterable, Identifiable {
     /// How high its window is on the folded screen: enough for what is in it, so the photo is seen. The music sets its own.
     var height: CGFloat {
         switch self {
-        case .look: 218
-        case .draw: 236
+        case .look: 194
+        case .draw: 210
         case .text, .stickers, .music: SongSheet.height
         }
     }
@@ -730,6 +730,9 @@ struct PhotoEditor: View {
         case "studio-music":
             tool = .music
             if let song = SongBook.all.first { MusicPlayer.shared.play(song, from: song.start, for: SongPicker.owner) }
+        case "studio-wordless":
+            tool = .music
+            music = SongBook.all.first { $0.lines.isEmpty }.map { PostMusic($0) }
         case "studio-caption": writing = true
         case "studio-leave": leaving = true
         case "studio-place": placing = true
