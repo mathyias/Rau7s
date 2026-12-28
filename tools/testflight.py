@@ -181,6 +181,7 @@ def find_certificate_id(api, certificate):
 
 
 DOMAINS = "com.apple.developer.associated-domains"
+APP_ENTITLEMENTS = Path(__file__).resolve().parents[1] / "RAU7S" / "RAU7S.entitlements"
 OPTIONAL_ENTITLEMENTS = ("aps-environment", "com.apple.developer.applesignin", DOMAINS)
 
 
@@ -247,7 +248,7 @@ def profile_bytes(api, bundle_id, certificate, owned, use_fixed=True):
     return base64.b64decode(profile["attributes"]["profileContent"])
 
 
-def install_profile(work, raw, certificate, bundle_id, stack):
+def install_profile(work, raw, certificate, bundle_id, stack, main=True):
     file_path = work / (bundle_id + ".mobileprovision")
     file_path.write_bytes(raw)
     info = plistlib.loads(run("security", "cms", "-D", "-i", file_path))
@@ -262,10 +263,11 @@ def install_profile(work, raw, certificate, bundle_id, stack):
         file.write(raw)
     # Only entitlements the profile really grants may be signed in, or the archive fails.
     granted = {key: info["Entitlements"][key] for key in OPTIONAL_ENTITLEMENTS if key in info["Entitlements"]}
-    # A profile allows any domain; the app has to name its own.
+    # A profile allows any domain; the app names its own, the ones the project lists.
     if DOMAINS in granted:
-        granted[DOMAINS] = ["applinks:whostrendy.com"]
-    for key in OPTIONAL_ENTITLEMENTS:
+        granted[DOMAINS] = plistlib.loads(APP_ENTITLEMENTS.read_bytes())[DOMAINS]
+    # The Live Activity has no such rights and needs none.
+    for key in OPTIONAL_ENTITLEMENTS if main else ():
         if key not in granted:
             print(f"::warning::The provisioning profile has no {key}. The build goes out without it. "
                   "A temporary profile is made after the capability is enabled; a fixed DISTRIBUTION_PROFILE "
@@ -334,7 +336,7 @@ def publish(work):
         with ExitStack() as stack:
             fingerprint = install_identity(work, p12, p12_password, certificate, stack)
             team, name, granted = install_profile(work, raw_profile, certificate, bundle, stack)
-            _, live_name, _ = install_profile(work, raw_live, certificate, live, stack)
+            _, live_name, _ = install_profile(work, raw_live, certificate, live, stack, main=False)
             ipa, marketing = export_ipa(work, bundle, number, team, name, fingerprint, granted, live, live_name)
     except BaseException:
         remove(api, owned)
