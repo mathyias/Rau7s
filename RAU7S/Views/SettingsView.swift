@@ -44,6 +44,15 @@ private struct SettingsRow: View {
 extension View {
     /// The common look of every settings page.
     func settingsPage(_ title: LocalizedStringKey, maxWidth: CGFloat = 720) -> some View {
+        settingsLook(title, maxWidth).backTile().tint(Color.brand)
+    }
+
+    /// With buttons of its own. They have to be set before the way back, or they would lie on it.
+    func settingsPage<Tiles: View>(_ title: LocalizedStringKey, maxWidth: CGFloat = 720, @ViewBuilder tiles: @escaping () -> Tiles) -> some View {
+        settingsLook(title, maxWidth).rail(tiles).backTile().tint(Color.brand)
+    }
+
+    private func settingsLook(_ title: LocalizedStringKey, _ maxWidth: CGFloat) -> some View {
         self
             .scrollContentBackground(.hidden)
             // On a wide screen a list does not run edge to edge: it keeps a readable width in the middle.
@@ -51,8 +60,6 @@ extension View {
             .frame(maxWidth: .infinity)
             .background(Color.canvas.ignoresSafeArea())
             .centeredTitle(title)
-            .backTile()
-            .tint(Color.brand)
     }
 }
 
@@ -249,8 +256,7 @@ private struct EmailEditor: View {
             .listRowBackground(Color.surface)
             .disabled(saving)
         }
-        .settingsPage("E-mail")
-        .rail {
+        .settingsPage("E-mail") {
             if saving { RailBusy() } else {
                 Button(action: save) { RailLabel("Zapisz", "checkmark") }.disabled(!valid)
             }
@@ -431,7 +437,7 @@ struct SecuritySettings: View {
 }
 
 /// The nick on a page of its own. It changes once in 30 days, so the page says from when.
-private struct NickEditor: View {
+struct NickEditor: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.dismiss) private var dismiss
     @State var nick: String
@@ -464,8 +470,7 @@ private struct NickEditor: View {
             }
             .listRowBackground(Color.surface)
         }
-        .settingsPage("Nick")
-        .rail {
+        .settingsPage("Nick") {
             if saving {
                 RailBusy()
             } else {

@@ -115,8 +115,7 @@ struct VerificationPage: View {
             if allowed, let state, !state.ready { needs(state) }
             if asking, let state { questions(state) }
         }
-        .settingsPage("Weryfikacja")
-        .rail {
+        .settingsPage("Weryfikacja") {
             if sending { RailBusy() } else if asking {
                 Button(action: send) { RailLabel("Wyślij", "paperplane.fill") }.disabled(!valid)
             }
