@@ -366,8 +366,9 @@ struct FeedView: View {
                 .max { ($0.value.count, $0.key.id) < ($1.value.count, $1.key.id) }?.key ?? friend
             : friend
         if ScreenTour.clean {
-            let faces = store.people.filter { $0 != store.viewer && store.library.profile($0).avatarFile != nil }
-            store.messaging.pose(with: Array(faces.prefix(6)))
+            // The authors of the posts are known at once; the other people come later.
+            var met = Set([store.viewer])
+            store.messaging.pose(with: Array(store.posts.map(\.author).filter { met.insert($0).inserted }.prefix(6)))
         }
         switch screen {
         case "song":

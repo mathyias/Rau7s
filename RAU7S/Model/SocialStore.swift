@@ -69,6 +69,14 @@ final class SocialStore: ObservableObject {
         if anew { openings = [:]; anchors = [:] }
         #if DEBUG
         // The pictures of the screens need the same post in the same place every time.
+        if ScreenTour.clean, ScreenTour.screen == "trend" { // the website opens with the liveliest trend
+            return feedPosts.enumerated().sorted {
+                let (a, b) = (min($0.element.trendCount ?? 0, 6), min($1.element.trendCount ?? 0, 6))
+                if a != b { return a > b }
+                return $0.element.commentsCount == $1.element.commentsCount
+                    ? $0.offset < $1.offset : $0.element.commentsCount > $1.element.commentsCount
+            }.map(\.element.id)
+        }
         if let screen = ScreenTour.screen, screen != "feed" { return feedPosts.map(\.id) }
         #endif
         return suited ? taste.arrange(feedPosts, in: library) : feedPosts.map(\.id)
