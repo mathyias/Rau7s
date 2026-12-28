@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 import PhotosUI
 import FirebaseAuth
@@ -6,7 +7,7 @@ import FirebaseFirestore
 /// The first time somebody signs in: who they are, their picture, notifications, and how the app works. The profile is saved
 /// after the picture, so whoever leaves later finds the app ready.
 struct SetupView: View {
-    private enum Step: Int, CaseIterable { case name, picture, news, guide }
+    private enum Step: Int, CaseIterable { case name, picture, news, key, guide }
     private enum Field: Hashable { case name, nick, bio }
     private enum Nick: Equatable { case empty, invalid, checking, free, taken, unknown }
 
@@ -29,6 +30,11 @@ struct SetupView: View {
     @State private var working = false
     @State private var saved = false
     @State private var problem: String?
+    @Environment(\.authorizationController) private var authorization
+    /// Somebody who came with a passkey, or has made one just now, is not asked for another.
+    @State private var keyed = false
+
+    private var steps: [Step] { Step.allCases.filter { $0 != .key || !keyed } }
 
     private var title: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -36,13 +42,13 @@ struct SetupView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 HStack(spacing: 6) {
-                    ForEach(Step.allCases, id: \.self) { item in
+                    ForEach(steps, id: \.self) { item in
                         Capsule().fill(item.rawValue <= step.rawValue ? Color.brand : Color.hairline).frame(height: 4)
                     }
                 }
                 .padding(.horizontal, 20).padding(.top, 12)
                 .accessibilityElement()
-                .accessibilityLabel("Krok \(step.rawValue + 1) z \(Step.allCases.count)")
+                .accessibilityLabel("Krok \((steps.firstIndex(of: step) ?? 0) + 1) z \(steps.count)")
                 page
                     .id(step)
                     .transition(.asymmetric(insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity), removal: .opacity))
@@ -52,8 +58,8 @@ struct SetupView: View {
             .rail {
                 if step == .name {
                     Button(action: leave) { Image(systemName: "rectangle.portrait.and.arrow.right") }.accessibilityLabel("Wyloguj się")
-                } else if step == .picture || step == .guide {
-                    Button { go(step == .picture ? .name : .news) } label: { Image(systemName: "chevron.left") }
+                } else if step != .news {
+                    Button { go(step == .picture ? .name : step == .guide && !keyed ? .key : .news) } label: { Image(systemName: "chevron.left") }
                         .disabled(working)
                         .accessibilityLabel("Wstecz")
                 }
@@ -164,9 +170,24 @@ struct SetupView: View {
                     Task {
                         await PushCenter.shared.enable()
                         working = false
-                        go(.guide)
+                        go(keyed ? .guide : .key)
                     }
                 }
+                AccountButton(title: "Nie teraz", look: .bare) { go(keyed ? .guide : .key) }
+            }
+            .disabled(working)
+        case .key:
+            AccountPage {
+                AccountTitle("Następnym razem wejdź twarzą", "Klucz dostępu zastępuje hasło. Tworzy go iPhone, a Ty tylko potwierdzasz, że to Ty.")
+            } fields: {
+                VStack(spacing: 10) {
+                    news("faceid", "Bez hasła do zapamiętania", brand: true)
+                    news("shield.fill", "Nikt go nie podejrzy ani nie wyłudzi")
+                    news("iphone", "Działa też na Twoim następnym iPhonie")
+                }
+                .accessibilityElement(children: .combine)
+            } actions: {
+                AccountButton(title: "Dodaj klucz dostępu", working: working, action: addKey)
                 AccountButton(title: "Nie teraz", look: .bare) { go(.guide) }
             }
             .disabled(working)
@@ -217,6 +238,19 @@ struct SetupView: View {
         withAnimation(.smooth(duration: 0.34)) { step = next }
     }
 
+    private func addKey() {
+        guard !working else { return }
+        working = true
+        Task {
+            defer { working = false }
+            do {
+                guard try await Passkeys.add(with: authorization) else { return }
+                go(.guide)
+                keyed = true
+            } catch { problem = error.localizedDescription }
+        }
+    }
+
     private func leave() {
         Task { do { try await session.signOut() } catch { problem = CloudFailure.describe(error) } }
     }
@@ -225,7 +259,7 @@ struct SetupView: View {
         #if DEBUG
         if let screen = ScreenTour.screen, screen.hasPrefix("setup") {
             name = "Ola Nowak"
-            step = screen == "setup-picture" ? .picture : screen == "setup-news" ? .news : screen == "setup-guide" ? .guide : .name
+            step = screen == "setup-picture" ? .picture : screen == "setup-news" ? .news : screen == "setup-key" ? .key : screen == "setup-guide" ? .guide : .name
             return
         }
         #endif
@@ -294,6 +328,7 @@ struct SetupView: View {
                                                  picture: data)
                 saved = true
                 go(.news)
+                if let keys = try? await Passkeys.list(), !keys.isEmpty, step != .key { keyed = true }
             } catch {
                 problem = CloudFailure.describe(error)
                 if case LibraryError.duplicate = error { nick = .taken; go(.name) }

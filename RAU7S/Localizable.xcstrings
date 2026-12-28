@@ -35160,6 +35160,206 @@
           }
         }
       }
+    },
+    "Następnym razem wejdź twarzą": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next time, use your face"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nächstes Mal mit deinem Gesicht"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La prochaine fois, entre avec ton visage"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La próxima vez, entra con tu cara"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La prossima volta entra col volto"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Następnym razem wejdź twarzą"
+          }
+        }
+      }
+    },
+    "Klucz dostępu zastępuje hasło. Tworzy go iPhone, a Ty tylko potwierdzasz, że to Ty.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A passkey replaces your password. Your iPhone makes it, and you only confirm it is you."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Passkey ersetzt dein Passwort. Dein iPhone erstellt ihn, du bestätigst nur, dass du es bist."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une clé d’accès remplace ton mot de passe. Ton iPhone la crée, tu confirmes juste que c’est toi."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una clave de acceso sustituye a tu contraseña. La crea tu iPhone y tú solo confirmas que eres tú."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una passkey sostituisce la password. La crea il tuo iPhone, tu confermi solo che sei tu."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klucz dostępu zastępuje hasło. Tworzy go iPhone, a Ty tylko potwierdzasz, że to Ty."
+          }
+        }
+      }
+    },
+    "Bez hasła do zapamiętania": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No password to remember"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Passwort zum Merken"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun mot de passe à retenir"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin contraseña que recordar"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna password da ricordare"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bez hasła do zapamiętania"
+          }
+        }
+      }
+    },
+    "Nikt go nie podejrzy ani nie wyłudzi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody can see it or trick you out of it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niemand kann ihn sehen oder dir ablocken"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personne ne peut la voir ni te la soutirer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadie puede verla ni sacártela con engaños"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuno può vederla né estorcertela"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nikt go nie podejrzy ani nie wyłudzi"
+          }
+        }
+      }
+    },
+    "Działa też na Twoim następnym iPhonie": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Works on your next iPhone too"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funktioniert auch auf deinem nächsten iPhone"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marche aussi sur ton prochain iPhone"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También funciona en tu próximo iPhone"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funziona anche sul tuo prossimo iPhone"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Działa też na Twoim następnym iPhonie"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
