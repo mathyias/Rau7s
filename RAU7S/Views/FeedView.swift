@@ -461,7 +461,7 @@ struct FeedView: View {
             guard let post = target.post else { return }
             selected = .feed
             homePath = [.post(post)]
-        case "login":
+        case "login", "sign":
             selected = .profile
             profilePath = [.security]
         case "removed", "reportheld", "reportdone":

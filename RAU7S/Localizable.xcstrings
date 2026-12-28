@@ -32721,286 +32721,6 @@
         }
       }
     },
-    "pomarańczowy": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "orange"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Orange"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "orange"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "naranja"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "arancione"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "pomarańczowy"
-          }
-        }
-      }
-    },
-    "żółty": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yellow"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gelb"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "jaune"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "amarillo"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "giallo"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "żółty"
-          }
-        }
-      }
-    },
-    "zielony": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "green"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grün"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "vert"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "verde"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "verde"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "zielony"
-          }
-        }
-      }
-    },
-    "niebieski": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "blue"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Blau"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "bleu"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "azul"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "blu"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "niebieski"
-          }
-        }
-      }
-    },
-    "fioletowy": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "purple"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Violett"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "violet"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "morado"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "viola"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "fioletowy"
-          }
-        }
-      }
-    },
-    "różowy": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "pink"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rosa"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "rose"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "rosa"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "rosa"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "różowy"
-          }
-        }
-      }
-    },
-    "Zmień znak": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Change the sign"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeichen ändern"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Changer le signe"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cambiar la señal"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cambia segno"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zmień znak"
-          }
-        }
-      }
-    },
     "Twój znak": {
       "localizations": {
         "en": {
@@ -33041,42 +32761,362 @@
         }
       }
     },
-    "Te same kolory w tej samej kolejności są w każdym mailu od nas na Twoje konto. Jeśli są inne albo ich nie ma, ktoś się podszywa: niczego nie klikaj.": {
+    "pomarańczowa": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The same colours in the same order are in every e-mail from us to your account. If they are different or missing, somebody is pretending to be us: tap nothing."
+            "value": "orange"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dieselben Farben in derselben Reihenfolge stehen in jeder E-Mail von uns an dein Konto. Sind sie anders oder fehlen sie, gibt sich jemand als wir aus: Tippe nichts an."
+            "value": "orange"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les mêmes couleurs dans le même ordre figurent dans chaque e-mail que nous envoyons à ton compte. Si elles sont différentes ou absentes, quelqu'un se fait passer pour nous : ne touche à rien."
+            "value": "orange"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los mismos colores en el mismo orden están en todos los correos que enviamos a tu cuenta. Si son distintos o faltan, alguien se hace pasar por nosotros: no toques nada."
+            "value": "naranja"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gli stessi colori nello stesso ordine sono in ogni e-mail che inviamo al tuo account. Se sono diversi o mancano, qualcuno si finge noi: non toccare nulla."
+            "value": "arancione"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Te same kolory w tej samej kolejności są w każdym mailu od nas na Twoje konto. Jeśli są inne albo ich nie ma, ktoś się podszywa: niczego nie klikaj."
+            "value": "pomarańczowa"
+          }
+        }
+      }
+    },
+    "kropka": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dot"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punkt"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "point"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "punto"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "punto"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kropka"
+          }
+        }
+      }
+    },
+    "krótka": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "short"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kurz"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "court"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "corta"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "corto"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "krótka"
+          }
+        }
+      }
+    },
+    "średnia": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "middle"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mittel"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "moyen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "media"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "medio"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "średnia"
+          }
+        }
+      }
+    },
+    "długa": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "long"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "lang"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "long"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "larga"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "lungo"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "długa"
+          }
+        }
+      }
+    },
+    "przerwana": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "broken"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "unterbrochen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "coupé"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "partida"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "spezzato"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "przerwana"
+          }
+        }
+      }
+    },
+    "Te same kreski i kropki są w każdym mailu od nas na Twoje konto. Jeśli są inne albo ich nie ma, ktoś się podszywa: niczego nie klikaj. Znak zmienia tylko wsparcie, na Twoją prośbę.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The same strokes and dots are in every e-mail from us to your account. If they are different or missing, somebody is pretending to be us: tap nothing. Only support can change the sign, when you ask."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieselben Striche und Punkte stehen in jeder E-Mail von uns an dein Konto. Sind sie anders oder fehlen sie, gibt sich jemand als wir aus: Tippe nichts an. Nur der Support ändert das Zeichen, auf deine Bitte."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les mêmes traits et points figurent dans chaque e-mail que nous envoyons à ton compte. S'ils sont différents ou absents, quelqu'un se fait passer pour nous : ne touche à rien. Seule l'assistance peut changer le signe, à ta demande."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las mismas rayas y puntos están en todos los correos que enviamos a tu cuenta. Si son distintas o faltan, alguien se hace pasar por nosotros: no toques nada. Solo el soporte cambia la señal, si lo pides."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le stesse linee e gli stessi punti sono in ogni e-mail che inviamo al tuo account. Se sono diversi o mancano, qualcuno si finge noi: non toccare nulla. Solo l'assistenza può cambiare il segno, su tua richiesta."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te same kreski i kropki są w każdym mailu od nas na Twoje konto. Jeśli są inne albo ich nie ma, ktoś się podszywa: niczego nie klikaj. Znak zmienia tylko wsparcie, na Twoją prośbę."
+          }
+        }
+      }
+    },
+    "Twój znak się zmienił": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your sign has changed"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Zeichen hat sich geändert"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ton signe a changé"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu señal ha cambiado"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il tuo segno è cambiato"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój znak się zmienił"
+          }
+        }
+      }
+    },
+    "Zrobiło to wsparcie. Nowy zobaczysz w Bezpieczeństwie.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support did it. You will find the new one in Security."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das war der Support. Das neue findest du unter Sicherheit."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "C'est l'assistance qui l'a fait. Le nouveau est dans Sécurité."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo ha hecho el soporte. Verás la nueva en Seguridad."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo ha fatto l'assistenza. Il nuovo è in Sicurezza."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zrobiło to wsparcie. Nowy zobaczysz w Bezpieczeństwie."
           }
         }
       }

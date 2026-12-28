@@ -276,7 +276,6 @@ struct SecuritySettings: View {
     @State private var leavingNow = false
     @State private var message: String?
     @State private var code: AccountServer.Code?
-    @State private var renewing = false
     @State private var logins: [AccountServer.Login] = []
 
     private var email: String { Auth.auth().currentUser?.email ?? "" }
@@ -320,20 +319,9 @@ struct SecuritySettings: View {
             }
             if let code, code.on, let sign = MailSign(code.code) {
                 Section {
-                    HStack(alignment: .top, spacing: 8) {
-                        sign
-                        Spacer(minLength: 0)
-                        if renewing { RaulsLoader().frame(width: 44, height: 44) } else {
-                            Button { renew() } label: {
-                                Image(systemName: "arrow.clockwise").foregroundStyle(Color.textSecondary).frame(width: 44, height: 44).contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Zmień znak")
-                        }
-                    }
-                    .padding(.vertical, 6)
+                    sign.padding(.vertical, 10)
                 } header: { Text("Twój znak") } footer: {
-                    Text("Te same kolory w tej samej kolejności są w każdym mailu od nas na Twoje konto. Jeśli są inne albo ich nie ma, ktoś się podszywa: niczego nie klikaj.")
+                    Text("Te same kreski i kropki są w każdym mailu od nas na Twoje konto. Jeśli są inne albo ich nie ma, ktoś się podszywa: niczego nie klikaj. Znak zmienia tylko wsparcie, na Twoją prośbę.")
                 }
                 .listRowBackground(Color.surface)
             }
@@ -398,7 +386,7 @@ struct SecuritySettings: View {
     private func load() async {
         #if DEBUG
         if ScreenTour.screen == "security" {
-            code = .init(code: "BGYPO3", on: true)
+            code = .init(code: "LDMWSLDMS4", on: true)
             logins = [.init(id: "a", model: "iPhone", system: "iOS 27.0", country: "PL", last: 1_798_300_000_000),
                       .init(id: "b", model: "iPad", system: "iOS 27.0", country: "DE", last: 1_798_000_000_000)]
             keys = [Passkeys.Key(id: "tour", name: "iPhone", created: 1_797_000_000_000, used: 1_798_000_000_000)]
@@ -411,14 +399,6 @@ struct SecuritySettings: View {
         if let found = await found { keys = found }
         if let mine = await mine { code = mine }
         if let places = await places { logins = places }
-    }
-
-    private func renew() {
-        renewing = true
-        Task {
-            defer { renewing = false }
-            do { code = try await AccountServer.code(renew: true) } catch { message = CloudFailure.describe(error) }
-        }
     }
 
     private func add() {

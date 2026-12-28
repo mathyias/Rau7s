@@ -42,7 +42,7 @@ enum AccountServer {
             "lang": language, "zone": TimeZone.current.identifier, "token": PushCenter.shared.token ?? ""]) as Done
     }
 
-    static func code(renew: Bool = false) async throws -> Code { try await call("code", ["lang": language, "renew": renew]) }
+    static func code() async throws -> Code { try await call("code", ["lang": language]) }
 
     static func logins() async throws -> [Login] {
         let found: Logins = try await call("logins")
