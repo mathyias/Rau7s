@@ -232,7 +232,7 @@ struct TextComposer: View {
             VStack(spacing: 10) {
                 // Both ways out are down here, by the keyboard and the thumb.
                 HStack(spacing: 8) {
-                    Button(action: cancel) {
+                    Button { lower(); cancel() } label: {
                         Image(systemName: "xmark").font(.subheadline.weight(.bold)).frame(width: 44, height: 38)
                             .background(.white.opacity(0.14), in: Tile())
                     }
@@ -279,7 +279,14 @@ struct TextComposer: View {
         .onAppear { writing = true }
     }
 
+    /// The keyboard goes with the first touch. Left to itself it stays until the page has faded away.
+    private func lower() {
+        writing = false
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+
     private func finish() {
+        lower()
         let text = words.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { cancel() } else { done(text, lettering, ink, plate) }
     }
