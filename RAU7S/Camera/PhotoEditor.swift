@@ -41,6 +41,8 @@ struct PhotoEditor: View {
     /// Chosen here, or already in the camera, and still there when the picture is taken again.
     @Binding var music: PostMusic?
     let retake: () -> Void
+    /// Out of the studio and of the camera, without a post.
+    let quit: () -> Void
     let publish: @MainActor (NewPhoto) -> Void
 
     @EnvironmentObject private var store: SocialStore
@@ -77,6 +79,7 @@ struct PhotoEditor: View {
     /// The sound the film was taken with. A song takes its place.
     @State private var keepsSound = true
     @State private var leaving = false
+    @State private var quitting = false
     /// The question where it goes: a post or a Drop.
     @State private var placing = false
     @State private var saving = false
@@ -160,6 +163,11 @@ struct PhotoEditor: View {
                 isPresented: $leaving) {
             Choice(shot.imported ? "Odrzuć zmiany" : "Od nowa", nil, .destructive, action: leave)
         }
+        .choice("Wyjść bez publikowania?", message: shot.imported ? "To, co dodasz do tego posta, zniknie. Oryginał zostaje w galerii."
+                    : shot.film == nil ? "To, co dodasz do tego zdjęcia, zniknie razem z nim." : "Film i to, co do niego dodasz, zniknie.",
+                isPresented: $quitting) {
+            Choice("Wyjdź", nil, .destructive) { clear(); quit() }
+        }
         .choice(store.dropping ? "Kto zobaczy Dropa?" : "Gdzie to wrzucić?",
                 message: "Post zostaje na Twoim profilu. Drop znika po 24 godzinach.", isPresented: $placing) {
             if !store.dropping { Choice("Post", "square.grid.2x2.fill") { save() } }
@@ -241,9 +249,14 @@ struct PhotoEditor: View {
         }
         Button {
             if untouched { leave() } else { leaving = true }
-        } label: { StageIcon(symbol: shot.imported ? "xmark" : "arrow.counterclockwise") }
-        .accessibilityLabel(shot.imported ? LocalizedStringKey("Anuluj") : shot.film == nil
+        } label: { StageIcon(symbol: shot.imported ? "camera" : "arrow.counterclockwise") }
+        .accessibilityLabel(shot.imported ? LocalizedStringKey("Wróć do aparatu") : shot.film == nil
                             ? LocalizedStringKey("Powtórz zdjęcie") : LocalizedStringKey("Nagraj od nowa"))
+        // The way out is the lowest, as on every page. A film cannot be taken again, so it is asked about.
+        Button {
+            if untouched, shot.imported || shot.film == nil { clear(); quit() } else { quitting = true }
+        } label: { StageIcon(symbol: "xmark") }
+        .accessibilityLabel("Wyjdź")
     }
 
     private var fullRoom: PresentationDetent {
@@ -343,9 +356,13 @@ struct PhotoEditor: View {
 
     private var untouched: Bool { caption.isEmpty && art.isEmpty && adjustments == PhotoAdjustments() }
 
-    private func leave() {
+    private func clear() {
         shot.film?.discard()
         MusicPlayer.shared.stop(for: SongPicker.owner)
+    }
+
+    private func leave() {
+        clear()
         retake()
     }
 
@@ -765,6 +782,7 @@ struct PhotoEditor: View {
             music = SongBook.all.first { $0.lines.isEmpty }.map { PostMusic($0) }
         case "studio-caption": writing = true
         case "studio-leave": leaving = true
+        case "studio-quit": quitting = true
         case "studio-place": placing = true
         case "studio-apple", "film-studio-apple", "studio-apple-listen", "studio-apple-choose", "studio-apple-check":
             tool = .music
