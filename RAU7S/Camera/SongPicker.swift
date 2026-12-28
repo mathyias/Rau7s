@@ -740,7 +740,7 @@ struct SongSheet: View {
     var plays = false
     /// One song needs half the screen and leaves the camera to be seen; the list needs more.
     @State private var room = OptionSheet.tall
-    static let height: CGFloat = 384
+    static let height: CGFloat = 376
     private static let low = PresentationDetent.height(height)
     @Environment(\.dismiss) private var dismiss
 

@@ -194,12 +194,15 @@ struct DropViewer: View {
     @State private var drops: [Post] = []
     /// Counts every time a Drop begins, also the same one anew: its picture, film, song and bar all start with it.
     @State private var visit = 0
-    /// The visit whose picture is there.
-    @State private var ready: Int?
+    /// The Drops whose pictures have come. One seen again has its picture at once, sooner than this page knows that it
+    /// began anew, so it is told by the Drop and not by the visit.
+    @State private var pictured: Set<String> = []
     /// When the viewer last tapped back.
     @State private var rewound: Date?
     @State private var held = false
     @State private var touched: Date?
+    /// The finger has been there for longer than a tap takes.
+    @State private var lasting = false
     @GestureState private var touching = false
     @State private var pull: CGFloat = 0
     @State private var width: CGFloat = 600
@@ -215,8 +218,9 @@ struct DropViewer: View {
 
     private var person: Person? { queue.people.indices.contains(turn) ? queue.people[turn] : nil }
     private var drop: Post? { drops.indices.contains(place) ? drops[place] : nil }
+    private var ready: Bool { drop.map { pictured.contains($0.id) } ?? false }
     private var mine: Bool { person == store.viewer }
-    private var bare: Bool { held && stage.held }
+    private var bare: Bool { held && lasting }
     private var paused: Bool { held || typing || sending || listing || asking || reporting || scene != .active }
 
     var body: some View {
@@ -243,6 +247,8 @@ struct DropViewer: View {
             begin(from: 0)
             #if DEBUG
             if ScreenTour.screen == "drophold" { held = true }
+            // Begun anew it has to run again: the picture shows the bar on its way.
+            if ScreenTour.screen == "dropagain" { Task { try? await Task.sleep(for: .seconds(2)); back() } }
             if ScreenTour.screen == "dropvisit", let person = queue.people.first { Task { try? await Task.sleep(for: .seconds(2)); visit(person) } }
             #endif
         }
@@ -268,11 +274,13 @@ struct DropViewer: View {
             }
         }
         .task(id: paused) {
-            // A tap is not a hold: the sound does not stop for it.
-            if paused { try? await Task.sleep(for: .milliseconds(150)) }
-            if !Task.isCancelled { stage.hold(paused) }
+            // Picture and sound stop under the finger at once. Only the names wait, or they would blink at every tap.
+            stage.hold(paused)
+            guard paused else { lasting = false; return }
+            try? await Task.sleep(for: .milliseconds(180))
+            if !Task.isCancelled { lasting = true }
         }
-        .task(id: "\(visit) \(paused) \(ready == visit)") { await run() }
+        .task(id: "\(visit) \(paused) \(ready)") { await run() }
     }
 
     // MARK: The picture
@@ -281,10 +289,7 @@ struct DropViewer: View {
         let round = visit
         return Color.black
             .overlay {
-                Photo(url: store.photo(drop), preview: store.preview(drop), onReady: { _, _ in
-                    // One that has been left must not speak for the next.
-                    if visit == round { ready = round }
-                })
+                Photo(url: store.photo(drop), preview: store.preview(drop), onReady: { _, _ in pictured.insert(drop.id) })
                     .overlay {
                         if let film = drop.film, let url = store.filmFile(drop) {
                             FilmPlayer(post: drop, film: film, url: url, key: "drop/" + drop.id)
@@ -530,16 +535,22 @@ struct DropViewer: View {
     /// Time runs while the picture is there and nothing holds it. With a film the bar goes by the film itself.
     private func run() async {
         guard let drop, !paused else { return }
-        guard ready == visit else {
+        guard ready else {
             // A picture that does not come must not stop the rest.
             try? await Task.sleep(for: .seconds(8))
-            if !Task.isCancelled { ready = visit }
+            if !Task.isCancelled { pictured.insert(drop.id) }
             return
         }
         #if DEBUG
-        if ScreenTour.screen?.hasPrefix("drop") == true { clock.part = 0.4; return }
+        let again = ScreenTour.screen == "dropagain"
+        if ScreenTour.screen?.hasPrefix("drop") == true, !again { clock.part = 0.4; return }
         #endif
-        let length = drop.film?.length ?? min(15, max(6, drop.music?.span ?? 6))
+        let usual = drop.film?.length ?? min(15, max(6, drop.music?.span ?? 6))
+        #if DEBUG
+        let length = again ? 40 : usual
+        #else
+        let length = usual
+        #endif
         let key = "drop/" + drop.id
         var before = Date(), waited = 0.0, reached = 0.0
         while !Task.isCancelled {

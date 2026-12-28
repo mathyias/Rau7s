@@ -107,7 +107,7 @@ private struct ChoiceSheet: View {
     let done: (Choice?) -> Void
     /// As high as what is in it.
     @State private var height: CGFloat = 280
-    private static let tallest: CGFloat = 416
+    private static let tallest: CGFloat = 390
 
     /// A question has one or two answers, side by side with the way out; anything longer is laid out as signs.
     private var asks: Bool { title != nil && options.count <= 2 && options.allSatisfy { $0.symbol == nil } }
