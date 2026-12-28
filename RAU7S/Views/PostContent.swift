@@ -136,7 +136,7 @@ struct PostPage: View {
         }
         .sensoryFeedback(.selection, trigger: chosen) { old, _ in old != nil }
         .fullScreenCover(isPresented: $editing) {
-            EditCaptionView(caption: post.caption) { text in try await store.edit(post.id, caption: text) }
+            EditCaptionView(caption: post.caption, place: post.place) { text, unplaced in try await store.edit(post.id, caption: text, unplaced: unplaced) }
         }
         .choice("Dlaczego zgłaszasz ten post?", message: "Zgłoszenie jest anonimowe. Ukryjemy ten post w Twoim feedzie.",
                 isPresented: $reporting) {
@@ -282,6 +282,7 @@ struct PostPage: View {
                         HStack(spacing: 4) {
                             if let published = post.published { AgeText(date: published, short: true) }
                             if post.friendsOnly { Image(systemName: "lock.fill").imageScale(.small).accessibilityLabel("Tylko dla znajomych") }
+                            if let place = post.place { PlaceText(place) }
                         }
                         .font(.caption).foregroundStyle(Color.textSecondary)
                     }
@@ -336,6 +337,7 @@ struct PostPage: View {
             .layoutPriority(1)
             InviteTile(person: post.author, size: 22)
             if let published = post.published { AgeText(date: published, short: true) }
+            if let place = post.place { PlaceText(place) }
         }
         .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
     }

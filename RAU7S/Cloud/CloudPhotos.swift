@@ -82,7 +82,7 @@ extension FirebaseLibrary {
     /// is written last, so nobody sees a post whose files are still on their way.
     @discardableResult
     func publish(main: Data, thumb: Data?, film: RenderedFilm? = nil, caption: String, music: PostMusic? = nil,
-                 challenge: String? = nil, drop: DropAudience? = nil,
+                 place: String? = nil, challenge: String? = nil, drop: DropAudience? = nil,
                  progress: @escaping @Sendable (Double) -> Void) async throws -> String {
         try checkCaption(caption)
         let id = UUID().uuidString
@@ -114,6 +114,10 @@ extension FirebaseLibrary {
             var post = Post(id: id, author: viewer, caption: caption, published: Date(), revision: revision)
             post.friendsOnly = isPrivate || drop == .friends
             post.isDrop = drop != nil
+            if let place = place.map({ String($0.prefix(80)) }), !place.isEmpty {
+                fields["place"] = place
+                post.place = place
+            }
             if let film {
                 // A little more than the limit can come out of the last frame.
                 let length = min(film.length, FilmLimits.toSong)
@@ -174,11 +178,13 @@ extension FirebaseLibrary {
         }
     }
 
-    func edit(_ post: Post, caption: String) async throws {
+    func edit(_ post: Post, caption: String, unplaced: Bool) async throws {
         try requireSession()
         try checkCaption(caption)
         guard viewer == post.author else { throw LibraryError.forbidden }
-        try await posts.document(post.id).updateData(["caption": caption])
+        var fields: [String: Any] = ["caption": caption]
+        if unplaced { fields["place"] = FieldValue.delete() }
+        try await posts.document(post.id).updateData(fields)
     }
 
     func remove(_ post: Post) async throws {

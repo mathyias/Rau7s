@@ -52,6 +52,8 @@
     <true/>
     <key>NSMicrophoneUsageDescription</key>
     <string>Mikrofon nagrywa dźwięk filmów i dźwięki, które sam dodajesz. Zdjęcia są zawsze bez dźwięku.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Lokalizacja pokazuje miejsca w pobliżu, które możesz dodać do posta. Nie zapisujemy jej.</string>
     <key>NSCameraUsageDescription</key>
     <string>Aparat robi zdjęcia i filmy, które publikujesz.</string>
     <key>UILaunchScreen</key>

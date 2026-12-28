@@ -56,6 +56,42 @@ enum Relation: String, Codable {
     case stranger, incoming, sent, friend
 }
 
+/// A moving picture of KLIPY in a message or a comment. Only its address is kept; the picture stays with them.
+struct Gif: Codable, Equatable {
+    let slug: String
+    let url: String
+    let width: Int
+    let height: Int
+    var sticker = false
+
+    /// Nothing is loaded from anywhere else, whatever a message says.
+    var address: URL? {
+        guard let url = URL(string: url), url.scheme == "https", let host = url.host,
+              host.hasPrefix("static"), host.hasSuffix(".klipy.com") else { return nil }
+        return url
+    }
+
+    /// What stands for it in lists and notifications.
+    static let word = "GIF"
+
+    var fields: [String: Any] { ["slug": slug, "url": url, "w": width, "h": height] }
+
+    init(slug: String, url: String, width: Int, height: Int, sticker: Bool = false) {
+        self.slug = slug
+        self.url = url
+        self.width = width
+        self.height = height
+        self.sticker = sticker
+    }
+
+    init?(_ data: Any?) {
+        guard let data = data as? [String: Any], let slug = data["slug"] as? String, let url = data["url"] as? String,
+              let width = data["w"] as? Int, let height = data["h"] as? Int, width > 0, height > 0 else { return nil }
+        self.init(slug: slug, url: url, width: width, height: height)
+        if address == nil { return nil }
+    }
+}
+
 struct Comment: Codable, Identifiable, Equatable {
     var id = UUID()
     let author: Person
@@ -66,6 +102,7 @@ struct Comment: Codable, Identifiable, Equatable {
     var likedBy: Set<Person>?
     /// The likes the server has counted, without those named in `likedBy`.
     var likes: Int?
+    var gif: Gif?
 
     var likeCount: Int { (likedBy?.count ?? 0) + (likes ?? 0) }
     func liked(by person: Person) -> Bool { likedBy?.contains(person) == true }
@@ -204,6 +241,8 @@ struct Post: Identifiable, Codable, Equatable {
     var hasLive = false
     var music: PostMusic?
     var film: PostFilm?
+    /// The name of a place its author has put on it.
+    var place: String?
     /// What the post document says about its talk, so that a card has something to show before its comments are
     /// loaded: how many there are, and a few of them (the newest and the most liked).
     var commentTotal: Int?

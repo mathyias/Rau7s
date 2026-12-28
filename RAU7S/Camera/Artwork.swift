@@ -6,6 +6,9 @@ struct Artwork: Equatable {
     var strokes: [PenStroke] = []
     var stickers: [Sticker] = []
     var isEmpty: Bool { strokes.isEmpty && stickers.isEmpty }
+    var moves: Bool { stickers.contains(where: \.moves) }
+    /// Only what stands still.
+    var still: Artwork { Artwork(strokes: strokes, stickers: stickers.filter { !$0.moves }) }
 }
 
 enum Brush: String, CaseIterable, Identifiable {
@@ -79,8 +82,23 @@ struct Sticker: Identifiable, Equatable {
         case text(String, Lettering, ink: Int, plate: Bool)
         case emoji(String)
         case logo
-        case date(String)
-        case time(String)
+        case date(Date, Int)
+        case time(Date, Int)
+        case place(String, Int)
+        /// One of our own that moves, by its name. A photo with one of them is published as a short film.
+        case moving(String)
+
+        /// How many ways each of them can look; a tap on a chosen one goes to the next.
+        static let looks = 3
+
+        var restyled: Content? {
+            switch self {
+            case .date(let day, let look): .date(day, (look + 1) % Self.looks)
+            case .time(let time, let look): .time(time, (look + 1) % Self.looks)
+            case .place(let name, let look): .place(name, (look + 1) % Self.looks)
+            case .text, .emoji, .logo, .moving: nil
+            }
+        }
     }
 
     var id = UUID()
@@ -88,12 +106,18 @@ struct Sticker: Identifiable, Equatable {
     var center = CGPoint(x: 0.5, y: 0.45)
     var scale: CGFloat = 1
     var angle: Angle = .zero
+
+    var moves: Bool { if case .moving = content { return true } else { return false } }
 }
 
 /// One sticker, on a photo `unit` points wide.
 struct StickerFace: View {
     let sticker: Sticker
     let unit: CGFloat
+    /// It moves, if it can; otherwise it is as at one good moment.
+    var live = false
+    /// The side of a moving one in parts of the photo.
+    static let moving: CGFloat = 0.4
 
     /// Words are broken into lines here and not by the space there is, so the sticker is exactly as big as what it
     /// says and looks the same on every screen.
@@ -133,18 +157,129 @@ struct StickerFace: View {
                 .foregroundStyle(.white)
                 .padding(.horizontal, s * 0.045).padding(.vertical, s * 0.035)
                 .background(.black, in: Capsule())
-        case .date(let day):
-            Text(verbatim: day)
+        case .date(let day, let look): DateFace(day: day, look: look, s: s)
+        case .time(let time, let look): TimeFace(time: time, look: look, s: s)
+        case .place(let name, let look): PlaceFace(name: name, look: look, s: s)
+        case .moving(let id):
+            if live { LiveMovingFace(id: id, side: s * Self.moving) }
+            else { MovingFace(id: id, time: MovingSticker.pose, side: s * Self.moving) }
+        }
+    }
+}
+
+private struct DateFace: View {
+    let day: Date
+    let look: Int
+    let s: CGFloat
+
+    var body: some View {
+        switch look {
+        case 1:
+            VStack(spacing: -s * 0.012) {
+                Text(verbatim: day.formatted(.dateTime.weekday(.wide)).uppercased()).font(.display(s * 0.095))
+                Text(verbatim: day.formatted(.dateTime.day().month(.wide))).font(.system(size: s * 0.05, weight: .semibold))
+            }
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.4), radius: s * 0.01, y: s * 0.004)
+            .fixedSize()
+        case 2:
+            // A leaf of a calendar.
+            VStack(spacing: 0) {
+                Text(verbatim: day.formatted(.dateTime.month(.abbreviated)).uppercased())
+                    .font(.system(size: s * 0.04, weight: .heavy)).foregroundStyle(.white)
+                    .frame(width: s * 0.2, height: s * 0.062).background(Color.brand)
+                Text(verbatim: day.formatted(.dateTime.day()))
+                    .font(.system(size: s * 0.11, weight: .heavy, design: .rounded)).monospacedDigit().foregroundStyle(.black)
+                    .frame(width: s * 0.2, height: s * 0.138).background(.white)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: s * 0.035, style: .continuous))
+            .shadow(color: .black.opacity(0.3), radius: s * 0.012, y: s * 0.005)
+        default:
+            Text(verbatim: day.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year(.twoDigits)))
                 .font(.system(size: s * 0.062, weight: .bold, design: .monospaced))
                 .foregroundStyle(Color(red: 1, green: 0.6, blue: 0.2))
                 .shadow(color: Color(red: 1, green: 0.35, blue: 0.05).opacity(0.8), radius: s * 0.012)
                 .fixedSize()
-        case .time(let clock):
-            Text(verbatim: clock)
+        }
+    }
+}
+
+private struct TimeFace: View {
+    let time: Date
+    let look: Int
+    let s: CGFloat
+
+    private var words: String { time.formatted(date: .omitted, time: .shortened) }
+
+    var body: some View {
+        switch look {
+        case 1: dial
+        case 2:
+            // The figures of an alarm clock.
+            Text(verbatim: words)
+                .font(.system(size: s * 0.11, weight: .bold, design: .monospaced)).foregroundStyle(Color.brand)
+                .padding(.horizontal, s * 0.04).padding(.vertical, s * 0.018)
+                .background(.black, in: RoundedRectangle(cornerRadius: s * 0.035, style: .continuous))
+                .fixedSize()
+        default:
+            Text(verbatim: words)
                 .font(.system(size: s * 0.17, weight: .heavy, design: .rounded)).monospacedDigit()
                 .foregroundStyle(.white)
                 .shadow(color: .black.opacity(0.35), radius: s * 0.01, y: s * 0.004)
                 .fixedSize()
+        }
+    }
+
+    private var dial: some View {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
+        let minute = Double(parts.minute ?? 0), hour = Double((parts.hour ?? 0) % 12) + minute / 60
+        let size = s * 0.27
+        return ZStack {
+            Circle().fill(.white)
+            ForEach(0..<12, id: \.self) { mark in
+                Capsule().fill(.black.opacity(mark % 3 == 0 ? 0.9 : 0.3))
+                    .frame(width: size * 0.022, height: size * (mark % 3 == 0 ? 0.09 : 0.055))
+                    .offset(y: -size * 0.41)
+                    .rotationEffect(.degrees(Double(mark) * 30))
+            }
+            hand(size * 0.055, size * 0.24, .black, hour * 30)
+            hand(size * 0.035, size * 0.36, Color.brand, minute * 6)
+            Circle().fill(.black).frame(width: size * 0.08, height: size * 0.08)
+        }
+        .frame(width: size, height: size)
+        .shadow(color: .black.opacity(0.3), radius: s * 0.012, y: s * 0.005)
+    }
+
+    private func hand(_ width: CGFloat, _ length: CGFloat, _ color: Color, _ degrees: Double) -> some View {
+        Capsule().fill(color).frame(width: width, height: length).offset(y: -length / 2).rotationEffect(.degrees(degrees))
+    }
+}
+
+private struct PlaceFace: View {
+    let name: String
+    let look: Int
+    let s: CGFloat
+
+    var body: some View {
+        let words = StickerFace.wrapped(name, at: 22)
+        switch look {
+        case 2:
+            VStack(spacing: s * 0.008) {
+                Image(systemName: "mappin.and.ellipse").font(.system(size: s * 0.07, weight: .bold)).foregroundStyle(Color.brand)
+                Text(verbatim: words.uppercased()).font(.display(s * 0.075)).multilineTextAlignment(.center).foregroundStyle(.white)
+            }
+            .shadow(color: .black.opacity(0.4), radius: s * 0.01, y: s * 0.004)
+            .fixedSize()
+        default:
+            HStack(spacing: s * 0.015) {
+                Image(systemName: "mappin.circle.fill").font(.system(size: s * 0.06, weight: .bold)).foregroundStyle(Color.brand)
+                Text(verbatim: words).font(.system(size: s * 0.05, weight: .bold)).multilineTextAlignment(.leading)
+                    .foregroundStyle(look == 1 ? .white : .black)
+            }
+            .padding(.leading, s * 0.02).padding(.trailing, s * 0.034).padding(.vertical, s * 0.016)
+            .background(look == 1 ? AnyShapeStyle(.black.opacity(0.72)) : AnyShapeStyle(.white),
+                        in: RoundedRectangle(cornerRadius: s * 0.045, style: .continuous))
+            .fixedSize()
         }
     }
 }

@@ -70,12 +70,19 @@ struct PhotoEditor: View {
     private static let lowest = PresentationDetent.height(78)
     /// The words being written: a new sticker, or one that is on the photo already.
     @State private var composing: Sticker?
+    /// The hour and the day that can be put on the picture.
+    private let opened = Date()
     /// The sliders instead of the looks.
     /// Where the words ran when the window of the music opened: the picture goes up for them to be seen.
     @State private var lifted: Double?
     @State private var tuning = false
     @State private var caption = ""
     @State private var writing = false
+    /// The place on the post itself; one on the picture is a sticker.
+    @State private var place: String?
+    @State private var findingPlace = false
+    @State private var markingPlace = false
+    @Environment(\.scenePhase) private var scene
     /// The sound the film was taken with. A song takes its place.
     @State private var keepsSound = true
     @State private var leaving = false
@@ -89,7 +96,7 @@ struct PhotoEditor: View {
 
     var body: some View {
         NavigationStack {
-            Stage(buttonsShown: !writing, covered: windowOpen) { plan, covered in
+            Stage(covered: windowOpen) { plan, _ in
                 canvas(wide: plan.wide)
                     .onChange(of: plan.wide, initial: true) { _, now in narrow = !now }
                     .offset(y: lifted.map { -wordsLift(plan, $0) } ?? 0)
@@ -102,15 +109,23 @@ struct PhotoEditor: View {
                     sidePanel.placed(plan.panel, alignment: .top)
                 } else {
                     title.padding(.horizontal, 14).placed(plan.header, alignment: .leading)
-                    below(plan, covered: covered)
-                        .frame(width: writing ? plan.screen.width : plan.panel.width, height: plan.screen.height - (writing ? 0 : plan.foot), alignment: .bottom)
+                    below(plan)
+                        .frame(width: plan.panel.width, height: plan.screen.height - plan.foot, alignment: .bottom)
                         .allowsHitTesting(!busy)
                 }
             } buttons: { wide in bar(wide) }
             .animation(.snappy(duration: 0.28), value: tool)
-            .animation(.snappy(duration: 0.28), value: writing)
             .animation(.easeOut(duration: 0.2), value: windowOpen)
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $findingPlace) { PlacePicker(chosen: place) { place = $0 } }
+        }
+        .overlay {
+            if writing {
+                CaptionWriter(caption: $caption, place: place, picking: $findingPlace) {
+                    withAnimation(.easeOut(duration: 0.18)) { writing = false }
+                }
+                .transition(.opacity)
+            }
         }
         .overlay {
             if let sticker = composing { composer(sticker).transition(.opacity) }
@@ -144,6 +159,7 @@ struct PhotoEditor: View {
         // The words are written over the whole page.
         .onChange(of: composing == nil) { _, closed in if !closed, narrow { tool = nil } }
         .onDisappear { MusicPlayer.shared.stop(for: SongPicker.owner) }
+        .task(id: "\(music?.song ?? "") \(tool == .music) \(scene == .active) \(making) \(saving)") { await playOn() }
         .task(id: spotsKey) { await findSpots() }
         .task(id: "\(music?.song ?? "") \(tool == .music)") {
             guard tool != .music, let song = music?.song, var found = await music?.withWords(store),
@@ -226,12 +242,10 @@ struct PhotoEditor: View {
     private var sidePanel: some View {
         VStack(alignment: .leading, spacing: 12) {
             title.padding(.horizontal, 16)
-            captionBox(lines: 5).padding(.horizontal, 16)
-            if !writing {
-                Rectangle().fill(Color.hairline).frame(height: 1)
-                panel(tool ?? .look, wide: true).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipped()
-                StageButton(title: answers ? "Opublikuj" : "Dalej", busy: saving, action: place).padding(.horizontal, 16)
-            }
+            captionLine.padding(.horizontal, 16)
+            Rectangle().fill(Color.hairline).frame(height: 1)
+            panel(tool ?? .look, wide: true).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipped()
+            StageButton(title: answers ? "Opublikuj" : "Dalej", busy: saving, action: send).padding(.horizontal, 16)
         }
         .padding(.vertical, 18)
     }
@@ -287,15 +301,11 @@ struct PhotoEditor: View {
     }
 
     /// Folded: under the picture stands what stands there in the feed, who posts it and the words, and the way out.
-    @ViewBuilder private func below(_ plan: StagePlan, covered: CGFloat) -> some View {
-        if writing {
-            captionBox(lines: 3).padding(12).background(Color.canvas)
-                .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
-                .padding(.bottom, covered)
-        } else if composing == nil {
+    @ViewBuilder private func below(_ plan: StagePlan) -> some View {
+        if composing == nil {
             VStack(spacing: 8) {
                 captionLine
-                StageButton(title: answers ? "Opublikuj" : "Dalej", busy: saving, action: place)
+                StageButton(title: answers ? "Opublikuj" : "Dalej", busy: saving, action: send)
             }
             .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 16)
             .frame(height: plan.panel.height, alignment: .top)
@@ -341,6 +351,24 @@ struct PhotoEditor: View {
         return "\(music.song) \(music.start) \(music.span) \(music.style) \(music.x) \(music.y) \(music.apple?.lyrics.hashValue ?? 0)"
     }
 
+    /// The chosen song plays for as long as the picture is worked on. Another window, another app or a song that was
+    /// only tried out may stop it, but only a hand may keep it stopped. In the window of the music it goes by its buttons.
+    private func playOn() async {
+        var tries = 0
+        while !Task.isCancelled, tool != .music, scene == .active, !making, !saving {
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            let player = MusicPlayer.shared
+            guard let music, let song = SongBook.song(music) else { player.stop(for: SongPicker.owner); return }
+            if player.sounds { tries = 0 }
+            if player.rested || player.owner == SongPicker.owner && player.song?.id == song.id { continue }
+            // Without the net it would ask for ever.
+            tries += 1
+            guard tries < 6 else { return }
+            player.play(song, from: music.start, for: SongPicker.owner, span: music.span)
+        }
+    }
+
     private func findSpots() async {
         guard !spotsKey.isEmpty, let song = music?.song else { return }
         music?.place = .avoid
@@ -371,10 +399,10 @@ struct PhotoEditor: View {
     // MARK: The photo
 
     private func canvas(wide: Bool) -> some View {
-        let covered = !wide && (writing || tool != nil)
+        let covered = !wide && tool != nil
         return StudioCanvas(image: preview ?? shot.photo, art: $art, selected: $selected, busy: $busy,
-                     pen: tool == .draw && !writing ? (brush: brush, ink: ink, width: CGFloat(width)) : nil,
-                     editable: !writing, moving: {
+                     pen: tool == .draw ? (brush: brush, ink: ink, width: CGFloat(width)) : nil,
+                     editable: true, moving: {
             if let film = shot.film {
                 StudioFilm(film: film, adjustments: adjustments,
                            heard: keepsSound && music == nil && composing == nil && !making,
@@ -382,12 +410,16 @@ struct PhotoEditor: View {
             }
         }) { sticker in
             if case .text = sticker.content { composing = sticker }
+            // A clock, a date or a place shows its next face.
+            else if let next = sticker.content.restyled, let index = art.stickers.firstIndex(where: { $0.id == sticker.id }) {
+                withAnimation(.snappy(duration: 0.2)) { art.stickers[index].content = next }
+            }
         }
         .overlay {
             // Dragged to where they should run; not while something is drawn or a sticker is moved.
             if let music, music.words {
                 SongWords(music: music, owner: SongPicker.owner, place: $music, inFilm: behind)
-                    .allowsHitTesting(!writing && !busy && tool != .draw)
+                    .allowsHitTesting(!busy && tool != .draw)
             }
         }
         .overlay(alignment: .bottomLeading) {
@@ -417,12 +449,6 @@ struct PhotoEditor: View {
                         PlaceSwitch(film: shot.film != nil, music: $music)
                     }
                 }
-            }
-        }
-        .overlay {
-            // While the caption is written a tap on the photo puts the keyboard away.
-            if writing {
-                Color.clear.contentShape(Rectangle()).onTapGesture { writing = false }.accessibilityHidden(true)
             }
         }
         .clipped()
@@ -528,20 +554,28 @@ struct PhotoEditor: View {
     private static let emoji = ["❤️", "🔥", "😂", "😍", "🥹", "😎", "🤩", "🥳", "😭", "😮", "🤯", "🫶", "👏", "🙌", "💪", "✌️",
                                 "🤘", "👀", "💯", "✨", "⚡️", "🌈", "☀️", "🌙", "⭐️", "🌊", "🏔️", "🌸", "🍀", "🍕", "🍔", "🍦",
                                 "☕️", "🍻", "🎂", "🎉", "🎁", "🎈", "🎵", "🎧", "🎮", "⚽️", "🏀", "🚗", "✈️", "🏝️", "🐶", "🐱",
-                                "🦋", "👑", "💎", "🕶️", "💋", "💥", "💙", "💚", "💛", "🖤", "🤍", "💔"]
+                                "🦋", "🥂", "🍿", "🍓", "🥑", "🍣", "🌮", "🍩", "🧋", "🍷", "🌴", "🌻", "🌹", "🍁", "❄️", "☔️", "🌍", "🏖️", "🏙️", "🗽", "🗼", "🚲", "🏍️", "🚀", "⛵️",
+                                "🏋️", "🏃", "🧘", "🏄", "🎾", "🏐", "🏆", "🥇", "🎬", "📸", "🎤", "🎸", "🪩", "💃", "🕺", "🤝", "🙏", "🤞", "🤙", "👊", "🫡", "🤔",
+                                "😅", "😇", "🥰", "😘", "😜", "🤭", "😴", "🥶", "🥵", "😱", "😤", "🤡", "👻", "💀", "👽", "🤖", "🦊", "🐻", "🐼", "🦁", "🐸", "🦄", "👑", "💎", "🕶️", "💋", "💥", "💙", "💚", "💛", "🖤", "🤍", "💔"]
 
     private var stickerShelf: some View {
         ScrollView {
             VStack(spacing: 12) {
                 HStack(spacing: 8) {
-                    special(.logo) { Wordmark().frame(width: 60, height: 15) }
-                    special(.date(Date().formatted(.dateTime.day(.twoDigits).month(.twoDigits).year(.twoDigits)))) {
-                        Label("Data", systemImage: "calendar")
-                    }
-                    special(.time(Date().formatted(date: .omitted, time: .shortened))) {
-                        Label("Godzina", systemImage: "clock")
-                    }
+                    Button { markingPlace = true } label: { wideMark { Label("Miejsce", systemImage: "mappin.and.ellipse") } }
+                    Button { add(.logo) } label: { wideMark { Wordmark().frame(width: 60, height: 15) } }
                 }
+                ForEach(MovingSticker.Theme.allCases) { movingRow($0) }
+                // As they will look on the picture.
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(0..<Sticker.Content.looks, id: \.self) { look in face(.time(opened, look), "Godzina") }
+                        ForEach(0..<Sticker.Content.looks, id: \.self) { look in face(.date(opened, look), "Data") }
+                    }
+                    .padding(.horizontal, 14)
+                }
+                .scrollIndicators(.hidden)
+                .padding(.horizontal, -14)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 46), spacing: 4)], spacing: 4) {
                     ForEach(Self.emoji, id: \.self) { sign in
                         Button { add(.emoji(sign)) } label: {
@@ -555,16 +589,48 @@ struct PhotoEditor: View {
             .padding(.horizontal, 14).padding(.vertical, 4)
         }
         .scrollIndicators(.hidden)
+        .sheet(isPresented: $markingPlace) { PlacePicker(chosen: nil) { if let name = $0 { add(.place(name, 0)) } } }
     }
 
-    private func special(_ content: Sticker.Content, @ViewBuilder label: () -> some View) -> some View {
-        let face = label()
-        return Button { add(content) } label: {
-            face
-                .font(.footnote.weight(.semibold)).lineLimit(1)
-                .frame(maxWidth: .infinity).frame(height: 40)
-                .background(.white.opacity(0.12), in: Tile())
+    /// The moving ones of one theme, moving already here.
+    private func movingRow(_ theme: MovingSticker.Theme) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(theme.title).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.65)).accessibilityAddTraits(.isHeader)
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 8) {
+                    ForEach(MovingSticker.all.filter { $0.theme == theme }) { sticker in
+                        Button { add(.moving(sticker.id)) } label: {
+                            LiveMovingFace(id: sticker.id, side: 70).padding(6)
+                                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel(theme.title).accessibilityValue(Text(verbatim: sticker.id))
+                    }
+                }
+                .padding(.horizontal, 14)
+            }
+            .frame(height: 82)
+            .scrollIndicators(.hidden)
+            .padding(.horizontal, -14)
         }
+    }
+
+    private func wideMark(@ViewBuilder label: () -> some View) -> some View {
+        label()
+            .font(.footnote.weight(.semibold)).lineLimit(1)
+            .frame(maxWidth: .infinity).frame(height: 40)
+            .background(.white.opacity(0.12), in: Tile()).contentShape(Tile())
+    }
+
+    private func face(_ content: Sticker.Content, _ name: LocalizedStringKey) -> some View {
+        Button { add(content) } label: {
+            StickerFace(sticker: Sticker(content: content), unit: 215)
+                .padding(.horizontal, 12)
+                .frame(minWidth: 84).frame(height: 78)
+                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(name)
     }
 
     private func add(_ content: Sticker.Content) {
@@ -640,63 +706,46 @@ struct PhotoEditor: View {
 
     // MARK: The caption
 
-    /// The caption at rest, folded: as it will stand under the picture in the feed. A tap opens the keyboard.
+    /// The caption at rest: as it will stand under the picture in the feed. A tap opens the page where it is written.
     private var captionLine: some View {
-        Button { selected = nil; tool = nil; writing = true } label: {
-            HStack(spacing: 10) {
-                Avatar(person: store.viewer, size: 36)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(store.nick(store.viewer)).font(.caption.weight(.bold)).foregroundStyle(Color.textSecondary)
-                    if caption.isEmpty { Text("Dodaj opis…").font(.display(15)).foregroundStyle(Color.textPrimary) }
-                    else { MentionText(caption, linked: false).font(.display(15)).foregroundStyle(Color.textPrimary) }
+        HStack(spacing: 4) {
+            Button {
+                selected = nil
+                if narrow { tool = nil }
+                withAnimation(.easeOut(duration: 0.18)) { writing = true }
+            } label: {
+                HStack(spacing: 10) {
+                    Avatar(person: store.viewer, size: 36)
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 6) {
+                            Text(store.nick(store.viewer)).font(.caption.weight(.bold)).layoutPriority(1)
+                            if let place { PlaceText(place).font(.caption) }
+                        }
+                        .foregroundStyle(Color.textSecondary)
+                        if caption.isEmpty { Text("Dodaj opis…").font(.display(15)).foregroundStyle(Color.textPrimary) }
+                        else { MentionText(caption, linked: false).font(.display(15)).foregroundStyle(Color.textPrimary) }
+                    }
+                    .lineLimit(1)
+                    Spacer(minLength: 0)
                 }
-                .lineLimit(1)
-                Spacer(minLength: 0)
-                Image(systemName: "pencil").font(.body.weight(.bold)).foregroundStyle(Color.textSecondary)
+                .frame(height: 44)
+                .contentShape(Rectangle())
             }
-            .frame(height: 44)
-            .contentShape(Rectangle())
+            .accessibilityLabel("Dodaj opis…")
+            .accessibilityValue(caption)
+            Button { selected = nil; findingPlace = true } label: {
+                Image(systemName: place == nil ? "mappin.and.ellipse" : "mappin.circle.fill").font(.body.weight(.bold))
+                    .foregroundStyle(place == nil ? Color.textSecondary : Color.brand)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Dodaj miejsce")
+            .accessibilityValue(place ?? "")
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Dodaj opis…")
-        .accessibilityValue(caption)
-    }
-
-    /// Where the caption is written. While the keyboard is up, the tick puts it away and the post can go out at once.
-    private func captionBox(lines: Int) -> some View {
-        VStack(spacing: 10) {
-            if writing {
-                MentionSuggestions(text: $caption).padding(.horizontal, -12)
-                TagSuggestions(text: $caption).padding(.horizontal, -12)
-            }
-            TagField(placeholder: "Dodaj opis…", text: $caption, focused: $writing, maxLines: lines)
-                .padding(.horizontal, 14).padding(.vertical, 2)
-                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            HStack(spacing: 8) {
-                MentionButton(text: $caption)
-                TagButton(text: $caption)
-                Spacer(minLength: 0)
-                if writing {
-                    Button { writing = false } label: {
-                        Image(systemName: "keyboard.chevron.compact.down").font(.subheadline.weight(.semibold))
-                            .frame(width: 48, height: 38)
-                            .background(.white.opacity(0.14), in: Tile())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Schowaj klawiaturę")
-                    Button(action: place) {
-                        Text(answers ? "Opublikuj" : "Dalej").font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
-                            .padding(.horizontal, 16).frame(height: 38)
-                            .background(Color.brand, in: Tile())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
     }
 
     /// An answer to a trend is always a post; anything else can be a Drop as well.
-    private func place() {
+    private func send() {
         guard !saving else { return }
         writing = false
         if answers { save() } else { placing = true }
@@ -711,15 +760,24 @@ struct PhotoEditor: View {
             do {
                 let overlay = art.rendered(over: shot.photo)
                 let main = try await PhotoProcessor.shared.encode(shot.photo, settings: adjustments, overlay: overlay)
+                let sprites = await MovingSprite.make(art), still = sprites.isEmpty ? overlay : art.still.rendered(over: shot.photo)
                 if !spotsKey.isEmpty, music?.spots.isEmpty != false { await findSpots() }
                 var song = music
                 let words = behind ? music.flatMap { WordsBehind($0, finest: true) } : nil
                 if behind { song?.words = false }
-                publish(NewPhoto(main: main, caption: caption.trimmingCharacters(in: .whitespacesAndNewlines), music: song,
+                // A photo on which something moves goes out as a short film, as long as its song.
+                var standing: FilmRecipe?
+                if shot.film == nil, !sprites.isEmpty {
+                    let base = try await PhotoProcessor.shared.encode(shot.photo, settings: adjustments, overlay: still)
+                    guard let photo = UIImage(data: base)?.cgImage else { throw LibraryError.incomplete }
+                    standing = FilmRecipe(film: try await StillFilm.make(photo, length: song?.span ?? 6), adjustments: PhotoAdjustments(),
+                                          overlay: nil, keepsSound: false, sprites: sprites)
+                }
+                publish(NewPhoto(main: main, caption: caption.trimmingCharacters(in: .whitespacesAndNewlines), music: song, place: place,
                                  film: shot.film.map {
-                                     FilmRecipe(film: $0, adjustments: adjustments, overlay: overlay,
-                                                keepsSound: keepsSound && music == nil, words: words)
-                                 }, drop: drop))
+                                     FilmRecipe(film: $0, adjustments: adjustments, overlay: still,
+                                                keepsSound: keepsSound && music == nil, words: words, sprites: sprites)
+                                 } ?? standing, drop: drop))
             } catch {
                 saving = false
                 self.error = error.localizedDescription
@@ -737,7 +795,7 @@ struct PhotoEditor: View {
             Sticker(content: .text("lato", .hand, ink: 1, plate: true), center: CGPoint(x: 0.24, y: 0.36), angle: .degrees(-9)),
             Sticker(content: .emoji("🔥"), center: CGPoint(x: 0.8, y: 0.36), scale: 1.2, angle: .degrees(12)),
             Sticker(content: .logo, center: CGPoint(x: 0.72, y: 0.9), scale: 0.8),
-            Sticker(content: .date("22.12.26"), center: CGPoint(x: 0.76, y: 0.08)),
+            Sticker(content: .date(Date(timeIntervalSince1970: 1_797_933_600), 0), center: CGPoint(x: 0.76, y: 0.08)),
         ]
         art.strokes = Brush.allCases.enumerated().map { row, brush in
             PenStroke(brush: brush, ink: 2 + row, width: 0.016, points: (0...30).map {
@@ -782,7 +840,26 @@ struct PhotoEditor: View {
         case "studio-wordless":
             tool = .music
             music = SongBook.all.first { $0.lines.isEmpty }.map { PostMusic($0) }
-        case "studio-caption": writing = true
+        case "studio-caption": place = "Kraków"; caption = "Najlepszy dzień tego lata"; writing = true
+        case "studio-town": place = "Kraków"; caption = "Najlepszy dzień tego lata"
+        case "studio-where": findingPlace = true
+        case "studio-marks":
+            let time = Date(timeIntervalSince1970: 1_797_933_600)
+            art.strokes = []
+            art.stickers = (0..<3).flatMap { look -> [Sticker] in
+                let y = 0.18 + Double(look) * 0.27
+                return [Sticker(content: .time(time, look), center: CGPoint(x: 0.25, y: y)),
+                        Sticker(content: .date(time, look), center: CGPoint(x: 0.72, y: y)),
+                        Sticker(content: .place("Rynek Główny", look), center: CGPoint(x: 0.5, y: y + 0.13), scale: 0.9)]
+            }
+        case "studio-moving", "studio-moving-more":
+            // All of them on one picture.
+            let half = MovingSticker.all.count / 2
+            let some = screen == "studio-moving" ? MovingSticker.all.prefix(half) : MovingSticker.all.suffix(MovingSticker.all.count - half)
+            art.strokes = []
+            art.stickers = some.enumerated().map { index, one in
+                Sticker(content: .moving(one.id), center: CGPoint(x: 0.17 + Double(index % 3) * 0.33, y: 0.13 + Double(index / 3) * 0.245), scale: 0.72)
+            }
         case "studio-leave": leaving = true
         case "studio-quit": quitting = true
         case "studio-place": placing = true

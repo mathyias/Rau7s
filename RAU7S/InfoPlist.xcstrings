@@ -80,6 +80,46 @@
           }
         }
       }
+    },
+    "NSLocationWhenInUseUsageDescription": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokalizacja pokazuje miejsca w pobliżu, które możesz dodać do posta. Nie zapisujemy jej."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your location shows nearby places you can add to a post. We do not store it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Standort zeigt Orte in der Nähe, die du zu einem Beitrag hinzufügen kannst. Wir speichern ihn nicht."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta position affiche les lieux à proximité que tu peux ajouter à une publication. Nous ne l’enregistrons pas."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu ubicación muestra lugares cercanos que puedes añadir a una publicación. No la guardamos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tua posizione mostra i luoghi vicini che puoi aggiungere a un post. Non la salviamo."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

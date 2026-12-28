@@ -35,6 +35,7 @@ struct ChatMessage: Identifiable, Equatable {
     let from: Person
     let text: String
     let created: Date?
+    var gif: Gif?
 }
 
 /// Private conversations for the signed-in user. Friends talk right away; anyone else
@@ -175,7 +176,7 @@ final class Messaging: ObservableObject {
         let data = row.data(with: .estimate)
         guard let from = data["from"] as? String, let text = data["text"] as? String else { return nil }
         return ChatMessage(id: row.documentID, from: Person(rawValue: from), text: text,
-                           created: (data["created"] as? Timestamp)?.dateValue())
+                           created: (data["created"] as? Timestamp)?.dateValue(), gif: Gif(data["gif"]))
     }
 
     /// Oldest first. What was deleted stays gone: messages up to the moment of the deletion are not shown, and nothing
@@ -212,7 +213,7 @@ final class Messaging: ObservableObject {
         lists[id] = nil
     }
 
-    func send(_ text: String, to other: Person, friend: Bool) async throws {
+    func send(_ text: String, gif: Gif? = nil, to other: Person, friend: Bool) async throws {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { return }
         guard body.count <= 2000 else { throw LibraryError.message }
@@ -231,8 +232,9 @@ final class Messaging: ObservableObject {
                 "seen": [me.id: FieldValue.serverTimestamp()],
             ], forDocument: ref)
         }
-        batch.setData(["from": me.id, "text": body, "created": FieldValue.serverTimestamp()],
-                      forDocument: ref.collection("messages").document())
+        var line: [String: Any] = ["from": me.id, "text": body, "created": FieldValue.serverTimestamp()]
+        if let gif { line["gif"] = gif.fields }
+        batch.setData(line, forDocument: ref.collection("messages").document())
         try await batch.commit()
     }
 

@@ -4,15 +4,18 @@ import SwiftUI
 @MainActor
 struct EditCaptionView: View {
     let caption: String
-    let save: @MainActor (String) async throws -> Void
+    let place: String?
+    /// The words, and whether the place is to be taken off.
+    let save: @MainActor (String, Bool) async throws -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var writing = true
+    @State private var unplaced = false
     @State private var saving = false
     @State private var failure: String?
 
-    private var changed: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines) != caption.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var changed: Bool { unplaced || text.trimmingCharacters(in: .whitespacesAndNewlines) != caption.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         NavigationStack {
@@ -26,6 +29,17 @@ struct EditCaptionView: View {
                 }
                 MentionSuggestions(text: $text)
                 TagSuggestions(text: $text)
+                if let place, !unplaced {
+                    HStack(spacing: 8) {
+                        PlaceText(place).font(.subheadline.weight(.semibold))
+                        Button { withAnimation { unplaced = true } } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(Color.textSecondary)
+                                .frame(width: 40, height: 40).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).accessibilityLabel("Usuń miejsce")
+                        Spacer(minLength: 0)
+                    }
+                }
                 Label("Zmieniasz tylko opis. Zdjęcie albo film zostaje bez zmian.", systemImage: "lock")
                     .font(.footnote)
                     .foregroundStyle(Color.textSecondary)
@@ -57,7 +71,7 @@ struct EditCaptionView: View {
         failure = nil
         Task {
             do {
-                try await save(text.trimmingCharacters(in: .whitespacesAndNewlines))
+                try await save(text.trimmingCharacters(in: .whitespacesAndNewlines), unplaced)
                 dismiss()
             } catch {
                 failure = error.localizedDescription

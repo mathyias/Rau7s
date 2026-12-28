@@ -154,6 +154,27 @@ private struct AddTile: View {
 @MainActor
 private final class DropClock: ObservableObject {
     @Published var part = 0.0
+    /// A finger lies on the Drop. Asked at every frame, so that the bar stops with the touch itself and not only when
+    /// the page has been drawn anew.
+    var still = false
+}
+
+/// One beat for every frame of the screen, for as long as somebody listens.
+@MainActor
+private final class Frames: NSObject {
+    private let beat: AsyncStream<Void>.Continuation
+
+    private init(_ beat: AsyncStream<Void>.Continuation) { self.beat = beat }
+
+    @objc private func tick() { beat.yield() }
+
+    static func beats() -> AsyncStream<Void> {
+        let (stream, beat) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        let link = CADisplayLink(target: Frames(beat), selector: #selector(tick))
+        link.add(to: .main, forMode: .common)
+        beat.onTermination = { _ in Task { @MainActor in link.invalidate() } }
+        return stream
+    }
 }
 
 private struct DropBars: View {
@@ -167,9 +188,12 @@ private struct DropBars: View {
                 Capsule().fill(.white.opacity(0.32))
                     .overlay(alignment: .leading) {
                         GeometryReader { proxy in
-                            Capsule().fill(.white).frame(width: proxy.size.width * (index < place ? 1 : index == place ? clock.part : 0))
+                            // It slides in and keeps its size, which is less work at every frame than a new layout.
+                            Capsule().fill(.white)
+                                .offset(x: proxy.size.width * ((index < place ? 1 : index == place ? clock.part : 0) - 1))
                         }
                     }
+                    .clipShape(Capsule())
             }
         }
         .frame(height: 3)
@@ -221,7 +245,8 @@ struct DropViewer: View {
     private var ready: Bool { drop.map { pictured.contains($0.id) } ?? false }
     private var mine: Bool { person == store.viewer }
     private var bare: Bool { held && lasting }
-    private var paused: Bool { held || typing || sending || listing || asking || reporting || scene != .active }
+    private var paused: Bool { held || waiting }
+    private var waiting: Bool { typing || sending || listing || asking || reporting || scene != .active }
 
     var body: some View {
         NavigationStack {
@@ -269,7 +294,7 @@ struct DropViewer: View {
                 try? await Task.sleep(for: .milliseconds(80))
                 guard !touching, touched != nil else { return }
                 touched = nil
-                held = false
+                still(false)
                 withAnimation(reduceMotion ? nil : .snappy) { pull = 0 }
             }
         }
@@ -340,6 +365,7 @@ struct DropViewer: View {
                             HStack(spacing: 4) {
                                 if let published = drop.published { AgeText(date: published, short: true) }
                                 if drop.friendsOnly { Image(systemName: "person.2.fill").imageScale(.small).accessibilityLabel("Tylko dla znajomych") }
+                                if let place = drop.place { PlaceText(place) }
                             }
                             .font(.caption).opacity(0.85)
                         }
@@ -364,19 +390,26 @@ struct DropViewer: View {
         PushCenter.shared.link = .person(String(store.handle(person).dropFirst()).lowercased())
     }
 
+    /// Bar, film and song stop, or go on, with the finger itself; the page follows.
+    private func still(_ on: Bool) {
+        clock.still = on
+        stage.hold(on || waiting)
+        held = on
+    }
+
     private func touch(_ width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .updating($touching) { _, on, _ in on = true }
             .onChanged { value in
                 if touched == nil { touched = Date() }
                 if typing { return }
-                held = true
+                if !held { still(true) }
                 if value.translation.height > 12 { pull = value.translation.height * 0.6 }
             }
             .onEnded { value in
                 let short = touched.map { Date().timeIntervalSince($0) < 0.28 } ?? false
                 touched = nil
-                held = false
+                still(false)
                 if typing { typing = false; return }
                 if value.translation.height > 110 { dismiss(); return }
                 withAnimation(reduceMotion ? nil : .snappy) { pull = 0 }
@@ -553,12 +586,12 @@ struct DropViewer: View {
         #endif
         let key = "drop/" + drop.id
         var before = Date(), waited = 0.0, reached = 0.0
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(40))
+        for await _ in Frames.beats() {
             guard !Task.isCancelled else { return }
             let now = Date()
             let passed = now.timeIntervalSince(before)
             before = now
+            if clock.still { continue }
             if drop.film != nil, let player = stage.reel(of: key) {
                 // Something of the system may have stopped it.
                 if player.rate == 0, !stage.held { player.play() }

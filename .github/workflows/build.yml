@@ -50,6 +50,10 @@ jobs:
           else
             echo "GOOGLE_SERVICE_INFO_PLIST not available; building without Firebase client file." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Add the KLIPY key for GIFs
+        env:
+          KLIPY_KEY: ${{ secrets.KLIPY_KEY }}
+        run: python3 tools/configure_klipy.py
       - run: command -v xcodegen >/dev/null || brew install xcodegen
       - run: ./tools/test.sh
       - run: ./tools/build.sh

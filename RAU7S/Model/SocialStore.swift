@@ -423,13 +423,13 @@ final class SocialStore: ObservableObject {
         apply { try await $0.removeComment([commentID] + replies, on: id) }
     }
 
-    func comment(_ text: String, on id: String, parent: UUID? = nil) async -> Bool {
+    func comment(_ text: String, gif: Gif? = nil, on id: String, parent: UUID? = nil) async -> Bool {
         let cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return false }
         do {
             guard cleaned.count <= 3000 else { throw CloudFailure(String(localized: "Skróć komentarz do 3000 znaków.")) }
             try cloud.requireSession()
-            try await cloud.comment(cleaned, on: id, parent: parent)
+            try await cloud.comment(cleaned, gif: gif, on: id, parent: parent)
             if suited, let post = library.post(id), post.author != viewer {
                 taste.add(1.5, for: post)
                 saveTaste()
@@ -523,7 +523,7 @@ final class SocialStore: ObservableObject {
                     }
                 }
                 let id = try await cloud.publish(main: job.photo.main, thumb: thumb, film: renderedFilm,
-                                                 caption: job.photo.caption, music: job.photo.music,
+                                                 caption: job.photo.caption, music: job.photo.music, place: job.photo.place,
                                                  challenge: answered?.id, drop: job.photo.drop) { value in
                     Task { @MainActor [weak self] in self?.report(making + value * (1 - making)) }
                 }
@@ -637,9 +637,9 @@ final class SocialStore: ObservableObject {
         liveUpload.update(value)
     }
 
-    func edit(_ id: String, caption: String) async throws {
+    func edit(_ id: String, caption: String, unplaced: Bool) async throws {
         guard let post = library.post(id) else { throw LibraryError.forbidden }
-        do { try await cloud.edit(post, caption: caption) }
+        do { try await cloud.edit(post, caption: caption, unplaced: unplaced) }
         catch { throw CloudFailure(CloudFailure.describe(error)) }
     }
 
