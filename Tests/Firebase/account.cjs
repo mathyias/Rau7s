@@ -46,7 +46,7 @@ const { make } = require('./functions/account');
   const enter = (device, country = 'PL') => call(ann, { action: 'signedIn', device, model: 'iPhone <b>', system: 'iOS 27', lang: 'pl', zone: 'Europe/Warsaw' }, from(country));
 
   const { code, on } = await call(ann, { action: 'code', lang: 'pl' });
-  assert.ok(on && /^[OYGBVP]{5}[1-5]$/.test(code), code);
+  assert.ok(on && /^[DSMLW]{9}[1-9]$/.test(code), code);
   assert.equal((await call(ann, { action: 'code', lang: 'pl' })).code, code);
   await enter('one');
   await enter('one');
@@ -54,8 +54,8 @@ const { make } = require('./functions/account');
   await enter('two', 'DE');
   assert.deepEqual([sent.length, notices], [1, [['ann', 'login', 'iPhone <b> · DE']]]);
   assert.equal(sent[0].to, 'ann@example.com');
-  const words = code.slice(0, 5).split('').map((c, i) => mail.WORDS.pl.colours[c] + (i + 1 === Number(code[5]) ? ' T' : '')).join(', ');
-  for (const part of [words, 'Niemcy', 'Europe/Warsaw', '&#60;b&#62;']) assert.ok(sent[0].html.includes(part), part);
+  const words = code.slice(0, 9).split('').map((c, i) => mail.WORDS.pl.strokes[c] + (i + 1 === Number(code[9]) ? ' (pomarańczowa)' : '')).join(', ');
+  for (const part of ['#f24613;font-size:0', 'Niemcy', 'Europe/Warsaw', '&#60;b&#62;']) assert.ok(sent[0].html.includes(part), part);
   assert.ok(sent[0].text.includes(words) && !sent[0].html.includes('<b>'));
   assert.equal((await call(ann, { action: 'logins' })).items.length, 2);
   // After signing the others out this device is still known, the others are new again.
@@ -64,7 +64,9 @@ const { make } = require('./functions/account');
   assert.equal(sent.length, 1);
   await enter('two');
   assert.equal(sent.length, 2);
-  assert.notEqual((await call(ann, { action: 'code', lang: 'pl', renew: true })).code, code);
+  // Only the back office gives a new one.
+  assert.equal((await call(ann, { action: 'code', lang: 'pl', renew: true })).code, code);
+  assert.notEqual((await mail.codeOf(db, 'ann', { renew: true })).code, code);
 
   sent.length = 0;
   assert.deepEqual(await call(null, { action: 'reset', email: 'nobody@example.com' }, from('PL')), { sent: true });

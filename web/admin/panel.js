@@ -298,7 +298,11 @@ function users() {
     el('div', { className: 'row' }, el('h3', { textContent: u.name || u.handle }), u.disabled && el('span', { className: 'state bad', textContent: 'Zablokowane' })),
     text(`@${u.handle} · ${u.email || 'brak e-maila'} · od ${when(u.created) || 'nie wiadomo kiedy'}`),
     text(`Posty: ${u.posts} · zgłoszenia na tę osobę: ${u.reportsAgainst}`),
-    me.role === 'admin' && u.uid !== me.uid && el('div', { className: 'row acts' }, button(u.disabled ? 'Odblokuj konto' : 'Zablokuj konto', u.disabled ? '' : 'bad', async () => {
+    el('div', { className: 'row acts' }, button('Zmień znak w mailach', '', async () => {
+      if (!await ask('Zmienić znak?', `Zrób to tylko na prośbę tej osoby, wysłaną z jej konta. @${u.handle} dostanie powiadomienie i zobaczy nowy znak w Ustawieniach → Bezpieczeństwo.`, 'Zmień')) return;
+      await api(`/users/${u.uid}/sign`, {});
+      toast('Znak zmieniony');
+    }), me.role === 'admin' && u.uid !== me.uid && button(u.disabled ? 'Odblokuj konto' : 'Zablokuj konto', u.disabled ? '' : 'bad', async () => {
       if (!u.disabled && !await ask('Zablokować konto?', `@${u.handle} nie zaloguje się do aplikacji. Posty zostaną, a blokadę można zdjąć.`, 'Zablokuj')) return;
       await api('/users/' + u.uid, { disabled: !u.disabled });
       toast(u.disabled ? 'Konto odblokowane' : 'Konto zablokowane');

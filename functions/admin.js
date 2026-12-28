@@ -293,6 +293,14 @@ const routes = {
     };
   },
 
+  // A new sign for our mail, when somebody asks support because theirs has got known.
+  'POST /users/:id/sign': async (_req, _body, _who, params, { notify }) => {
+    if (!(await db.doc(`users/${params.id}`).get()).exists) return [404, { error: 'Nie ma takiej osoby.' }];
+    await mail.codeOf(db, params.id, { renew: true });
+    await notify(params.id, `sign_${Date.now()}`, { type: 'sign', text: '' }, (t) => ({ title: t('sign'), body: t('signBody') }));
+    return { ok: true };
+  },
+
   // Blocks or unblocks signing in (admin only). The person keeps their data.
   'POST /users/:uid': async (_req, body, who, params) => {
     if (who.role !== 'admin') return [403, { error: 'Konta blokuje tylko administrator.' }];
