@@ -405,6 +405,7 @@ struct ProfileView: View {
     @State private var circle: [Person]?
     /// How many posts there are, also those that have not been loaded.
     @State private var total = 0
+    /// How wide the pictures may be. Taken from the scroll view: whatever lies in it is stretched by the wall itself.
     @State private var wall: CGFloat = 0
     let person: Person
 
@@ -426,6 +427,7 @@ struct ProfileView: View {
                         .scrollBounceBehavior(.basedOnSize)
                 } right: {
                     ScrollView { gallery(posts, wide: true).padding(.top, 10).padding(.bottom, 20) }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wall = $0 }
                 }
             } else {
                 ScrollView {
@@ -435,6 +437,7 @@ struct ProfileView: View {
                     }
                     .padding(.top, 8).padding(.bottom, 16)
                 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wall = $0 }
                 .centeredTitle(isOwn ? LocalizedStringKey("Twój profil") : LocalizedStringKey("Profil"))
             }
         }
@@ -513,57 +516,52 @@ struct ProfileView: View {
     @ViewBuilder private func gallery(_ posts: [Post], wide: Bool = false) -> some View {
         let current: ProfileTab = isOwn ? tab : .gallery
         let shown = current == .saved ? store.posts.filter { $0.saved(by: store.viewer) } : posts
-        VStack(spacing: 0) {
-            // The width there is, taken from a line of its own: the wall is as wide as it is told, so measured by itself it could
-            // never get narrower again.
-            Color.clear.frame(height: 0).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wall = $0 }
-            VStack(alignment: .leading, spacing: 12) {
-                if isOwn { tabBar(current) }
-                if store.isClosed(person) {
-                    VStack(spacing: 10) {
-                        Image(systemName: "lock.fill").font(.system(size: 26, weight: .semibold))
-                            .frame(width: 66, height: 66)
-                            .background(Color.ink.opacity(0.1), in: Circle())
-                            .accessibilityHidden(true)
-                        Text("To konto jest prywatne").font(.headline)
-                        Text("Posty widzą tylko znajomi. Wyślij zaproszenie, aby je zobaczyć.")
+        VStack(alignment: .leading, spacing: 12) {
+            if isOwn { tabBar(current) }
+            if store.isClosed(person) {
+                VStack(spacing: 10) {
+                    Image(systemName: "lock.fill").font(.system(size: 26, weight: .semibold))
+                        .frame(width: 66, height: 66)
+                        .background(Color.ink.opacity(0.1), in: Circle())
+                        .accessibilityHidden(true)
+                    Text("To konto jest prywatne").font(.headline)
+                    Text("Posty widzą tylko znajomi. Wyślij zaproszenie, aby je zobaczyć.")
+                        .font(.subheadline).foregroundStyle(Color.textSecondary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 40).padding(.horizontal, 24)
+            } else if shown.isEmpty {
+                VStack(spacing: 10) {
+                    Text(current == .saved ? LocalizedStringKey("Brak zapisanych zdjęć") : LocalizedStringKey("Brak zdjęć")).font(.headline)
+                    if current == .saved {
+                        Text("Stuknij zakładkę przy zdjęciu, by móc do niego wrócić.")
                             .font(.subheadline).foregroundStyle(Color.textSecondary)
                             .multilineTextAlignment(.center)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 40).padding(.horizontal, 24)
-                } else if shown.isEmpty {
-                    VStack(spacing: 10) {
-                        Text(current == .saved ? LocalizedStringKey("Brak zapisanych zdjęć") : LocalizedStringKey("Brak zdjęć")).font(.headline)
-                        if current == .saved {
-                            Text("Stuknij zakładkę przy zdjęciu, by móc do niego wrócić.")
-                                .font(.subheadline).foregroundStyle(Color.textSecondary)
-                                .multilineTextAlignment(.center)
-                        } else if isOwn {
-                            Text("Po publikacji Twoje zdjęcia pojawią się tutaj.")
-                                .font(.subheadline).foregroundStyle(Color.textSecondary)
-                                .multilineTextAlignment(.center)
-                            Button("Zrób pierwsze zdjęcie") { store.openCamera() }
-                                .buttonStyle(PrimaryButton())
-                                .padding(.top, 8)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 40)
-                    .accessibilityElement(children: .contain)
-                } else if current == .gallery {
-                    // The same wall as in Discover: the newest one stands out.
-                    Mosaic(posts: shown, width: wall)
-                    if store.hasOlderPosts(of: person) { LoadsMore { await store.olderPosts(of: person) } }
-                } else {
-                    PhotoGrid(posts: shown, least: wide ? 150 : 112) { post, thumbnail in
-                        NavigationLink(value: Route.post(post.id)) { thumbnail }
-                            .accessibilityLabel(post.caption.isEmpty ? String(localized: "Otwórz zdjęcie") : post.caption)
+                    } else if isOwn {
+                        Text("Po publikacji Twoje zdjęcia pojawią się tutaj.")
+                            .font(.subheadline).foregroundStyle(Color.textSecondary)
+                            .multilineTextAlignment(.center)
+                        Button("Zrób pierwsze zdjęcie") { store.openCamera() }
+                            .buttonStyle(PrimaryButton())
+                            .padding(.top, 8)
                     }
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 40)
+                .accessibilityElement(children: .contain)
+            } else if current == .gallery {
+                // The same wall as in Discover: the newest one stands out.
+                Mosaic(posts: shown, width: wall)
+                if store.hasOlderPosts(of: person) { LoadsMore { await store.olderPosts(of: person) } }
+            } else {
+                PhotoGrid(posts: shown, least: wide ? 150 : 112) { post, thumbnail in
+                    NavigationLink(value: Route.post(post.id)) { thumbnail }
+                        .accessibilityLabel(post.caption.isEmpty ? String(localized: "Otwórz zdjęcie") : post.caption)
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// The person: folded, the name with the picture beside it; unfolded, one under the other in the narrow part. The
