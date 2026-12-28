@@ -26,8 +26,9 @@ const ours = (link) => link.replace(/^https:\/\/[^/]+/, 'https://whostrendy.com'
 
 function make({ db, auth, notify }) {
   const actions = {
+    // The sign cannot be changed here: only the back office does it, when somebody asks (admin.js).
     code: async (me, body) => {
-      const { code } = await mail.codeOf(db, me.uid, { lang: line(body.lang, 8), renew: body.renew === true && await allow(db, 'renew', me.uid, 5, 60) });
+      const { code } = await mail.codeOf(db, me.uid, { lang: line(body.lang, 8) });
       return { code, on: mail.on() };
     },
 
