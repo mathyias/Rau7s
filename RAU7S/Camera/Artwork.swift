@@ -6,6 +6,9 @@ struct Artwork: Equatable {
     var strokes: [PenStroke] = []
     var stickers: [Sticker] = []
     var isEmpty: Bool { strokes.isEmpty && stickers.isEmpty }
+    var moves: Bool { stickers.contains(where: \.moves) }
+    /// Only what stands still.
+    var still: Artwork { Artwork(strokes: strokes, stickers: stickers.filter { !$0.moves }) }
 }
 
 enum Brush: String, CaseIterable, Identifiable {
@@ -82,6 +85,8 @@ struct Sticker: Identifiable, Equatable {
         case date(Date, Int)
         case time(Date, Int)
         case place(String, Int)
+        /// One of our own that moves, by its name. A photo with one of them is published as a short film.
+        case moving(String)
 
         /// How many ways each of them can look; a tap on a chosen one goes to the next.
         static let looks = 3
@@ -91,7 +96,7 @@ struct Sticker: Identifiable, Equatable {
             case .date(let day, let look): .date(day, (look + 1) % Self.looks)
             case .time(let time, let look): .time(time, (look + 1) % Self.looks)
             case .place(let name, let look): .place(name, (look + 1) % Self.looks)
-            case .text, .emoji, .logo: nil
+            case .text, .emoji, .logo, .moving: nil
             }
         }
     }
@@ -101,12 +106,18 @@ struct Sticker: Identifiable, Equatable {
     var center = CGPoint(x: 0.5, y: 0.45)
     var scale: CGFloat = 1
     var angle: Angle = .zero
+
+    var moves: Bool { if case .moving = content { return true } else { return false } }
 }
 
 /// One sticker, on a photo `unit` points wide.
 struct StickerFace: View {
     let sticker: Sticker
     let unit: CGFloat
+    /// It moves, if it can; otherwise it is as at one good moment.
+    var live = false
+    /// The side of a moving one in parts of the photo.
+    static let moving: CGFloat = 0.4
 
     /// Words are broken into lines here and not by the space there is, so the sticker is exactly as big as what it
     /// says and looks the same on every screen.
@@ -149,6 +160,9 @@ struct StickerFace: View {
         case .date(let day, let look): DateFace(day: day, look: look, s: s)
         case .time(let time, let look): TimeFace(time: time, look: look, s: s)
         case .place(let name, let look): PlaceFace(name: name, look: look, s: s)
+        case .moving(let id):
+            if live { LiveMovingFace(id: id, side: s * Self.moving) }
+            else { MovingFace(id: id, time: MovingSticker.pose, side: s * Self.moving) }
         }
     }
 }

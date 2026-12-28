@@ -565,6 +565,7 @@ struct PhotoEditor: View {
                     Button { markingPlace = true } label: { wideMark { Label("Miejsce", systemImage: "mappin.and.ellipse") } }
                     Button { add(.logo) } label: { wideMark { Wordmark().frame(width: 60, height: 15) } }
                 }
+                ForEach(MovingSticker.Theme.allCases) { movingRow($0) }
                 // As they will look on the picture.
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
@@ -589,6 +590,29 @@ struct PhotoEditor: View {
         }
         .scrollIndicators(.hidden)
         .sheet(isPresented: $markingPlace) { PlacePicker(chosen: nil) { if let name = $0 { add(.place(name, 0)) } } }
+    }
+
+    /// The moving ones of one theme, moving already here.
+    private func movingRow(_ theme: MovingSticker.Theme) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(theme.title).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.65)).accessibilityAddTraits(.isHeader)
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 8) {
+                    ForEach(MovingSticker.all.filter { $0.theme == theme }) { sticker in
+                        Button { add(.moving(sticker.id)) } label: {
+                            LiveMovingFace(id: sticker.id, side: 70).padding(6)
+                                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel(theme.title).accessibilityValue(Text(verbatim: sticker.id))
+                    }
+                }
+                .padding(.horizontal, 14)
+            }
+            .frame(height: 82)
+            .scrollIndicators(.hidden)
+            .padding(.horizontal, -14)
+        }
     }
 
     private func wideMark(@ViewBuilder label: () -> some View) -> some View {
@@ -736,15 +760,24 @@ struct PhotoEditor: View {
             do {
                 let overlay = art.rendered(over: shot.photo)
                 let main = try await PhotoProcessor.shared.encode(shot.photo, settings: adjustments, overlay: overlay)
+                let sprites = await MovingSprite.make(art), still = sprites.isEmpty ? overlay : art.still.rendered(over: shot.photo)
                 if !spotsKey.isEmpty, music?.spots.isEmpty != false { await findSpots() }
                 var song = music
                 let words = behind ? music.flatMap { WordsBehind($0, finest: true) } : nil
                 if behind { song?.words = false }
+                // A photo on which something moves goes out as a short film, as long as its song.
+                var standing: FilmRecipe?
+                if shot.film == nil, !sprites.isEmpty {
+                    let base = try await PhotoProcessor.shared.encode(shot.photo, settings: adjustments, overlay: still)
+                    guard let photo = UIImage(data: base)?.cgImage else { throw LibraryError.incomplete }
+                    standing = FilmRecipe(film: try await StillFilm.make(photo, length: song?.span ?? 6), adjustments: PhotoAdjustments(),
+                                          overlay: nil, keepsSound: false, sprites: sprites)
+                }
                 publish(NewPhoto(main: main, caption: caption.trimmingCharacters(in: .whitespacesAndNewlines), music: song, place: place,
                                  film: shot.film.map {
-                                     FilmRecipe(film: $0, adjustments: adjustments, overlay: overlay,
-                                                keepsSound: keepsSound && music == nil, words: words)
-                                 }, drop: drop))
+                                     FilmRecipe(film: $0, adjustments: adjustments, overlay: still,
+                                                keepsSound: keepsSound && music == nil, words: words, sprites: sprites)
+                                 } ?? standing, drop: drop))
             } catch {
                 saving = false
                 self.error = error.localizedDescription
@@ -818,6 +851,14 @@ struct PhotoEditor: View {
                 return [Sticker(content: .time(time, look), center: CGPoint(x: 0.25, y: y)),
                         Sticker(content: .date(time, look), center: CGPoint(x: 0.72, y: y)),
                         Sticker(content: .place("Rynek Główny", look), center: CGPoint(x: 0.5, y: y + 0.13), scale: 0.9)]
+            }
+        case "studio-moving", "studio-moving-more":
+            // All of them on one picture.
+            let half = MovingSticker.all.count / 2
+            let some = screen == "studio-moving" ? MovingSticker.all.prefix(half) : MovingSticker.all.suffix(MovingSticker.all.count - half)
+            art.strokes = []
+            art.stickers = some.enumerated().map { index, one in
+                Sticker(content: .moving(one.id), center: CGPoint(x: 0.17 + Double(index % 3) * 0.33, y: 0.13 + Double(index / 3) * 0.245), scale: 0.72)
             }
         case "studio-leave": leaving = true
         case "studio-quit": quitting = true

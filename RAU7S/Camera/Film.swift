@@ -154,6 +154,8 @@ struct FilmRecipe: Sendable {
     let keepsSound: Bool
     /// The words of the song behind the person.
     var words: WordsBehind?
+    /// The stickers that move, over everything else.
+    var sprites: [MovingSprite] = []
 }
 
 struct RenderedFilm: Sendable {
@@ -252,6 +254,7 @@ enum FilmRenderer {
                                                                                  y: extent.height / overlay.extent.height))
                                     .composited(over: image)
                             }
+                            for sprite in recipe.sprites { image = sprite.lay(over: image, at: time.seconds) }
                             guard let frame = pool.draw(image, crop: extent, with: context),
                                   adaptor.append(frame, withPresentationTime: time) else {
                                 throw writer.error ?? LibraryError.incomplete

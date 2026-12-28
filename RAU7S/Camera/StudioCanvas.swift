@@ -55,7 +55,7 @@ struct StudioCanvas<Moving: View>: View {
 
     private func face(_ sticker: Sticker, size: CGSize) -> some View {
         let gone = overBin && dragging == sticker.id
-        return StickerFace(sticker: sticker, unit: size.width)
+        return StickerFace(sticker: sticker, unit: size.width, live: true)
             .padding(8)
             .overlay {
                 if selected == sticker.id, editable, dragging == nil {
