@@ -50,6 +50,7 @@ struct PostDetail: View {
                     MentionText(post.caption).font(.subheadline).lineLimit(6)
                         .foregroundStyle(Color.textSecondary)
                 }
+                if let place = post.place { PlaceText(place).font(.caption).foregroundStyle(Color.textSecondary) }
             }
             Spacer(minLength: 0)
         }

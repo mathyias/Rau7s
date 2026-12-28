@@ -10,6 +10,7 @@ struct NewPhoto {
     let main: Data
     let caption: String
     let music: PostMusic?
+    var place: String?
     /// Set when the post is a film: `main` is then its first picture, and the film itself is made on the way up.
     var film: FilmRecipe?
     /// Set when it goes out as a Drop, for a day.

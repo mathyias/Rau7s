@@ -340,6 +340,7 @@ struct DropViewer: View {
                             HStack(spacing: 4) {
                                 if let published = drop.published { AgeText(date: published, short: true) }
                                 if drop.friendsOnly { Image(systemName: "person.2.fill").imageScale(.small).accessibilityLabel("Tylko dla znajomych") }
+                                if let place = drop.place { PlaceText(place) }
                             }
                             .font(.caption).opacity(0.85)
                         }

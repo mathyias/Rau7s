@@ -255,6 +255,13 @@ try {
   // A shared moment: a friend is named, only that friend answers, and only for a short while.
   const newPost = (who, key, extra) => setDoc(doc(who.db, 'posts', key), {
     author: who.uid, caption: '', revision, likedBy: [], published: serverTimestamp(), audience: 'all', ...extra });
+  // The name of a place: short words, and the author can take it off again.
+  const placed = randomUUID().toUpperCase();
+  for (const place of ['', 'x'.repeat(81), 7, { lat: 50, lng: 20 }]) await assertFails(newPost(alice, placed, { place }));
+  await assertSucceeds(newPost(alice, placed, { place: 'Kraków' }));
+  await assertFails(updateDoc(doc(bob.db, 'posts', placed), { place: 'Paris' }));
+  await assertSucceeds(updateDoc(doc(alice.db, 'posts', placed), { place: deleteField() }));
+  await assertSucceeds(deleteDoc(doc(alice.db, 'posts', placed)));
   const shared = randomUUID().toUpperCase();
   await assertFails(newPost(alice, shared, { partner: 'bob' })); // not friends any more
   await assertSucceeds(pair(alice, 'sent', 'incoming'));

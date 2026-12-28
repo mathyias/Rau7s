@@ -12,6 +12,17 @@ enum FilmLook: String, CaseIterable {
     case tonal = "Tonal"
     case mono = "Mono"
     case noir = "Noir"
+    case golden = "Złoty"
+    case cold = "Chłodny"
+    case sepia = "Sepia"
+    case dream = "Sen"
+    case sunset = "Zachód"
+    case neon = "Neon"
+    case tape = "Kaseta"
+    case comic = "Komiks"
+    case poster = "Plakat"
+    case pixels = "Piksele"
+    case mirror = "Lustro"
 
     fileprivate var filter: String? {
         switch self {
@@ -24,6 +35,60 @@ enum FilmLook: String, CaseIterable {
         case .tonal: return "CIPhotoEffectTonal"
         case .mono: return "CIPhotoEffectMono"
         case .noir: return "CIPhotoEffectNoir"
+        default: return nil
+        }
+    }
+
+    /// Those that are more than one filter of the system.
+    fileprivate func effect(on image: CIImage) -> CIImage {
+        let extent = image.extent
+        func matrix(_ source: CIImage, _ r: CGFloat, _ g: CGFloat, _ b: CGFloat, lift: CIVector = CIVector(x: 0, y: 0, z: 0, w: 0)) -> CIImage {
+            source.applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: r, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: g, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: b, w: 0), "inputBiasVector": lift])
+        }
+        func tones(_ dark: CIColor, _ bright: CIColor) -> CIImage {
+            image.applyingFilter("CIFalseColor", parameters: ["inputColor0": dark, "inputColor1": bright])
+        }
+        switch self {
+        case .golden:
+            return matrix(image, 1.12, 1.02, 0.82, lift: CIVector(x: 0.03, y: 0.015, z: 0, w: 0))
+                .applyingFilter("CIVibrance", parameters: ["inputAmount": 0.35])
+        case .cold:
+            return matrix(image, 0.9, 1.0, 1.14, lift: CIVector(x: 0, y: 0.01, z: 0.03, w: 0))
+        case .sepia:
+            return image.applyingFilter("CISepiaTone", parameters: [kCIInputIntensityKey: 0.85])
+        case .dream:
+            return image.applyingFilter("CIColorControls", parameters: [kCIInputContrastKey: 0.9, kCIInputSaturationKey: 1.12, kCIInputBrightnessKey: 0.03])
+                .clampedToExtent()
+                .applyingFilter("CIBloom", parameters: [kCIInputRadiusKey: extent.height * 0.022, kCIInputIntensityKey: 0.75])
+                .cropped(to: extent)
+        case .sunset:
+            return tones(CIColor(red: 0.13, green: 0.04, blue: 0.27), CIColor(red: 1, green: 0.78, blue: 0.45))
+        case .neon:
+            return tones(CIColor(red: 0.05, green: 0.02, blue: 0.3), CIColor(red: 0.45, green: 1, blue: 0.95))
+                .applyingFilter("CIColorControls", parameters: [kCIInputContrastKey: 1.15, kCIInputSaturationKey: 1.4])
+        case .tape:
+            // The colours slip apart, as on a worn cassette.
+            let slip = extent.width * 0.007
+            let wide = image.clampedToExtent()
+            let red = matrix(wide.transformed(by: CGAffineTransform(translationX: slip, y: 0)), 1, 0, 0)
+            let rest = matrix(wide.transformed(by: CGAffineTransform(translationX: -slip, y: 0)), 0, 1, 1)
+            return red.applyingFilter("CIAdditionCompositing", parameters: [kCIInputBackgroundImageKey: rest]).cropped(to: extent)
+                .applyingFilter("CIColorControls", parameters: [kCIInputContrastKey: 1.06, kCIInputSaturationKey: 0.85])
+        case .comic:
+            return image.applyingFilter("CIComicEffect").cropped(to: extent)
+        case .poster:
+            return image.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.4])
+                .applyingFilter("CIColorPosterize", parameters: ["inputLevels": 5])
+        case .pixels:
+            return image.clampedToExtent().applyingFilter("CIPixellate", parameters: [
+                kCIInputScaleKey: max(2, extent.width / 56), kCIInputCenterKey: CIVector(x: extent.minX, y: extent.minY)]).cropped(to: extent)
+        case .mirror:
+            // The left half twice, face to face.
+            let half = image.cropped(to: CGRect(x: extent.minX, y: extent.minY, width: extent.width / 2, height: extent.height))
+            return half.transformed(by: CGAffineTransform(translationX: 2 * extent.midX, y: 0).scaledBy(x: -1, y: 1)).composited(over: image)
+        default: return image
         }
     }
 }
@@ -43,7 +108,7 @@ struct PhotoAdjustments: Equatable, Sendable {
     func apply(to source: CIImage, frame: Int = 0) -> CIImage {
         let extent = source.extent
         var image = source
-        if let filter = look.filter { image = image.applyingFilter(filter) }
+        if let filter = look.filter { image = image.applyingFilter(filter) } else { image = look.effect(on: image) }
         if light != 0 {
             image = image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: light * 1.1])
         }

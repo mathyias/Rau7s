@@ -125,6 +125,12 @@ service cloud.firestore {
       return d.audience == 'friends' || (d.audience == 'all' && !closed(d.author));
     }
 
+    // The name of a place its author has chosen, never where the phone is.
+    function validPlace() {
+      let d = request.resource.data;
+      return !('place' in d) || (d.place is string && d.place.size() > 0 && d.place.size() <= 80);
+    }
+
     // Public profiles never contain the Firebase Auth email or other private fields.
     match /users/{uid} {
       function validProfile() {
@@ -285,7 +291,7 @@ service cloud.firestore {
       function validFields() {
         let d = request.resource.data;
         return (!('thumb' in d) || d.thumb is bool) && (!('live' in d) || d.live is bool)
-          && validMusic() && validFilm() && validAudience()
+          && validMusic() && validFilm() && validPlace() && validAudience()
           && d.caption is string && d.caption.size() <= 5000 && uuid(d.revision);
       }
       function friends(a, b) {
@@ -324,14 +330,14 @@ service cloud.firestore {
         return self(resource.data.author)
           // One held back by the back office can be deleted, not opened again by its author.
           && resource.data.audience != 'held'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'revision', 'thumb', 'audience', 'closed'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'revision', 'thumb', 'audience', 'closed', 'place'])
           && request.resource.data.get('closed', false) is bool
           && validFields();
       }
       allow read: if signedIn() && open(resource.data);
       allow create: if signedIn() && uuid(id) && validFields()
         && request.resource.data.keys().hasOnly(['author', 'caption', 'published', 'revision', 'likedBy', 'thumb',
-          'partner', 'joint', 'challenge', 'moment', 'live', 'music', 'film', 'audience'])
+          'partner', 'joint', 'challenge', 'moment', 'live', 'music', 'film', 'audience', 'place'])
         && soundExists() && appleAllowed() && validPartner() && validJoint() && validChallenge() && validMoment() && exists(profile(request.auth.uid))
         && self(request.resource.data.author) && request.resource.data.likedBy == []
         && request.resource.data.published == request.time;
@@ -585,11 +591,11 @@ service cloud.firestore {
       }
       allow read: if signedIn() && open(resource.data);
       allow create: if signedIn() && uuid(id) && self(request.resource.data.author)
-        && request.resource.data.keys().hasOnly(['author', 'caption', 'published', 'revision', 'thumb', 'music', 'film', 'audience'])
+        && request.resource.data.keys().hasOnly(['author', 'caption', 'published', 'revision', 'thumb', 'music', 'film', 'audience', 'place'])
         && (!('thumb' in request.resource.data) || request.resource.data.thumb is bool)
         && request.resource.data.caption is string && request.resource.data.caption.size() <= 5000
         && uuid(request.resource.data.revision) && request.resource.data.published == request.time
-        && validMusic() && validFilm() && validAudience() && soundExists() && appleAllowed()
+        && validMusic() && validFilm() && validPlace() && validAudience() && soundExists() && appleAllowed()
         && exists(profile(request.auth.uid));
       // Closing the account closes its Drops as well.
       allow update: if self(resource.data.author) && validAudience() && resource.data.audience != 'held'

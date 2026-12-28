@@ -253,6 +253,9 @@ final class MusicPlayer: ObservableObject {
     /// The film on which the song lies: the song goes with it, or lips would miss the words.
     private var film: (owner: String, player: () -> AVPlayer?)?
 
+    /// Somebody has stopped it by hand: nothing may start it again but a hand.
+    var rested = false
+
     /// It waits where it is, for as long as a finger holds the picture.
     private var held = false
 
@@ -284,6 +287,7 @@ final class MusicPlayer: ObservableObject {
     }
 
     func play(_ song: Song, from start: Double, for owner: String, span: Double = Song.clip, turns: Bool = true, at: Double? = nil) {
+        rested = false
         let span = song.fitting(span), start = song.clamped(start, span: span)
         if self.owner == owner, self.song?.id == song.id, self.start == start, self.span == span, self.turns == turns, player?.isPlaying == true { return }
         self.turns = turns

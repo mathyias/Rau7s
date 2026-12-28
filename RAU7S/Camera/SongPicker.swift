@@ -488,6 +488,8 @@ struct SongPicker: View {
     private func pause() {
         paused = player.sounds ? player.time : nil
         player.stop(for: Self.owner)
+        // While the words are put right it only stands still for a moment.
+        player.rested = tuning == nil
     }
 
     private func begin(_ song: Song, _ music: PostMusic) {

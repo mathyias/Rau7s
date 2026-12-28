@@ -592,6 +592,7 @@ final class FirebaseLibrary {
             // "held" is a post the back office looks into: until then only its author sees it.
             post.friendsOnly = ["friends", "held"].contains(data["audience"] as? String)
             post.closed = data["closed"] as? Bool ?? false
+            post.place = data["place"] as? String
             post.hasThumb = data["thumb"] as? Bool ?? false
             post.hasLive = data["live"] as? Bool ?? false
             post.hasFrames = data["live"] == nil

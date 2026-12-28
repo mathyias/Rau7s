@@ -523,7 +523,7 @@ final class SocialStore: ObservableObject {
                     }
                 }
                 let id = try await cloud.publish(main: job.photo.main, thumb: thumb, film: renderedFilm,
-                                                 caption: job.photo.caption, music: job.photo.music,
+                                                 caption: job.photo.caption, music: job.photo.music, place: job.photo.place,
                                                  challenge: answered?.id, drop: job.photo.drop) { value in
                     Task { @MainActor [weak self] in self?.report(making + value * (1 - making)) }
                 }
@@ -637,9 +637,9 @@ final class SocialStore: ObservableObject {
         liveUpload.update(value)
     }
 
-    func edit(_ id: String, caption: String) async throws {
+    func edit(_ id: String, caption: String, unplaced: Bool) async throws {
         guard let post = library.post(id) else { throw LibraryError.forbidden }
-        do { try await cloud.edit(post, caption: caption) }
+        do { try await cloud.edit(post, caption: caption, unplaced: unplaced) }
         catch { throw CloudFailure(CloudFailure.describe(error)) }
     }
 
