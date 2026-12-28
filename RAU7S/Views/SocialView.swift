@@ -405,8 +405,6 @@ struct ProfileView: View {
     @State private var circle: [Person]?
     /// How many posts there are, also those that have not been loaded.
     @State private var total = 0
-    /// How wide the pictures may be. Taken from the scroll view: whatever lies in it is stretched by the wall itself.
-    @State private var wall: CGFloat = 0
     let person: Person
 
     private var isOwn: Bool { person == store.viewer }
@@ -422,22 +420,22 @@ struct ProfileView: View {
             if wide {
                 // Unfolded: two flat segments with a hairline between them. The person on the left; the pictures
                 // and the saved posts on the right.
-                TwoSegments(leftWidth: min(360, proxy.size.width * 0.34)) {
+                let left = min(360, proxy.size.width * 0.34)
+                TwoSegments(leftWidth: left) {
                     ScrollView { header(wide: true).padding(.horizontal, 22).padding(.top, 16).padding(.bottom, 24) }
                         .scrollBounceBehavior(.basedOnSize)
                 } right: {
-                    ScrollView { gallery(posts, wide: true).padding(.top, 10).padding(.bottom, 20) }
-                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wall = $0 }
+                    ScrollView { gallery(posts, wall: proxy.size.width - left - 1, wide: true).padding(.top, 10).padding(.bottom, 20) }
                 }
             } else {
                 ScrollView {
                     VStack(spacing: 14) {
                         header(wide: false).padding(.horizontal, 16)
-                        gallery(posts)
+                        // The width of the page without the menu. A scroll view counts what lies under the menu too.
+                        gallery(posts, wall: proxy.size.width)
                     }
                     .padding(.top, 8).padding(.bottom, 16)
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wall = $0 }
                 .centeredTitle(isOwn ? LocalizedStringKey("Twój profil") : LocalizedStringKey("Profil"))
             }
         }
@@ -513,7 +511,7 @@ struct ProfileView: View {
     @State private var blocking = false
     @State private var parting = false
 
-    @ViewBuilder private func gallery(_ posts: [Post], wide: Bool = false) -> some View {
+    @ViewBuilder private func gallery(_ posts: [Post], wall: CGFloat, wide: Bool = false) -> some View {
         let current: ProfileTab = isOwn ? tab : .gallery
         let shown = current == .saved ? store.posts.filter { $0.saved(by: store.viewer) } : posts
         VStack(alignment: .leading, spacing: 12) {
