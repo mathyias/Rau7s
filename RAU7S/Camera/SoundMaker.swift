@@ -110,6 +110,7 @@ enum SoundFile {
 struct SoundMaker: View {
     let added: (Sound) -> Void
 
+    @ObservedObject private var clock = ClockColumn.shared
     @EnvironmentObject private var store: SocialStore
     @Environment(\.dismiss) private var dismiss
     @StateObject private var recorder = SoundRecorder()

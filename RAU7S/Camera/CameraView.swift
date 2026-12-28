@@ -59,7 +59,7 @@ struct CameraView: View {
                     if let prompted { music?.words = prompted }
                     prompted = nil
                     camera.restart()
-                }) { photo in
+                }, quit: { dismiss() }) { photo in
                     onPublish(photo)
                     dismiss()
                 }

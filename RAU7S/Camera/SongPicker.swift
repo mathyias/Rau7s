@@ -12,6 +12,8 @@ struct SongPicker: View {
     let film: Bool
     /// Told whether the list is shown, which needs more room than one song.
     var listed: (Bool) -> Void = { _ in }
+    /// Told how high the chosen song is with all that belongs to it; nil while its words are still looked for.
+    var measured: (CGFloat?) -> Void = { _ in }
     @EnvironmentObject private var store: SocialStore
     @ObservedObject private var player = MusicPlayer.shared
     @State private var query = ""
@@ -29,6 +31,7 @@ struct SongPicker: View {
     /// All the words of the chosen song, with their times in the whole of it.
     @State private var lyrics: [SongLine]?
     @State private var wordless = false
+    @State private var high: CGFloat?
     /// Putting the words right by ear: the song is stopped where a line begins, the line is chosen, and it is heard again.
     private enum Tuning { case listen, choose, check }
     @State private var tuning: Tuning?
@@ -382,8 +385,13 @@ struct SongPicker: View {
             }
         }
         .padding(.horizontal, 16).padding(.bottom, 10)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { high = $0 }
+        .onChange(of: searching(song) ? nil : high, initial: true) { _, now in measured(now) }
         .task(id: "\(song.id) \(attempt)") { await findWords(song) }
     }
+
+    /// The window does not close in on a song whose words may come in a moment.
+    private func searching(_ song: Song) -> Bool { song.preview != nil && lyrics == nil && !wordless }
 
     /// Whether the words run over the picture, and how they look.
     private func styles(_ music: PostMusic) -> some View {
@@ -739,19 +747,24 @@ struct SongSheet: View {
     /// The song goes on when the window closes, as it lies under the picture.
     var plays = false
     /// One song needs half the screen and leaves the camera to be seen; the list needs more.
-    @State private var room = OptionSheet.tall
+    @State private var tall = true
+    @ObservedObject private var clock = ClockColumn.shared
+    @State private var content: CGFloat?
+    /// The most one song takes. Without words to set it is less, and more of the picture is seen.
     static let height: CGFloat = 376
-    private static let low = PresentationDetent.height(height)
+    /// The name of the window and what is between it and the song.
+    private static let head: CGFloat = 72
+    private var low: PresentationDetent { .height(clock.fitting(min(Self.height, content.map { max(150, $0 + Self.head) } ?? Self.height))) }
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(spacing: 12) {
             SheetHead(title: Text("Muzyka")) { dismiss() }
-            SongPicker(music: $music, making: $making, film: film) { room = $0 ? OptionSheet.tall : Self.low }
+            SongPicker(music: $music, making: $making, film: film) { tall = $0 } measured: { content = $0 }
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .foregroundStyle(.white).tint(.white)
-        .presentationDetents([Self.low, OptionSheet.tall], selection: $room)
+        .presentationDetents([low, OptionSheet.tall], selection: Binding(get: { tall ? OptionSheet.tall : low }, set: { tall = $0 != low }))
         // Under the studio's window the picture stays bright: the words run there while they are set.
         .presentationBackgroundInteraction(plays ? .enabled : .automatic)
         .optionSheet(.dark)

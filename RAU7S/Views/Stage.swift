@@ -99,7 +99,7 @@ struct StageIcon: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            Image(systemName: symbol).font(.system(size: word == nil ? 19 : 16, weight: .bold)).frame(height: 20)
+            Image(systemName: symbol).font(.system(size: word == nil ? 20 : 16, weight: .bold)).frame(height: 20)
             if let word { Text(word).font(.system(size: 9, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6) }
         }
         .foregroundStyle(on ? Color.white : Color.textPrimary)

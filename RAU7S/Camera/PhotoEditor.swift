@@ -27,8 +27,8 @@ private enum StudioTool: String, CaseIterable, Identifiable {
     /// How high its window is on the folded screen: enough for what is in it, so the photo is seen. The music sets its own.
     var height: CGFloat {
         switch self {
-        case .look: 218
-        case .draw: 236
+        case .look: 194
+        case .draw: 210
         case .text, .stickers, .music: SongSheet.height
         }
     }
@@ -41,6 +41,8 @@ struct PhotoEditor: View {
     /// Chosen here, or already in the camera, and still there when the picture is taken again.
     @Binding var music: PostMusic?
     let retake: () -> Void
+    /// Out of the studio and of the camera, without a post.
+    let quit: () -> Void
     let publish: @MainActor (NewPhoto) -> Void
 
     @EnvironmentObject private var store: SocialStore
@@ -60,6 +62,7 @@ struct PhotoEditor: View {
     /// Folded, every tool opens in the same window of glass; unfolded there is room for it beside the picture.
     @State private var narrow = false
     @State private var windowOpen = false
+    @ObservedObject private var clock = ClockColumn.shared
     /// What the window shows, also while it goes away.
     @State private var inWindow = StudioTool.look
     @State private var room = PresentationDetent.height(StudioTool.look.height)
@@ -76,6 +79,7 @@ struct PhotoEditor: View {
     /// The sound the film was taken with. A song takes its place.
     @State private var keepsSound = true
     @State private var leaving = false
+    @State private var quitting = false
     /// The question where it goes: a post or a Drop.
     @State private var placing = false
     @State private var saving = false
@@ -135,7 +139,7 @@ struct PhotoEditor: View {
             inWindow = now
             room = fullRoom
         }
-        .onChange(of: tuning) { if room != Self.lowest { room = fullRoom } }
+        .onChange(of: fullRoom) { _, now in if room != Self.lowest { room = now } }
         .onChange(of: busy) { _, now in if now, windowOpen { room = Self.lowest } }
         // The words are written over the whole page.
         .onChange(of: composing == nil) { _, closed in if !closed, narrow { tool = nil } }
@@ -159,6 +163,11 @@ struct PhotoEditor: View {
                 isPresented: $leaving) {
             Choice(shot.imported ? "Odrzuć zmiany" : "Od nowa", nil, .destructive, action: leave)
         }
+        .choice("Wyjść bez publikowania?", message: shot.imported ? "To, co dodasz do tego posta, zniknie. Oryginał zostaje w galerii."
+                    : shot.film == nil ? "To, co dodasz do tego zdjęcia, zniknie razem z nim." : "Film i to, co do niego dodasz, zniknie.",
+                isPresented: $quitting) {
+            Choice("Wyjdź", nil, .destructive) { clear(); quit() }
+        }
         .choice(store.dropping ? "Kto zobaczy Dropa?" : "Gdzie to wrzucić?",
                 message: "Post zostaje na Twoim profilu. Drop znika po 24 godzinach.", isPresented: $placing) {
             if !store.dropping { Choice("Post", "square.grid.2x2.fill") { save() } }
@@ -179,9 +188,38 @@ struct PhotoEditor: View {
 
     private var answers: Bool { store.challengeTarget != nil }
 
+    /// What this page is, and beside it the song that has been chosen: a tap leads back to it.
     private var title: some View {
+        HStack(spacing: 14) {
+            name
+            Spacer(minLength: 0)
+            if let music, let song = SongBook.song(music) {
+                Button { selected = nil; writing = false; tool = .music } label: {
+                    HStack(spacing: 7) {
+                        SongCover(song: song, size: 24)
+                        HStack(spacing: 6) {
+                            Text(verbatim: song.title).fontWeight(.semibold).layoutPriority(1)
+                            Text(verbatim: song.artist).foregroundStyle(.white.opacity(0.6))
+                        }
+                        .font(.footnote).lineLimit(1)
+                    }
+                    .padding(.leading, 6).padding(.trailing, 13).frame(height: 36)
+                    .background(.white.opacity(0.12), in: Tile())
+                    // Smaller to the eye than to the finger.
+                    .frame(height: StagePlan.line).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Muzyka"))
+                .accessibilityValue(Text(verbatim: "\(song.title), \(song.artist)"))
+                .transition(.opacity)
+            }
+        }
+        .animation(.snappy(duration: 0.25), value: music?.song)
+    }
+
+    private var name: some View {
         // What it will be is asked at the end, unless that is known already.
-        Text(store.dropping ? "Nowy Drop" : answers ? "Nowy post" : "Podgląd").font(.display(18)).lineLimit(1).frame(minHeight: StagePlan.line).accessibilityAddTraits(.isHeader)
+        Text(store.dropping ? "Nowy Drop" : answers ? "Nowy post" : "Podgląd").font(.display(18)).lineLimit(1).fixedSize().frame(minHeight: StagePlan.line).accessibilityAddTraits(.isHeader)
     }
 
     /// Unfolded: the caption, the open tool and the way out, one under another beside the picture.
@@ -198,25 +236,33 @@ struct PhotoEditor: View {
         .padding(.vertical, 18)
     }
 
-    /// The tools in the column of the menu; the open one is lit, and tapped again it closes.
+    /// The tools in the column of the menu; beside the picture the open one is lit, and tapped again it closes.
     @ViewBuilder private func bar(_ wide: Bool) -> some View {
         // Beside the picture there is always room for one of them, so one is always open.
         let current = wide ? tool ?? .look : tool
         ForEach(StudioTool.allCases) { item in
             Button { open(item) } label: {
-                StageIcon(symbol: item.symbol, word: item.title, on: current == item, dot: marked(item))
+                // Folded, the window itself says what is open: a circle would only flash up as the window comes and goes.
+                // Signs alone, as in the menu: with a word under it the sign did not fit its circle.
+                StageIcon(symbol: item.symbol, on: wide && current == item, dot: marked(item))
             }
+            .accessibilityLabel(item.title)
             .accessibilityAddTraits(current == item ? .isSelected : [])
         }
         Button {
             if untouched { leave() } else { leaving = true }
-        } label: { StageIcon(symbol: shot.imported ? "xmark" : "arrow.counterclockwise") }
-        .accessibilityLabel(shot.imported ? LocalizedStringKey("Anuluj") : shot.film == nil
+        } label: { StageIcon(symbol: shot.imported ? "camera" : "arrow.counterclockwise") }
+        .accessibilityLabel(shot.imported ? LocalizedStringKey("Wróć do aparatu") : shot.film == nil
                             ? LocalizedStringKey("Powtórz zdjęcie") : LocalizedStringKey("Nagraj od nowa"))
+        // The way out is the lowest, as on every page. A film cannot be taken again, so it is asked about.
+        Button {
+            if untouched, shot.imported || shot.film == nil { clear(); quit() } else { quitting = true }
+        } label: { StageIcon(symbol: "xmark") }
+        .accessibilityLabel("Wyjdź")
     }
 
     private var fullRoom: PresentationDetent {
-        inWindow == .look && tuning ? .height(SongSheet.height) : .height(inWindow.height)
+        .height(clock.fitting(inWindow == .look && tuning ? SongSheet.height : inWindow.height))
     }
 
     /// The open tool, folded: the same window for each of them.
@@ -312,9 +358,13 @@ struct PhotoEditor: View {
 
     private var untouched: Bool { caption.isEmpty && art.isEmpty && adjustments == PhotoAdjustments() }
 
-    private func leave() {
+    private func clear() {
         shot.film?.discard()
         MusicPlayer.shared.stop(for: SongPicker.owner)
+    }
+
+    private func leave() {
+        clear()
         retake()
     }
 
@@ -714,6 +764,11 @@ struct PhotoEditor: View {
             music?.words = false
         case "studio-look": tool = .look
         case "studio-songs", "studio-sounds": tool = .music; music = nil
+        // The island grows while the window is open: it has to go lower by itself.
+        case "studio-squeeze":
+            tool = .music
+            music = nil
+            Task { try? await Task.sleep(for: .seconds(3)); ClockColumn.shared.grows() }
         case "studio-sound-maker": tool = .music; music = nil; making = true
         case "studio-offer":
             if let song = SongBook.all.first {
@@ -724,8 +779,12 @@ struct PhotoEditor: View {
         case "studio-music":
             tool = .music
             if let song = SongBook.all.first { MusicPlayer.shared.play(song, from: song.start, for: SongPicker.owner) }
+        case "studio-wordless":
+            tool = .music
+            music = SongBook.all.first { $0.lines.isEmpty }.map { PostMusic($0) }
         case "studio-caption": writing = true
         case "studio-leave": leaving = true
+        case "studio-quit": quitting = true
         case "studio-place": placing = true
         case "studio-apple", "film-studio-apple", "studio-apple-listen", "studio-apple-choose", "studio-apple-check":
             tool = .music

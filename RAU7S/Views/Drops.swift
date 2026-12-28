@@ -580,6 +580,7 @@ struct DropViewer: View {
 
 /// Who has seen a Drop of the viewer.
 private struct SeenList: View {
+    @ObservedObject private var clock = ClockColumn.shared
     @EnvironmentObject private var store: SocialStore
     let people: [Person]
     let open: (Person) -> Void

@@ -1,10 +1,98 @@
 import SwiftUI
 
 /// The window of the app for everything that is chosen or set over a page: the sheet of the system, as high as it needs.
+/// Every window of the app: give it `.optionSheet`, take its height from `OptionSheet.tall` or `ClockColumn.fitting`, and
+/// watch `ClockColumn.shared`. Then it stays below the clock and goes lower by itself when the island grows.
+@MainActor
 enum OptionSheet {
-    /// Lists that can be long end below the clock, which stands at the side of the folded Duo. Music or a call puts the
-    /// Dynamic Island above the clock and moves it further down; nobody tells an app about that, so there is always room.
-    static let tall = PresentationDetent.fraction(0.58)
+    /// Lists that can be long end below the clock, which stands at the side of the folded Duo. Whoever uses it has to
+    /// watch ClockColumn, so that the window follows.
+    static var tall: PresentationDetent { .fraction(ClockColumn.shared.room) }
+}
+
+/// How low the column of the clock reaches on the folded Duo. Music or a call puts the Dynamic Island above the clock and
+/// moves it further down; an open window then goes lower by itself.
+@MainActor
+final class ClockColumn: ObservableObject {
+    static let shared = ClockColumn()
+    /// The part of the screen a tall window may take.
+    @Published private(set) var room: CGFloat = 0.6
+    private static let most: CGFloat = 0.74
+    /// From the end of the island, or of the camera when nothing goes on, to the end of the clock and the battery.
+    private static let clock: CGFloat = 101
+    /// Where the column ends with the whole island in it.
+    private static let longest: CGFloat = 234
+    private var height: CGFloat = 0
+    /// The shortest and the longest island this phone has told of. Until it has told of two there is always room for the
+    /// longest one: a system that does not speak of the island must not lead to a window over the clock.
+    private var least = UserDefaults.standard.object(forKey: "island-least") as? Double
+    private var longestSeen = UserDefaults.standard.object(forKey: "island-most") as? Double
+
+    /// `height` is that of the screen, or nil when no clock stands beside the page.
+    func stands(_ height: CGFloat?, island: CGFloat?) {
+        self.height = height ?? 0
+        if height != nil, let island { remember(island) }
+        var share = Self.most
+        if let height, height > 0 {
+            var end = Self.longest
+            if let island { end = speaks ? island + Self.clock : max(end, island + Self.clock) }
+            share = min(Self.most, max(0.4, (height - end - 36) / height))
+        }
+        share = (share * 200).rounded() / 200
+        if share != room { withAnimation(.snappy(duration: 0.3)) { room = share } }
+    }
+
+    /// No window higher than what is free under the clock.
+    func fitting(_ wanted: CGFloat) -> CGFloat { height > 0 ? min(wanted, (height * room).rounded(.down)) : wanted }
+
+    #if DEBUG
+    /// The simulator has no music to play: this stands for it in a picture.
+    func grows() { if height > 0 { stands(height, island: Self.longest - Self.clock) } }
+    #endif
+
+    private var speaks: Bool {
+        #if DEBUG
+        if ScreenTour.screen != nil { return true }
+        #endif
+        guard let least, let longestSeen else { return false }
+        return longestSeen - least > 20
+    }
+
+    private func remember(_ island: CGFloat) {
+        let end = Double(island)
+        if end < least ?? .infinity { least = end; UserDefaults.standard.set(end, forKey: "island-least") }
+        if end > longestSeen ?? 0 { longestSeen = end; UserDefaults.standard.set(end, forKey: "island-most") }
+    }
+}
+
+/// Lies under a whole page and reads where the island is. The system draws it anew when the island grows or goes.
+struct IslandReader: View {
+    /// How wide the column of the clock is.
+    let column: CGFloat
+
+    private struct Place: Equatable {
+        let height: CGFloat?
+        let island: CGFloat?
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            // On the unfolded screen a window stands in the middle, clear of the clock.
+            let beside = column > 0 && proxy.size.width < proxy.size.height
+            let place = Place(height: beside ? proxy.size.height : nil, island: beside ? island(proxy) : nil)
+            Color.clear.onChange(of: place, initial: true) { _, now in ClockColumn.shared.stands(now.height, island: now.island) }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func island(_ proxy: GeometryProxy) -> CGFloat? {
+        guard #available(iOS 27.1, *) else { return nil }
+        return proxy.reservedRegions(kind: .occlusion).map(\.frame)
+            .filter { $0.midX > proxy.size.width / 2 && $0.minY < proxy.size.height / 2 }
+            .map(\.maxY).max()
+    }
 }
 
 /// The name of the window and the round way out of it.
