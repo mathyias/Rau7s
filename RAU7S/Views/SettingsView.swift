@@ -440,9 +440,11 @@ struct SecuritySettings: View {
 struct NickEditor: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.dismiss) private var dismiss
-    @State var nick: String
+    @State private var nick: String
     @State private var saving = false
     @State private var error: String?
+
+    init(nick: String) { _nick = State(initialValue: nick) }
 
     private var checked: Bool { store.verified(store.viewer) == "yes" }
     private var locked: Bool { checked || store.handleUnlocks != nil }

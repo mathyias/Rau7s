@@ -127,7 +127,7 @@ struct TourPage: View {
         case "friendlist": OwnFriends()
         case "pushsettings", "pushmenu": NavigationStack { NotificationSettings() }
         case "security": NavigationStack { SecuritySettings() }
-        case "nick": NavigationStack { NickEditor() }
+        case "nick": NavigationStack { NickEditor(nick: "trendy.fan") }
         case "verify", "verify-form": NavigationStack { VerificationPage() }
         case "account": NavigationStack { AccountSettings() }
         case "appearance": NavigationStack { AppearanceSettings() }
