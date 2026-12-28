@@ -228,13 +228,14 @@ struct PhotoEditor: View {
         .padding(.vertical, 18)
     }
 
-    /// The tools in the column of the menu; the open one is lit, and tapped again it closes.
+    /// The tools in the column of the menu; beside the picture the open one is lit, and tapped again it closes.
     @ViewBuilder private func bar(_ wide: Bool) -> some View {
         // Beside the picture there is always room for one of them, so one is always open.
         let current = wide ? tool ?? .look : tool
         ForEach(StudioTool.allCases) { item in
             Button { open(item) } label: {
-                StageIcon(symbol: item.symbol, word: item.title, on: current == item, dot: marked(item))
+                // Folded, the window itself says what is open: a circle would only flash up as the window comes and goes.
+                StageIcon(symbol: item.symbol, word: item.title, on: wide && current == item, dot: marked(item))
             }
             .accessibilityAddTraits(current == item ? .isSelected : [])
         }
