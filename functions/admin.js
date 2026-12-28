@@ -8,6 +8,7 @@ const { getStorage } = require('firebase-admin/storage');
 const { randomUUID } = require('crypto');
 const sounds = require('./sounds');
 const ads = require('./ads');
+const verify = require('./verify');
 const passkeys = require('./passkeys');
 const mail = require('./mail');
 const { hold, letGo } = require('./hold');
@@ -107,7 +108,38 @@ const routes = {
     reportsOpen: (await count(db.collection('reports')))
       - (await count(db.collection('reports').where('status', 'in', ['removed', 'dismissed']))),
     supportOpen: await count(db.collection('support').where('status', '==', 'open')),
+    badgesOpen: await count(db.collection('verifications').where('status', '==', 'open')),
   }),
+
+  // Who asks for the badge of a verified account (verify.js).
+  'GET /verifications': async () => {
+    const rows = await db.collection('verifications').where('status', 'in', ['open', 'approved', 'on', 'refused']).limit(300).get();
+    const items = rows.docs.filter((r) => r.get('asked')).sort((a, b) => b.get('asked').toMillis() - a.get('asked').toMillis());
+    return { ...(await verify.settings(db)), items: await Promise.all(items.map(async (r) => ({
+      id: r.id, status: r.get('status'), user: await profile(r.id), email: (await getAuth().getUser(r.id).catch(() => null))?.email ?? '',
+      kind: verify.KINDS[r.get('kind')] ?? '', link: r.get('link'), about: r.get('about'), proof: r.get('proof'), note: r.get('note') ?? '',
+      asked: iso(r.get('asked')), until: iso(r.get('until')) }))) };
+  },
+
+  'POST /verifications/settings': async (_req, body, who) => {
+    if (who.role !== 'admin') return [403, { error: 'Weryfikację ustawia tylko administrator.' }];
+    return verify.set(db, body, who.uid);
+  },
+
+  // action: approve | refuse, the latter with a reason that the person sees
+  'POST /verifications/:id': async (_req, body, who, params, { notify }) => {
+    const said = await verify.decide(db, params.id, body.action, body.note, who.uid);
+    if (typeof said !== 'string') return said;
+    await notify(params.id, `${said}_${Date.now()}`, { type: said, text: '' }, (t) => ({ title: t(said), body: t(`${said}Body`) }));
+    return { ok: true };
+  },
+
+  'POST /users/:id/badge': async (_req, body, who, params, { notify }) => {
+    if (who.role !== 'admin') return [403, { error: 'Znaczki daje tylko administrator.' }];
+    const said = await verify.give(db, params.id, body.on === true, who.uid);
+    if (body.on === true && said.ok) await notify(params.id, `verified_${Date.now()}`, { type: 'verified', text: '' }, (t) => ({ title: t('verified'), body: t('verifiedBody') }));
+    return said;
+  },
 
   // Whether the songs of Apple play in the app. Turned off here, they go silent for everybody at once.
   'GET /music': async () => ({ apple: (await db.doc('config/music').get()).get('apple') !== false }),
@@ -284,7 +316,7 @@ const routes = {
         const uid = entry.get('uid');
         const auth = await getAuth().getUser(uid).catch(() => null);
         return {
-          ...(await profile(uid)), email: auth?.email ?? '', disabled: auth?.disabled ?? false,
+          ...(await profile(uid)), badge: (await db.doc(`users/${uid}`).get()).get('verified') ?? null, email: auth?.email ?? '', disabled: auth?.disabled ?? false,
           created: auth?.metadata?.creationTime ?? null,
           posts: await count(db.collection('posts').where('author', '==', uid)),
           reportsAgainst: await count(db.collection('reports').where('author', '==', uid)),

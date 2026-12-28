@@ -8,6 +8,91 @@ const { hold, letGo } = require('./functions/hold');
 const mail = require('./functions/mail');
 const { make } = require('./functions/account');
 
+// A chain like the one of the App Store, made here.
+function store() {
+  const { execFileSync } = require('node:child_process'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'chain-')), at = (name) => path.join(dir, name);
+  const run = (...args) => execFileSync('openssl', args, { stdio: 'pipe' });
+  const make = (name, by, more) => {
+    run('ecparam', '-name', 'prime256v1', '-genkey', '-noout', '-out', at(name + '.key'));
+    run('req', '-new', '-key', at(name + '.key'), '-subj', '/CN=' + name, '-out', at(name + '.csr'));
+    fs.writeFileSync(at(name + '.ext'), more);
+    run('x509', '-req', '-in', at(name + '.csr'), '-days', '30', '-extfile', at(name + '.ext'), '-out', at(name + '.pem'), '-set_serial', String(name.length),
+      ...(by ? ['-CA', at(by + '.pem'), '-CAkey', at(by + '.key')] : ['-signkey', at(name + '.key')]));
+    return new crypto.X509Certificate(fs.readFileSync(at(name + '.pem')));
+  };
+  const root = make('root', null, 'basicConstraints=CA:TRUE');
+  const middle = make('middle', 'root', 'basicConstraints=CA:TRUE\n1.2.840.113635.100.6.2.1=ASN1:NULL');
+  const leaf = make('leafy', 'middle', '1.2.840.113635.100.6.11.1=ASN1:NULL'), plain = make('plain12', 'middle', 'basicConstraints=CA:FALSE');
+  const sign = (cert, key) => (body) => {
+    const code = (v) => Buffer.from(JSON.stringify(v)).toString('base64url');
+    const said = `${code({ alg: 'ES256', x5c: [cert, middle, root].map((c) => c.raw.toString('base64')) })}.${code({ signedDate: Date.now(), ...body })}`;
+    return `${said}.${crypto.sign('sha256', Buffer.from(said), { key: fs.readFileSync(at(key + '.key')), dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
+  };
+  return { root: root.fingerprint256, sign: sign(leaf, 'leafy'), unmarked: sign(plain, 'plain12') };
+}
+
+async function badges(refused) {
+  const verify = require('./functions/verify'), shop = store(), notices = [], day = 86400000;
+  const notify = async (uid, id, fields) => { notices.push([uid, fields.type]); };
+  const call = make({ db, auth: {}, notify, root: shop.root });
+  const as = (uid, action, more = {}) => call({ uid, token: {} }, { action, ...more });
+  const sale = (more = {}) => ({ bundleId: 'pl.rauls', productId: 'pl.rauls.plus.month', originalTransactionId: '100', expiresDate: Date.now() + 30 * day, ...more });
+  const person = async (uid) => (await db.doc(`users/${uid}`).get()).data();
+  for (const uid of ['cat', 'dan']) await db.doc(`users/${uid}`).set({ name: uid, handle: uid });
+  const ask = { kind: 'creator', link: 'https://example.com/cat', about: 'Śpiewam' };
+  await refused(as('cat', 'verifyApply', ask), 'failed-precondition'); // not open yet
+  await verify.set(db, { open: true, paid: true }, 'boss');
+  await refused(as('cat', 'verifyApply', ask), 'failed-precondition'); // no Trendy+
+
+  const good = shop.sign(sale()), [head, , end] = good.split('.');
+  const forged = `${head}.${Buffer.from(JSON.stringify(sale({ expiresDate: Date.now() + 900 * day }))).toString('base64url')}.${end}`;
+  assert.equal(verify.receipt(good), null); // the root is not Apple's
+  for (const bad of [forged, shop.unmarked(sale()), shop.sign(sale({ bundleId: 'other.app' })), shop.sign(sale({ productId: 'x' })), '', 'a.b.c']) {
+    await refused(as('cat', 'verifyPay', { receipt: bad }), 'failed-precondition');
+  }
+  const bought = await as('cat', 'verifyPay', { receipt: good });
+  assert.deepEqual([bought.plus, bought.status, bought.badge], [true, 'new', false]); // Trendy+ at once, the badge not yet
+  await refused(as('dan', 'verifyPay', { receipt: good }), 'failed-precondition'); // one purchase, one account
+
+  await refused(as('cat', 'verifyApply', { ...ask, link: 'javascript:1' }), 'failed-precondition');
+  assert.equal((await as('cat', 'verifyApply', ask)).status, 'open');
+  assert.equal((await verify.decide(db, 'cat', 'refuse', '', 'boss'))[0], 400);
+  assert.equal(await verify.decide(db, 'cat', 'refuse', 'Brak kodu', 'boss'), 'verifyno');
+  const no = await as('cat', 'verification');
+  assert.deepEqual([no.plus, no.status, no.note, (await person('cat')).verified], [true, 'refused', 'Brak kodu', undefined]);
+  await as('cat', 'verifyApply', ask);
+  await db.doc('users/cat').update({ name: 'Famous' });
+  assert.equal((await verify.decide(db, 'cat', 'approve', '', 'boss'))[0], 409);
+  assert.equal(await verify.decide(db, 'cat', 'approve', '', 'boss'), 'verified');
+  assert.equal((await person('cat')).verified, 'yes');
+
+  // It ends with the subscription and returns with it, unless the name has changed.
+  await db.doc('verifications/cat').update({ until: Timestamp.fromMillis(1) });
+  await verify.sweep(db, notify);
+  assert.deepEqual([(await person('cat')).verified, notices], [undefined, [['cat', 'verifyend']]]);
+  await as('cat', 'verifyPay', { receipt: good });
+  assert.equal((await person('cat')).verified, 'yes');
+  await as('cat', 'verifyPay', { receipt: shop.sign(sale({ revocationDate: Date.now() })) });
+  assert.equal((await person('cat')).verified, undefined);
+  await db.doc('users/cat').update({ name: 'Other' });
+  await as('cat', 'verifyPay', { receipt: good });
+  assert.deepEqual([(await person('cat')).verified, (await as('cat', 'verification')).status], [undefined, 'open']);
+
+  // Given by hand it needs no payment; taken away it does not return with one.
+  await verify.give(db, 'dan', true, 'boss');
+  assert.equal((await person('dan')).verified, 'yes');
+  await verify.give(db, 'dan', false, 'boss');
+  await as('dan', 'verifyPay', { receipt: shop.sign(sale({ originalTransactionId: '200' })) });
+  assert.equal((await person('dan')).verified, undefined);
+  await db.doc('admins/dan').set({ role: 'admin' });
+  await verify.born(db, 'dan');
+  assert.equal((await verify.give(db, 'dan', false, 'boss'))[0], 400);
+  assert.equal((await person('dan')).verified, 'official');
+  await verify.gone(db, 'cat');
+  assert.equal((await db.doc('receipts/100').get()).exists, false);
+}
+
 (async () => {
   const at = Timestamp.now();
   await db.doc('users/ann').set({ handle: 'ann' });
@@ -90,6 +175,7 @@ const { make } = require('./functions/account');
   const written = (await db.collection('support').get()).docs[0].data();
   assert.deepEqual([written.uid, written.email, written.subject, written.status], [null, 'guest@example.com', 'Dane osobowe', 'open']);
   assert.ok(!(await db.collection('limits').get()).docs.some((row) => JSON.stringify([row.id, row.data()]).includes('9.9.9.9')));
+  await badges(refused);
   mail.use(null);
   assert.deepEqual(await call(null, { action: 'reset', email: 'ann@example.com' }, from('PL')), { sent: false, on: false });
   console.log('account passed');
