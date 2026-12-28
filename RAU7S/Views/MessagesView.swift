@@ -508,6 +508,8 @@ struct ChatView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var confirmDelete = false
+    @State private var picking = false
+    @Environment(\.colorScheme) private var scheme
     /// The conversation whose messages this page is listening to.
     @State private var listening: String?
     @State private var draft = ""
@@ -573,9 +575,16 @@ struct ChatView: View {
                                     .foregroundStyle(Color.textSecondary)
                                     .padding(.top, previous == nil ? 4 : 18).padding(.bottom, 8)
                             }
-                            Bubble(text: item.text, mine: item.from == store.viewer,
-                                   last: next == nil || next?.from != item.from || pause(item, next))
-                                .padding(.top, previous?.from == item.from ? 2 : 10)
+                            Group {
+                                if let gif = item.gif {
+                                    SentGif(gif: gif)
+                                        .frame(maxWidth: .infinity, alignment: item.from == store.viewer ? .trailing : .leading)
+                                } else {
+                                    Bubble(text: item.text, mine: item.from == store.viewer,
+                                           last: next == nil || next?.from != item.from || pause(item, next))
+                                }
+                            }
+                            .padding(.top, previous?.from == item.from ? 2 : 10)
                         }
                         .id(item.id)
                     }
@@ -614,6 +623,10 @@ struct ChatView: View {
             if PushCenter.shared.openChat == person.id { PushCenter.shared.openChat = nil }
         }
         .notice("Nie udało się wysłać", $problem)
+        .sheet(isPresented: $picking) { GifPicker { send($0) }.optionSheet(scheme) }
+        #if DEBUG
+        .task { if ScreenTour.screen == "gifs" { try? await Task.sleep(for: .seconds(1)); picking = true } }
+        #endif
     }
 
     /// True when a quarter of an hour or more lies between two messages, or there is nothing before.
@@ -676,9 +689,15 @@ struct ChatView: View {
             switch composer {
             case .input:
                 HStack(alignment: .bottom, spacing: 10) {
-                    TextField("Napisz wiadomość", text: $draft, axis: .vertical)
-                        .lineLimit(1...5)
-                        .padding(.horizontal, 14).padding(.vertical, 10)
+                    HStack(alignment: .bottom, spacing: 0) {
+                        TextField("Napisz wiadomość", text: $draft, axis: .vertical)
+                            .lineLimit(1...5)
+                            .padding(.horizontal, 14).padding(.vertical, 10)
+                        // Not in a request: what a stranger sends first is words.
+                        if Klipy.available, draft.isEmpty, friend || thread?.status == "open" {
+                            GifButton { picking = true }.padding(.trailing, 4)
+                        }
+                    }
                         .liquidGlass(RoundedRectangle(cornerRadius: 21, style: .continuous))
                     Button(action: send) {
                         Image(systemName: "arrow.up")
@@ -731,6 +750,16 @@ struct ChatView: View {
                 draft = text
                 problem = CloudFailure.describe(error)
             }
+        }
+    }
+
+    private func send(_ gif: Gif) {
+        guard !sending else { return }
+        sending = true
+        Task {
+            defer { sending = false }
+            do { try await messaging.send(Gif.word, gif: gif, to: person, friend: friend) }
+            catch { problem = CloudFailure.describe(error) }
         }
     }
 

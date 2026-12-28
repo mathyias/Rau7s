@@ -65,6 +65,11 @@ jobs:
           python3 tools/configure_firebase.py
           plutil -lint RAU7S/GoogleService-Info.plist
 
+      - name: Add the KLIPY key for GIFs
+        env:
+          KLIPY_KEY: ${{ secrets.KLIPY_KEY }}
+        run: python3 tools/configure_klipy.py
+
       - name: Generate project and resolve Swift packages
         run: |
           set -euo pipefail

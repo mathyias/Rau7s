@@ -1129,6 +1129,14 @@ struct SongCredits: View {
                 Text("Fragmenty utworów udostępnia iTunes, a teksty z czasami biblioteka LRCLIB. Utwory i teksty należą do ich autorów. Link do całego utworu znajdziesz w menu posta. Serwisy te widzą adres IP urządzenia i to, czego szukasz.")
             }
             .listRowBackground(Color.surface)
+            Section {
+                Link(destination: URL(string: "https://klipy.com")!) { Text(verbatim: "KLIPY") }
+            } header: {
+                Text(verbatim: "GIF")
+            } footer: {
+                Text(verbatim: "Powered by KLIPY")
+            }
+            .listRowBackground(Color.surface)
             Section("Licencje") {
                 ForEach(Self.licenses.keys.sorted(), id: \.self) { name in
                     if let page = URL(string: Self.licenses[name] ?? "") { Link(destination: page) { Text(verbatim: name) } }

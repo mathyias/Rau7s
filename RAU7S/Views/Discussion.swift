@@ -11,6 +11,8 @@ struct DiscussionPanel<Top: View>: View {
     @State private var replyTarget: Comment?
     @AppStorage("commentOrder") private var orderRaw = CommentOrder.newest.rawValue
     @State private var writing = false
+    @State private var picking = false
+    @Environment(\.colorScheme) private var scheme
     let post: Post
     let jumpToComments: Bool
     /// Changing this value puts the cursor in the comment field (the speech bubble on the photo does it).
@@ -109,11 +111,15 @@ struct DiscussionPanel<Top: View>: View {
                             .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
                     }
                 }
-                MentionText(item.text)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
+                if let gif = item.gif {
+                    SentGif(gif: gif, widest: 180).padding(.vertical, 4)
+                } else {
+                    MentionText(item.text)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
                 HStack(spacing: 10) {
                     if !post.closed {
                         Button {
@@ -175,6 +181,7 @@ struct DiscussionPanel<Top: View>: View {
             HStack(alignment: .bottom, spacing: 4) {
                 TagField(placeholder: replyTarget == nil ? LocalizedStringKey("Dodaj komentarz…") : LocalizedStringKey("Napisz odpowiedź…"),
                          text: $draft, focused: $writing, maxLines: 3)
+                if Klipy.available, empty { GifButton { writing = false; picking = true }.padding(.bottom, -2) }
                 Button {
                     guard !sending else { return }
                     let text = draft
@@ -208,6 +215,17 @@ struct DiscussionPanel<Top: View>: View {
             .liquidGlass(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
+        .sheet(isPresented: $picking) { GifPicker { send($0) }.optionSheet(scheme) }
+    }
+
+    private func send(_ gif: Gif) {
+        guard !sending else { return }
+        sending = true
+        justSent = true
+        Task {
+            defer { sending = false; justSent = false }
+            if await store.comment(Gif.word, gif: gif, on: post.id, parent: replyTarget?.id) { replyTarget = nil }
+        }
     }
 }
 

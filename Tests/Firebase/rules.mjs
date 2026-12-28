@@ -423,6 +423,12 @@ try {
   await assertSucceeds(updateDoc(item(bob), { likedBy: arrayRemove('bob') }));
   const reply = 'A343A66A-CDFF-4F86-9502-D7EE9C302F44';
   const nested = 'B343A66A-CDFF-4F86-9502-D7EE9C302F45';
+  const gif = (url) => ({ author: 'bob', text: 'GIF', created: serverTimestamp(), gif: { slug: 'cat', url, w: 200, h: 100 } });
+  const gifDoc = () => doc(bob.db, 'posts', id, 'comments', randomUUID().toUpperCase());
+  await assertSucceeds(setDoc(gifDoc(), gif('https://static.klipy.com/ii/cat.gif')));
+  await assertFails(setDoc(gifDoc(), gif('https://static.klipy.com.evil.com/cat.gif')));
+  await assertFails(setDoc(gifDoc(), gif('https://evil.com/?https://static.klipy.com/cat.gif')));
+  await assertFails(setDoc(gifDoc(), { ...gif('https://static.klipy.com/a.gif'), gif: 'https://static.klipy.com/a.gif' }));
   const replyDoc = (actor, key) => doc(actor.db, 'posts', id, 'comments', key);
   const replyBody = (author, parent) => ({ author, text: 'Odp', created: serverTimestamp(), parent });
   await assertSucceeds(setDoc(replyDoc(alice, reply), replyBody('alice', comment)));
@@ -494,6 +500,7 @@ try {
   await assertFails(getDocFromServer(thread(charlie, alice, bob)));
   await assertFails(getDocFromServer(line(charlie, alice, bob, 'm1')));
   await assertSucceeds(getDocFromServer(line(bob, alice, bob, 'm1')));
+  await assertFails(setDoc(line(bob, alice, bob, 'mg'), { from: 'bob', text: 'GIF', created: serverTimestamp(), gif: { slug: 'x', url: 'http://static.klipy.com/a.gif', w: 1, h: 1 } }));
   await assertFails(setDoc(line(charlie, alice, bob, 'm3'), { from: 'charlie', text: 'x', created: serverTimestamp() }));
   await assertFails(setDoc(line(bob, alice, bob, 'm4'), { from: 'alice', text: 'x', created: serverTimestamp() }));
   await assertSucceeds(updateDoc(thread(alice, alice, bob), { 'seen.alice': serverTimestamp() }));

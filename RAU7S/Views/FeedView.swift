@@ -391,7 +391,7 @@ struct FeedView: View {
         case "newmessage":
             selected = .messages
             messagesPath = [.newMessage]
-        case "chat", "chatmenu":
+        case "chat", "chatmenu", "gifs":
             selected = .messages
             if let person = store.messaging.conversations.first?.other ?? friend { messagesPath = [.chat(person)] }
         case "profile": selected = .profile

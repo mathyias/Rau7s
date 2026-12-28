@@ -125,6 +125,14 @@ service cloud.firestore {
       return d.audience == 'friends' || (d.audience == 'all' && !closed(d.author));
     }
 
+    // A comment or a message can be a GIF of KLIPY: only its address there, never a file from anywhere else.
+    function validGif(d) {
+      return !('gif' in d) || (d.gif is map && d.gif.keys().hasOnly(['slug', 'url', 'w', 'h'])
+        && d.gif.slug is string && d.gif.slug.size() <= 300
+        && d.gif.url is string && d.gif.url.size() <= 500 && d.gif.url.matches('https://static[0-9]*[.]klipy[.]com/.+')
+        && d.gif.w is int && d.gif.w > 0 && d.gif.h is int && d.gif.h > 0);
+    }
+
     // The name of a place its author has chosen, never where the phone is.
     function validPlace() {
       let d = request.resource.data;
@@ -410,7 +418,8 @@ service cloud.firestore {
         // The author can close the conversation: what is there stays, nothing new comes.
         allow create: if signedIn() && uuid(commentID) && visible() && exists(profile(request.auth.uid))
           && !get(post(id)).data.get('closed', false)
-          && request.resource.data.keys().hasOnly(['author', 'text', 'created', 'parent'])
+          && request.resource.data.keys().hasOnly(['author', 'text', 'created', 'parent', 'gif'])
+          && validGif(request.resource.data)
           && validParent()
           && self(request.resource.data.author) && request.resource.data.created == request.time
           && request.resource.data.text is string && request.resource.data.text.size() > 0
@@ -508,7 +517,8 @@ service cloud.firestore {
         allow get, list: if signedIn() && request.auth.uid in get(parent()).data.members;
         allow create: if signedIn()
           && request.auth.uid in getAfter(parent()).data.members
-          && request.resource.data.keys().hasOnly(['from', 'text', 'created'])
+          && request.resource.data.keys().hasOnly(['from', 'text', 'created', 'gif'])
+          && validGif(request.resource.data)
           && request.resource.data.from == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000

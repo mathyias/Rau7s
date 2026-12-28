@@ -423,13 +423,13 @@ final class SocialStore: ObservableObject {
         apply { try await $0.removeComment([commentID] + replies, on: id) }
     }
 
-    func comment(_ text: String, on id: String, parent: UUID? = nil) async -> Bool {
+    func comment(_ text: String, gif: Gif? = nil, on id: String, parent: UUID? = nil) async -> Bool {
         let cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return false }
         do {
             guard cleaned.count <= 3000 else { throw CloudFailure(String(localized: "Skróć komentarz do 3000 znaków.")) }
             try cloud.requireSession()
-            try await cloud.comment(cleaned, on: id, parent: parent)
+            try await cloud.comment(cleaned, gif: gif, on: id, parent: parent)
             if suited, let post = library.post(id), post.author != viewer {
                 taste.add(1.5, for: post)
                 saveTaste()

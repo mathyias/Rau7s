@@ -746,7 +746,7 @@ final class FirebaseLibrary {
         return Comment(id: uuid, author: Person(rawValue: author), text: text,
                        parent: (data["parent"] as? String).flatMap { UUID(uuidString: $0) },
                        created: (data["created"] as? Timestamp)?.dateValue(), likedBy: Set(likers),
-                       likes: (data["likeCount"] as? NSNumber)?.intValue)
+                       likes: (data["likeCount"] as? NSNumber)?.intValue, gif: Gif(data["gif"]))
     }
 
     /// Puts a thread together from what the listener has brought and the older comments that replies belong to.
@@ -1143,10 +1143,11 @@ final class FirebaseLibrary {
         if value { try await ref.setData(["postID": id]) } else { try await ref.delete() }
     }
 
-    func comment(_ text: String, on id: String, parent: UUID? = nil) async throws {
+    func comment(_ text: String, gif: Gif? = nil, on id: String, parent: UUID? = nil) async throws {
         let ref = posts.document(id).collection("comments").document(UUID().uuidString)
         var data: [String: Any] = ["author": viewer.id, "text": text, "created": FieldValue.serverTimestamp()]
         if let parent { data["parent"] = parent.uuidString }
+        if let gif { data["gif"] = gif.fields }
         try await ref.setData(data)
     }
 
