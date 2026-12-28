@@ -1,0 +1,45 @@
+name: One-off administrator
+# Runs once from its own branch and is never merged: makes support@whostrendy.com an administrator of the back office.
+on:
+  push:
+    branches: [claude/admin-support-mailbox]
+permissions:
+  contents: read
+jobs:
+  grant:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: |
+          cd functions
+          npm ci --no-audit --no-fund --silent
+          cat > /tmp/grant.cjs <<'JS'
+          const { createRequire } = require('module');
+          const need = createRequire(process.cwd() + '/x.js');
+          const { initializeApp, cert } = need('firebase-admin/app');
+          const { getAuth } = need('firebase-admin/auth');
+          const { getFirestore } = need('firebase-admin/firestore');
+          (async () => {
+            initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
+            const email = 'support@whostrendy.com';
+            let made = false;
+            const user = await getAuth().getUserByEmail(email).catch(async (error) => {
+              if (error.code !== 'auth/user-not-found') throw error;
+              made = true;
+              // Nobody knows this password: the first one is set by the link in the mail.
+              return getAuth().createUser({ email, password: require('crypto').randomBytes(32).toString('base64url') });
+            });
+            const db = getFirestore();
+            await db.doc(`admins/${user.uid}`).set({ role: 'admin' }, { merge: true });
+            const all = await db.collection('admins').get();
+            const keys = await db.collection('passkeys').get();
+            const holders = new Set(keys.docs.map((k) => k.get('uid')));
+            console.log(JSON.stringify({ made, admins: all.size, othersWithKey: all.docs.filter((d) => d.id !== user.uid && holders.has(d.id)).length }));
+          })().catch((error) => { console.error(error.code ?? '', error.message); process.exit(1); });
+          JS
+          node /tmp/grant.cjs
