@@ -739,19 +739,20 @@ struct SongSheet: View {
     /// The song goes on when the window closes, as it lies under the picture.
     var plays = false
     /// One song needs half the screen and leaves the camera to be seen; the list needs more.
-    @State private var room = OptionSheet.tall
+    @State private var tall = true
+    @ObservedObject private var clock = ClockColumn.shared
     static let height: CGFloat = 376
-    private static let low = PresentationDetent.height(height)
+    private var low: PresentationDetent { .height(clock.fitting(Self.height)) }
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(spacing: 12) {
             SheetHead(title: Text("Muzyka")) { dismiss() }
-            SongPicker(music: $music, making: $making, film: film) { room = $0 ? OptionSheet.tall : Self.low }
+            SongPicker(music: $music, making: $making, film: film) { tall = $0 }
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .foregroundStyle(.white).tint(.white)
-        .presentationDetents([Self.low, OptionSheet.tall], selection: $room)
+        .presentationDetents([low, OptionSheet.tall], selection: Binding(get: { tall ? OptionSheet.tall : low }, set: { tall = $0 != low }))
         // Under the studio's window the picture stays bright: the words run there while they are set.
         .presentationBackgroundInteraction(plays ? .enabled : .automatic)
         .optionSheet(.dark)

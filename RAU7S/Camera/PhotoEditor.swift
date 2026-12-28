@@ -60,6 +60,7 @@ struct PhotoEditor: View {
     /// Folded, every tool opens in the same window of glass; unfolded there is room for it beside the picture.
     @State private var narrow = false
     @State private var windowOpen = false
+    @ObservedObject private var clock = ClockColumn.shared
     /// What the window shows, also while it goes away.
     @State private var inWindow = StudioTool.look
     @State private var room = PresentationDetent.height(StudioTool.look.height)
@@ -135,7 +136,7 @@ struct PhotoEditor: View {
             inWindow = now
             room = fullRoom
         }
-        .onChange(of: tuning) { if room != Self.lowest { room = fullRoom } }
+        .onChange(of: fullRoom) { _, now in if room != Self.lowest { room = now } }
         .onChange(of: busy) { _, now in if now, windowOpen { room = Self.lowest } }
         // The words are written over the whole page.
         .onChange(of: composing == nil) { _, closed in if !closed, narrow { tool = nil } }
@@ -216,7 +217,7 @@ struct PhotoEditor: View {
     }
 
     private var fullRoom: PresentationDetent {
-        inWindow == .look && tuning ? .height(SongSheet.height) : .height(inWindow.height)
+        .height(clock.fitting(inWindow == .look && tuning ? SongSheet.height : inWindow.height))
     }
 
     /// The open tool, folded: the same window for each of them.
@@ -714,6 +715,11 @@ struct PhotoEditor: View {
             music?.words = false
         case "studio-look": tool = .look
         case "studio-songs", "studio-sounds": tool = .music; music = nil
+        // The island grows while the window is open: it has to go lower by itself.
+        case "studio-squeeze":
+            tool = .music
+            music = nil
+            Task { try? await Task.sleep(for: .seconds(3)); ClockColumn.shared.grows() }
         case "studio-sound-maker": tool = .music; music = nil; making = true
         case "studio-offer":
             if let song = SongBook.all.first {

@@ -105,6 +105,7 @@ private struct ChoiceSheet: View {
     let close: LocalizedStringKey
     let options: [Choice]
     let done: (Choice?) -> Void
+    @ObservedObject private var clock = ClockColumn.shared
     /// As high as what is in it.
     @State private var height: CGFloat = 280
     private static let tallest: CGFloat = 390
@@ -124,7 +125,7 @@ private struct ChoiceSheet: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
-        .presentationDetents(height > Self.tallest ? [.height(Self.tallest), OptionSheet.tall] : [.height(height)])
+        .presentationDetents(height > Self.tallest ? [.height(clock.fitting(Self.tallest)), OptionSheet.tall] : [.height(clock.fitting(height))])
         .foregroundStyle(Color.textPrimary)
         .tint(Color.brand)
         .accessibilityAction(.escape) { done(nil) }

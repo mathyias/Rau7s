@@ -185,6 +185,7 @@ private struct RailMeasure: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.railColumn, column)
+            .background { IslandReader(column: column) }
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.trailing } action: { column = $0 >= 40 ? $0 : 0 }
     }
 }
