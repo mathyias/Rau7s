@@ -366,7 +366,7 @@ struct FeedView: View {
                 .max { ($0.value.count, $0.key.id) < ($1.value.count, $1.key.id) }?.key ?? friend
             : friend
         if ScreenTour.clean {
-            let faces = store.people.filter { $0 != store.viewer && store.library.profile($0).avatarFile != nil }
+            let faces = store.people.filter { $0 != store.viewer && (store.avatarFile($0) ?? store.avatarPostID($0)) != nil }
             store.messaging.pose(with: Array(faces.prefix(6)))
         }
         switch screen {
