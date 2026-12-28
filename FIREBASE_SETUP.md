@@ -240,7 +240,7 @@ service cloud.firestore {
     match /users/{uid} {
       function validProfile() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['name', 'handle', 'bio', 'avatarPostID', 'avatarFile', 'nameChanged', 'handleChanged', 'invites', 'messages', 'private', 'friends'])
+        return d.keys().hasOnly(['name', 'handle', 'bio', 'avatarPostID', 'avatarFile', 'nameChanged', 'handleChanged', 'invites', 'messages', 'private', 'friends', 'verified'])
           && d.name is string && d.name.size() > 0 && d.name.size() <= 50
           && d.handle is string && d.handle.matches('^[a-z0-9._]{1,30}$')
           && !(d.handle in ['.', '..']) && !d.handle.matches('^__.*__$')
@@ -255,6 +255,13 @@ service cloud.firestore {
           && (!('private' in d) || d.private is bool)
           && (!('friends' in d) || d.friends in ['everyone', 'friends', 'nobody']);
       }
+      // The badge is given by the server only (functions/verify.js), and stands beside the name that was checked.
+      function badgeRule() {
+        let d = request.resource.data;
+        let o = resource.data;
+        return d.get('verified', null) == o.get('verified', null)
+          && (o.get('verified', null) != 'yes' || (d.name == o.name && d.handle == o.handle));
+      }
       // The name changes freely; the nickname (handle) once every 30 days. A change stamps the server time; any
       // other edit must leave the stamp exactly as it was. The old nameChanged stamp stays as it is.
       function handleRule() {
@@ -268,8 +275,9 @@ service cloud.firestore {
       }
       allow read: if signedIn();
       allow create: if self(uid) && validProfile()
-        && !('nameChanged' in request.resource.data) && !('handleChanged' in request.resource.data);
-      allow update: if self(uid) && validProfile() && handleRule()
+        && !('nameChanged' in request.resource.data) && !('handleChanged' in request.resource.data)
+        && !('verified' in request.resource.data);
+      allow update: if self(uid) && validProfile() && handleRule() && badgeRule()
         && (request.resource.data.handle == resource.data.handle ||
             !existsAfter(handleIndex(resource.data.handle)));
 
@@ -376,7 +384,10 @@ service cloud.firestore {
       allow get: if signedIn();
       allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid == request.auth.uid
-        && getAfter(profile(request.auth.uid)).data.handle == name;
+        && getAfter(profile(request.auth.uid)).data.handle == name
+        // Nicks that would pass for ours.
+        && (!name.matches('^(trendy|whostrendy|who.?s.?trendy|admin|administrator|support|official|moderator|help|security)$|^(trendy|whostrendy)[._].*|.*[._](trendy|whostrendy)$')
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
       allow delete: if self(resource.data.uid)
         && getAfter(profile(request.auth.uid)).data.handle != name;
     }
@@ -942,3 +953,11 @@ messages of Firebase:
 1. In the mailbox account turn on 2-step verification, then make an app password (Google account → Security → App passwords).
 2. GitHub → Settings → Secrets and variables → Actions: `SMTP_USER` (the address) and `SMTP_PASSWORD` (the app password).
 3. Run the workflow *Firebase functions* by hand.
+
+## Trendy+ and the badge of a verified account
+
+`functions/verify.js`. The subscription `pl.rauls.plus.month` (App Store Connect) gives Trendy+ at once; the app hands its signed
+receipt to the server, which checks Apple's signature. With Trendy+ somebody can ask for the badge: a link to a page or profile of
+theirs that carries the code from the app. Whoever works in the back office looks at it under *Weryfikacja*. Requests are taken
+only after *Zacznij przyjmować*. A refusal leaves the rest of Trendy+ alone. The account of an administrator has the badge from
+the moment its profile is made, and only it can take nicks such as `trendy` or `support`.

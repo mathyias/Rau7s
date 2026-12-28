@@ -20,6 +20,7 @@ const icons = {
   reports: 'M5 21V4M5 4h12l-2.5 4L17 12H5',
   support: 'M4 5h16v11H9l-5 4z',
   users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M2.5 20c.4-3.6 3-5.5 6.5-5.5s6.100 1.900 6.500 5.500M16 4.500a3.500 3.500 0 0 1 0 6.500M18.500 15c1.800.9 2.800 2.600 3 5',
+  badges: 'M4 4h16v16H4zM8 12.200l2.800 2.800L16 9.500',
   ads: 'M4 10v4h3l9 4V6l-9 4zM19 9.5v5M8 14.500l1 5h2.500',
   music: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
 };
@@ -41,10 +42,10 @@ const when = (iso) => {
   return new Date(iso).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' });
 };
 const reasons = { spam: 'Spam', inappropriate: 'Nieodpowiednie treści', harassment: 'Nękanie', rights: 'Cudza muzyka lub treść', other: 'Inny powód' };
-const names = { overview: 'Przegląd', reports: 'Zgłoszenia', support: 'Wsparcie', users: 'Osoby', ads: 'Reklamy', music: 'Muzyka' };
+const names = { overview: 'Przegląd', reports: 'Zgłoszenia', support: 'Wsparcie', users: 'Osoby', badges: 'Weryfikacja', ads: 'Reklamy', music: 'Muzyka' };
 
 let auth, me = null, tab = 'overview', numbers = null, query = '', turn = 0;
-const handled = { reports: false, support: false };
+const handled = { reports: false, support: false, badges: false };
 
 function toast(message) {
   document.querySelector('.toast')?.remove();
@@ -176,7 +177,7 @@ async function shell() {
   const mine = ++turn;
   const nav = el('nav', { ariaLabel: 'Panel' });
   const drawNav = () => nav.replaceChildren(...Object.keys(names).map((id) => {
-    const open = { reports: numbers?.reportsOpen, support: numbers?.supportOpen }[id];
+    const open = { reports: numbers?.reportsOpen, support: numbers?.supportOpen, badges: numbers?.badgesOpen }[id];
     const b = el('button', { type: 'button', className: id === tab ? 'on' : '', onclick: () => go(id) }, icon(id),
       el('span', { textContent: names[id] }), open > 0 && el('span', { className: 'n', textContent: open }));
     if (id === tab) b.setAttribute('aria-current', 'page');
@@ -192,7 +193,7 @@ async function shell() {
     el('main', {}, el('div', { className: 'head' }, el('h1', { textContent: names[tab] }), button('Odśwież', '', shell)), body)));
   const counted = api('/stats').then((s) => { numbers = s; if (mine === turn) drawNav(); });
   try {
-    const page = await ({ overview: () => counted.then(overview), reports, support, users, ads, music })[tab]();
+    const page = await ({ overview: () => counted.then(overview), reports, support, users, badges, ads, music })[tab]();
     if (mine === turn) body.replaceChildren(page);
   } catch (e) {
     if (mine === turn) body.replaceChildren(el('p', { className: 'err', textContent: e.message }), button('Spróbuj ponownie', '', shell));
@@ -206,7 +207,7 @@ function overview() {
   const log = el('div');
   if (me.role === 'admin') api('/log').then(({ items }) => { if (items.length) log.replaceChildren(el('h2', { textContent: 'Ostatnie zmiany w panelu', style: 'margin:34px 0 10px;font-size:22px' }),
     ...items.map((i) => text(`${when(i.at)} · ${i.who} · ${i.what}`))); }).catch(() => {});
-  return el('div', {}, el('div', { className: 'nums' }, cell(numbers.reportsOpen, 'Zgłoszenia do sprawdzenia', 'reports'), cell(numbers.supportOpen, 'Wiadomości bez odpowiedzi', 'support'),
+  return el('div', {}, el('div', { className: 'nums' }, cell(numbers.reportsOpen, 'Zgłoszenia do sprawdzenia', 'reports'), cell(numbers.supportOpen, 'Wiadomości bez odpowiedzi', 'support'), cell(numbers.badgesOpen ?? 0, 'Prośby o weryfikację', 'badges'),
     cell(numbers.users, 'Osoby'), cell(numbers.posts, 'Posty'), cell(numbers.postsWeek, 'Posty z ostatnich 7 dni')), log);
 }
 
@@ -295,13 +296,18 @@ function users() {
     if (mine === asked) result.replaceChildren(...rows);
   };
   const card = (u) => el('article', { className: 'item flat' }, el('div', {},
-    el('div', { className: 'row' }, el('h3', { textContent: u.name || u.handle }), u.disabled && el('span', { className: 'state bad', textContent: 'Zablokowane' })),
+    el('div', { className: 'row' }, el('h3', { textContent: u.name || u.handle }), u.badge && el('span', { className: 'state good', textContent: u.badge === 'official' ? 'Konto Trendy' : 'Zweryfikowane' }), u.disabled && el('span', { className: 'state bad', textContent: 'Zablokowane' })),
     text(`@${u.handle} · ${u.email || 'brak e-maila'} · od ${when(u.created) || 'nie wiadomo kiedy'}`),
     text(`Posty: ${u.posts} · zgłoszenia na tę osobę: ${u.reportsAgainst}`),
     el('div', { className: 'row acts' }, button('Zmień znak w mailach', '', async () => {
       if (!await ask('Zmienić znak?', `Zrób to tylko na prośbę tej osoby, wysłaną z jej konta. @${u.handle} dostanie powiadomienie i zobaczy nowy znak w Ustawieniach → Bezpieczeństwo.`, 'Zmień')) return;
       await api(`/users/${u.uid}/sign`, {});
       toast('Znak zmieniony');
+    }), me.role === 'admin' && u.badge !== 'official' && button(u.badge ? 'Zabierz znaczek' : 'Daj znaczek', '', async () => {
+      if (!await ask(u.badge ? 'Zabrać znaczek?' : 'Dać znaczek za darmo?', u.badge ? `Zniknie przy @${u.handle} od razu i nie wróci sam, nawet z Trendy+.` : `@${u.handle} dostanie znaczek bez prośby i bez Trendy+. Zrób to tylko, gdy wiesz, kto to jest.`, u.badge ? 'Zabierz' : 'Daj')) return;
+      await api(`/users/${u.uid}/badge`, { on: !u.badge });
+      toast(u.badge ? 'Znaczek zabrany' : 'Znaczek dany');
+      await find();
     }), me.role === 'admin' && u.uid !== me.uid && button(u.disabled ? 'Odblokuj konto' : 'Zablokuj konto', u.disabled ? '' : 'bad', async () => {
       if (!u.disabled && !await ask('Zablokować konto?', `@${u.handle} nie zaloguje się do aplikacji. Posty zostaną, a blokadę można zdjąć.`, 'Zablokuj')) return;
       await api('/users/' + u.uid, { disabled: !u.disabled });
@@ -364,6 +370,32 @@ async function ads() {
         button('Usuń', 'bad', async () => { if (await ask('Usunąć reklamę?', 'Zniknie razem z licznikami. Tego nie można cofnąć.', 'Usuń')) await act('remove', 'Reklama usunięta')(); }))));
   };
   return el('div', {}, switchCard, items.map(card), boss && add);
+}
+
+async function badges() {
+  const { open, paid, items } = await api('/verifications');
+  const change = (next, done) => async () => { await api('/verifications/settings', { open, paid, ...next }); toast(done); await shell(); };
+  const rules = el('article', { className: 'item flat' }, el('div', {},
+    el('div', { className: 'row' }, el('h3', { textContent: 'Prośby o znaczek' }), el('span', { className: 'state ' + (open ? 'good' : 'bad'), textContent: open ? 'Przyjmujemy' : 'Zamknięte' }),
+      el('span', { className: 'state ' + (paid ? 'good' : 'warn'), textContent: paid ? 'Tylko z Trendy+' : 'Dla wszystkich, za darmo' })),
+    el('p', { className: 'msg', style: 'max-width:38em', textContent: 'Znaczek jest częścią Trendy+. Trendy+ działa od razu, a o znaczku decydujesz Ty. Po odmowie reszta Trendy+ zostaje.' }),
+    me.role === 'admin' && el('div', { className: 'row acts' }, button(open ? 'Zamknij' : 'Zacznij przyjmować', open ? '' : 'main', change({ open: !open }, open ? 'Zamknięte' : 'Przyjmujemy prośby')),
+      button(paid ? 'Pozwól prosić bez Trendy+' : 'Wymagaj Trendy+', '', change({ paid: !paid }, 'Zapisane')))));
+  const states = { approved: ['good', 'Zatwierdzone'], refused: ['bad', 'Odmowa'] };
+  return el('div', {}, rules, list('badges', items, (v) => {
+    const why = el('textarea', { placeholder: 'Powód odmowy, ta osoba go zobaczy', ariaLabel: 'Powód odmowy' });
+    const act = async (action, done) => { await api('/verifications/' + v.id, { action, note: why.value }); toast(done); await shell(); };
+    const waits = v.status === 'open';
+    return el('article', { className: 'item flat' }, el('div', {},
+      el('div', { className: 'row' }, el('h3', { textContent: v.user.name || 'Konto' }), !waits && el('span', { className: 'state ' + states[v.status][0], textContent: states[v.status][1] })),
+      el('p', { className: 'muted', style: 'margin:4px 0' }, person(v.user), ` · ${v.kind} · ${v.email || 'brak e-maila'} · ${when(v.asked)}`),
+      el('p', { className: 'msg', textContent: v.about }),
+      el('p', { className: 'msg' }, el('a', { href: v.link, target: '_blank', rel: 'noopener noreferrer', textContent: v.link })),
+      waits ? [text(`Na tej stronie albo w opisie tego profilu ma stać kod ${v.proof}. Bez niego to może być ktoś, kto się podszywa.`), why,
+        el('div', { className: 'row acts' }, button('Zatwierdź', 'main', async () => {
+          if (await ask('Zatwierdzić?', `Kod ${v.proof} stoi na podanej stronie, a nazwa i nick zgadzają się z tą osobą. Znaczek pojawi się od razu.`, 'Zatwierdź')) await act('approve', 'Zatwierdzone');
+        }), button('Odmów', 'bad', () => act('refuse', 'Odmowa wysłana')))] : v.note && text('Powód: ' + v.note)));
+  }, 'Nikt nie czeka na weryfikację.'));
 }
 
 async function music() {

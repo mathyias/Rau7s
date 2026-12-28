@@ -72,6 +72,25 @@ try {
   rename.update(profile(alice), { handle: 'alice2', handleChanged: serverTimestamp() });
   await assertSucceeds(rename.commit());
 
+  // The badge comes from the server only, and the name beside it stays as it was checked.
+  await assertFails(updateDoc(profile(alice), { verified: 'yes' }));
+  await assertFails(setDoc(profile(bob), { name: 'bob', bio: '', handle: 'bob', avatarPostID: '', verified: 'official' }));
+  const badge = (value) => env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), 'users/alice'), { verified: value }));
+  await badge('yes');
+  await assertFails(updateDoc(profile(alice), { name: 'Somebody famous' }));
+  await assertFails(updateDoc(profile(alice), { verified: 'official' }));
+  await assertFails(updateDoc(profile(alice), { verified: deleteField() }));
+  await assertSucceeds(updateDoc(profile(alice), { bio: 'Hi', name: 'alice' }));
+  await badge('official');
+  await assertSucceeds(updateDoc(profile(alice), { name: 'Trendy' }));
+  await badge(deleteField());
+  await assertFails(getDocFromServer(doc(alice.db, 'verifications/alice')));
+  // Nicks that would pass for ours are for our own account.
+  const dora = client('dora');
+  for (const nick of ['trendy', 'support', 'trendy.help', 'the_trendy']) await assertFails(register(dora, nick));
+  await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'admins/dora'), { role: 'admin' }));
+  await assertSucceeds(register(dora, 'trendy'));
+
   await assertFails(upload(bob, main));
   await assertFails(upload(alice, 'frame2', 'text/plain'));
   await assertFails(upload(alice, 'frame5'));
