@@ -2,8 +2,36 @@ import SwiftUI
 import AuthenticationServices
 import FirebaseCore
 import FirebaseAuth
+import LocalAuthentication
 
-/// Signing in with Face ID instead of a password. The phone keeps the key, the server (functions/passkeys.js) only the public half.
+/// What this phone knows its owner by: some have Face ID, some Touch ID.
+enum Biometry {
+    private static let kind: LABiometryType = {
+        let context = LAContext()
+        // The kind is known only after asking, whatever the answer is. Nothing is shown to the person.
+        _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+        return context.biometryType
+    }()
+
+    /// Apple's name for it, the same in every language, or nil on a phone without either.
+    static var name: String? {
+        switch kind {
+        case .faceID: "Face ID"
+        case .touchID: "Touch ID"
+        default: nil
+        }
+    }
+
+    static var symbol: String {
+        switch kind {
+        case .faceID: "faceid"
+        case .touchID: "touchid"
+        default: "key.fill"
+        }
+    }
+}
+
+/// Signing in with Face ID or Touch ID instead of a password. The phone keeps the key, the server (functions/passkeys.js) only the public half.
 @MainActor
 enum Passkeys {
     struct Key: Decodable, Identifiable, Equatable {

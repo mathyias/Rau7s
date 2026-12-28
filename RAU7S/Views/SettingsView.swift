@@ -309,13 +309,14 @@ struct SecuritySettings: View {
                 }
                 Button(action: add) {
                     HStack {
-                        SettingsRow(icon: "faceid", title: "Dodaj klucz dostępu")
+                        SettingsRow(icon: Biometry.symbol, title: "Dodaj klucz dostępu")
                         if adding { Spacer(); RaulsLoader() }
                     }
                 }
                 .disabled(adding)
             } header: { Text("Klucz dostępu") } footer: {
-                Text("Logujesz się twarzą zamiast hasłem. Klucza nie da się podejrzeć ani wyłudzić, a na Twoich urządzeniach Apple jest od razu.")
+                Text(Biometry.name.map { LocalizedStringKey("\($0) zamiast hasła. Klucza nie da się podejrzeć ani wyłudzić, a na Twoich urządzeniach Apple jest od razu.") }
+                     ?? LocalizedStringKey("Logujesz się bez hasła. Klucza nie da się podejrzeć ani wyłudzić, a na Twoich urządzeniach Apple jest od razu."))
             }
             .listRowBackground(Color.surface)
             if AppSession.hasPassword {
