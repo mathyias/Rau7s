@@ -1,7 +1,9 @@
+import FirebaseAuth
+import FirebaseFirestore
 import StoreKit
 import SwiftUI
 
-/// Trendy+, the paid version: a feed without advertisements. There is nothing to turn on here. It shows in the settings as
+/// Trendy+, the paid version: a feed without advertisements, and the sign of a checked account for whoever passes the check. There is nothing to turn on here. It shows in the settings as
 /// soon as App Store Connect offers a subscription with this name, and Apple keeps the record of who has paid.
 @MainActor
 final class TrendyPlus: ObservableObject {
@@ -10,9 +12,18 @@ final class TrendyPlus: ObservableObject {
     /// There is something to buy.
     @Published private(set) var offered = false
     @Published private(set) var active = false
+    /// The sign can be asked for (config/verification, set in the back office).
+    @Published private(set) var badges = false
+    /// The account and the purchase the server has been told about.
+    private var told: String?
     private var updates: Task<Void, Never>?
 
     func start() {
+        Task {
+            badges = (try? await Firestore.firestore().document("config/verification").getDocument())?.get("open") as? Bool ?? badges
+            // Another account may have been opened since.
+            if updates != nil { await refresh() }
+        }
         guard updates == nil else { return }
         updates = Task { [weak self] in
             for await change in Transaction.updates {
@@ -27,11 +38,16 @@ final class TrendyPlus: ObservableObject {
     }
 
     func refresh() async {
-        var paid = false
+        var paid = false, receipt: String?
         for await entry in Transaction.currentEntitlements {
-            if case .verified(let bought) = entry, Self.products.contains(bought.productID), bought.revocationDate == nil { paid = true }
+            if case .verified(let bought) = entry, Self.products.contains(bought.productID), bought.revocationDate == nil {
+                paid = true
+                receipt = entry.jwsRepresentation
+            }
         }
         active = paid
+        guard let receipt, let me = Auth.auth().currentUser?.uid, told != me + receipt else { return }
+        if (try? await AccountServer.bought(receipt)) != nil { told = me + receipt }
     }
 }
 
@@ -50,8 +66,11 @@ struct PlusPage: View {
                 if plus.active {
                     Label("Masz Trendy+", systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(Color.brand)
                 }
-                Text("Feed bez reklam. Wspierasz też rozwój Trendy.")
-                    .foregroundStyle(Color.textSecondary).multilineTextAlignment(.center)
+                VStack(alignment: .leading, spacing: 14) {
+                    gift("rectangle.slash", "Feed bez reklam", "Działa od razu po zakupie.")
+                    gift("checkmark.square", "Znaczek weryfikacji", "Poprosisz o niego w ustawieniach. Najpierw sprawdzamy, czy konto jest Twoje. Jeśli odmówimy, reszta Trendy+ działa dalej.")
+                }
+                .frame(maxWidth: 420, alignment: .leading)
             }
             .foregroundStyle(Color.textPrimary)
             .padding(24)
@@ -64,5 +83,18 @@ struct PlusPage: View {
         .tint(Color.brand)
         .background(Color.canvas.ignoresSafeArea())
         .onInAppPurchaseCompletion { _, _ in await plus.refresh() }
+    }
+
+    private func gift(_ sign: String, _ title: LocalizedStringKey, _ words: LocalizedStringKey) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: sign).font(.system(size: 19, weight: .semibold)).foregroundStyle(Color.brand).frame(width: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline)
+                Text(words).font(.subheadline).foregroundStyle(Color.textSecondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

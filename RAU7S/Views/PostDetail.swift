@@ -45,7 +45,7 @@ struct PostDetail: View {
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(store.nick(post.author)).font(.subheadline.weight(.semibold))
+                PersonText(person: post.author).font(.subheadline.weight(.semibold))
                 if !post.caption.isEmpty {
                     MentionText(post.caption).font(.subheadline).lineLimit(6)
                         .foregroundStyle(Color.textSecondary)

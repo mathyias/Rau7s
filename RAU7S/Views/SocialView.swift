@@ -11,7 +11,7 @@ private struct IdentityRow: View {
         HStack(spacing: 12) {
             Avatar(person: person, size: 46)
             VStack(alignment: .leading, spacing: 2) {
-                Text(store.name(person)).font(.subheadline.weight(.semibold))
+                PersonText(person: person, name: true).font(.subheadline.weight(.semibold))
                 Text(store.nick(person)).font(.footnote).foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.leading)
@@ -200,7 +200,7 @@ struct FriendsView: View {
                                         // A ring for whoever waits for an answer.
                                         if waiting.contains(person) { Avatar.shape(68).strokeBorder(Color.brand, lineWidth: 2) }
                                     }
-                                Text(store.nick(person)).font(.caption).lineLimit(1).frame(width: 74)
+                                PersonText(person: person).font(.caption).lineLimit(1).frame(width: 74)
                             }
                             .contentShape(Rectangle())
                             .shrinksAtEnds()
@@ -631,7 +631,7 @@ struct ProfileView: View {
     private func about(wide: Bool) -> some View {
         let bio = store.bio(person)
         return VStack(alignment: .leading, spacing: 3) {
-            Text(store.name(person)).font(.display(wide ? 26 : 24)).lineLimit(2).minimumScaleFactor(0.7)
+            PersonText(person: person, name: true).font(.display(wide ? 26 : 24)).lineLimit(2).minimumScaleFactor(0.7)
             HStack(spacing: 5) {
                 Text(store.nick(person))
                 if store.hasPrivateAccount(person) {
@@ -913,6 +913,7 @@ struct ProfileEditor: View {
                             .font(.display(26))
                             .textInputAutocapitalization(.words)
                             .frame(minHeight: 40)
+                            .disabled(store.verified(store.viewer) == "yes")
                         Text(store.nick(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -935,7 +936,7 @@ struct ProfileEditor: View {
                 }
                 .padding(.vertical, 18)
                 line
-                Text("Nick zmienisz w Ustawienia → Konto.")
+                Text(store.verified(store.viewer) == "yes" ? "Twoje konto jest zweryfikowane. Żeby zmienić nazwę lub nick, napisz do wsparcia." : "Nick zmienisz w Ustawienia → Konto.")
                     .font(.footnote).foregroundStyle(Color.textSecondary)
                     .padding(.top, 14)
             }

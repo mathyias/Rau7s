@@ -19,6 +19,20 @@ enum AccountServer {
         var date: Date { Date(timeIntervalSince1970: last / 1000) }
         var place: String? { country.flatMap { Locale.current.localizedString(forRegionCode: $0) } }
     }
+    /// Asking for the sign of a checked account (functions/verify.js).
+    struct Verification: Decodable, Equatable {
+        /// Requests are taken, and only with Trendy+.
+        let open: Bool, paid: Bool
+        /// new, open (waits for us), approved or refused.
+        let status: String
+        /// The code that shows a page belongs to the person.
+        let proof: String
+        let note: String?
+        let plus: Bool, badge: Bool
+        #if DEBUG
+        static let sample = Verification(open: true, paid: true, status: "new", proof: "TRENDY-K7QH3M", note: nil, plus: true, badge: false)
+        #endif
+    }
     private struct Answer<Value: Decodable>: Decodable { let result: Value }
     private struct Logins: Decodable { let items: [Login] }
     private struct Sent: Decodable { let sent: Bool, on: Bool? }
@@ -48,6 +62,13 @@ enum AccountServer {
         let found: Logins = try await call("logins")
         return found.items
     }
+
+    static func verification() async throws -> Verification { try await call("verification") }
+    static func askForBadge(kind: String, link: String, about: String) async throws -> Verification {
+        try await call("verifyApply", ["kind": kind, "link": link, "about": about])
+    }
+    /// Shows the server what the App Store signed. It knows by itself what is bought and until when.
+    static func bought(_ receipt: String) async throws -> Verification { try await call("verifyPay", ["receipt": receipt]) }
 
     static func forgetOthers() async throws { let _: Done = try await call("forgetOthers", ["device": device]) }
 

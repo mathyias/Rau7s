@@ -103,6 +103,7 @@ struct MentionSuggestions: View {
                                 HStack(spacing: 6) {
                                     Avatar(person: person, size: 24)
                                     Text(store.handle(person)).font(.footnote.weight(.semibold))
+                                    VerifiedMark(person: person).font(.footnote)
                                 }
                                 .padding(.leading, 6).padding(.trailing, 12)
                                 .frame(minHeight: 36)

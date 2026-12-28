@@ -331,7 +331,7 @@ struct DropViewer: View {
                     HStack(spacing: 8) {
                         Avatar(person: person, size: 32)
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(store.nick(person)).font(.subheadline.weight(.bold))
+                            PersonText(person: person).font(.subheadline.weight(.bold))
                             HStack(spacing: 4) {
                                 if let published = drop.published { AgeText(date: published, short: true) }
                                 if drop.friendsOnly { Image(systemName: "person.2.fill").imageScale(.small).accessibilityLabel("Tylko dla znajomych") }
@@ -584,7 +584,7 @@ private struct SeenList: View {
                             HStack(spacing: 12) {
                                 Avatar(person: person, size: 42)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(store.nick(person)).font(.subheadline.weight(.semibold))
+                                    PersonText(person: person).font(.subheadline.weight(.semibold))
                                     Text(store.name(person)).font(.footnote).foregroundStyle(Color.textSecondary)
                                 }
                                 .lineLimit(1)

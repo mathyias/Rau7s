@@ -14,6 +14,7 @@ enum Route: Hashable {
     case friends(Person)
     case notifications
     case security
+    case verification
 }
 
 /// Whether the feed is being scrolled. Read by the pages when they want to start work: a page that only passes by
@@ -464,6 +465,9 @@ struct FeedView: View {
         case "login", "sign":
             selected = .profile
             profilePath = [.security]
+        case "verified", "verifyno", "verifyend":
+            selected = .profile
+            profilePath = [.verification]
         case "removed", "reportheld", "reportdone":
             selected = .profile
             profilePath = [.notifications]
@@ -484,6 +488,7 @@ struct FeedView: View {
             case .friends(let person): FriendsPage(person: person)
             case .notifications: NotificationsView()
             case .security: SecuritySettings()
+            case .verification: VerificationPage()
             }
         }
         .backTile()

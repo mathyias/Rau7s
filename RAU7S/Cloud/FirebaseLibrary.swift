@@ -326,8 +326,13 @@ final class FirebaseLibrary {
                 messages: data["messages"] as? String ?? "everyone",
                 avatarFile: (data["avatarFile"] as? String).flatMap { $0.isEmpty ? nil : $0 },
                 isPrivate: data["private"] as? Bool ?? false,
-                friendsPolicy: data["friends"] as? String ?? "friends"
+                friendsPolicy: data["friends"] as? String ?? "friends",
+                verified: data["verified"] as? String
             )
+            #if DEBUG
+            // The pictures show the sign on some of the demo people.
+            if ScreenTour.screen != nil, !ScreenTour.clean, person != viewer, handle.utf8.count % 3 == 0 { profiles[person]?.verified = "yes" }
+            #endif
         }
         #if DEBUG
         if ScreenTour.clean {

@@ -41,7 +41,7 @@ private struct SettingsRow: View {
     }
 }
 
-private extension View {
+extension View {
     /// The common look of every settings page.
     func settingsPage(_ title: LocalizedStringKey, maxWidth: CGFloat = 720) -> some View {
         self
@@ -73,10 +73,17 @@ struct SettingsView: View {
 
     /// Everything below the person: the areas, help, sign out.
     @ViewBuilder private var areas: some View {
-        if plus.offered || plus.active {
+        if plus.offered || plus.active || plus.badges || store.verified(store.viewer) != nil {
             Section {
-                NavigationLink { PlusPage().backTile() } label: {
-                    SettingsRow(icon: "plus", title: "Trendy+", detail: plus.active ? "Masz Trendy+" : "Feed bez reklam")
+                if plus.offered || plus.active {
+                    NavigationLink { PlusPage().backTile() } label: {
+                        SettingsRow(icon: "plus", title: "Trendy+", detail: plus.active ? "Masz Trendy+" : "Feed bez reklam i znaczek")
+                    }
+                }
+                if plus.badges || store.verified(store.viewer) != nil {
+                    NavigationLink { VerificationPage() } label: {
+                        SettingsRow(icon: "checkmark.square", title: "Weryfikacja", detail: store.verified(store.viewer) == nil ? "Poproś o znaczek" : "Masz znaczek")
+                    }
                 }
             }
             .listRowBackground(Color.surface)
@@ -124,7 +131,7 @@ struct SettingsView: View {
                 TwoSegments(leftWidth: min(340, proxy.size.width * 0.32)) {
                     VStack(spacing: 10) {
                         Avatar(person: store.viewer, size: 96)
-                        Text(store.name(store.viewer)).font(.display(20)).multilineTextAlignment(.center)
+                        PersonText(person: store.viewer, name: true).font(.display(20)).multilineTextAlignment(.center)
                         Text(store.nick(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary)
                     }
                     .frame(maxWidth: .infinity)
@@ -141,7 +148,7 @@ struct SettingsView: View {
                         HStack(spacing: 14) {
                             Avatar(person: store.viewer, size: 56)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(store.name(store.viewer)).font(.display(18)).lineLimit(1).minimumScaleFactor(0.7)
+                                PersonText(person: store.viewer, name: true).font(.display(18)).lineLimit(1).minimumScaleFactor(0.7)
                                 Text(store.nick(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary)
                             }
                         }
@@ -431,7 +438,8 @@ private struct NickEditor: View {
     @State private var saving = false
     @State private var error: String?
 
-    private var locked: Bool { store.handleUnlocks != nil }
+    private var checked: Bool { store.verified(store.viewer) == "yes" }
+    private var locked: Bool { checked || store.handleUnlocks != nil }
     private var changed: Bool { "@" + normalizedHandle(nick) != store.handle(store.viewer) }
 
     var body: some View {
@@ -446,7 +454,9 @@ private struct NickEditor: View {
                     .foregroundStyle(locked ? Color.textSecondary : Color.textPrimary)
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
-                    if let unlock = store.handleUnlocks {
+                    if checked {
+                        Label("Twoje konto jest zweryfikowane. Żeby zmienić nazwę lub nick, napisz do wsparcia.", systemImage: "lock")
+                    } else if let unlock = store.handleUnlocks {
                         Label("Następna zmiana od \(unlock.formatted(date: .long, time: .omitted)).", systemImage: "lock")
                     }
                     Text("Po nicku ludzie Cię znajdują i oznaczają. Zmienisz go raz na 30 dni. Użyj do 30 znaków: liter a–z, cyfr, kropek i podkreśleń.")
@@ -1052,7 +1062,7 @@ struct BlockedView: View {
             HStack(spacing: 12) {
                 Avatar(person: person, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(store.name(person)).font(.subheadline.weight(.semibold))
+                    PersonText(person: person, name: true).font(.subheadline.weight(.semibold))
                     Text(store.nick(person)).font(.footnote).foregroundStyle(.secondary)
                 }
                 Spacer()

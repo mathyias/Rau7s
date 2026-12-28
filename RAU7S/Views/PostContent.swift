@@ -278,7 +278,7 @@ struct PostPage: View {
                 HStack(spacing: 9) {
                     Avatar(person: post.author, size: 36)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(store.nick(post.author)).font(.subheadline.weight(.bold)).foregroundStyle(Color.textPrimary)
+                        PersonText(person: post.author).font(.subheadline.weight(.bold)).foregroundStyle(Color.textPrimary)
                         HStack(spacing: 4) {
                             if let published = post.published { AgeText(date: published, short: true) }
                             if post.friendsOnly { Image(systemName: "lock.fill").imageScale(.small).accessibilityLabel("Tylko dla znajomych") }
@@ -328,7 +328,7 @@ struct PostPage: View {
             NavigationLink(value: Route.profile(post.author)) {
                 HStack(spacing: 6) {
                     Avatar(person: post.author, size: 20)
-                    Text(store.nick(post.author)).font(post.caption.isEmpty ? .display(17) : .footnote.weight(.bold))
+                    PersonText(person: post.author).font(post.caption.isEmpty ? .display(17) : .footnote.weight(.bold))
                         .foregroundStyle(Color.textPrimary)
                 }
                 .frame(minHeight: 24).contentShape(Rectangle())
@@ -586,6 +586,13 @@ struct CommentStream: View {
         }
     }
 
+    /// The nick that a line begins with, and the sign of a checked account.
+    private func who(_ person: Person) -> Text {
+        let nick = Text(verbatim: store.nick(person)).bold()
+        guard store.verified(person) != nil else { return nick + Text(verbatim: "  ") }
+        return nick + Text(verbatim: " ") + Text(Image(systemName: "checkmark.square.fill")).foregroundStyle(Color.brand) + Text(verbatim: "  ")
+    }
+
     var body: some View {
         let order = order
         let most = over ? 3 : 2
@@ -595,7 +602,7 @@ struct CommentStream: View {
             ForEach(rows) { item in
                 HStack(spacing: 7) {
                     Avatar(person: item.author, size: 22)
-                    (Text(verbatim: store.nick(item.author) + "  ").bold() + Text(Mentions.attributed(item.text, linked: false) { store.person(handle: $0) != nil }))
+                    (who(item.author) + Text(Mentions.attributed(item.text, linked: false) { store.person(handle: $0) != nil }))
                         .font(.footnote).lineLimit(2).multilineTextAlignment(.leading)
                     if item.likeCount > 0 {
                         Label("\(item.likeCount)", systemImage: "heart.fill").labelStyle(.titleAndIcon)

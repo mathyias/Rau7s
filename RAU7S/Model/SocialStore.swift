@@ -286,6 +286,7 @@ final class SocialStore: ObservableObject {
     func nick(_ person: Person) -> String { profile(person).handle }
     /// Opens the page of a person in the tab being used (FeedView).
     func link(to person: Person) -> URL? { URL(string: "rauls://u/" + nick(person).lowercased()) }
+    func verified(_ person: Person) -> String? { library.profile(person).verified }
     func bio(_ person: Person) -> String { library.profile(person).bio }
     func avatarPostID(_ person: Person) -> String? { library.profile(person).avatarPostID }
     func avatarFile(_ person: Person) -> String? { library.profile(person).avatarFile }
