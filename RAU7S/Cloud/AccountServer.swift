@@ -1,4 +1,5 @@
 import FirebaseAuth
+import FirebaseStorage
 import SwiftUI
 import UIKit
 
@@ -29,8 +30,17 @@ enum AccountServer {
         let proof: String
         let note: String?
         let plus: Bool, badge: Bool
+        /// What an account must have before it is looked at: age, profile, posts, clean, key.
+        struct Need: Decodable, Equatable, Identifiable { let id: String, ok: Bool }
+        let needs: [Need]
+        /// After a refusal: when it can be asked for again, in milliseconds since 1970.
+        let again: Double?
+        var ready: Bool { needs.allSatisfy(\.ok) }
         #if DEBUG
-        static let sample = Verification(open: true, paid: true, status: "new", proof: "TRENDY-K7QH3M", note: nil, plus: true, badge: false)
+        static func sample(ready: Bool) -> Verification {
+            Verification(open: true, paid: true, status: "new", proof: "TRENDY-K7QH3M", note: nil, plus: true, badge: false,
+                         needs: ["age", "profile", "posts", "clean", "key"].map { Need(id: $0, ok: ready || $0 == "profile" || $0 == "clean") }, again: nil)
+        }
         #endif
     }
     private struct Answer<Value: Decodable>: Decodable { let result: Value }
@@ -64,8 +74,15 @@ enum AccountServer {
     }
 
     static func verification() async throws -> Verification { try await call("verification") }
-    static func askForBadge(kind: String, link: String, about: String) async throws -> Verification {
-        try await call("verifyApply", ["kind": kind, "link": link, "about": about])
+    /// `live` is a photo taken just now with the code in hand. Only the back office sees it, until it has decided.
+    static func askForBadge(kind: String, link: String, second: String, about: String, live: Data?) async throws -> Verification {
+        if let live {
+            guard let uid = Auth.auth().currentUser?.uid else { throw trouble }
+            let kind = StorageMetadata()
+            kind.contentType = "image/jpeg"
+            _ = try await Storage.storage().reference(withPath: "verify/\(uid)/live.jpg").putDataAsync(live, metadata: kind)
+        }
+        return try await call("verifyApply", ["kind": kind, "link": link, "second": second, "about": about])
     }
     /// Shows the server what the App Store signed. It knows by itself what is bought and until when.
     static func bought(_ receipt: String) async throws -> Verification { try await call("verifyPay", ["receipt": receipt]) }
