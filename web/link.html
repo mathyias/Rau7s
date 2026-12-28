@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Trendy</title>
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="one">
+<main class="card" aria-live="polite">
+  <img class="mark" src="/wordmark.png" alt="Trendy">
+  <h1 id="title"></h1>
+  <p id="text"></p>
+  <form id="new" class="contact" hidden novalidate>
+    <input id="who" type="email" autocomplete="username" readonly tabindex="-1" aria-label="E-mail">
+    <span class="peek">
+      <input id="password" type="password" autocomplete="new-password" maxlength="200">
+      <button id="eye" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button>
+    </span>
+    <p id="wrong" class="wrong" role="alert"></p>
+    <button id="save" class="btn" type="submit"></button>
+  </form>
+  <a id="open" class="btn" hidden></a>
+  <a id="help" class="quiet" href="/support.html"></a>
+</main>
+<script src="/i18n.js"></script>
+<script src="/link.js"></script>
+</body>
+</html>

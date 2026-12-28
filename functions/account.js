@@ -22,7 +22,12 @@ function origin(raw) {
 const countryName = (code, lang, unknown) => (code ? new Intl.DisplayNames([lang], { type: 'region' }).of(code) : unknown);
 
 // The page that takes the link is on our own domain as well, which is what somebody looks at before tapping it.
-const ours = (link) => link.replace(/^https:\/\/[^/]+/, 'https://whostrendy.com');
+// Opens web/link.html. Firebase always writes English into the link; without it the page follows the phone.
+const ours = (link) => {
+  const { searchParams } = new URL(link);
+  searchParams.delete('lang');
+  return `https://whostrendy.com/link?${searchParams}`;
+};
 
 function make({ db, auth, notify }) {
   const actions = {

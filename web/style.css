@@ -123,3 +123,13 @@ main.page p, main.page li { color:var(--muted); }
 .contact .btn { justify-self:start; border:0; font:inherit; font-weight:700; cursor:pointer; } .contact .btn:disabled { opacity:.5; }
 .contact p { margin:0; font-size:14px; } .contact #said { font-size:16px; min-height:1.5em; }
 .contact .trap { position:absolute; left:-9999px; width:1px; }
+body.one { min-height:100vh; min-height:100dvh; display:grid; place-items:center; padding:24px; }
+.card { width:100%; max-width:420px; } .card .mark { height:30px; display:block; margin-bottom:44px; }
+.card h1 { font-size:32px; line-height:1.08; } .card > p { margin:12px 0 0; color:var(--muted); } .card > .btn { margin-top:28px; }
+.card .contact { margin:26px 0 0; } .card [hidden] { display:none; }
+.card #who { border:0; padding:0; color:var(--muted); pointer-events:none; }
+.card .btn { width:100%; text-align:center; } .card .quiet { display:inline-block; margin-top:26px; color:var(--muted); font-size:15px; }
+.peek { position:relative; display:block; } .peek input { padding-right:56px; }
+.peek button { position:absolute; right:4px; top:50%; transform:translateY(-50%); width:46px; height:46px; display:grid; place-items:center; border:0; background:none; color:var(--muted); cursor:pointer; }
+.peek button[aria-pressed=true] .slash { display:none; }
+.card .wrong { color:#ff6b5e; font-size:15px; } .card .wrong:empty { display:none; }

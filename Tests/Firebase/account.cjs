@@ -73,7 +73,7 @@ const { make } = require('./functions/account');
   assert.equal(sent.length, 0);
   for (let i = 0; i < 5; i += 1) await call(null, { action: 'reset', email: 'ann@example.com' }, from('PL'));
   assert.equal(sent.length, 3);
-  assert.ok(sent[0].text.includes('https://whostrendy.com/__/auth/action?mode=resetPassword&oobCode=1&lang=pl'));
+  assert.ok(sent[0].text.includes('https://whostrendy.com/link?mode=resetPassword&oobCode=1'));
   await call(ann, { action: 'changeEmail', email: 'new@example.com' }, from('PL'));
   assert.ok(sent[3].to === 'new@example.com' && !sent[3].text.includes(`${mail.WORDS.pl.code}:`)); // not proven to be theirs yet
   await refused(call({ ...ann, token: { ...ann.token, auth_time: 1 } }, { action: 'changeEmail', email: 'a@b.co' }, from('PL')), 'failed-precondition');
