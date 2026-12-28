@@ -1,5 +1,5 @@
 name: One-off administrator
-# Runs once from its own branch and is never merged: makes support@whostrendy.com an administrator of the back office.
+# Runs once from its own branch and is never merged: leaves support@whostrendy.com as the only administrator of the back office.
 on:
   push:
     branches: [claude/admin-support-mailbox]
@@ -26,20 +26,16 @@ jobs:
           const { getFirestore } = need('firebase-admin/firestore');
           (async () => {
             initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
-            const email = 'support@whostrendy.com';
-            let made = false;
-            const user = await getAuth().getUserByEmail(email).catch(async (error) => {
-              if (error.code !== 'auth/user-not-found') throw error;
-              made = true;
-              // Nobody knows this password: the first one is set by the link in the mail.
-              return getAuth().createUser({ email, password: require('crypto').randomBytes(32).toString('base64url') });
-            });
+            const user = await getAuth().getUserByEmail('support@whostrendy.com');
             const db = getFirestore();
-            await db.doc(`admins/${user.uid}`).set({ role: 'admin' }, { merge: true });
-            const all = await db.collection('admins').get();
-            const keys = await db.collection('passkeys').get();
-            const holders = new Set(keys.docs.map((k) => k.get('uid')));
-            console.log(JSON.stringify({ made, admins: all.size, othersWithKey: all.docs.filter((d) => d.id !== user.uid && holders.has(d.id)).length }));
+            const mine = await db.doc(`admins/${user.uid}`).get();
+            const keys = await db.collection('passkeys').where('uid', '==', user.uid).get();
+            if (mine.get('role') !== 'admin' || keys.empty) throw new Error('The support mailbox has no passkey yet; nothing changed.');
+            const others = (await db.collection('admins').get()).docs.filter((d) => d.id !== user.uid);
+            console.log(JSON.stringify({ keys: keys.size, others: others.map((d) => ({ role: d.get('role'), fields: Object.keys(d.data()) })) }));
+            // Only the right to the back office goes; the accounts in the app stay.
+            for (const other of others) { await other.ref.delete(); await getAuth().revokeRefreshTokens(other.id).catch(() => {}); }
+            console.log(JSON.stringify({ adminsLeft: (await db.collection('admins').get()).size }));
           })().catch((error) => { console.error(error.code ?? '', error.message); process.exit(1); });
           JS
           node /tmp/grant.cjs
