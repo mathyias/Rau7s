@@ -74,7 +74,7 @@ final class Drafts: ObservableObject {
 
     /// The account is gone, and with it everything it left here.
     func wipe(_ id: String) {
-        open(Person(id: id))
+        open(Person(rawValue: id))
         if let folder { try? FileManager.default.removeItem(at: folder) }
         list = []
     }
