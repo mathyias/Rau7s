@@ -127,7 +127,7 @@ function gate(first) {
   };
   app.replaceChildren(el('div', { className: 'login' }, el('img', { src: '/wordmark.png', alt: 'Trendy' }),
     el('h1', { textContent: first ? 'Zabezpiecz panel' : 'Potwierdź, że to Ty' }),
-    text(first ? 'Panel otwiera się tylko kluczem dostępu, np. Face ID. Samo hasło nie wystarczy.' : 'Potwierdź logowanie kluczem dostępu, np. Face ID.'),
+    text(first ? 'Panel otwiera się tylko kluczem dostępu: Face ID albo Touch ID. Samo hasło nie wystarczy.' : 'Potwierdź logowanie kluczem dostępu: Face ID albo Touch ID.'),
     el('div', { style: 'margin-top:16px' }, act), err, el('button', { type: 'button', className: 'link', textContent: 'Wyloguj', onclick: () => signOut(auth) })));
 }
 

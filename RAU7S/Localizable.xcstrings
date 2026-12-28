@@ -31401,46 +31401,6 @@
         }
       }
     },
-    "Logujesz się twarzą zamiast hasłem. Klucza nie da się podejrzeć ani wyłudzić, a na Twoich urządzeniach Apple jest od razu.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in with your face instead of a password. A passkey cannot be seen or phished, and it is on your Apple devices right away."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Melde dich mit deinem Gesicht statt mit einem Passwort an. Ein Passkey kann nicht ausgespäht oder abgephisht werden und ist sofort auf deinen Apple-Geräten."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connecte-toi avec ton visage plutôt qu’un mot de passe. Une clé d’accès ne peut être ni vue ni volée par hameçonnage, et elle est aussitôt sur tes appareils Apple."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entra con tu cara en vez de una contraseña. Nadie puede ver ni robar una clave de acceso con engaños, y está al momento en tus dispositivos Apple."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Accedi con il volto invece che con una password. Una passkey non può essere vista né rubata con l’inganno ed è subito sui tuoi dispositivi Apple."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Logujesz się twarzą zamiast hasłem. Klucza nie da się podejrzeć ani wyłudzić, a na Twoich urządzeniach Apple jest od razu."
-          }
-        }
-      }
-    },
     "Wyloguj inne urządzenia": {
       "localizations": {
         "en": {
@@ -35161,46 +35121,6 @@
         }
       }
     },
-    "Następnym razem wejdź twarzą": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Next time, use your face"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nächstes Mal mit deinem Gesicht"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La prochaine fois, entre avec ton visage"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La próxima vez, entra con tu cara"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La prossima volta entra col volto"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Następnym razem wejdź twarzą"
-          }
-        }
-      }
-    },
     "Klucz dostępu zastępuje hasło. Tworzy go iPhone, a Ty tylko potwierdzasz, że to Ty.": {
       "localizations": {
         "en": {
@@ -35357,6 +35277,166 @@
           "stringUnit": {
             "state": "translated",
             "value": "Działa też na Twoim następnym iPhonie"
+          }
+        }
+      }
+    },
+    "Następnym razem wejdź z %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next time, use %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nächstes Mal mit %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La prochaine fois, entre avec %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La próxima vez, entra con %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La prossima volta entra con %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Następnym razem wejdź z %@"
+          }
+        }
+      }
+    },
+    "Następnym razem wejdź bez hasła": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next time, skip the password"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nächstes Mal ohne Passwort"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La prochaine fois, entre sans mot de passe"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La próxima vez, entra sin contraseña"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La prossima volta entra senza password"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Następnym razem wejdź bez hasła"
+          }
+        }
+      }
+    },
+    "%@ zamiast hasła. Klucza nie da się podejrzeć ani wyłudzić, a na Twoich urządzeniach Apple jest od razu.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ instead of a password. A passkey cannot be seen or phished, and it is on your Apple devices right away."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ statt Passwort. Ein Passkey kann nicht ausgespäht oder abgephisht werden und ist sofort auf deinen Apple-Geräten."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ au lieu d’un mot de passe. Une clé d’accès ne peut être ni vue ni volée par hameçonnage, et elle est aussitôt sur tes appareils Apple."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ en vez de contraseña. Nadie puede ver ni robar una clave de acceso con engaños, y está al momento en tus dispositivos Apple."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ al posto della password. Una passkey non può essere vista né rubata con l’inganno ed è subito sui tuoi dispositivi Apple."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ zamiast hasła. Klucza nie da się podejrzeć ani wyłudzić, a na Twoich urządzeniach Apple jest od razu."
+          }
+        }
+      }
+    },
+    "Logujesz się bez hasła. Klucza nie da się podejrzeć ani wyłudzić, a na Twoich urządzeniach Apple jest od razu.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in without a password. A passkey cannot be seen or phished, and it is on your Apple devices right away."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melde dich ohne Passwort an. Ein Passkey kann nicht ausgespäht oder abgephisht werden und ist sofort auf deinen Apple-Geräten."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecte-toi sans mot de passe. Une clé d’accès ne peut être ni vue ni volée par hameçonnage, et elle est aussitôt sur tes appareils Apple."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entra sin contraseña. Nadie puede ver ni robar una clave de acceso con engaños, y está al momento en tus dispositivos Apple."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accedi senza password. Una passkey non può essere vista né rubata con l’inganno ed è subito sui tuoi dispositivi Apple."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logujesz się bez hasła. Klucza nie da się podejrzeć ani wyłudzić, a na Twoich urządzeniach Apple jest od razu."
           }
         }
       }

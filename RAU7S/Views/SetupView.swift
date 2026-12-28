@@ -178,10 +178,11 @@ struct SetupView: View {
             .disabled(working)
         case .key:
             AccountPage {
-                AccountTitle("Następnym razem wejdź twarzą", "Klucz dostępu zastępuje hasło. Tworzy go iPhone, a Ty tylko potwierdzasz, że to Ty.")
+                AccountTitle(Biometry.name.map { LocalizedStringKey("Następnym razem wejdź z \($0)") } ?? "Następnym razem wejdź bez hasła",
+                             "Klucz dostępu zastępuje hasło. Tworzy go iPhone, a Ty tylko potwierdzasz, że to Ty.")
             } fields: {
                 VStack(spacing: 10) {
-                    news("faceid", "Bez hasła do zapamiętania", brand: true)
+                    news(Biometry.symbol, "Bez hasła do zapamiętania", brand: true)
                     news("shield.fill", "Nikt go nie podejrzy ani nie wyłudzi")
                     news("iphone", "Działa też na Twoim następnym iPhonie")
                 }

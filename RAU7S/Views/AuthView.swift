@@ -343,7 +343,7 @@ struct AuthView: View {
                     AccountButton(title: "Wyślij link", working: working, action: submit)
                 default:
                     AccountButton(title: "Zaloguj się", working: working && !unlocking, action: submit)
-                    AccountButton(title: "Użyj klucza dostępu", look: .quiet, working: unlocking, picture: Image(systemName: "faceid"), action: withPasskey)
+                    AccountButton(title: "Użyj klucza dostępu", look: .quiet, working: unlocking, picture: Image(systemName: Biometry.symbol), action: withPasskey)
                     AccountButton(title: "Załóż konto", look: .bare) { go(.register) }
                 }
             }
