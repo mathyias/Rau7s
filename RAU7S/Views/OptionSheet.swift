@@ -4,7 +4,7 @@ import SwiftUI
 enum OptionSheet {
     /// Lists that can be long end below the clock, which stands at the side of the folded Duo. Music or a call puts the
     /// Dynamic Island above the clock and moves it further down; nobody tells an app about that, so there is always room.
-    static let tall = PresentationDetent.fraction(0.63)
+    static let tall = PresentationDetent.fraction(0.58)
 }
 
 /// The name of the window and the round way out of it.
