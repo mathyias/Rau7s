@@ -201,6 +201,8 @@ struct DropViewer: View {
     @State private var rewound: Date?
     @State private var held = false
     @State private var touched: Date?
+    /// The finger has been there for longer than a tap takes.
+    @State private var lasting = false
     @GestureState private var touching = false
     @State private var pull: CGFloat = 0
     @State private var width: CGFloat = 600
@@ -218,7 +220,7 @@ struct DropViewer: View {
     private var drop: Post? { drops.indices.contains(place) ? drops[place] : nil }
     private var ready: Bool { drop.map { pictured.contains($0.id) } ?? false }
     private var mine: Bool { person == store.viewer }
-    private var bare: Bool { held && stage.held }
+    private var bare: Bool { held && lasting }
     private var paused: Bool { held || typing || sending || listing || asking || reporting || scene != .active }
 
     var body: some View {
@@ -272,9 +274,11 @@ struct DropViewer: View {
             }
         }
         .task(id: paused) {
-            // A tap is not a hold: the sound does not stop for it.
-            if paused { try? await Task.sleep(for: .milliseconds(150)) }
-            if !Task.isCancelled { stage.hold(paused) }
+            // Picture and sound stop under the finger at once. Only the names wait, or they would blink at every tap.
+            stage.hold(paused)
+            guard paused else { lasting = false; return }
+            try? await Task.sleep(for: .milliseconds(180))
+            if !Task.isCancelled { lasting = true }
         }
         .task(id: "\(visit) \(paused) \(ready)") { await run() }
     }
