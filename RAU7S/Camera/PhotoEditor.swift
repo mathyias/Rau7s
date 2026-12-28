@@ -243,8 +243,10 @@ struct PhotoEditor: View {
         ForEach(StudioTool.allCases) { item in
             Button { open(item) } label: {
                 // Folded, the window itself says what is open: a circle would only flash up as the window comes and goes.
-                StageIcon(symbol: item.symbol, word: item.title, on: wide && current == item, dot: marked(item))
+                // Signs alone, as in the menu: with a word under it the sign did not fit its circle.
+                StageIcon(symbol: item.symbol, on: wide && current == item, dot: marked(item))
             }
+            .accessibilityLabel(item.title)
             .accessibilityAddTraits(current == item ? .isSelected : [])
         }
         Button {
