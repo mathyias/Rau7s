@@ -5,6 +5,7 @@ const { FieldValue } = require('firebase-admin/firestore');
 const { HttpsError } = require('firebase-functions/v2/https');
 const mail = require('./mail');
 const { allow } = require('./limits');
+const verify = require('./verify');
 
 const fail = (code, message) => { throw new HttpsError(code, message); };
 const line = (value, most) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, most) : '');
@@ -22,9 +23,14 @@ function origin(raw) {
 const countryName = (code, lang, unknown) => (code ? new Intl.DisplayNames([lang], { type: 'region' }).of(code) : unknown);
 
 // The page that takes the link is on our own domain as well, which is what somebody looks at before tapping it.
-const ours = (link) => link.replace(/^https:\/\/[^/]+/, 'https://whostrendy.com');
+// Opens web/link.html. Firebase always writes English into the link; without it the page follows the phone.
+const ours = (link) => {
+  const { searchParams } = new URL(link);
+  searchParams.delete('lang');
+  return `https://whostrendy.com/link?${searchParams}`;
+};
 
-function make({ db, auth, notify }) {
+function make({ db, auth, notify, root }) {
   const actions = {
     // The sign cannot be changed here: only the back office does it, when somebody asks (admin.js).
     code: async (me, body) => {
@@ -91,6 +97,21 @@ function make({ db, auth, notify }) {
       const link = ours(await auth.generateVerifyAndChangeEmailLink(me.token.email, to));
       // Without the code: nobody has shown yet that this address is theirs.
       return { sent: await mail.tell(db, me.uid, to, 'change', { link, code: null }), on: true };
+    },
+
+    // The badge of a verified account (verify.js).
+    verification: (me) => verify.state(db, me.uid),
+    verifyApply: async (me, body) => {
+      if (!await allow(db, 'verify', me.uid, 5, 1440)) fail('resource-exhausted', 'Too many.');
+      const said = await verify.apply(db, me.uid, body);
+      if (typeof said === 'string') fail('failed-precondition', said);
+      return said;
+    },
+    verifyPay: async (me, body) => {
+      if (!await allow(db, 'verifyPay', me.uid, 60, 60)) fail('resource-exhausted', 'Too many.');
+      const said = await verify.pay(db, me.uid, body.receipt, root);
+      if (typeof said === 'string') fail('failed-precondition', said);
+      return said;
     },
 
     // Where a request seems to come from, as a sign-in would show it.
