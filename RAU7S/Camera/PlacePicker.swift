@@ -227,7 +227,13 @@ struct CaptionWriter: View {
     let place: String?
     /// The window of the places is open: the keyboard is only away for that long.
     @Binding var picking: Bool
+    /// The picture it is for.
+    let picture: CGImage
+    let title: LocalizedStringKey
+    /// Back to the picture.
     let done: () -> Void
+    /// On, to everybody.
+    let next: () -> Void
     @State private var focused = true
     @State private var closed = false
 
@@ -244,11 +250,18 @@ struct CaptionWriter: View {
                     .foregroundStyle(Color.textSecondary).lineLimit(1)
                     TagField(placeholder: "Dodaj opis…", text: $caption, focused: $focused, maxLines: 7)
                 }
+                Image(decorative: picture, scale: 1).resizable().scaledToFill().frame(width: 64, height: 80)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)).accessibilityHidden(true)
             }
             Spacer(minLength: 0)
             MentionSuggestions(text: $caption).padding(.horizontal, -14)
             TagSuggestions(text: $caption).padding(.horizontal, -14)
             HStack(spacing: 8) {
+                Button(action: close) {
+                    Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold)).frame(width: 36, height: 36)
+                        .liquidGlass(Tile(), interactive: true).contentShape(Tile())
+                }
+                .buttonStyle(.plain).accessibilityLabel("Wstecz")
                 MentionButton(text: $caption)
                 TagButton(text: $caption)
                 Button { picking = true } label: {
@@ -260,21 +273,19 @@ struct CaptionWriter: View {
                 }
                 .buttonStyle(.plain).accessibilityLabel("Dodaj miejsce").accessibilityValue(place ?? "")
                 Spacer(minLength: 0)
-                Button(action: close) {
-                    Image(systemName: "checkmark").font(.subheadline.weight(.bold)).frame(width: 48, height: 38)
-                        .background(Color.brand, in: Tile())
+                Button { close(); next() } label: {
+                    Text(title).font(.display(14)).lineLimit(1).fixedSize().padding(.horizontal, 20).frame(height: 40)
+                        .background(Color.brand, in: Tile()).contentShape(Tile())
                 }
-                .buttonStyle(.plain).accessibilityLabel("Gotowe")
+                .buttonStyle(.plain)
             }
             .padding(.bottom, 10)
         }
         .padding(.horizontal, 14).padding(.top, 10)
         .frame(maxWidth: 620, maxHeight: .infinity, alignment: .top)
         .frame(maxWidth: .infinity)
-        .background(Color(white: 0.07).opacity(0.97).ignoresSafeArea().onTapGesture(perform: close))
+        .background(Color(white: 0.07).opacity(0.97).ignoresSafeArea().onTapGesture { if focused { focused = false } else { close() } })
         .foregroundStyle(.white)
-        // The keyboard pushed away by hand closes the page as well.
-        .onChange(of: focused) { _, now in if !now, !picking { close() } }
         .onChange(of: picking) { _, now in if !now { focused = true } }
     }
 

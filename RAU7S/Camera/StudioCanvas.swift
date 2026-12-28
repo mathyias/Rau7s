@@ -12,6 +12,9 @@ struct StudioCanvas<Moving: View>: View {
     /// The pen in use, or nil when nothing is being drawn.
     let pen: (brush: Brush, ink: Int, width: CGFloat)?
     let editable: Bool
+    /// A finger pushes the photo itself to the side: how far, in parts of its width, and where it would end when let go.
+    let slid: (CGFloat) -> Void
+    let slidEnd: (CGFloat) -> Void
     /// The film, when it is one: it lies over its first picture, under everything that is put on it.
     @ViewBuilder let moving: Moving
     /// A tap on words that are already chosen opens them for writing.
@@ -23,6 +26,11 @@ struct StudioCanvas<Moving: View>: View {
     @State private var pinchStart: CGFloat?
     @State private var turnStart: Angle?
     @State private var drawing = false
+    @State private var sliding = false
+    /// On its way into the bin.
+    @State private var falling: UUID?
+    @State private var swallowed = 0
+    @State private var binStays = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -31,6 +39,16 @@ struct StudioCanvas<Moving: View>: View {
                 Image(decorative: image, scale: 1).resizable()
                     .contentShape(Rectangle())
                     .onTapGesture { selected = nil }
+                    .gesture(DragGesture(minimumDistance: 14)
+                        .onChanged { value in
+                            guard editable, sliding || abs(value.translation.width) > abs(value.translation.height) * 1.3 else { return }
+                            sliding = true
+                            slid(value.translation.width / size.width)
+                        }
+                        .onEnded { value in
+                            if sliding { slidEnd(value.predictedEndTranslation.width / size.width) }
+                            sliding = false
+                        })
                 moving
                 StrokesLayer(strokes: art.strokes)
                 ForEach(art.stickers) { sticker in
@@ -40,8 +58,9 @@ struct StudioCanvas<Moving: View>: View {
                 if let pen, editable {
                     Color.clear.contentShape(Rectangle()).gesture(draw(pen, size: size))
                 }
-                if dragging != nil { bin }
+                if dragging != nil || binStays { bin.transition(.scale(scale: 0.4, anchor: .bottom).combined(with: .opacity)) }
             }
+            .animation(.snappy(duration: 0.22), value: dragging != nil || binStays)
             .frame(width: size.width, height: size.height)
             .coordinateSpace(.named("studio"))
             .simultaneousGesture(shape, including: editable && pen == nil && selected != nil ? .all : .subviews)
@@ -54,7 +73,8 @@ struct StudioCanvas<Moving: View>: View {
     }
 
     private func face(_ sticker: Sticker, size: CGSize) -> some View {
-        let gone = overBin && dragging == sticker.id
+        let falls = falling == sticker.id
+        let gone = overBin && dragging == sticker.id || falls
         return StickerFace(sticker: sticker, unit: size.width, live: true)
             .padding(8)
             .overlay {
@@ -66,8 +86,9 @@ struct StudioCanvas<Moving: View>: View {
             .scaleEffect(gone ? 0.4 : 1)
             .opacity(gone ? 0.6 : 1)
             .animation(.snappy(duration: 0.18), value: gone)
-            .rotationEffect(sticker.angle)
-            .position(x: sticker.center.x * size.width, y: sticker.center.y * size.height)
+            .scaleEffect(falls ? 0.06 : 1)
+            .rotationEffect(sticker.angle + .degrees(falls ? 260 : 0))
+            .position(x: falls ? size.width / 2 : sticker.center.x * size.width, y: falls ? size.height - 40 : sticker.center.y * size.height)
             .onTapGesture {
                 if selected == sticker.id { edit(sticker) } else { choose(sticker.id) }
             }
@@ -87,10 +108,7 @@ struct StudioCanvas<Moving: View>: View {
                         overBin = hypot(value.location.x - bin.x, value.location.y - bin.y) < 44
                     }
                     .onEnded { _ in
-                        if overBin {
-                            art.stickers.removeAll { $0.id == sticker.id }
-                            selected = nil
-                        }
+                        if overBin { drop(sticker.id) }
                         dragging = nil
                         overBin = false
                     }
@@ -99,14 +117,24 @@ struct StudioCanvas<Moving: View>: View {
             .accessibilityAction(named: Text("Usuń")) { art.stickers.removeAll { $0.id == sticker.id } }
     }
 
+    /// It spins down into the open bin; the lid shuts over it and the bin hops.
+    private func drop(_ id: UUID) {
+        selected = nil
+        binStays = true
+        withAnimation(.easeIn(duration: 0.3)) { falling = id }
+        Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            art.stickers.removeAll { $0.id == id }
+            falling = nil
+            swallowed += 1
+            try? await Task.sleep(for: .milliseconds(650))
+            if falling == nil { binStays = false }
+        }
+    }
+
     private var bin: some View {
-        Image(systemName: "trash.fill")
-            .font(.title3).foregroundStyle(.white)
-            .frame(width: 52, height: 52)
-            .background(overBin ? Color.red : Color.black.opacity(0.55), in: Circle())
-            .scaleEffect(overBin ? 1.18 : 1)
-            .animation(.snappy(duration: 0.18), value: overBin)
-            .padding(.bottom, 14)
+        StudioBin(open: overBin || falling != nil, swallowed: swallowed)
+            .padding(.bottom, 12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .allowsHitTesting(false)
     }

@@ -490,7 +490,7 @@ struct MovingSprite: Sendable {
 
 /// A photo that stands still for as long as a film takes: something moving is then laid on it.
 enum StillFilm {
-    static func make(_ photo: CGImage, length: Double) async throws -> FilmFile {
+    static func make(_ photo: CGImage, length: Double, rate: Int = MovingSticker.rate) async throws -> FilmFile {
         try await Task.detached(priority: .userInitiated) {
             let url = FilmFile.newURL()
             do {
@@ -504,7 +504,7 @@ enum StillFilm {
                 writer.startSession(atSourceTime: .zero)
                 let image = CIImage(cgImage: photo)
                 guard let frame = FramePool(.master).draw(image, crop: image.extent, with: CIContext()) else { throw LibraryError.incomplete }
-                let rate = MovingSticker.rate, count = max(1, Int((length * Double(rate)).rounded()))
+                let count = max(1, Int((length * Double(rate)).rounded()))
                 for index in 0..<count {
                     while !video.isReadyForMoreMediaData {
                         guard writer.status == .writing else { throw writer.error ?? LibraryError.incomplete }

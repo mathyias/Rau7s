@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What a person puts on the photo: things drawn with a finger, and stickers (words, emoji, our own). Everything is
 /// measured in parts of the photo, so it lies in the same place on the small preview and on the published picture.
-struct Artwork: Equatable {
+struct Artwork: Codable, Equatable {
     var strokes: [PenStroke] = []
     var stickers: [Sticker] = []
     var isEmpty: Bool { strokes.isEmpty && stickers.isEmpty }
@@ -11,7 +11,7 @@ struct Artwork: Equatable {
     var still: Artwork { Artwork(strokes: strokes, stickers: stickers.filter { !$0.moves }) }
 }
 
-enum Brush: String, CaseIterable, Identifiable {
+enum Brush: String, Codable, CaseIterable, Identifiable {
     case pen, marker, neon
     var id: String { rawValue }
 
@@ -32,7 +32,7 @@ enum Brush: String, CaseIterable, Identifiable {
     }
 }
 
-struct PenStroke: Equatable {
+struct PenStroke: Codable, Equatable {
     var brush: Brush
     var ink: Int
     /// The width as a part of the width of the photo.
@@ -52,7 +52,7 @@ enum Ink {
     static func onPlate(_ index: Int) -> Color { [0, 4].contains(index) ? .black : .white }
 }
 
-enum Lettering: String, CaseIterable, Identifiable {
+enum Lettering: String, Codable, CaseIterable, Identifiable {
     case bold, round, serif, typewriter, hand
     var id: String { rawValue }
 
@@ -78,7 +78,7 @@ enum Lettering: String, CaseIterable, Identifiable {
 }
 
 struct Sticker: Identifiable, Equatable {
-    enum Content: Equatable {
+    enum Content: Codable, Equatable {
         case text(String, Lettering, ink: Int, plate: Bool)
         case emoji(String)
         case logo
@@ -108,6 +108,27 @@ struct Sticker: Identifiable, Equatable {
     var angle: Angle = .zero
 
     var moves: Bool { if case .moving = content { return true } else { return false } }
+}
+
+extension Sticker: Codable {
+    private enum Key: String, CodingKey { case id, content, x, y, scale, turn }
+
+    init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: Key.self)
+        self.init(id: try box.decode(UUID.self, forKey: .id), content: try box.decode(Content.self, forKey: .content),
+                  center: CGPoint(x: try box.decode(Double.self, forKey: .x), y: try box.decode(Double.self, forKey: .y)),
+                  scale: CGFloat(try box.decode(Double.self, forKey: .scale)), angle: .radians(try box.decode(Double.self, forKey: .turn)))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var box = encoder.container(keyedBy: Key.self)
+        try box.encode(id, forKey: .id)
+        try box.encode(content, forKey: .content)
+        try box.encode(Double(center.x), forKey: .x)
+        try box.encode(Double(center.y), forKey: .y)
+        try box.encode(Double(scale), forKey: .scale)
+        try box.encode(angle.radians, forKey: .turn)
+    }
 }
 
 /// One sticker, on a photo `unit` points wide.

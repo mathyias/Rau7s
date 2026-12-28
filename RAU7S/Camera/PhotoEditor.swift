@@ -1,12 +1,13 @@
 import SwiftUI
 
 private enum StudioTool: String, CaseIterable, Identifiable {
-    case text, stickers, draw, music, look
+    case text, stickers, draw, effects, music, look
     var id: String { rawValue }
 
     var title: LocalizedStringKey {
         switch self {
         case .look: "Filtry"
+        case .effects: "Efekty"
         case .text: "Tekst"
         case .stickers: "Emoji"
         case .draw: "Rysuj"
@@ -17,6 +18,7 @@ private enum StudioTool: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .look: "camera.filters"
+        case .effects: "wand.and.stars"
         case .text: "textformat"
         case .stickers: "face.smiling"
         case .draw: "scribble.variable"
@@ -27,7 +29,7 @@ private enum StudioTool: String, CaseIterable, Identifiable {
     /// How high its window is on the folded screen: enough for what is in it, so the photo is seen. The music sets its own.
     var height: CGFloat {
         switch self {
-        case .look: 194
+        case .look, .effects: 194
         case .draw: 210
         case .text, .stickers, .music: SongSheet.height
         }
@@ -38,6 +40,8 @@ private enum StudioTool: String, CaseIterable, Identifiable {
 @MainActor
 struct PhotoEditor: View {
     let shot: CapturedShot
+    /// The copy it is made from, when it was begun earlier.
+    var draft: Draft?
     /// Chosen here, or already in the camera, and still there when the picture is taken again.
     @Binding var music: PostMusic?
     let retake: () -> Void
@@ -52,6 +56,26 @@ struct PhotoEditor: View {
     @State private var busy = false
     @State private var adjustments = PhotoAdjustments()
     @State private var preview: CGImage?
+    @State private var effect: PhotoEffect?
+    /// The photo or the film with the effect in it.
+    @State private var made: EffectMaker.Made?
+    /// How much of the effect is ready, while it is worked out.
+    @State private var rendering: Double?
+    /// Tells the news of this work from that of one given up.
+    @State private var renderTurn = UUID()
+    @State private var nobody: String?
+    /// How far a finger has pushed the next filter over the photo: to the left it is less than nothing.
+    @State private var slide: CGFloat = 0
+    @State private var settling = false
+    @State private var wipe = FilterWipe()
+    /// The filters on both sides of the one in use, ready to come in.
+    @State private var beside: [FilmLook: CGImage] = [:]
+    /// The name of the filter that has just been pushed in.
+    @State private var named: FilmLook?
+    @State private var draftID = UUID()
+    @State private var restored = false
+    /// Nothing is kept any more.
+    @State private var gone = false
     @State private var art = Artwork()
     @State private var selected: UUID?
     @State private var brush = Brush.pen
@@ -121,9 +145,10 @@ struct PhotoEditor: View {
         }
         .overlay {
             if writing {
-                CaptionWriter(caption: $caption, place: place, picking: $findingPlace) {
+                CaptionWriter(caption: $caption, place: place, picking: $findingPlace, picture: preview ?? picture,
+                              title: answers ? "Opublikuj" : "Dalej") {
                     withAnimation(.easeOut(duration: 0.18)) { writing = false }
-                }
+                } next: { send() }
                 .transition(.opacity)
             }
         }
@@ -135,10 +160,19 @@ struct PhotoEditor: View {
         .preferredColorScheme(.dark)
         .disabled(saving)
         .interactiveDismissDisabled()
-        .task(id: adjustments) {
-            if adjustments == PhotoAdjustments() { preview = nil; return }
-            let image = await PhotoProcessor.shared.preview(shot.photo, settings: adjustments)
-            if !Task.isCancelled { preview = image }
+        .task(id: Tone(adjustments: adjustments, made: made?.id)) { await tone() }
+        .task(id: render) { await work() }
+        .task(id: named) {
+            guard named != nil else { return }
+            try? await Task.sleep(for: .seconds(0.9))
+            if !Task.isCancelled { withAnimation(.easeOut(duration: 0.3)) { named = nil } }
+        }
+        // The app can be closed at any moment after this, and then nobody is asked.
+        .onChange(of: scene) { _, now in if now != .active { keep() } }
+        .task(id: note) {
+            guard !untouched else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled { keep() }
         }
         .task(id: narrow && tool != nil) {
             let wanted = narrow && tool != nil
@@ -168,6 +202,7 @@ struct PhotoEditor: View {
             music = found
         }
         .onAppear {
+            restore()
             if let music, let song = SongBook.song(music) { MusicPlayer.shared.play(song, from: music.start, for: SongPicker.owner, span: music.span) }
         }
         #if DEBUG
@@ -182,6 +217,11 @@ struct PhotoEditor: View {
         .choice("Wyjść bez publikowania?", message: shot.imported ? "To, co dodasz do tego posta, zniknie. Oryginał zostaje w galerii."
                     : shot.film == nil ? "To, co dodasz do tego zdjęcia, zniknie razem z nim." : "Film i to, co do niego dodasz, zniknie.",
                 isPresented: $quitting) {
+            Choice("Zapisz kopię roboczą", "folder") {
+                keep()
+                clear(forgets: false)
+                quit()
+            }
             Choice("Wyjdź", nil, .destructive) { clear(); quit() }
         }
         .choice(store.dropping ? "Kto zobaczy Dropa?" : "Gdzie to wrzucić?",
@@ -191,6 +231,7 @@ struct PhotoEditor: View {
             if !store.isPrivate { Choice(store.dropping ? "Wszyscy" : "Drop dla wszystkich", "globe") { save(as: .everyone) } }
         }
         .notice("Nie udało się zapisać zmian", $error)
+        .notice("Efekt się nie udał", $nobody)
     }
 
     /// The open panel covers the lower part of the picture, where the words mostly run: how far up the picture goes
@@ -242,10 +283,9 @@ struct PhotoEditor: View {
     private var sidePanel: some View {
         VStack(alignment: .leading, spacing: 12) {
             title.padding(.horizontal, 16)
-            captionLine.padding(.horizontal, 16)
             Rectangle().fill(Color.hairline).frame(height: 1)
             panel(tool ?? .look, wide: true).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipped()
-            StageButton(title: answers ? "Opublikuj" : "Dalej", busy: saving, action: send).padding(.horizontal, 16)
+            StageButton(title: "Dalej", busy: saving || rendering != nil, action: describe).padding(.horizontal, 16)
         }
         .padding(.vertical, 18)
     }
@@ -300,15 +340,12 @@ struct PhotoEditor: View {
         }
     }
 
-    /// Folded: under the picture stands what stands there in the feed, who posts it and the words, and the way out.
+    /// Folded: under the picture is only the way on. What is written about it comes after the picture is done.
     @ViewBuilder private func below(_ plan: StagePlan) -> some View {
         if composing == nil {
-            VStack(spacing: 8) {
-                captionLine
-                StageButton(title: answers ? "Opublikuj" : "Dalej", busy: saving, action: send)
-            }
-            .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 16)
-            .frame(height: plan.panel.height, alignment: .top)
+            StageButton(title: "Dalej", busy: saving || rendering != nil, action: describe)
+            .padding(.horizontal, 14)
+            .frame(height: plan.panel.height)
             // Its orange would shine through the glass of the window.
             .opacity(windowOpen ? 0 : 1)
             .animation(.easeOut(duration: 0.2), value: windowOpen)
@@ -384,9 +421,12 @@ struct PhotoEditor: View {
                                              music: (music.style, music.x, music.y), looks: looks ?? [], length: shot.film?.length)
     }
 
-    private var untouched: Bool { caption.isEmpty && art.isEmpty && adjustments == PhotoAdjustments() }
+    private var untouched: Bool { caption.isEmpty && art.isEmpty && adjustments == PhotoAdjustments() && effect == nil && place == nil }
 
-    private func clear() {
+    private func clear(forgets: Bool = true) {
+        gone = true
+        if forgets { Drafts.shared.remove(draftID) }
+        made?.film?.discard()
         shot.film?.discard()
         MusicPlayer.shared.stop(for: SongPicker.owner)
     }
@@ -400,13 +440,22 @@ struct PhotoEditor: View {
 
     private func canvas(wide: Bool) -> some View {
         let covered = !wide && tool != nil
-        return StudioCanvas(image: preview ?? shot.photo, art: $art, selected: $selected, busy: $busy,
+        return StudioCanvas(image: preview ?? picture, art: $art, selected: $selected, busy: $busy,
                      pen: tool == .draw ? (brush: brush, ink: ink, width: CGFloat(width)) : nil,
-                     editable: true, moving: {
-            if let film = shot.film {
+                     editable: true, slid: { push($0) }, slidEnd: { settle($0) }, moving: {
+            if let film {
                 StudioFilm(film: film, adjustments: adjustments,
                            heard: keepsSound && music == nil && composing == nil && !making,
-                           paused: saving, words: behind ? music : nil)
+                           paused: saving, words: behind ? music : nil,
+                           wipe: wipe, sliding: slide != 0)
+                    .id(film.url)
+            } else if slide != 0, let next = beside[neighbour(slide)] {
+                GeometryReader { proxy in
+                    let part = FilterWipe.part(slide, of: CGRect(origin: .zero, size: proxy.size))
+                    Image(decorative: next, scale: 1).resizable()
+                        .mask(alignment: .topLeading) { Rectangle().frame(width: part.width, height: part.height).offset(x: part.minX) }
+                }
+                .allowsHitTesting(false)
             }
         }) { sticker in
             if case .text = sticker.content { composing = sticker }
@@ -423,7 +472,7 @@ struct PhotoEditor: View {
             }
         }
         .overlay(alignment: .bottomLeading) {
-            if let film = shot.film, film.sound, music == nil, !busy, !covered, tool != .draw {
+            if let film, film.sound, music == nil, !busy, !covered, tool != .draw {
                 Button { keepsSound.toggle() } label: {
                     Image(systemName: keepsSound ? "speaker.wave.2.fill" : "speaker.slash.fill")
                         .font(.footnote.weight(.semibold))
@@ -451,7 +500,174 @@ struct PhotoEditor: View {
                 }
             }
         }
+        .overlay {
+            if let named {
+                Text(LocalizedStringKey(named.rawValue)).font(.display(28)).shadow(color: .black.opacity(0.55), radius: 10)
+                    .allowsHitTesting(false).transition(.opacity)
+            }
+        }
+        .overlay { if let rendering { progress(rendering) } }
         .clipped()
+        .sensoryFeedback(.selection, trigger: named)
+    }
+
+    /// The photo or the film as it is worked on.
+    private var picture: CGImage { made?.photo ?? shot.photo }
+    private var film: FilmFile? { made?.film ?? shot.film }
+
+    /// The effect is being worked out: how much of it is ready, and a way to do without it.
+    private func progress(_ part: Double) -> some View {
+        ZStack {
+            Color.black.opacity(0.5)
+            VStack(spacing: 14) {
+                ZStack {
+                    Circle().stroke(.white.opacity(0.2), lineWidth: 5)
+                    Circle().trim(from: 0, to: part).stroke(Color.brand, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Text(part, format: .percent.precision(.fractionLength(0))).font(.display(19)).monospacedDigit()
+                        .contentTransition(.numericText())
+                }
+                .frame(width: 92, height: 92)
+                .animation(.linear(duration: 0.2), value: part)
+                if let effect { Text(effect.title).font(.subheadline.weight(.semibold)) }
+                Button { effect = made?.effect } label: {
+                    Text("Anuluj").font(.footnote.weight(.semibold)).padding(.horizontal, 18).frame(height: 36)
+                        .background(.white.opacity(0.16), in: Capsule()).frame(height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .transition(.opacity)
+    }
+
+    // MARK: Filters and effects
+
+    private struct Tone: Equatable {
+        let adjustments: PhotoAdjustments
+        let made: UUID?
+    }
+
+    private struct Render: Equatable {
+        let effect: PhotoEffect?
+        let length: Double
+    }
+
+    /// A photo that moves goes on for as long as its song; it is worked out again only once the song is settled.
+    private var render: Render {
+        guard shot.film == nil, effect?.moves == true else { return Render(effect: effect, length: 0) }
+        return Render(effect: effect, length: tool == .music ? made?.length ?? 6 : music?.span ?? 6)
+    }
+
+    private func work() async {
+        let wanted = render
+        guard let effect = wanted.effect else {
+            rendering = nil
+            made?.film?.discard()
+            made = nil
+            return
+        }
+        if let made, made.effect == effect, made.length == wanted.length { rendering = nil; return }
+        rendering = 0
+        let turn = UUID()
+        renderTurn = turn
+        do {
+            let new = try await EffectMaker.make(effect, shot: shot, length: wanted.length) { part in
+                Task { @MainActor in if renderTurn == turn, let now = rendering { rendering = max(now, min(1, part)) } }
+            }
+            guard !Task.isCancelled, !gone else { new.film?.discard(); return }
+            made?.film?.discard()
+            made = new
+        } catch {
+            guard !Task.isCancelled else { return }
+            nobody = error is EffectProblem ? String(localized: "Nie widać tu nikogo, a ten efekt potrzebuje osoby.")
+                : String(localized: "Spróbuj jeszcze raz albo wybierz inny.")
+            self.effect = made?.effect
+        }
+        withAnimation(.easeOut(duration: 0.2)) { rendering = nil }
+    }
+
+    /// The photo with the filter in use, and then the ones beside it, so that they are there when a finger pushes.
+    private func tone() async {
+        let photo = picture, settings = adjustments
+        if settings == PhotoAdjustments() { preview = nil }
+        else {
+            let image = await PhotoProcessor.shared.preview(photo, settings: settings)
+            guard !Task.isCancelled else { return }
+            preview = image
+        }
+        guard film == nil else { return }
+        var ready: [FilmLook: CGImage] = [:]
+        for side in [CGFloat(-1), 1] {
+            var next = settings
+            next.look = neighbour(side)
+            guard let image = await PhotoProcessor.shared.preview(photo, settings: next), !Task.isCancelled else { return }
+            ready[next.look] = image
+        }
+        beside = ready
+    }
+
+    /// Pushed to the left, the next one comes in from the right.
+    private func neighbour(_ side: CGFloat) -> FilmLook {
+        let all = FilmLook.allCases, now = all.firstIndex(of: adjustments.look) ?? 0
+        return all[(now + (side < 0 ? 1 : all.count - 1)) % all.count]
+    }
+
+    private func push(_ part: CGFloat) {
+        guard !settling, rendering == nil, part != 0 else { return }
+        slide = min(1, max(-1, part))
+        wipe.value = (neighbour(slide), slide)
+    }
+
+    private func settle(_ predicted: CGFloat) {
+        guard !settling, slide != 0 else { return }
+        settling = true
+        let from = slide, enough = abs(predicted) > 0.35 && predicted * from > 0
+        let to: CGFloat = enough ? (from < 0 ? -1 : 1) : 0, next = neighbour(from)
+        if enough { withAnimation(.easeOut(duration: 0.15)) { named = next } }
+        Task {
+            for step in 1...10 {
+                try? await Task.sleep(for: .milliseconds(15))
+                let part = CGFloat(step) / 10
+                slide = from + (to - from) * (1 - (1 - part) * (1 - part))
+                wipe.value = (next, slide)
+            }
+            if enough {
+                if film == nil, let image = beside[next] { preview = image }
+                wipe.value = (next, to)
+                adjustments.look = next
+            }
+            slide = 0
+            settling = false
+        }
+    }
+
+    // MARK: The copy that outlives the app
+
+    /// Everything that is on the post now; the date is only set when it is written down.
+    private var note: Draft {
+        Draft(id: draftID, saved: .distantPast, film: shot.film.map { Draft.Film(length: $0.length, sound: $0.sound) }, imported: shot.imported,
+              adjustments: adjustments, art: art, music: music, caption: caption, place: place, effect: effect, keepsSound: keepsSound,
+              dropping: store.dropping, challenge: store.challengeTarget?.id)
+    }
+
+    private func keep() {
+        guard !gone, !saving, restored else { return }
+        var draft = note
+        draft.saved = Date()
+        Drafts.shared.keep(draft, shot: shot)
+    }
+
+    private func restore() {
+        guard !restored else { return }
+        restored = true
+        guard let draft else { return }
+        draftID = draft.id
+        adjustments = draft.adjustments
+        art = draft.art
+        caption = draft.caption
+        place = draft.place
+        effect = draft.effect
+        keepsSound = draft.keepsSound
     }
 
     // MARK: Tools
@@ -460,6 +676,7 @@ struct PhotoEditor: View {
     private func marked(_ item: StudioTool) -> Bool {
         switch item {
         case .look: return adjustments != PhotoAdjustments()
+        case .effects: return effect != nil
         case .text: return art.stickers.contains { if case .text = $0.content { return true } else { return false } }
         case .stickers: return art.stickers.contains { if case .text = $0.content { return false } else { return true } }
         case .draw: return !art.strokes.isEmpty
@@ -475,6 +692,7 @@ struct PhotoEditor: View {
                 if tuning { sliders } else { looks(wide: wide) }
             }
         case .stickers: stickerShelf
+        case .effects: effects(wide: wide)
         case .draw: pens(wide: wide)
         case .music: SongPicker(music: $music, making: $making, film: shot.film != nil).padding(.top, 6)
         case .text: EmptyView()
@@ -483,8 +701,24 @@ struct PhotoEditor: View {
 
     @ViewBuilder private func looks(wide: Bool) -> some View {
         let buttons = ForEach(FilmLook.allCases, id: \.self) { look in
-            LookButton(look: look, original: shot.photo, selected: adjustments.look == look) { adjustments.look = look }
+            LookButton(look: look, original: picture, selected: adjustments.look == look) { adjustments.look = look }
         }
+        shelf(wide: wide) { buttons }
+    }
+
+    /// Those that look for the person or move. The chosen one tapped again goes away.
+    private func effects(wide: Bool) -> some View {
+        shelf(wide: wide) {
+            ForEach(PhotoEffect.allCases) { item in
+                EffectButton(effect: item, original: shot.photo, selected: effect == item) {
+                    withAnimation(.easeOut(duration: 0.15)) { effect = effect == item ? nil : item }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func shelf<Buttons: View>(wide: Bool, @ViewBuilder _ row: () -> Buttons) -> some View {
+        let buttons = row()
         if wide {
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) { buttons }
@@ -704,44 +938,14 @@ struct PhotoEditor: View {
         .id(sticker.id)
     }
 
-    // MARK: The caption
+    // MARK: The way out
 
-    /// The caption at rest: as it will stand under the picture in the feed. A tap opens the page where it is written.
-    private var captionLine: some View {
-        HStack(spacing: 4) {
-            Button {
-                selected = nil
-                if narrow { tool = nil }
-                withAnimation(.easeOut(duration: 0.18)) { writing = true }
-            } label: {
-                HStack(spacing: 10) {
-                    Avatar(person: store.viewer, size: 36)
-                    VStack(alignment: .leading, spacing: 1) {
-                        HStack(spacing: 6) {
-                            Text(store.nick(store.viewer)).font(.caption.weight(.bold)).layoutPriority(1)
-                            if let place { PlaceText(place).font(.caption) }
-                        }
-                        .foregroundStyle(Color.textSecondary)
-                        if caption.isEmpty { Text("Dodaj opis…").font(.display(15)).foregroundStyle(Color.textPrimary) }
-                        else { MentionText(caption, linked: false).font(.display(15)).foregroundStyle(Color.textPrimary) }
-                    }
-                    .lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .frame(height: 44)
-                .contentShape(Rectangle())
-            }
-            .accessibilityLabel("Dodaj opis…")
-            .accessibilityValue(caption)
-            Button { selected = nil; findingPlace = true } label: {
-                Image(systemName: place == nil ? "mappin.and.ellipse" : "mappin.circle.fill").font(.body.weight(.bold))
-                    .foregroundStyle(place == nil ? Color.textSecondary : Color.brand)
-                    .frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .accessibilityLabel("Dodaj miejsce")
-            .accessibilityValue(place ?? "")
-        }
-        .buttonStyle(.plain)
+    /// The picture is done: now the words about it.
+    private func describe() {
+        guard !saving, rendering == nil else { return }
+        selected = nil
+        if narrow { tool = nil }
+        withAnimation(.easeOut(duration: 0.18)) { writing = true }
     }
 
     /// An answer to a trend is always a post; anything else can be a Drop as well.
@@ -754,30 +958,35 @@ struct PhotoEditor: View {
     private func save(as drop: DropAudience? = nil) {
         guard !saving else { return }
         writing = false
+        // Kept until it is out: whatever happens on the way, it is not lost.
+        keep()
         saving = true
         MusicPlayer.shared.stop(for: SongPicker.owner)
         Task {
             do {
-                let overlay = art.rendered(over: shot.photo)
-                let main = try await PhotoProcessor.shared.encode(shot.photo, settings: adjustments, overlay: overlay)
-                let sprites = await MovingSprite.make(art), still = sprites.isEmpty ? overlay : art.still.rendered(over: shot.photo)
+                let photo = picture, film = self.film
+                let overlay = art.rendered(over: photo)
+                let main = try await PhotoProcessor.shared.encode(photo, settings: adjustments, overlay: overlay)
+                let sprites = await MovingSprite.make(art), still = sprites.isEmpty ? overlay : art.still.rendered(over: photo)
                 if !spotsKey.isEmpty, music?.spots.isEmpty != false { await findSpots() }
                 var song = music
                 let words = behind ? music.flatMap { WordsBehind($0, finest: true) } : nil
                 if behind { song?.words = false }
                 // A photo on which something moves goes out as a short film, as long as its song.
                 var standing: FilmRecipe?
-                if shot.film == nil, !sprites.isEmpty {
-                    let base = try await PhotoProcessor.shared.encode(shot.photo, settings: adjustments, overlay: still)
-                    guard let photo = UIImage(data: base)?.cgImage else { throw LibraryError.incomplete }
-                    standing = FilmRecipe(film: try await StillFilm.make(photo, length: song?.span ?? 6), adjustments: PhotoAdjustments(),
+                if film == nil, !sprites.isEmpty {
+                    let base = try await PhotoProcessor.shared.encode(photo, settings: adjustments, overlay: still)
+                    guard let ground = UIImage(data: base)?.cgImage else { throw LibraryError.incomplete }
+                    standing = FilmRecipe(film: try await StillFilm.make(ground, length: song?.span ?? 6), adjustments: PhotoAdjustments(),
                                           overlay: nil, keepsSound: false, sprites: sprites)
                 }
+                gone = true
+                if made?.film != nil { shot.film?.discard() }
                 publish(NewPhoto(main: main, caption: caption.trimmingCharacters(in: .whitespacesAndNewlines), music: song, place: place,
-                                 film: shot.film.map {
+                                 film: film.map {
                                      FilmRecipe(film: $0, adjustments: adjustments, overlay: still,
                                                 keepsSound: keepsSound && music == nil, words: words, sprites: sprites)
-                                 } ?? standing, drop: drop))
+                                 } ?? standing, drop: drop, draft: draftID))
             } catch {
                 saving = false
                 self.error = error.localizedDescription
@@ -821,6 +1030,20 @@ struct PhotoEditor: View {
             music = SongBook.all.first.map { PostMusic($0) }
             music?.words = false
         case "studio-look": tool = .look
+        case "studio-effects": tool = .effects
+        case "studio-effect": art = Artwork(); effect = .glitch
+        case "studio-effect-half": art = Artwork(); Task { try? await Task.sleep(for: .seconds(2)); rendering = 0.64 }
+        case "studio-effect-all":
+            art = Artwork()
+            music = nil
+            Task { try? await Task.sleep(for: .seconds(1)); preview = EffectMaker.sheet(shot.photo) }
+        case "studio-slide":
+            art = Artwork()
+            Task {
+                try? await Task.sleep(for: .seconds(3))
+                push(-0.45)
+                named = neighbour(-1)
+            }
         case "studio-songs", "studio-sounds": tool = .music; music = nil
         // The island grows while the window is open: it has to go lower by itself.
         case "studio-squeeze":
@@ -905,10 +1128,40 @@ private struct LookButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .task {
+        .task(id: ObjectIdentifier(original)) {
             thumbnail = await PhotoProcessor.shared.preview(original,
                                                            settings: PhotoAdjustments(look: look),
                                                            thumbnail: true)
         }
+    }
+}
+
+private struct EffectButton: View {
+    let effect: PhotoEffect
+    let original: CGImage
+    let selected: Bool
+    let action: () -> Void
+    @State private var thumbnail: CGImage?
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Color.clear
+                    .aspectRatio(0.8, contentMode: .fit)
+                    .overlay { Image(decorative: thumbnail ?? original, scale: 1).resizable().scaledToFill() }
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .padding(3)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(.white.opacity(selected ? 1 : 0), lineWidth: 2)
+                    }
+                Text(effect.title)
+                    .font(.caption.weight(selected ? .semibold : .regular))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .foregroundStyle(.white.opacity(selected ? 1 : 0.67))
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .task(id: ObjectIdentifier(original)) { thumbnail = await EffectThumbs.shared.picture(effect, of: original) }
     }
 }

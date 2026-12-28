@@ -86,6 +86,24 @@ final class FilmLoop {
     deinit { if let watch { NotificationCenter.default.removeObserver(watch) } }
 }
 
+/// The last films that went out of sight, stopped where they were: coming back to one from a page or another tab, it goes
+/// on from there instead of being loaded anew.
+@MainActor
+enum FilmShelf {
+    private static var kept: [(url: URL, loop: FilmLoop, file: URL)] = []
+
+    static func put(_ loop: FilmLoop, _ file: URL, _ url: URL) {
+        kept.append((url, loop, file))
+        while kept.count > 3 { try? FileManager.default.removeItem(at: kept.removeFirst().file) }
+    }
+
+    static func take(_ url: URL) -> (loop: FilmLoop, file: URL)? {
+        guard let index = kept.lastIndex(where: { $0.url == url }) else { return nil }
+        let found = kept.remove(at: index)
+        return (found.loop, found.file)
+    }
+}
+
 /// The film of a post, over its first picture. It is fetched only once its turn has come, and let go when it leaves the
 /// screen.
 struct FilmPlayer: View {
@@ -123,9 +141,9 @@ struct FilmPlayer: View {
         .onDisappear {
             visible = false
             loop?.player.pause()
+            if let loop, let file { FilmShelf.put(loop, file, url) }
             loop = nil
             showing = false
-            if let file { try? FileManager.default.removeItem(at: file) }
             file = nil
         }
         .task(id: active) {
@@ -149,6 +167,11 @@ struct FilmPlayer: View {
     private func load() async {
         guard loop == nil else { return }
         failed = false
+        if let kept = FilmShelf.take(url) {
+            file = kept.file
+            loop = kept.loop
+            return
+        }
         do {
             let data = try await MediaLoader.data(url)
             try Task.checkCancellation()
@@ -208,6 +231,9 @@ struct StudioFilm: View {
     let paused: Bool
     /// The song whose words stand behind the person of the film.
     var words: PostMusic?
+    /// A finger tries on the next filter.
+    var wipe: FilterWipe?
+    var sliding = false
     @Environment(\.scenePhase) private var scene
     @State private var loop: FilmLoop?
     @State private var showing = false
@@ -215,6 +241,7 @@ struct StudioFilm: View {
     private struct Work: Equatable {
         let adjustments: PhotoAdjustments
         let words: PostMusic?
+        let sliding: Bool
     }
 
     var body: some View {
@@ -234,20 +261,35 @@ struct StudioFilm: View {
         .onChange(of: heard) { run() }
         .onChange(of: paused) { run() }
         .onChange(of: scene) { run() }
-        .task(id: Work(adjustments: adjustments, words: words)) {
+        .task(id: Work(adjustments: adjustments, words: words, sliding: sliding)) {
             // A slider that is still moving is waited for.
-            try? await Task.sleep(for: .milliseconds(70))
+            if !sliding { try? await Task.sleep(for: .milliseconds(70)) }
             guard !Task.isCancelled, let item = loop?.item else { return }
             let settings = adjustments
             let behind = words.flatMap { WordsBehind($0) }
-            guard settings != PhotoAdjustments() || behind != nil else { item.videoComposition = nil; return }
+            let wipe = wipe, slides = sliding
+            // The next filter stays over the picture until the frames themselves have it.
+            guard slides || settings != PhotoAdjustments() || behind != nil else {
+                item.videoComposition = nil
+                wipe?.value = nil
+                return
+            }
             let composition = try? await AVMutableVideoComposition.videoComposition(with: item.asset) { request in
                 let frame = Int((request.compositionTime.seconds * 30).rounded())
                 var image = settings.apply(to: request.sourceImage, frame: frame)
+                if let next = wipe?.value {
+                    var other = settings
+                    other.look = next.look
+                    let all = request.sourceImage.extent
+                    image = other.apply(to: request.sourceImage, frame: frame).cropped(to: FilterWipe.part(next.slide, of: all)).composited(over: image)
+                }
                 if let behind { image = behind.apply(to: image, source: request.sourceImage, at: request.compositionTime.seconds) }
                 request.finish(with: image, context: nil)
             }
-            if !Task.isCancelled, let composition { item.videoComposition = composition }
+            if !Task.isCancelled, let composition {
+                item.videoComposition = composition
+                if !slides { wipe?.value = nil }
+            }
         }
     }
 

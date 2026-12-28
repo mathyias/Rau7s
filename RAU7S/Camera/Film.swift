@@ -156,6 +156,10 @@ struct FilmRecipe: Sendable {
     var words: WordsBehind?
     /// The stickers that move, over everything else.
     var sprites: [MovingSprite] = []
+    /// Worked into the frames before anything else.
+    var effect: EffectStage?
+    /// Rich enough to be worked on again.
+    var master = false
 }
 
 struct RenderedFilm: Sendable {
@@ -204,7 +208,7 @@ enum FilmRenderer {
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
         // The index at the front: it starts to play before all of it has come.
         writer.shouldOptimizeForNetworkUse = true
-        let light = VideoFormat.film.settings
+        let light = recipe.master ? VideoFormat.master.settings : VideoFormat.film.settings
         let video = AVAssetWriterInput(mediaType: .video, outputSettings: writer.canApply(outputSettings: light, forMediaType: .video)
             ? light : VideoFormat.plainFilm.settings)
         video.expectsMediaDataInRealTime = false
@@ -230,7 +234,7 @@ enum FilmRenderer {
         guard writer.startWriting() else { throw writer.error ?? LibraryError.incomplete }
         writer.startSession(atSourceTime: .zero)
         let context = CIContext(options: [.cacheIntermediates: false])
-        let pool = FramePool(.film)
+        let pool = FramePool(recipe.master ? .master : .film)
         let overlay = recipe.overlay.map { CIImage(cgImage: $0) }
         var count = 0, watching = true, listening = sound != nil
         do {
@@ -245,7 +249,8 @@ enum FilmRenderer {
                         try autoreleasepool {
                             guard let pixels = CMSampleBufferGetImageBuffer(sample) else { return }
                             let time = CMSampleBufferGetPresentationTimeStamp(sample)
-                            let source = CIImage(cvPixelBuffer: pixels)
+                            let taken = CIImage(cvPixelBuffer: pixels)
+                            let source = recipe.effect?.apply(to: taken, at: time.seconds) ?? taken
                             var image = recipe.adjustments.apply(to: source, frame: count)
                             if let words = recipe.words { image = words.apply(to: image, source: source, at: time.seconds) }
                             let extent = image.extent

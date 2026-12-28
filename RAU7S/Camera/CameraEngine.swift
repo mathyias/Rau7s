@@ -23,6 +23,9 @@ final class CameraController: ObservableObject {
     private var position: AVCaptureDevice.Position = .back
     nonisolated static let maxZoom: CGFloat = 5
     @Published private(set) var zoom: CGFloat = 1
+    /// The last thing the camera saw, small, for as long as it rests.
+    @Published private(set) var frozen: CGImage?
+    private var glimpse: CGImage?
     /// Films instead of photos. The microphone belongs to the session only then.
     @Published private(set) var takesFilms = false
     /// A film without the microphone has no sound; the person is told before the film, not after it.
@@ -86,6 +89,7 @@ final class CameraController: ObservableObject {
 
     func pause() {
         activeID = nil
+        if let glimpse { frozen = glimpse }
         previewSession = nil
         worker.stop()
         if case .review = phase { return }
@@ -94,6 +98,8 @@ final class CameraController: ObservableObject {
 
     func restart(flip: Bool = false) {
         if flip { position = position == .back ? .front : .back }
+        if let glimpse, !flip { frozen = glimpse }
+        if flip { frozen = nil; glimpse = nil }
         phase = .starting
         zoom = 1
         let id = UUID()
@@ -101,6 +107,9 @@ final class CameraController: ObservableObject {
         worker.start(position: position, films: takesFilms, sound: hears, onSession: { [weak self] session in
             guard let self, self.activeID == id else { return }
             self.previewSession = session
+        }, onGlimpse: { [weak self] picture in
+            guard let self, self.activeID == id else { return }
+            self.glimpse = picture
         }, onEvent: { [weak self] event in
             guard let self, self.activeID == id else { return }
             self.phase = event
@@ -134,6 +143,8 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var rotatedAt: Double?
     private var callback: (@MainActor @Sendable (CameraPhase) -> Void)?
     private var sessionCallback: (@MainActor @Sendable (AVCaptureSession?) -> Void)?
+    private var glimpseCallback: (@MainActor @Sendable (CGImage) -> Void)?
+    private var lastGlimpse = 0.0
     private var lastPreview: (ready: Bool, capturing: Bool)?
     /// The camera has run for a breath, so its light is right and the button may be pressed.
     private var ready = false
@@ -173,11 +184,13 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
 
     func start(position: AVCaptureDevice.Position, films: Bool, sound: Bool,
                onSession: @escaping @MainActor @Sendable (AVCaptureSession?) -> Void,
+               onGlimpse: @escaping @MainActor @Sendable (CGImage) -> Void,
                onEvent: @escaping @MainActor @Sendable (CameraPhase) -> Void) {
         queue.async {
             self.cleanUp()
             self.callback = onEvent
             self.sessionCallback = onSession
+            self.glimpseCallback = onGlimpse
             self.films = films
             self.sound = sound
             #if targetEnvironment(simulator)
@@ -273,6 +286,8 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private func cleanUp() {
         runID = UUID()
         callback = nil
+        glimpseCallback = nil
+        lastGlimpse = 0
         lastPreview = nil
         if let detach = sessionCallback {
             sessionCallback = nil
@@ -469,6 +484,14 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         let first = firstFrame ?? time
         firstFrame = first
         ready = time - first >= 0.3
+        if ready, time - lastGlimpse > 0.8, let glimpseCallback, let crop = framing(image.extent) {
+            lastGlimpse = time
+            let ratio = 270 / crop.width
+            let small = image.cropped(to: crop).transformed(by: CGAffineTransform(scaleX: ratio, y: ratio))
+            if let picture = context.createCGImage(small, from: small.extent) {
+                Task { @MainActor in glimpseCallback(picture) }
+            }
+        }
         if lastPreview?.ready != ready || lastPreview?.capturing != false {
             // The live picture comes from the preview layer. SwiftUI only hears about state changes.
             lastPreview = (ready, false)
