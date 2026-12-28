@@ -90,7 +90,32 @@ final class Messaging: ObservableObject {
         threads.first { $0.other == person }
     }
 
+    #if DEBUG
+    /// For the pictures of the website: made-up conversations with demo people instead of those of the test account.
+    func pose(with people: [Person]) {
+        let last = ["See you at the skatepark at six?", "That beach photo is unreal", "Sent you the song", "Okay, your turn now", "Best coffee in town, trust me", "I am so taking first place"]
+        threads = zip(people, last).enumerated().map { place, one in
+            let time = Date().addingTimeInterval(-540 * Double(1 + place * place * 6))
+            return MessageThread(id: Self.threadID(me, one.0), other: one.0, last: one.1, lastFrom: one.0, updated: time,
+                                 status: "open", starter: one.0, seen: place == 1 ? .distantPast : Date())
+        }
+        guard let first = threads.first else { return }
+        let talk: [(Bool, String)] = [
+            (false, "Did you see who leads the beach trend now?"), (true, "No way, who?"),
+            (false, "Somebody new. One photo and straight to first place"), (true, "Love that. I am posting mine tonight"),
+            (false, "Do it to the same song, it fits"), (true, "Already on it"), (false, last[0]),
+        ]
+        messages[first.id] = talk.enumerated().map { place, one in
+            ChatMessage(id: "pose\(place)", from: one.0 ? me : first.other, text: one.1,
+                        created: Date().addingTimeInterval(-60 * Double(9 + 2 * (talk.count - place))))
+        }
+    }
+    #endif
+
     func start() {
+        #if DEBUG
+        if ScreenTour.clean { return }
+        #endif
         guard listener == nil else { return }
         listener = db.collection("threads").whereField("members", arrayContains: me.id)
             .addSnapshotListener { [weak self] snapshot, _ in

@@ -360,6 +360,15 @@ struct FeedView: View {
         let busiest = store.posts.max { $0.commentsCount < $1.commentsCount }
         let friend = store.people.first { store.relation(to: $0) == .friend }
             ?? store.posts.first { $0.author != store.viewer }?.author
+        // On the website stands somebody with a lot to show.
+        let shown = ScreenTour.clean
+            ? Dictionary(grouping: store.posts.filter { $0.author != store.viewer }, by: \.author)
+                .max { ($0.value.count, $0.key.id) < ($1.value.count, $1.key.id) }?.key ?? friend
+            : friend
+        if ScreenTour.clean {
+            let faces = store.people.filter { $0 != store.viewer && store.library.profile($0).avatarFile != nil }
+            store.messaging.pose(with: Array(faces.prefix(6)))
+        }
         switch screen {
         case "song":
             try? await Task.sleep(for: .seconds(1))
@@ -393,7 +402,7 @@ struct FeedView: View {
             if let person = screen != "dropown" ? store.droppers.first : store.viewer { store.watch(person, row: true) }
         case "person", "closed":
             selected = .discover
-            if let friend { discoverPath = [.profile(friend)] }
+            if let shown { discoverPath = [.profile(shown)] }
         case let name where name.hasPrefix("camera") || name.hasPrefix("film-") || name.hasPrefix("studio"): store.openCamera()
         default: break
         }
