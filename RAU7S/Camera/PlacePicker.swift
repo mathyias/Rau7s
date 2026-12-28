@@ -284,7 +284,7 @@ struct CaptionWriter: View {
         .padding(.horizontal, 14).padding(.top, 10)
         .frame(maxWidth: 620, maxHeight: .infinity, alignment: .top)
         .frame(maxWidth: .infinity)
-        .background(Color(white: 0.07).opacity(0.97).ignoresSafeArea().onTapGesture { if focused { focused = false } else { close() } })
+        .background(Color(white: 0.07).ignoresSafeArea().onTapGesture { if focused { focused = false } else { close() } })
         .foregroundStyle(.white)
         .onChange(of: picking) { _, now in if !now { focused = true } }
     }

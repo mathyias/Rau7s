@@ -118,6 +118,8 @@ step "started"
 xcrun -sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=17.0 -O2 -o "$temp/hinge" tools/hinge.c \
   -framework IOKit -framework CoreFoundation && codesign -f -s - "$temp/hinge" 2>/dev/null || echo "no hinge helper"
 limit 180 xcrun simctl install "$device" "$app" || { echo "no install"; exit 1; }
+# The question about the place would lie over every page that follows.
+limit 30 xcrun simctl privacy "$device" grant location pl.rauls || true
 step "installed"
 limit 30 xcrun simctl ui "$device" appearance dark || true
 shoot "$device" "start" feed pl 40 # signs in, in whatever posture the simulator started
