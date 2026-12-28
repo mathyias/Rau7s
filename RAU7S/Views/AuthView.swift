@@ -132,6 +132,7 @@ struct AuthView: View {
     @EnvironmentObject private var session: AppSession
     @Environment(\.colorScheme) private var scheme
     @Environment(\.webAuthenticationSession) private var web
+    @Environment(\.authorizationController) private var authorization
     @FocusState private var focus: Field?
     @State private var mode = Mode.welcome
     @State private var email = ""
@@ -142,6 +143,7 @@ struct AuthView: View {
     @State private var problem: String?
     @State private var working = false
     @State private var google = false
+    @State private var unlocking = false
     @State private var resetSent = false
     @State private var nonce = ""
 
@@ -167,7 +169,7 @@ struct AuthView: View {
                 message: "Jeśli istnieje konto z tym adresem, otrzymasz wiadomość z linkiem do ustawienia nowego hasła.",
                 isPresented: $resetSent, close: "Wróć do logowania", closed: { go(.signIn) }) {}
         #if DEBUG
-        .onAppear { if ScreenTour.screen == "auth-email" { mode = .register } }
+        .onAppear { if ScreenTour.screen == "auth-email" { mode = .register } else if ScreenTour.screen == "auth-sign" { mode = .signIn } }
         #endif
     }
 
@@ -199,10 +201,10 @@ struct AuthView: View {
                 }
                 AccountButton(title: "Załóż konto e-mailem", look: .quiet, picture: Image(systemName: "envelope")) { go(.register) }
                 AccountButton(title: "Mam już konto", look: .bare) { go(.signIn) }
-                Link(destination: URL(string: "https://whostrendy.com/privacy.html")!) {
-                    Text("Zakładając konto, akceptujesz \(Text("politykę prywatności").underline()).")
-                        .font(.caption).foregroundStyle(Color.textSecondary).multilineTextAlignment(.center)
-                }
+                Text("Zakładając konto, akceptujesz [regulamin](https://whostrendy.com/terms.html) i [politykę prywatności](https://whostrendy.com/privacy.html).")
+                    .font(.caption).foregroundStyle(Color.textSecondary).multilineTextAlignment(.center)
+                Link("Napisz do nas", destination: URL(string: "https://whostrendy.com/support.html")!)
+                    .font(.caption.weight(.semibold)).foregroundStyle(Color.textPrimary).frame(minHeight: 32)
             }
         }
         .disabled(working || google)
@@ -246,6 +248,21 @@ struct AuthView: View {
                 guard let tokens = try await GoogleSignIn.run(web) else { return }
                 try await session.signInWithGoogle(idToken: tokens.id, accessToken: tokens.access)
             } catch { problem = CloudFailure.describe(error) }
+        }
+    }
+
+    private func withPasskey() {
+        guard session.configured, !working else { return }
+        focus = nil
+        wrong = nil
+        working = true
+        unlocking = true
+        Task {
+            defer { working = false; unlocking = false }
+            do {
+                guard let token = try await Passkeys.signIn(with: authorization) else { return }
+                try await session.signInWithPasskey(token: token)
+            } catch { wrong = error.localizedDescription }
         }
     }
 
@@ -325,7 +342,8 @@ struct AuthView: View {
                 case .reset:
                     AccountButton(title: "Wyślij link", working: working, action: submit)
                 default:
-                    AccountButton(title: "Zaloguj się", working: working, action: submit)
+                    AccountButton(title: "Zaloguj się", working: working && !unlocking, action: submit)
+                    AccountButton(title: "Użyj klucza dostępu", look: .quiet, working: unlocking, picture: Image(systemName: "faceid"), action: withPasskey)
                     AccountButton(title: "Załóż konto", look: .bare) { go(.register) }
                 }
             }

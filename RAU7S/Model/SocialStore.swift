@@ -65,12 +65,57 @@ final class SocialStore: ObservableObject {
     /// The pages of the feed and of Discover, where a trend is one page.
     var feedPosts: [Post] { library.feed.filter { !hiddenPosts.contains($0.id) } }
     /// The same pages in the order that suits the viewer, or the newest first if they do not want that.
-    func arranged() -> [String] {
+    func arranged(anew: Bool = false) -> [String] {
+        if anew { openings = [:]; anchors = [:] }
         #if DEBUG
         // The pictures of the screens need the same post in the same place every time.
         if let screen = ScreenTour.screen, screen != "feed" { return feedPosts.map(\.id) }
         #endif
         return suited ? taste.arrange(feedPosts, in: library) : feedPosts.map(\.id)
+    }
+
+    // A trend does not always open with its leader: now and then with somebody from further down who may suit the viewer,
+    // so that the small ones are seen too.
+    private var openings: [String: String?] = [:]
+    private var anchors: [String: (id: String, place: Int)] = [:]
+    private static let shortTrend = 11
+
+    /// The post a trend opens with, if it is not the leader.
+    func opening(_ root: String) -> String? { openings[root] ?? nil }
+
+    func open(_ root: String) async -> String? {
+        if let known = openings[root] { return known }
+        guard suited, let first = library.post(root), let count = first.trendCount, count >= 4 else { return nil }
+        #if DEBUG
+        if ScreenTour.screen != nil, ScreenTour.screen != "chance" { return nil }
+        #endif
+        openings[root] = .some(nil)
+        // Whoever has seen the leader already gets somebody else; the others in two trends of five.
+        let leader = first.trendLeader ?? root
+        guard taste.seen[leader] != nil || Double.random(in: 0...1) < 0.4 else { return nil }
+        if count <= Self.shortTrend { await cloud.climb(root, past: 1) } else { await cloud.sample(root) }
+        // Of all that is loaded of it now, the new ones included.
+        guard let pick = taste.chance(among: trend(of: root).filter { $0.id != leader }, for: viewer) else { return nil }
+        if count > Self.shortTrend {
+            guard let place = await cloud.place(of: pick.id, in: root) else { return nil }
+            anchors[root] = (pick.id, place)
+        }
+        openings[root] = pick.id
+        return pick.id
+    }
+
+    /// The place to show for the post at `index` of the loaded ones: under a suggested post the count goes on from its
+    /// true place, though not everything above it is loaded.
+    func rank(_ index: Int, in posts: [Post], of root: String) -> Int {
+        guard let anchor = anchors[root], let at = posts.firstIndex(where: { $0.id == anchor.id }), index >= at else { return index + 1 }
+        return index + 1 + max(0, anchor.place - 1 - at)
+    }
+
+    /// Somebody looked for this, or opened it as a tag.
+    func searched(_ text: String) {
+        guard suited else { return }
+        taste.searched(text)
+        saveTaste()
     }
 
     func watched(_ id: String, seconds: Double) {
@@ -109,6 +154,16 @@ final class SocialStore: ObservableObject {
     func find(nick: String) async -> Person? { await cloud.find(nick: nick) }
     func search(_ term: String) async { await cloud.search(term) }
     func fetch(post id: String) async { await cloud.fetchTrend(of: id) }
+    /// The next places of a trend, for whoever has come this far down in it.
+    /// `left` says how many are still loaded under them.
+    func climb(_ root: String, past place: Int, left: Int) async {
+        if let anchor = anchors[root], let at = trend(of: root).firstIndex(where: { $0.id == anchor.id }), at > 0, place > at {
+            if left < 3 { await cloud.climbLower(root) }
+            return
+        }
+        guard let first = library.post(root), (first.trendCount ?? 0) > 1 || library.trend(of: root).count > 1 else { return }
+        await cloud.climb(root, past: place)
+    }
     func fetchPosts(of person: Person) async {
         await cloud.refreshProfile(person)
         await cloud.fetchPosts(of: person)
@@ -231,6 +286,7 @@ final class SocialStore: ObservableObject {
     func nick(_ person: Person) -> String { profile(person).handle }
     /// Opens the page of a person in the tab being used (FeedView).
     func link(to person: Person) -> URL? { URL(string: "rauls://u/" + nick(person).lowercased()) }
+    func verified(_ person: Person) -> String? { library.profile(person).verified }
     func bio(_ person: Person) -> String { library.profile(person).bio }
     func avatarPostID(_ person: Person) -> String? { library.profile(person).avatarPostID }
     func avatarFile(_ person: Person) -> String? { library.profile(person).avatarFile }

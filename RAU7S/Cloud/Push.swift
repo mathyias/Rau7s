@@ -34,7 +34,7 @@ final class PushCenter: ObservableObject {
     weak var messagingDelegate: MessagingDelegate?
     /// The person whose conversation is on screen: their messages need no banner over it.
     var openChat: String?
-    private var token: String?
+    private(set) var token: String?
 
     var allowed: Bool {
         status == .authorized || status == .provisional || status == .ephemeral

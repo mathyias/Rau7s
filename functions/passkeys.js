@@ -122,9 +122,11 @@ function make({ db, auth, told = async () => {} }) {
     },
 
     // Signs everybody out of the account and lets only the one who asked back in.
-    signOutOthers: async (me) => {
+    signOutOthers: async (me, body) => {
       if (!(await actions.ready()).ready) fail('unavailable', 'Not available.');
       await auth.revokeRefreshTokens(me.uid);
+      // They get no notifications any more either.
+      for (const device of (await db.collection(`users/${me.uid}/devices`).get()).docs) if (device.id !== body.keep) await device.ref.delete();
       return { token: await auth.createCustomToken(me.uid, me.token.passkey === true ? { passkey: true } : {}) };
     },
   };

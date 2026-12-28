@@ -64,6 +64,22 @@ struct TasteTests {
         check(abs(habit.weights["a:ania"]! - 2) < 0.001)
         for number in 0..<700 { habit.watched(post("p\(number)", by: "u\(number)", hours: 1), seconds: 5, now: now.addingTimeInterval(Double(number))) }
         check(habit.seen.count == 500 && habit.weights.count <= 300 && habit.seen["p699"] != nil && habit.seen["p0"] == nil)
+
+        // What somebody looks for moves the posts that have to do with it.
+        var search = Taste()
+        search.searched("ab")
+        check(search == Taste())
+        search.searched("Citynights", now: now)
+        check(search.weights["t:citynights"] == 1.5 && search.weights["w:citynights"] == 1.5)
+
+        // Neither one already seen nor the viewer's own is suggested in a trend.
+        let trend = [post("x", by: "bob", hours: 4), post("y", by: "cela", hours: 3), post("own", by: "me", hours: 2)]
+        var chooser = Taste()
+        check(chooser.chance(among: trend, for: me, luck: { $0.id == "y" ? 1 : 0 })?.id == "y")
+        chooser.watched(trend[1], seconds: 5, now: now)
+        check(chooser.chance(among: trend, for: me, luck: { $0.id == "y" ? 1 : 0 })?.id == "x")
+        chooser.watched(trend[0], seconds: 5, now: now)
+        check(chooser.chance(among: trend, for: me) == nil)
         print("TasteTests passed")
     }
 }

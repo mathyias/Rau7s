@@ -32,6 +32,8 @@ struct ProfileData: Codable {
     var isPrivate = false
     /// Who may see the list of friends: "everyone", "friends" or "nobody".
     var friendsPolicy = "friends"
+    /// Checked by us ("yes") or our own account ("official"). Only the server writes it.
+    var verified: String?
 
     static let handleCooldown: TimeInterval = 30 * 24 * 3600
 

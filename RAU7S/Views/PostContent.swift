@@ -4,7 +4,7 @@ import SwiftUI
 /// was worked out again whenever anything moved.
 extension PostPage: Equatable {
     static func == (a: PostPage, b: PostPage) -> Bool {
-        a.posts == b.posts && a.size == b.size && a.beside == b.beside && a.zoom == b.zoom && a.first == b.first
+        a.posts == b.posts && a.size == b.size && a.beside == b.beside && a.zoom == b.zoom && a.chances == b.chances && a.first == b.first
     }
 }
 
@@ -23,6 +23,8 @@ struct PostPage: View {
     var beside = false
     /// Two fingers zoom the picture; the feed goes without, which saves it a recogniser and a scaled layer.
     var zoom = false
+    /// It may open with a suggestion in place of the leader.
+    var chances = false
     /// The contender the page opens with; the leader when nothing is said.
     var first: String?
     /// The speech bubble was tapped where the conversation stands beside.
@@ -42,7 +44,17 @@ struct PostPage: View {
     private var post: Post { posts.first { $0.id == chosen } ?? posts[0] }
     private var root: String { store.library.root(of: posts[0].id) }
     private var trend: Bool { posts.count > 1 }
+    /// How many there are, also those that have not been loaded.
+    private var total: Int { max(posts.count, store.library.post(root)?.trendCount ?? 0) }
     private var place: Int { (posts.firstIndex { $0.id == post.id } ?? 0) + 1 }
+    /// The place it has in the whole trend, which a suggested post from far down has before all above it are loaded.
+    private var rank: Int { store.rank(place - 1, in: posts, of: root) }
+    private var unseen: Bool {
+        #if DEBUG
+        if ScreenTour.screen == "chance" { return true }
+        #endif
+        return focus.current != root
+    }
     private var mine: Bool { post.author == store.viewer }
     private var liked: Bool { post.liked(by: store.viewer) }
     private var saved: Bool { post.saved(by: store.viewer) }
@@ -81,7 +93,10 @@ struct PostPage: View {
         .clipped()
         .buttonStyle(.plain)
         .onAppear {
-            if chosen == nil { chosen = first ?? posts[0].id }
+            if chosen == nil {
+                let opening = (chances ? store.opening(root) : nil).flatMap { id in posts.contains { $0.id == id } ? id : nil }
+                chosen = first ?? opening ?? posts[0].id
+            }
             focus.choose(post.id, on: root)
         }
         .onChange(of: post.id) { _, id in
@@ -99,6 +114,19 @@ struct PostPage: View {
             store.showComments(post.id)
             // The next contender is ready before the swipe.
             if posts.indices.contains(place) { MediaLoader.prefetch([store.photo(posts[place])].compactMap { $0 }) }
+        }
+        // The places further down are there before the swipe comes to them.
+        .task(id: "\(root) \(place)") {
+            while motion.moving, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(80)) }
+            guard !Task.isCancelled else { return }
+            // Nobody has looked at this page yet: it begins with whoever leads, or with a suggestion from further down.
+            let before = chosen
+            if chances, unseen, let pick = await store.open(root), !Task.isCancelled, chosen == before, unseen {
+                chosen = pick
+                return
+            }
+            await store.climb(root, past: place, left: posts.count - place)
+            if chances, unseen, chosen == before, store.opening(root) == nil, let best = store.trend(of: root).first?.id { chosen = best }
         }
         .onDisappear {
             if let listening { store.hideComments(listening) }
@@ -250,7 +278,7 @@ struct PostPage: View {
                 HStack(spacing: 9) {
                     Avatar(person: post.author, size: 36)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(store.nick(post.author)).font(.subheadline.weight(.bold)).foregroundStyle(Color.textPrimary)
+                        PersonText(person: post.author).font(.subheadline.weight(.bold)).foregroundStyle(Color.textPrimary)
                         HStack(spacing: 4) {
                             if let published = post.published { AgeText(date: published, short: true) }
                             if post.friendsOnly { Image(systemName: "lock.fill").imageScale(.small).accessibilityLabel("Tylko dla znajomych") }
@@ -263,7 +291,7 @@ struct PostPage: View {
             }
             .accessibilityLabel("Profil \(store.name(post.author))")
             InviteTile(person: post.author, size: 28).padding(.leading, 8)
-            Spacer(minLength: 6)
+            Spacer(minLength: 0)
             // A long nick gives way, the numbers do not.
             tools.layoutPriority(1)
             Color.clear.frame(width: 6, height: 1)
@@ -300,7 +328,7 @@ struct PostPage: View {
             NavigationLink(value: Route.profile(post.author)) {
                 HStack(spacing: 6) {
                     Avatar(person: post.author, size: 20)
-                    Text(store.nick(post.author)).font(post.caption.isEmpty ? .display(17) : .footnote.weight(.bold))
+                    PersonText(person: post.author).font(post.caption.isEmpty ? .display(17) : .footnote.weight(.bold))
                         .foregroundStyle(Color.textPrimary)
                 }
                 .frame(minHeight: 24).contentShape(Rectangle())
@@ -315,8 +343,15 @@ struct PostPage: View {
     /// Who leads the trend and who began it: the same on every post of it. A tap goes to that post.
     private var standings: some View {
         HStack(spacing: 6) {
+            // Why it is not the leader that stands here.
+            let suggested = store.opening(root) == post.id && post.id != posts[0].id
+            if suggested {
+                Label("Dla Ciebie", systemImage: "sparkles").font(.caption2.weight(.bold)).labelStyle(.titleAndIcon)
+                    .foregroundStyle(Color.textPrimary).padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(Color.ink.opacity(0.12), in: Tile())
+            }
             sign("Prowadzi \(store.nick(posts[0].author))", filled: true, to: posts[0].id)
-            if let start = posts.first(where: { $0.id == root }) {
+            if !suggested, let start = posts.first(where: { $0.id == root }) {
                 sign("Start: \(store.nick(start.author))", filled: false, to: start.id)
             }
         }
@@ -349,21 +384,23 @@ struct PostPage: View {
     /// The place of the post that is looked at, large, and out of how many.
     private var standing: some View {
         VStack(spacing: -2) {
-            Text(place, format: .number).font(.display(40)).monospacedDigit()
-                .foregroundStyle(place == 1 ? Color.brand : Color.textPrimary)
+            Text(rank, format: .number).font(.display(40)).monospacedDigit()
+                .foregroundStyle(rank == 1 ? Color.brand : Color.textPrimary)
                 .contentTransition(.numericText())
                 .lineLimit(1).minimumScaleFactor(0.5)
-            Text("z \(posts.count)").font(.caption.weight(.semibold)).foregroundStyle(Color.textSecondary)
+            Text("z \(total)").font(.caption.weight(.semibold)).foregroundStyle(Color.textSecondary)
         }
-        .animation(reduceMotion ? nil : .snappy, value: place)
+        .animation(reduceMotion ? nil : .snappy, value: rank)
         .padding(.top, 2)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Miejsce \(place) z \(posts.count)")
+        .accessibilityLabel("Miejsce \(rank) z \(total)")
     }
 
     /// The places around this one, as small pictures; the ladder climbs along when somebody overtakes.
     private var ladder: some View {
-        let room = max(2, min(5, Int((size.height - (column == 0 ? 300 : 230)) / 46)))
+        let open = store.offersTrend(post)
+        // The free place at the foot takes one step of the ladder.
+        let room = max(2, min(5, Int((size.height - (column == 0 ? 300 : 278)) / 46) - (open ? 1 : 0)))
         let start = max(0, min(place - 1 - room / 2, posts.count - room))
         return VStack(spacing: 5) {
             ForEach(Array(posts.dropFirst(start).prefix(room))) { item in
@@ -382,8 +419,23 @@ struct PostPage: View {
                 .accessibilityLabel("Pokaż post: \(store.nick(item.author))")
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
+            if open { vacancy }
         }
         .animation(reduceMotion ? nil : .snappy, value: posts.map(\.id))
+    }
+
+    /// The next place of the trend, always the last of the ladder: here one's own picture could be. It does what the sign beside the heart
+    /// does, so it is not read out a second time.
+    private var vacancy: some View {
+        Button { store.challenge(post) } label: {
+            RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.ink.opacity(0.1))
+                .overlay { Image(systemName: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.textPrimary) }
+                .frame(width: 34, height: 40)
+                .frame(width: spine).contentShape(Rectangle())
+        }
+        .buttonStyle(RailPress())
+        .switchedOff(store.isPrivate)
+        .accessibilityHidden(true)
     }
 
     private var tools: some View {
@@ -403,7 +455,7 @@ struct PostPage: View {
                 if let onTalk { Button(action: onTalk) { sign } } else { NavigationLink(value: Route.comments(post.id)) { sign } }
             }
             .accessibilityLabel("Komentarze, \(post.commentsCount)")
-            if column == 0, store.offersTrend(post) { challenge }
+            if store.offersTrend(post) { challenge }
             options
         }
         .buttonStyle(RailPress())
@@ -423,8 +475,8 @@ struct PostPage: View {
                 .fixedSize()
                 .opacity(count > 0 ? 1 : 0) }
         }
-        .padding(.horizontal, trend ? 0 : 6)
-        .frame(minWidth: trend ? spine : 42).frame(height: 48)
+        .padding(.horizontal, trend ? 0 : 5)
+        .frame(minWidth: trend ? spine : 38).frame(height: 48)
         .contentShape(Rectangle())
     }
 
@@ -460,18 +512,17 @@ struct PostPage: View {
             }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 19, weight: .semibold)).foregroundStyle(Color.textPrimary)
-                .frame(width: trend ? spine : 36, height: trend ? 38 : 48).contentShape(Rectangle())
+                .frame(width: trend ? spine : 34, height: trend ? 38 : 48).contentShape(Rectangle())
         }
         .accessibilityLabel("Opcje posta")
     }
 
-    /// Answer this with a post of your own. On the Duo the button stands over the menu (TrendButton); where there is no
-    /// room for that, it is one of the signs of the post, in the colour of the app.
+    /// Answer this with a post of your own: one of the signs of the post, in the colour of the app.
     private var challenge: some View {
         Button { store.challenge(post) } label: {
             TrendMark(height: 20)
                 .foregroundStyle(Color.brand)
-                .frame(width: trend ? spine : 42, height: 48)
+                .frame(width: trend ? spine : 36, height: 48)
                 .contentShape(Rectangle())
         }
         .switchedOff(store.isPrivate)
@@ -535,6 +586,13 @@ struct CommentStream: View {
         }
     }
 
+    /// The nick that a line begins with, and the sign of a checked account.
+    private func who(_ person: Person) -> Text {
+        let nick = Text(verbatim: store.nick(person)).bold()
+        guard store.verified(person) != nil else { return nick + Text(verbatim: "  ") }
+        return nick + Text(verbatim: " ") + Text(Image(systemName: "checkmark.square.fill")).foregroundStyle(Color.brand) + Text(verbatim: "  ")
+    }
+
     var body: some View {
         let order = order
         let most = over ? 3 : 2
@@ -544,7 +602,7 @@ struct CommentStream: View {
             ForEach(rows) { item in
                 HStack(spacing: 7) {
                     Avatar(person: item.author, size: 22)
-                    (Text(verbatim: store.nick(item.author) + "  ").bold() + Text(Mentions.attributed(item.text, linked: false) { store.person(handle: $0) != nil }))
+                    (who(item.author) + Text(Mentions.attributed(item.text, linked: false) { store.person(handle: $0) != nil }))
                         .font(.footnote).lineLimit(2).multilineTextAlignment(.leading)
                     if item.likeCount > 0 {
                         Label("\(item.likeCount)", systemImage: "heart.fill").labelStyle(.titleAndIcon)

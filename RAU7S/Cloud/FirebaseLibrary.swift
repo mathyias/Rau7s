@@ -18,6 +18,8 @@ final class FirebaseLibrary {
     private var shelfEnds: [String: DocumentSnapshot] = [:]
     private var shelfSeen: Set<String> = []
     private var turningShelves: Set<String> = []
+    /// How many places of a trend have been read, from the top.
+    private var climbed: [String: Int] = [:]
     /// The comments of a post: the latest are followed, older ones come as somebody scrolls down to them.
     private var talks: [String: PagedList<Comment, DocumentSnapshot>] = [:]
     private var turningTalks: Set<String> = []
@@ -178,15 +180,69 @@ final class FirebaseLibrary {
         await fetch([id])
         let root = timeline.first { $0.id == id }?.challenge ?? id
         await fetch([root])
-        guard let rows = try? await posts.whereField("challenge", isEqualTo: root).whereField("audience", isEqualTo: "all")
-            .order(by: "published", descending: true).limit(to: 100).getDocuments() else { return }
-        keep(timelinePosts(rows.documents))
+        await climb(root, past: 1)
+        // Down to the place of the post itself, so that its number is right; not for ever, though.
+        guard root != id, let score = timeline.first(where: { $0.id == id })?.score else { return }
+        let steps = ladder(root)
+        for _ in 0..<5 {
+            guard let end = shelfEnds[steps.key], (end.get("score") as? Int ?? 0) >= score else { return }
+            await turn([steps], size: Self.rungs)
+        }
+    }
+
+    // A trend from its best answer down, a few places ahead of whoever looks through it.
+    private static let rungs = 20
+    private func ladder(_ root: String) -> Shelf {
+        Shelf(key: "^" + root, query: posts.whereField("challenge", isEqualTo: root).whereField("audience", isEqualTo: "all")
+            .order(by: "score", descending: true).order(by: "published"))
+    }
+
+    /// The places under a suggested post have a shelf of their own: what is between them and the top is not read.
+    private func lower(_ root: String) -> Shelf { Shelf(key: "v" + root, query: ladder(root).query) }
+
+    /// A handful of the answers of a trend, picked blindly: the names of posts are random, so any of them is as likely.
+    func sample(_ root: String) async {
+        let all = posts.whereField("challenge", isEqualTo: root).whereField("audience", isEqualTo: "all").order(by: FieldPath.documentID())
+        guard var rows = try? await all.start(at: [UUID().uuidString]).limit(to: 8).getDocuments().documents else { return }
+        if rows.count < 4, let first = try? await all.limit(to: 8 - rows.count).getDocuments().documents {
+            let have = Set(rows.map(\.documentID))
+            rows += first.filter { !have.contains($0.documentID) }
+        }
+        keep(timelinePosts(rows))
+    }
+
+    /// The true place of a post in its trend, counted by the server, with the next few under it brought along.
+    func place(of id: String, in root: String) async -> Int? {
+        guard let row = try? await posts.document(id).getDocument(), row.exists,
+              let first = timeline.first(where: { $0.id == root }), let own = timelinePost(row),
+              let above = try? await ladder(root).query.end(beforeDocument: row).count.getAggregation(source: .server) else { return nil }
+        let steps = lower(root)
+        shelfSeen.insert(steps.key)
+        shelfEnds[steps.key] = row
+        await turn([steps], size: 6)
+        // The first post of the trend is not among its answers.
+        return above.count.intValue + 1 + (Post.ranks(first, before: own) ? 1 : 0)
+    }
+
+    /// Further down from a suggested post.
+    func climbLower(_ root: String) async { await turn([lower(root)], size: Self.rungs) }
+
+    func climb(_ root: String, past place: Int) async {
+        let steps = ladder(root)
+        if !shelfSeen.contains(steps.key) {
+            guard turningShelves.insert(steps.key).inserted else { return }
+            defer { turningShelves.remove(steps.key) }
+            await start([steps], size: 10)
+        } else if place + 6 > climbed[steps.key] ?? 0 {
+            await turn([steps], size: Self.rungs)
+        }
     }
 
     /// The feed shows a trend as one page, so an answer among the new posts brings the post it answers along.
     private func completeTrends() {
         let have = Set(timeline.map(\.id))
-        let roots = Set(timeline.compactMap(\.challenge)).subtracting(have)
+        // And whoever leads it, for the page begins with them.
+        let roots = Set(timeline.compactMap(\.challenge)).union(timeline.compactMap(\.trendLeader)).subtracting(have)
         guard !roots.isEmpty else { return }
         Task { await fetch(Array(roots)) }
     }
@@ -225,25 +281,27 @@ final class FirebaseLibrary {
         return sum
     }
 
-    private func start(_ shelves: [Shelf]) async {
+    private func start(_ shelves: [Shelf], size first: Int = 60) async {
         for shelf in shelves {
             // Coming back to a page only brings what is new.
-            let again = shelfSeen.contains(shelf.key), size = again ? 30 : 60
+            let again = shelfSeen.contains(shelf.key), size = again ? 30 : first
             guard let rows = try? await shelf.query.limit(to: size).getDocuments() else { continue }
             if !again {
                 shelfSeen.insert(shelf.key)
                 shelfEnds[shelf.key] = rows.documents.count >= size ? rows.documents.last : nil
+                climbed[shelf.key] = rows.documents.count
             }
             keep(timelinePosts(rows.documents))
         }
     }
 
-    private func turn(_ shelves: [Shelf]) async {
+    private func turn(_ shelves: [Shelf], size: Int = 45) async {
         for shelf in shelves {
             guard let end = shelfEnds[shelf.key], turningShelves.insert(shelf.key).inserted else { continue }
             defer { turningShelves.remove(shelf.key) }
-            guard let rows = try? await shelf.query.start(afterDocument: end).limit(to: 45).getDocuments() else { continue }
-            shelfEnds[shelf.key] = rows.documents.count >= 45 ? rows.documents.last : nil
+            guard let rows = try? await shelf.query.start(afterDocument: end).limit(to: size).getDocuments() else { continue }
+            shelfEnds[shelf.key] = rows.documents.count >= size ? rows.documents.last : nil
+            climbed[shelf.key, default: 0] += rows.documents.count
             keep(timelinePosts(rows.documents))
         }
     }
@@ -268,8 +326,13 @@ final class FirebaseLibrary {
                 messages: data["messages"] as? String ?? "everyone",
                 avatarFile: (data["avatarFile"] as? String).flatMap { $0.isEmpty ? nil : $0 },
                 isPrivate: data["private"] as? Bool ?? false,
-                friendsPolicy: data["friends"] as? String ?? "friends"
+                friendsPolicy: data["friends"] as? String ?? "friends",
+                verified: data["verified"] as? String
             )
+            #if DEBUG
+            // The pictures show the sign on some of the demo people.
+            if ScreenTour.screen != nil, !ScreenTour.clean, person != viewer, handle.utf8.count % 3 == 0 { profiles[person]?.verified = "yes" }
+            #endif
         }
         #if DEBUG
         if ScreenTour.clean {
@@ -526,7 +589,8 @@ final class FirebaseLibrary {
             post.trendCount = data["trendCount"] as? Int
             post.trendHeat = data["trendHeat"] as? Int
             post.trendLeader = data["trendLeader"] as? String
-            post.friendsOnly = data["audience"] as? String == "friends"
+            // "held" is a post the back office looks into: until then only its author sees it.
+            post.friendsOnly = ["friends", "held"].contains(data["audience"] as? String)
             post.closed = data["closed"] as? Bool ?? false
             post.hasThumb = data["thumb"] as? Bool ?? false
             post.hasLive = data["live"] as? Bool ?? false
@@ -886,7 +950,7 @@ final class FirebaseLibrary {
         let audience = value ? "friends" : "all"
         // Drops close together with the account. Opening it leaves them as they were chosen.
         let day = value ? try await drops.whereField("author", isEqualTo: viewer.id).getDocuments(source: .server).documents : []
-        let changing = (rows + day).filter { $0.get("audience") as? String != audience }.map(\.reference)
+        let changing = (rows + day).filter { ![audience, "held"].contains($0.get("audience") as? String) }.map(\.reference)
         var parts = stride(from: 0, to: changing.count, by: 400).map { Array(changing[$0..<min($0 + 400, changing.count)]) }
         if parts.isEmpty { parts = [[]] }
         for (index, part) in parts.enumerated() {

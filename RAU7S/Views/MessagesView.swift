@@ -379,7 +379,7 @@ private struct ThreadRow: View {
             Avatar(person: thread.other, size: 54)
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
-                    Text(store.name(thread.other))
+                    PersonText(person: thread.other, name: true)
                         .font(.body.weight(unread ? .bold : .semibold))
                         .lineLimit(1)
                     Spacer(minLength: 6)
@@ -438,7 +438,7 @@ struct NewMessageView: View {
         HStack(spacing: 12) {
             Avatar(person: person, size: 44)
             VStack(alignment: .leading, spacing: 2) {
-                Text(store.name(person)).font(.subheadline.weight(.semibold))
+                PersonText(person: person, name: true).font(.subheadline.weight(.semibold))
                 Text(store.nick(person)).font(.footnote).foregroundStyle(.secondary)
             }
             Spacer()
@@ -660,7 +660,7 @@ struct ChatView: View {
         HStack(spacing: 12) {
             Avatar(person: person, size: 36)
             VStack(alignment: .leading, spacing: 0) {
-                Text(store.name(person)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                PersonText(person: person, name: true).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Text(store.nick(person)).font(.caption).foregroundStyle(Color.textSecondary).lineLimit(1)
             }
             Spacer()

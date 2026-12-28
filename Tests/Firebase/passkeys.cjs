@@ -103,8 +103,10 @@ function device({ origin = 'https://whostrendy.com', rp = 'whostrendy.com', flag
   const now = Date.now(), at = (hours) => ({ passkey: true, auth_time: now / 1000 - hours * 3600 });
   assert.deepEqual([gate({}, false, now), gate({ auth_time: now / 1000 }, true, now), gate(at(1), true, now), gate(at(13), true, now)], ['setup', 'passkey', 'open', 'passkey']);
 
-  assert.deepEqual((await call(ann, { action: 'signOutOthers' })).token, { uid: 'ann' });
+  for (const device of ['here', 'lost']) await db.doc(`users/ann/devices/${device}`).set({ lang: 'en' });
+  assert.deepEqual((await call(ann, { action: 'signOutOthers', keep: 'here' })).token, { uid: 'ann' });
   assert.deepEqual(revoked, ['ann']);
+  assert.deepEqual((await db.collection('users/ann/devices').get()).docs.map((d) => d.id), ['here']);
   await passkeys.forget(db, 'ann');
   assert.equal(await passkeys.has(db, 'ann'), false);
   console.log('passkeys passed');

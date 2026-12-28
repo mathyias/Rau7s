@@ -2,7 +2,7 @@ import Foundation
 
 /// What somebody likes to watch, worked out on their phone from how long they stay with a post. It never leaves the phone.
 struct Taste: Codable, Equatable {
-    /// How much is made of an author ("a:"), a tag ("t:"), a song ("m:").
+    /// How much is made of an author ("a:"), a tag ("t:"), a song ("m:"), a word somebody looked for ("w:").
     private(set) var weights: [String: Double] = [:]
     /// When a post was last looked at.
     private(set) var seen: [String: Date] = [:]
@@ -15,6 +15,33 @@ struct Taste: Codable, Equatable {
     static func keys(of post: Post) -> [String] {
         ["a:" + post.author.rawValue] + Tags.tags(in: post.caption).prefix(5).map { "t:" + $0 }
             + (post.music.map { ["m:" + $0.song] } ?? [])
+    }
+
+    /// What a post has to do with a taste: all of the above, and the words of its caption.
+    private static func traits(of post: Post) -> [String] {
+        keys(of: post) + words(in: Tags.plain(post.caption)).prefix(12).map { "w:" + $0 }
+    }
+
+    private static func words(in text: String) -> [String] {
+        text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count >= 3 }
+    }
+
+    /// Somebody looked for something, or opened a tag. It counts as a tag and as a word.
+    mutating func searched(_ text: String, now: Date = Date()) {
+        let found = Self.words(in: Tags.plain(text)).prefix(4)
+        guard !found.isEmpty else { return }
+        add(1.5, to: found.flatMap { ["w:" + $0, "t:" + $0] }, now: now)
+    }
+
+    /// Whom of a trend to show in place of its leader: somebody of these not seen yet, sooner one who suits the viewer and one
+    /// who has few hearts. `luck` is between zero and one, so that it is not always the same.
+    func chance(among posts: [Post], for viewer: Person, luck: (Post) -> Double = { _ in .random(in: 0...1) }) -> Post? {
+        posts.filter { seen[$0.id] == nil && $0.author != viewer }
+            .map { post -> (post: Post, value: Double) in
+                let interest = Self.traits(of: post).reduce(0.0) { $0 + (weights[$1] ?? 0) }
+                return (post, 1.2 * interest / (abs(interest) + 4) + 0.3 * exp(-Double(post.score) / 10) + 0.5 * luck(post))
+            }
+            .max { $0.value < $1.value }?.post
     }
 
     /// A post was on the screen, at rest, for so many seconds.
@@ -34,12 +61,16 @@ struct Taste: Codable, Equatable {
 
     /// Somebody did more than watch: wrote a comment, say.
     mutating func add(_ amount: Double, for post: Post, now: Date = Date()) {
+        add(amount, to: Self.keys(of: post), now: now)
+    }
+
+    private mutating func add(_ amount: Double, to keys: [String], now: Date) {
         if let updated {
             let fade = pow(0.5, max(0, now.timeIntervalSince(updated)) / 86_400 / Self.halfLife)
             weights = weights.mapValues { $0 * fade }
         }
         updated = now
-        for key in Self.keys(of: post) { weights[key, default: 0] += amount }
+        for key in keys { weights[key, default: 0] += amount }
         if weights.count > Self.keptWeights {
             for weak in weights.sorted(by: { abs($0.value) < abs($1.value) }).prefix(weights.count - Self.keptWeights) {
                 weights[weak.key] = nil
@@ -70,7 +101,7 @@ struct Taste: Codable, Equatable {
             let trend = library.trend(of: root.id)
             let group = trend.isEmpty ? [root] : trend
             let newest = group.compactMap(\.published).max() ?? .distantPast
-            let interest = group.map { post in Self.keys(of: post).reduce(0.0) { $0 + (liking[$1] ?? 0) } }.max() ?? 0
+            let interest = group.map { post in Self.traits(of: post).reduce(0.0) { $0 + (liking[$1] ?? 0) } }.max() ?? 0
             let going = Double(group.reduce(0) { $0 + $1.score })
             var score = 1.2 * interest / (abs(interest) + 4)
             score += exp(-max(0, now.timeIntervalSince(newest)) / 86_400 / 2)

@@ -103,7 +103,7 @@ struct DiscussionPanel<Top: View>: View {
             .accessibilityLabel("Profil \(store.name(item.author))")
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(store.nick(item.author)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    PersonText(person: item.author).font(.subheadline.weight(.semibold)).lineLimit(1)
                     if let created = item.created {
                         AgeText(date: created, short: true)
                             .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)

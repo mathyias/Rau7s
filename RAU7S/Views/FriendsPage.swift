@@ -69,7 +69,7 @@ struct FriendsPage: View {
                 Avatar(person: friend, size: 46)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 5) {
-                        Text(store.nick(friend)).font(.subheadline.weight(.semibold)).foregroundStyle(Color.textPrimary)
+                        PersonText(person: friend).font(.subheadline.weight(.semibold)).foregroundStyle(Color.textPrimary)
                         if store.hasPrivateAccount(friend) {
                             Image(systemName: "lock.fill").font(.caption2).foregroundStyle(Color.textSecondary)
                                 .accessibilityLabel("Konto prywatne")

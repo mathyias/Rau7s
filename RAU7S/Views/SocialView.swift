@@ -11,7 +11,7 @@ private struct IdentityRow: View {
         HStack(spacing: 12) {
             Avatar(person: person, size: 46)
             VStack(alignment: .leading, spacing: 2) {
-                Text(store.name(person)).font(.subheadline.weight(.semibold))
+                PersonText(person: person, name: true).font(.subheadline.weight(.semibold))
                 Text(store.nick(person)).font(.footnote).foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.leading)
@@ -128,6 +128,9 @@ struct FriendsView: View {
             guard scope != .tags, !query.isEmpty else { return }
             try? await Task.sleep(for: .milliseconds(300))
             if !Task.isCancelled { await store.search(query) }
+            // Left standing it was meant; the half words on the way to it are not.
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled { store.searched(query) }
         }
         #if DEBUG
         .onAppear { if ScreenTour.screen == "tags" { scope = .tags } }
@@ -197,7 +200,7 @@ struct FriendsView: View {
                                         // A ring for whoever waits for an answer.
                                         if waiting.contains(person) { Avatar.shape(68).strokeBorder(Color.brand, lineWidth: 2) }
                                     }
-                                Text(store.nick(person)).font(.caption).lineLimit(1).frame(width: 74)
+                                PersonText(person: person).font(.caption).lineLimit(1).frame(width: 74)
                             }
                             .contentShape(Rectangle())
                             .shrinksAtEnds()
@@ -317,7 +320,10 @@ struct TagPage: View {
         }
         .background(Color.canvas.ignoresSafeArea())
         .centeredTitle("Znacznik")
-        .task { await store.fetchPosts(tagged: tag) }
+        .task {
+            store.searched(tag)
+            await store.fetchPosts(tagged: tag)
+        }
     }
 }
 
@@ -414,17 +420,19 @@ struct ProfileView: View {
             if wide {
                 // Unfolded: two flat segments with a hairline between them. The person on the left; the pictures
                 // and the saved posts on the right.
-                TwoSegments(leftWidth: min(360, proxy.size.width * 0.34)) {
-                    ScrollView { header.padding(.horizontal, 22).padding(.top, 16).padding(.bottom, 24) }
+                let left = min(360, proxy.size.width * 0.34)
+                TwoSegments(leftWidth: left) {
+                    ScrollView { header(wide: true).padding(.horizontal, 22).padding(.top, 16).padding(.bottom, 24) }
                         .scrollBounceBehavior(.basedOnSize)
                 } right: {
-                    ScrollView { gallery(posts, wide: true).padding(.top, 10).padding(.bottom, 20) }
+                    ScrollView { gallery(posts, wall: proxy.size.width - left - 1, wide: true).padding(.top, 10).padding(.bottom, 20) }
                 }
             } else {
                 ScrollView {
-                    VStack(spacing: 18) {
-                        header.padding(.horizontal, 16)
-                        gallery(posts)
+                    VStack(spacing: 14) {
+                        header(wide: false).padding(.horizontal, 16)
+                        // The width of the page without the menu. A scroll view counts what lies under the menu too.
+                        gallery(posts, wall: proxy.size.width)
                     }
                     .padding(.top, 8).padding(.bottom, 16)
                 }
@@ -503,7 +511,7 @@ struct ProfileView: View {
     @State private var blocking = false
     @State private var parting = false
 
-    @ViewBuilder private func gallery(_ posts: [Post], wide: Bool = false) -> some View {
+    @ViewBuilder private func gallery(_ posts: [Post], wall: CGFloat, wide: Bool = false) -> some View {
         let current: ProfileTab = isOwn ? tab : .gallery
         let shown = current == .saved ? store.posts.filter { $0.saved(by: store.viewer) } : posts
         VStack(alignment: .leading, spacing: 12) {
@@ -540,71 +548,59 @@ struct ProfileView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 40)
                 .accessibilityElement(children: .contain)
+            } else if current == .gallery {
+                // The same wall as in Discover: the newest one stands out.
+                Mosaic(posts: shown, width: wall)
+                if store.hasOlderPosts(of: person) { LoadsMore { await store.olderPosts(of: person) } }
             } else {
                 PhotoGrid(posts: shown, least: wide ? 150 : 112) { post, thumbnail in
                     NavigationLink(value: Route.post(post.id)) { thumbnail }
                         .accessibilityLabel(post.caption.isEmpty ? String(localized: "Otwórz zdjęcie") : post.caption)
                 }
-                if current == .gallery, store.hasOlderPosts(of: person) { LoadsMore { await store.olderPosts(of: person) } }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The person: the name large on the left and the picture beside it, the description, and the counts as one quiet line,
-    /// so that the pictures begin high on the page.
-    private var header: some View {
+    /// The person: folded, the name with the picture beside it; unfolded, one under the other in the narrow part. The
+    /// counts are small, and what somebody has won hangs on their picture.
+    private func header(wide: Bool) -> some View {
         let authored = store.posts.filter { $0.author == person }
         let friends = isOwn ? store.friends : circle
         let mutual = isOwn ? [] : (circle ?? []).filter { store.relation(to: $0) == .friend }
         // Trends are what a person is known for here: those that began with their post, and those they lead.
         let started = authored.filter { store.trend(of: $0.id).count > 1 && store.library.root(of: $0.id) == $0.id }.count
         let leading = authored.filter { let trend = store.trend(of: $0.id); return trend.count > 1 && trend[0].id == $0.id }.count
-        let bio = store.bio(person)
+        let closed = store.isClosed(person)
         return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 16) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(store.name(person)).font(.display(30)).lineLimit(2).minimumScaleFactor(0.6)
-                    HStack(spacing: 5) {
-                        Text(store.nick(person))
-                        if store.hasPrivateAccount(person) {
-                            Image(systemName: "lock.fill").imageScale(.small).accessibilityLabel("Konto prywatne")
-                        }
-                    }
-                    .font(.subheadline).foregroundStyle(Color.textSecondary).lineLimit(1)
-                    // The description fills the room beside the picture and only a long one goes below it.
-                    if !bio.isEmpty {
-                        MentionText(bio).font(.subheadline).lineSpacing(2).foregroundStyle(Color.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, 5)
-                    } else if isOwn {
-                        NavigationLink { editor } label: {
-                            Text("Dodaj opis profilu").font(.subheadline).foregroundStyle(Color.textSecondary)
-                                .frame(minHeight: 30).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
+            if wide {
+                portrait(leading, size: 112)
+                about(wide: true)
+            } else {
+                HStack(alignment: .top, spacing: 16) {
+                    about(wide: false)
+                    portrait(leading, size: 92)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                DropAvatar(person: person, size: 96)
             }
-            if !store.isClosed(person) || friends != nil {
-                HStack(alignment: .top, spacing: 0) {
-                    // The counts of a closed account would all say nothing.
-                    if !store.isClosed(person) {
-                        metric("Posty", max(total, authored.count))
-                        metric("Trendy", started)
-                        metric("1. miejsca", leading, accent: leading > 0)
-                    }
-                    if let friends {
-                        NavigationLink(value: Route.friends(person)) {
-                            metric("Znajomi", friends.count).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+            HStack(alignment: .center, spacing: 12) {
+                if !closed || friends != nil {
+                    // Along one line, or below one another where it is narrow.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 18) { counts(authored, started, friends, closed) }.fixedSize()
+                        VStack(alignment: .leading, spacing: 9) { counts(authored, started, friends, closed) }
                     }
                 }
-                .padding(.vertical, 12)
-                .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
-                .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 1) }
+                if isOwn {
+                    Spacer(minLength: 0)
+                    Button { shareProfile() } label: {
+                        Image(systemName: "square.and.arrow.up").font(.system(size: 16, weight: .semibold)).offset(y: -1)
+                            .foregroundStyle(Color.textPrimary)
+                            .frame(width: 40, height: 40).background(Color.ink.opacity(0.1), in: Circle())
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(RailPress())
+                    .accessibilityLabel("Udostępnij profil")
+                }
             }
             if !mutual.isEmpty {
                 NavigationLink(value: Route.friends(person)) {
@@ -622,10 +618,7 @@ struct ProfileView: View {
                 }
                 .buttonStyle(.plain)
             }
-            if isOwn {
-                Button { shareProfile() } label: { Label("Udostępnij profil", systemImage: "square.and.arrow.up") }
-                    .buttonStyle(SoftButton())
-            } else {
+            if !isOwn {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) { otherActions }.fixedSize(horizontal: true, vertical: false)
                     VStack(alignment: .leading, spacing: 10) { otherActions }
@@ -633,6 +626,66 @@ struct ProfileView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func about(wide: Bool) -> some View {
+        let bio = store.bio(person)
+        return VStack(alignment: .leading, spacing: 3) {
+            PersonText(person: person, name: true).font(.display(wide ? 26 : 24)).lineLimit(2).minimumScaleFactor(0.7)
+            HStack(spacing: 5) {
+                Text(store.nick(person))
+                if store.hasPrivateAccount(person) {
+                    Image(systemName: "lock.fill").imageScale(.small).accessibilityLabel("Konto prywatne")
+                }
+            }
+            .font(.subheadline).foregroundStyle(Color.textSecondary).lineLimit(1)
+            if !bio.isEmpty {
+                MentionText(bio).font(.subheadline).lineSpacing(2).foregroundStyle(Color.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 5)
+            } else if isOwn {
+                NavigationLink { editor } label: {
+                    Text("Dodaj opis profilu").font(.subheadline).foregroundStyle(Color.textSecondary)
+                        .frame(minHeight: 30).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The picture, and on it how many trends the person leads.
+    private func portrait(_ leading: Int, size: CGFloat) -> some View {
+        DropAvatar(person: person, size: size)
+            .overlay(alignment: .bottom) {
+                if leading > 0 {
+                    HStack(spacing: 4) {
+                        Image(systemName: "trophy.fill").font(.system(size: 10, weight: .bold))
+                        Text(leading, format: .number.notation(.compactName)).font(.system(size: 13, weight: .heavy)).monospacedDigit()
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 9).frame(height: 24)
+                    .background(Color.brand, in: Capsule())
+                    .overlay { Capsule().inset(by: -1.5).stroke(Color.canvas, lineWidth: 3) }
+                    .offset(y: 9)
+                    .allowsHitTesting(false)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("1. miejsca")
+                    .accessibilityValue("\(leading)")
+                }
+            }
+    }
+
+    /// The counts of a closed account would all say nothing; who its friends are may still be shown.
+    @ViewBuilder private func counts(_ authored: [Post], _ started: Int, _ friends: [Person]?, _ closed: Bool) -> some View {
+        if !closed {
+            metric("Posty", max(total, authored.count))
+            metric("Trendy", started)
+        }
+        if let friends {
+            NavigationLink(value: Route.friends(person)) { metric("Znajomi", friends.count).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+        }
     }
 
     private var editor: some View {
@@ -654,14 +707,13 @@ struct ProfileView: View {
             .padding(.horizontal, 16)
     }
 
-    private func metric(_ label: String, _ count: Int, accent: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(count, format: .number.notation(.compactName)).font(.display(24)).monospacedDigit()
-                .foregroundStyle(accent ? Color.brand : Color.textPrimary)
-            Text(LocalizedStringKey(label)).font(.caption.weight(.medium)).foregroundStyle(Color.textSecondary)
+    private func metric(_ label: String, _ count: Int) -> some View {
+        HStack(spacing: 5) {
+            Text(count, format: .number.notation(.compactName)).fontWeight(.bold).monospacedDigit().foregroundStyle(Color.textPrimary)
+            Text(LocalizedStringKey(label)).foregroundStyle(Color.textSecondary)
         }
-        .lineLimit(1).minimumScaleFactor(0.7)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .font(.subheadline).lineLimit(1)
+        .frame(minHeight: 30)
         .accessibilityElement(children: .combine)
     }
 }
@@ -861,6 +913,7 @@ struct ProfileEditor: View {
                             .font(.display(26))
                             .textInputAutocapitalization(.words)
                             .frame(minHeight: 40)
+                            .disabled(store.verified(store.viewer) == "yes")
                         Text(store.nick(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -883,7 +936,7 @@ struct ProfileEditor: View {
                 }
                 .padding(.vertical, 18)
                 line
-                Text("Nick zmienisz w Ustawienia → Konto.")
+                Text(store.verified(store.viewer) == "yes" ? "Twoje konto jest zweryfikowane. Żeby zmienić nazwę lub nick, napisz do wsparcia." : "Nick zmienisz w Ustawienia → Konto.")
                     .font(.footnote).foregroundStyle(Color.textSecondary)
                     .padding(.top, 14)
             }

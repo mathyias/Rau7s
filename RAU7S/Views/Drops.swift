@@ -177,8 +177,8 @@ private struct DropBars: View {
     }
 }
 
-/// Drops on the whole screen. A tap goes on, one at the left edge goes back, a held finger stops it, and pulled down it
-/// closes.
+/// Drops on the whole screen. A tap goes on, one at the left edge begins it anew and a second one goes
+/// back, a held finger stops it, and pulled down it closes.
 struct DropViewer: View {
     let queue: DropQueue
 
@@ -196,6 +196,8 @@ struct DropViewer: View {
     @State private var visit = 0
     /// The visit whose picture is there.
     @State private var ready: Int?
+    /// When the viewer last tapped back.
+    @State private var rewound: Date?
     @State private var held = false
     @State private var touched: Date?
     @GestureState private var touching = false
@@ -329,7 +331,7 @@ struct DropViewer: View {
                     HStack(spacing: 8) {
                         Avatar(person: person, size: 32)
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(store.nick(person)).font(.subheadline.weight(.bold))
+                            PersonText(person: person).font(.subheadline.weight(.bold))
                             HStack(spacing: 4) {
                                 if let published = drop.published { AgeText(date: published, short: true) }
                                 if drop.friendsOnly { Image(systemName: "person.2.fill").imageScale(.small).accessibilityLabel("Tylko dla znajomych") }
@@ -493,10 +495,15 @@ struct DropViewer: View {
     }
 
     private func next() {
+        rewound = nil
         if place + 1 < drops.count { place += 1; start() } else { nextPerson() }
     }
 
+    /// As in a music player: one tap begins the Drop anew, another one soon after it goes to the one before, and so on.
     private func back() {
+        let again = rewound.map { Date().timeIntervalSince($0) < 1.5 } ?? false
+        rewound = Date()
+        guard again else { start(); return }
         if place > 0 { place -= 1; start() } else { previousPerson() }
     }
 
@@ -577,7 +584,7 @@ private struct SeenList: View {
                             HStack(spacing: 12) {
                                 Avatar(person: person, size: 42)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(store.nick(person)).font(.subheadline.weight(.semibold))
+                                    PersonText(person: person).font(.subheadline.weight(.semibold))
                                     Text(store.name(person)).font(.footnote).foregroundStyle(Color.textSecondary)
                                 }
                                 .lineLimit(1)

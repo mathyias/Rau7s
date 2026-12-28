@@ -29,7 +29,7 @@ enum ScreenTour {
         lyrics: "4.00 Pierwszy wers tej piosenki\n7.00 Drugi, trochę dłuższy wers\n10.00 I trzeci\n", shift: 45), style: .karaoke)
 
     /// The first posts are one trend.
-    static var trend: Bool { clean || screen == "trend" || screen == "discover" || screen == "discover-wall" || screen == "trendpost" }
+    static var trend: Bool { clean || screen == "trend" || screen == "chance" || screen == "discover" || screen == "discover-wall" || screen == "trendpost" }
 
     /// Signs the test account in when the script gives one and nobody is signed in yet.
     @MainActor static func signIn(_ session: AppSession) async {
@@ -126,6 +126,9 @@ struct TourPage: View {
         case "notifications": NavigationStack { NotificationsView() }
         case "friendlist": OwnFriends()
         case "pushsettings", "pushmenu": NavigationStack { NotificationSettings() }
+        case "security": NavigationStack { SecuritySettings() }
+        case "nick": NavigationStack { NickEditor(nick: "trendy.fan") }
+        case "verify", "verify-form": NavigationStack { VerificationPage() }
         case "account": NavigationStack { AccountSettings() }
         case "appearance": NavigationStack { AppearanceSettings() }
         case "editprofile": NavigationStack { EditorPage() }
@@ -136,7 +139,7 @@ struct TourPage: View {
         }
     }
 
-    static func covers(_ name: String?) -> Bool { ["settings", "privacy", "privacymenu", "friendlist", "notifications", "pushsettings", "pushmenu", "account", "appearance", "editprofile", "credits", "crop", "island"].contains(name) }
+    static func covers(_ name: String?) -> Bool { ["settings", "privacy", "privacymenu", "friendlist", "notifications", "pushsettings", "pushmenu", "account", "security", "nick", "plus", "verify", "verify-form", "appearance", "editprofile", "credits", "crop", "island"].contains(name) }
 
     /// What the lock screen and the Dynamic Island show of a post and of a Drop on their way.
     private var islands: some View {

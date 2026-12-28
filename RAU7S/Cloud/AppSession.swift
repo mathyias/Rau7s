@@ -88,6 +88,10 @@ final class AppSession: ObservableObject {
         guard Auth.auth().currentUser?.uid == uid else { return }
         needsProfile = false
         store = SocialStore(cloud: FirebaseLibrary(uid: uid))
+        #if DEBUG
+        if ScreenTour.screen != nil { return }
+        #endif
+        Task { await AccountServer.opened() }
     }
 
     func signIn(email: String, password: String) async throws {
@@ -106,6 +110,28 @@ final class AppSession: ObservableObject {
             try await open(result.user.uid, byHand: true)
         } catch { throw CloudFailure(CloudFailure.describe(error)) }
     }
+
+    /// The server has checked the passkey and gives a token for the account it belongs to.
+    func signInWithPasskey(token: String) async throws {
+        do {
+            let result = try await Auth.auth().signIn(withCustomToken: token)
+            try await open(result.user.uid, byHand: true)
+        } catch { throw CloudFailure(CloudFailure.describe(error)) }
+    }
+
+    /// Sends a link to the new address; the old one works until it is opened.
+    func change(email: String, password: String) async throws {
+        guard let user = Auth.auth().currentUser, let old = user.email else { throw LibraryError.forbidden }
+        do {
+            try await user.reauthenticate(with: EmailAuthProvider.credential(withEmail: old, password: password))
+            _ = try await user.getIDToken(forcingRefresh: true)
+            if try await AccountServer.change(email: email) { return }
+            try await user.sendEmailVerification(beforeUpdatingEmail: email)
+        } catch { throw CloudFailure(CloudFailure.describe(error)) }
+    }
+
+    /// Whether the person has a password here at all, or comes with Apple or Google.
+    static var hasPassword: Bool { Auth.auth().currentUser?.providerData.contains { $0.providerID == "password" } == true }
 
     /// Google's token becomes a Firebase credential, as Apple's does.
     func signInWithGoogle(idToken: String, accessToken: String) async throws {
@@ -144,8 +170,10 @@ final class AppSession: ObservableObject {
     }
 
     func reset(email: String) async throws {
-        do { try await Auth.auth().sendPasswordReset(withEmail: email) }
-        catch {
+        do {
+            if try await AccountServer.reset(email: email) { return }
+            try await Auth.auth().sendPasswordReset(withEmail: email)
+        } catch {
             if (error as NSError).code == 17011 { return }
             throw CloudFailure(CloudFailure.describe(error))
         }

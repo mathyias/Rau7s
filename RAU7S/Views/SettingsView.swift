@@ -41,9 +41,18 @@ private struct SettingsRow: View {
     }
 }
 
-private extension View {
+extension View {
     /// The common look of every settings page.
     func settingsPage(_ title: LocalizedStringKey, maxWidth: CGFloat = 720) -> some View {
+        settingsLook(title, maxWidth).backTile().tint(Color.brand)
+    }
+
+    /// With buttons of its own. They have to be set before the way back, or they would lie on it.
+    func settingsPage<Tiles: View>(_ title: LocalizedStringKey, maxWidth: CGFloat = 720, @ViewBuilder tiles: @escaping () -> Tiles) -> some View {
+        settingsLook(title, maxWidth).rail(tiles).backTile().tint(Color.brand)
+    }
+
+    private func settingsLook(_ title: LocalizedStringKey, _ maxWidth: CGFloat) -> some View {
         self
             .scrollContentBackground(.hidden)
             // On a wide screen a list does not run edge to edge: it keeps a readable width in the middle.
@@ -51,8 +60,6 @@ private extension View {
             .frame(maxWidth: .infinity)
             .background(Color.canvas.ignoresSafeArea())
             .centeredTitle(title)
-            .backTile()
-            .tint(Color.brand)
     }
 }
 
@@ -73,17 +80,27 @@ struct SettingsView: View {
 
     /// Everything below the person: the areas, help, sign out.
     @ViewBuilder private var areas: some View {
-        if plus.offered || plus.active {
+        if plus.offered || plus.active || plus.badges || store.verified(store.viewer) != nil {
             Section {
-                NavigationLink { PlusPage().backTile() } label: {
-                    SettingsRow(icon: "plus", title: "Trendy+", detail: plus.active ? "Masz Trendy+" : "Feed bez reklam")
+                if plus.offered || plus.active {
+                    NavigationLink { PlusPage().backTile() } label: {
+                        SettingsRow(icon: "plus", title: "Trendy+", detail: plus.active ? "Masz Trendy+" : "Feed bez reklam i znaczek")
+                    }
+                }
+                if plus.badges || store.verified(store.viewer) != nil {
+                    NavigationLink { VerificationPage() } label: {
+                        SettingsRow(icon: "checkmark.square", title: "Weryfikacja", detail: store.verified(store.viewer) == nil ? "Poproś o znaczek" : "Masz znaczek")
+                    }
                 }
             }
             .listRowBackground(Color.surface)
         }
         Section {
             NavigationLink { AccountSettings() } label: {
-                SettingsRow(icon: "person.crop.circle", title: "Konto", detail: "Nick, e-mail i hasło")
+                SettingsRow(icon: "person.crop.circle", title: "Konto", detail: "Nick i e-mail")
+            }
+            NavigationLink { SecuritySettings() } label: {
+                SettingsRow(icon: "key", title: "Bezpieczeństwo", detail: "Klucz dostępu, hasło i urządzenia")
             }
             NavigationLink { PrivacySettings() } label: {
                 SettingsRow(icon: "lock.shield", title: "Prywatność", detail: "Kto może Cię zapraszać i pisać")
@@ -121,7 +138,7 @@ struct SettingsView: View {
                 TwoSegments(leftWidth: min(340, proxy.size.width * 0.32)) {
                     VStack(spacing: 10) {
                         Avatar(person: store.viewer, size: 96)
-                        Text(store.name(store.viewer)).font(.display(20)).multilineTextAlignment(.center)
+                        PersonText(person: store.viewer, name: true).font(.display(20)).multilineTextAlignment(.center)
                         Text(store.nick(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary)
                     }
                     .frame(maxWidth: .infinity)
@@ -138,7 +155,7 @@ struct SettingsView: View {
                         HStack(spacing: 14) {
                             Avatar(person: store.viewer, size: 56)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(store.name(store.viewer)).font(.display(18)).lineLimit(1).minimumScaleFactor(0.7)
+                                PersonText(person: store.viewer, name: true).font(.display(18)).lineLimit(1).minimumScaleFactor(0.7)
                                 Text(store.nick(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary)
                             }
                         }
@@ -167,7 +184,6 @@ struct AccountSettings: View {
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var store: SocialStore
     @State private var message: String?
-    @State private var sendingReset = false
     @State private var deleting = false
     @State private var deletingNow = false
 
@@ -179,16 +195,13 @@ struct AccountSettings: View {
                 NavigationLink { NickEditor(nick: String(store.handle(store.viewer).dropFirst())) } label: {
                     SettingsRow(icon: "at", title: "Nick", value: store.nick(store.viewer))
                 }
-                if !email.isEmpty { SettingsRow(icon: "envelope", title: "E-mail", value: email) }
-                Button {
-                    Task { await resetPassword() }
-                } label: {
-                    HStack {
-                        SettingsRow(icon: "key", title: "Zmień hasło", detail: "Wyślemy link na Twój e-mail.")
-                        if sendingReset { RaulsLoader() }
+                if !email.isEmpty {
+                    if AppSession.hasPassword {
+                        NavigationLink { EmailEditor(current: email) } label: { SettingsRow(icon: "envelope", title: "E-mail", value: email) }
+                    } else {
+                        SettingsRow(icon: "envelope", title: "E-mail", value: email)
                     }
                 }
-                .disabled(email.isEmpty || sendingReset)
             }
             .listRowBackground(Color.surface)
             Section {
@@ -213,6 +226,205 @@ struct AccountSettings: View {
         }
         .notice("Konto", $message)
     }
+}
+
+/// A new address for signing in. The link goes to it, so that nobody ends up with one that is not theirs.
+private struct EmailEditor: View {
+    let current: String
+    @EnvironmentObject private var session: AppSession
+    @State private var email = ""
+    @State private var password = ""
+    @State private var saving = false
+    @State private var message: String?
+
+    private var address: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var valid: Bool {
+        let parts = address.split(separator: "@", omittingEmptySubsequences: false)
+        return parts.count == 2 && !parts.contains(where: \.isEmpty) && !address.contains(where: \.isWhitespace) && address != current && !password.isEmpty
+    }
+
+    var body: some View {
+        List {
+            Section {
+                TextField("Nowy e-mail", text: $email)
+                    .keyboardType(.emailAddress).textContentType(.emailAddress)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                SecureField("Obecne hasło", text: $password).textContentType(.password)
+            } footer: {
+                Text("Teraz: \(current). Wyślemy link na nowy adres. Zmieni się, gdy go otworzysz.")
+            }
+            .listRowBackground(Color.surface)
+            .disabled(saving)
+        }
+        .settingsPage("E-mail") {
+            if saving { RailBusy() } else {
+                Button(action: save) { RailLabel("Zapisz", "checkmark") }.disabled(!valid)
+            }
+        }
+        .notice("E-mail", $message)
+    }
+
+    private func save() {
+        saving = true
+        Task {
+            defer { saving = false }
+            do {
+                try await session.change(email: address, password: password)
+                message = String(localized: "Wysłaliśmy link na \(address). Otwórz go, a potem zaloguj się nowym adresem.")
+                password = ""
+            } catch { message = error.localizedDescription }
+        }
+    }
+}
+
+/// Who can get into the account: passkeys, the password, other devices.
+struct SecuritySettings: View {
+    @EnvironmentObject private var session: AppSession
+    @Environment(\.authorizationController) private var authorization
+    @State private var keys: [Passkeys.Key]?
+    @State private var adding = false
+    @State private var removing: Passkeys.Key?
+    @State private var sendingReset = false
+    @State private var leaving = false
+    @State private var leavingNow = false
+    @State private var message: String?
+    @State private var code: AccountServer.Code?
+    @State private var logins: [AccountServer.Login] = []
+
+    private var email: String { Auth.auth().currentUser?.email ?? "" }
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(keys ?? []) { key in
+                    HStack {
+                        SettingsRow(icon: "person.badge.key", title: "\(key.name)", detail: detail(key))
+                        Spacer(minLength: 8)
+                        Button { removing = key } label: {
+                            Image(systemName: "trash").foregroundStyle(Color.textSecondary).frame(width: 44, height: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Usuń klucz dostępu")
+                    }
+                }
+                Button(action: add) {
+                    HStack {
+                        SettingsRow(icon: "faceid", title: "Dodaj klucz dostępu")
+                        if adding { Spacer(); RaulsLoader() }
+                    }
+                }
+                .disabled(adding)
+            } header: { Text("Klucz dostępu") } footer: {
+                Text("Logujesz się twarzą zamiast hasłem. Klucza nie da się podejrzeć ani wyłudzić, a na Twoich urządzeniach Apple jest od razu.")
+            }
+            .listRowBackground(Color.surface)
+            if AppSession.hasPassword {
+                Section {
+                    Button { Task { await resetPassword() } } label: {
+                        HStack {
+                            SettingsRow(icon: "key", title: "Zmień hasło", detail: "Wyślemy link na Twój e-mail.")
+                            if sendingReset { Spacer(); RaulsLoader() }
+                        }
+                    }
+                    .disabled(email.isEmpty || sendingReset)
+                }
+                .listRowBackground(Color.surface)
+            }
+            if let code, code.on, let sign = MailSign(code.code) {
+                Section {
+                    sign.padding(.vertical, 10)
+                } header: { Text("Twój znak") } footer: {
+                    Text("Te same kreski i kropki są w każdym mailu od nas na Twoje konto. Jeśli są inne albo ich nie ma, ktoś się podszywa: niczego nie klikaj. Znak zmienia tylko wsparcie, na Twoją prośbę.")
+                }
+                .listRowBackground(Color.surface)
+            }
+            if !logins.isEmpty {
+                Section {
+                    ForEach(logins) { login in
+                        SettingsRow(icon: "iphone", title: "\([login.model, login.system].filter { !$0.isEmpty }.joined(separator: ", "))",
+                                    detail: "\([login.place, login.date.formatted(date: .abbreviated, time: .shortened)].compactMap { $0 }.joined(separator: " · "))")
+                    }
+                } header: { Text("Gdzie używasz konta") } footer: {
+                    Text("O nowym urządzeniu od razu dajemy Ci znać. Kraj jest przybliżony, bo wynika z sieci.")
+                }
+                .listRowBackground(Color.surface)
+            }
+            Section {
+                Button { leaving = true } label: {
+                    HStack {
+                        SettingsRow(icon: "iphone.slash", title: "Wyloguj inne urządzenia")
+                        if leavingNow { Spacer(); RaulsLoader() }
+                    }
+                }
+                .disabled(leavingNow)
+            } footer: { Text("Zrób to, gdy zgubisz telefon albo ktoś mógł poznać Twoje hasło. Tutaj zostaniesz zalogowany.") }
+            .listRowBackground(Color.surface)
+        }
+        .settingsPage("Bezpieczeństwo")
+        .task { await load() }
+        .choice("Usunąć klucz dostępu?", message: "Nie zalogujesz się już nim do Trendy. Usuń go też w aplikacji Hasła na iPhonie.",
+                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
+            if let key = removing {
+                Choice("Usuń klucz dostępu", nil, .destructive) {
+                    Task {
+                        do { try await Passkeys.remove(key); keys?.removeAll { $0 == key } }
+                        catch { message = error.localizedDescription }
+                    }
+                }
+            }
+        }
+        .choice("Wylogować inne urządzenia?", message: "Trzeba będzie się na nich zalogować od nowa. Mogą działać jeszcze do godziny.",
+                isPresented: $leaving) {
+            Choice("Wyloguj inne urządzenia", nil, .destructive) {
+                leavingNow = true
+                Task {
+                    defer { leavingNow = false }
+                    do {
+                        try await Passkeys.signOutOthers()
+                        logins = (try? await AccountServer.logins()) ?? logins
+                        message = String(localized: "Inne urządzenia zostały wylogowane.")
+                    } catch { message = error.localizedDescription }
+                }
+            }
+        }
+        .notice("Bezpieczeństwo", $message)
+    }
+
+    private func detail(_ key: Passkeys.Key) -> LocalizedStringKey {
+        let added = key.added.formatted(date: .abbreviated, time: .omitted)
+        guard let last = key.last?.formatted(date: .abbreviated, time: .omitted) else { return "Dodano \(added)" }
+        return "Dodano \(added), użyto \(last)"
+    }
+
+    private func load() async {
+        #if DEBUG
+        if ScreenTour.screen == "security" {
+            code = .init(code: "LDMWSLDMS4", on: true)
+            logins = [.init(id: "a", model: "iPhone", system: "iOS 27.0", country: "PL", last: 1_798_300_000_000),
+                      .init(id: "b", model: "iPad", system: "iOS 27.0", country: "DE", last: 1_798_000_000_000)]
+            keys = [Passkeys.Key(id: "tour", name: "iPhone", created: 1_797_000_000_000, used: 1_798_000_000_000)]
+            return
+        }
+        #endif
+        async let found = try? await Passkeys.list()
+        async let mine = try? await AccountServer.code()
+        async let places = try? await AccountServer.logins()
+        if let found = await found { keys = found }
+        if let mine = await mine { code = mine }
+        if let places = await places { logins = places }
+    }
+
+    private func add() {
+        adding = true
+        Task {
+            defer { adding = false }
+            do {
+                guard try await Passkeys.add(with: authorization) else { return }
+                await load()
+                message = String(localized: "Gotowe. Następnym razem zalogujesz się kluczem dostępu.")
+            } catch { message = error.localizedDescription }
+        }
+    }
 
     private func resetPassword() async {
         sendingReset = true
@@ -220,21 +432,22 @@ struct AccountSettings: View {
         do {
             try await session.reset(email: email)
             message = String(localized: "Wysłaliśmy link do zmiany hasła na \(email).")
-        } catch {
-            message = error.localizedDescription
-        }
+        } catch { message = error.localizedDescription }
     }
 }
 
 /// The nick on a page of its own. It changes once in 30 days, so the page says from when.
-private struct NickEditor: View {
+struct NickEditor: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.dismiss) private var dismiss
-    @State var nick: String
+    @State private var nick: String
     @State private var saving = false
     @State private var error: String?
 
-    private var locked: Bool { store.handleUnlocks != nil }
+    init(nick: String) { _nick = State(initialValue: nick) }
+
+    private var checked: Bool { store.verified(store.viewer) == "yes" }
+    private var locked: Bool { checked || store.handleUnlocks != nil }
     private var changed: Bool { "@" + normalizedHandle(nick) != store.handle(store.viewer) }
 
     var body: some View {
@@ -249,7 +462,9 @@ private struct NickEditor: View {
                     .foregroundStyle(locked ? Color.textSecondary : Color.textPrimary)
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
-                    if let unlock = store.handleUnlocks {
+                    if checked {
+                        Label("Twoje konto jest zweryfikowane. Żeby zmienić nazwę lub nick, napisz do wsparcia.", systemImage: "lock")
+                    } else if let unlock = store.handleUnlocks {
                         Label("Następna zmiana od \(unlock.formatted(date: .long, time: .omitted)).", systemImage: "lock")
                     }
                     Text("Po nicku ludzie Cię znajdują i oznaczają. Zmienisz go raz na 30 dni. Użyj do 30 znaków: liter a–z, cyfr, kropek i podkreśleń.")
@@ -257,8 +472,7 @@ private struct NickEditor: View {
             }
             .listRowBackground(Color.surface)
         }
-        .settingsPage("Nick")
-        .rail {
+        .settingsPage("Nick") {
             if saving {
                 RailBusy()
             } else {
@@ -461,7 +675,7 @@ struct PrivacySettings: View {
                 }
                 .tint(Color.brand)
             } header: { Text("Dla Ciebie") } footer: {
-                Text("Feed układa się według tego, co oglądasz najdłużej, lubisz i komentujesz. Historia oglądania zostaje na tym telefonie. Po wyłączeniu znika, a posty idą od najnowszych.")
+                Text("Feed układa się według tego, co oglądasz najdłużej, lubisz, komentujesz i wyszukujesz. Czasem pokaże też kogoś z dalszego miejsca w trendzie. Ta historia zostaje na tym telefonie. Po wyłączeniu znika, a posty idą od najnowszych.")
             }
             .listRowBackground(Color.surface)
         }
@@ -702,7 +916,7 @@ private struct HelpCenter: View {
             Question(title: "Jak zmienić zdjęcie, nazwę albo nick?",
                      answer: "Zdjęcie, nazwę i opis zmienisz na swoim profilu: stuknij ołówek po prawej. Nick zmienisz w Ustawienia → Konto → Nick, raz na 30 dni."),
             Question(title: "Jak zmienić hasło?",
-                     answer: "Ustawienia → Konto → Zmień hasło. Wyślemy link na Twój e-mail."),
+                     answer: "Ustawienia → Bezpieczeństwo → Zmień hasło. Wyślemy link na Twój e-mail."),
             Question(title: "Jak usunąć konto?",
                      answer: "Ustawienia → Konto → Usuń konto. Zdjęcia, filmy, komentarze, znajomi i wiadomości zostaną skasowane. Tego nie można cofnąć."),
             Question(title: "Powiadomienia nie przychodzą.",
@@ -836,6 +1050,9 @@ private struct AboutView: View {
             Section("Zasady społeczności") {
                 Text("Szanuj innych: bez nękania, nienawiści i spamu. Publikuj tylko zdjęcia, do których masz prawo. Nie oznaczaj osób, które sobie tego nie życzą. Posty łamiące zasady usuwamy, a konta po powtarzających się naruszeniach blokujemy.")
                     .font(.subheadline).foregroundStyle(Color.textSecondary)
+                Link("Regulamin", destination: URL(string: "https://whostrendy.com/terms.html")!)
+                Link("Polityka prywatności", destination: URL(string: "https://whostrendy.com/privacy.html")!)
+                Link("Formularz kontaktu", destination: URL(string: "https://whostrendy.com/support.html")!)
             }
             .listRowBackground(Color.surface)
         }
@@ -852,7 +1069,7 @@ struct BlockedView: View {
             HStack(spacing: 12) {
                 Avatar(person: person, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(store.name(person)).font(.subheadline.weight(.semibold))
+                    PersonText(person: person, name: true).font(.subheadline.weight(.semibold))
                     Text(store.nick(person)).font(.footnote).foregroundStyle(.secondary)
                 }
                 Spacer()

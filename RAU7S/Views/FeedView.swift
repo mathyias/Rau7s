@@ -13,6 +13,8 @@ enum Route: Hashable {
     /// Everything that leads on to a person or a post is a route itself: a page pushed in the other way does not take them.
     case friends(Person)
     case notifications
+    case security
+    case verification
 }
 
 /// Whether the feed is being scrolled. Read by the pages when they want to start work: a page that only passes by
@@ -358,6 +360,15 @@ struct FeedView: View {
         let busiest = store.posts.max { $0.commentsCount < $1.commentsCount }
         let friend = store.people.first { store.relation(to: $0) == .friend }
             ?? store.posts.first { $0.author != store.viewer }?.author
+        // On the website stands somebody with a lot to show.
+        let shown = ScreenTour.clean
+            ? Dictionary(grouping: store.posts.filter { $0.author != store.viewer }, by: \.author)
+                .max { ($0.value.count, $0.key.id) < ($1.value.count, $1.key.id) }?.key ?? friend
+            : friend
+        if ScreenTour.clean {
+            let faces = store.people.filter { $0 != store.viewer && store.library.profile($0).avatarFile != nil }
+            store.messaging.pose(with: Array(faces.prefix(6)))
+        }
         switch screen {
         case "song":
             try? await Task.sleep(for: .seconds(1))
@@ -391,7 +402,7 @@ struct FeedView: View {
             if let person = screen != "dropown" ? store.droppers.first : store.viewer { store.watch(person, row: true) }
         case "person", "closed":
             selected = .discover
-            if let friend { discoverPath = [.profile(friend)] }
+            if let shown { discoverPath = [.profile(shown)] }
         case let name where name.hasPrefix("camera") || name.hasPrefix("film-") || name.hasPrefix("studio"): store.openCamera()
         default: break
         }
@@ -456,10 +467,19 @@ struct FeedView: View {
             guard let post = target.post else { return }
             selected = .feed
             homePath = [.comments(post)]
-        case "like", "mention", "stamp", "joint", "joined", "challenge", "takeover", "friendpost":
+        case "like", "mention", "stamp", "joint", "joined", "challenge", "takeover", "friendpost", "held", "restored":
             guard let post = target.post else { return }
             selected = .feed
             homePath = [.post(post)]
+        case "login", "sign":
+            selected = .profile
+            profilePath = [.security]
+        case "verified", "verifyno", "verifyend":
+            selected = .profile
+            profilePath = [.verification]
+        case "removed", "reportheld", "reportdone":
+            selected = .profile
+            profilePath = [.notifications]
         default:
             break
         }
@@ -476,6 +496,8 @@ struct FeedView: View {
             case .newMessage: NewMessageView()
             case .friends(let person): FriendsPage(person: person)
             case .notifications: NotificationsView()
+            case .security: SecuritySettings()
+            case .verification: VerificationPage()
             }
         }
         .backTile()
@@ -557,7 +579,6 @@ private struct Timeline: View {
             }
         }
         .background(Color.canvas.ignoresSafeArea())
-        .trendButton(focus, inFeed: true)
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: friendsOnly) { _, _ in startOver() }
         .onChange(of: scene) { _, new in
@@ -634,7 +655,7 @@ private struct Timeline: View {
                     ScrollViewReader { reader in
                         ScrollView {
                             LazyVStack(spacing: 0) {
-                                PostPages(posts: posts, pages: pages, focus: focus, size: proxy.size, beside: wide) { writes += 1 }
+                                PostPages(posts: posts, pages: pages, focus: focus, size: proxy.size, beside: wide, chances: !friendsOnly) { writes += 1 }
                                 foot(more: more)
                             }
                             .scrollTargetLayout()
@@ -689,7 +710,7 @@ private struct Timeline: View {
         guard !friendsOnly else { return }
         // The post on the screen has been looked at too.
         focus.look(at: nil)
-        arranged = store.arranged()
+        arranged = store.arranged(anew: true)
     }
 
     /// Older posts go under those that are there already, which keep their places.
@@ -839,6 +860,8 @@ struct PostPages: View {
     let size: CGSize
     var beside = false
     var zoom = false
+    /// A trend may open with a suggestion in place of its leader.
+    var chances = false
     /// The contender the first page opens with.
     var first: String?
     var onTalk: (() -> Void)?
@@ -859,6 +882,7 @@ struct PostPages: View {
     private func page(_ root: Post) -> some View {
         let trend = store.trend(of: root.id)
         return PostPage(posts: trend.isEmpty ? [root] : trend, size: size, focus: focus, beside: beside, zoom: zoom,
+                        chances: chances,
                         first: root.id == posts.first?.id ? first : nil, onTalk: beside ? onTalk : nil)
             .equatable()
             .environment(\.feedMotion, focus.motion)
