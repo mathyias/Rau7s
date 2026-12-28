@@ -16,6 +16,7 @@ final class FilmStage: ObservableObject {
     /// A finger holds the picture: the film and its song wait where they are.
     @Published private(set) var held = false
     func hold(_ on: Bool) {
+        if on { reel?.pause() }
         if held != on { held = on }
         MusicPlayer.shared.hold(on)
     }
