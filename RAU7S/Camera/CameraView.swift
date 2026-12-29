@@ -309,8 +309,10 @@ struct CameraView: View {
     private var finder: some View {
         // During a film nothing lies on the picture: the words are sung from there.
         Stage(buttonsShown: filming == nil, covered: choosingMusic) { plan, _ in
+            // The picture goes on below its edge, out of focus, as in the studio.
+            if plan.over { CameraBackdrop(glimpse: camera.behind, sample: sample).frame(width: plan.screen.width, height: plan.screen.height).clipped() }
             Group {
-                if case .unavailable(let message) = camera.phase { unavailable(message) } else { viewfinder }
+                if case .unavailable(let message) = camera.phase { unavailable(message) } else { viewfinder(zooms: !plan.over) }
             }
             .frame(width: plan.picture.width, height: plan.picture.height).clipped()
             .environment(\.stageTop, plan.over ? plan.header.maxY : 0)
@@ -327,9 +329,20 @@ struct CameraView: View {
                 .padding(.horizontal, 16).padding(.bottom, 18)
                 .placed(plan.panel)
             } else {
-                if plan.over { StageShade() }
+                if plan.over {
+                    StageShade()
+                    // No edge is seen where the sharp picture ends.
+                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.4), location: 0.55), .init(color: .black.opacity(0.6), location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(width: plan.screen.width, height: 230).offset(y: plan.screen.height - 230)
+                        .allowsHitTesting(false)
+                }
                 heading.padding(.horizontal, 14).placed(plan.header)
-                dock.padding(.horizontal, 14).padding(.bottom, plan.over ? Rail.low : 0)
+                VStack(spacing: 14) {
+                    if plan.over { zoomRow.opacity(filming == nil ? 1 : 0) }
+                    dock
+                }
+                    .padding(.horizontal, 14).padding(.bottom, plan.over ? Rail.low + 4 : 0)
                     .placed(CGRect(origin: plan.panel.origin, size: CGSize(width: plan.row || plan.over ? plan.panel.width : plan.picture.width, height: plan.panel.height)), alignment: plan.over ? .bottom : .center)
                     // Its white would shine through the glass of the music.
                     .opacity(choosingMusic ? 0 : 1)
@@ -386,25 +399,25 @@ struct CameraView: View {
         }
     }
 
+    /// Small and quiet: the chosen one is a little larger and says exactly how close it is, also after a pinch.
     private var zoomRow: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 6) {
             ForEach([1, 2, 3], id: \.self) { step in
                 let on = Int(camera.zoom) == step || (step == 3 && camera.zoom >= 3)
                 Button { withAnimation(.snappy) { camera.zoom(to: CGFloat(step)) } } label: {
-                    // The chosen one says exactly how close it is, also after a pinch.
                     Text(verbatim: on ? "\(Double(camera.zoom).formatted(.number.precision(.fractionLength(0...1))))×" : "\(step)")
-                        .font(.footnote.weight(.bold)).monospacedDigit()
-                        .frame(width: 40, height: 32)
-                        .background(on ? Color.brand : .clear, in: Tile())
-                        .contentShape(Tile())
+                        .font(.system(size: on ? 13 : 12, weight: .bold, design: .rounded)).monospacedDigit()
+                        .frame(width: on ? 36 : 28, height: on ? 36 : 28)
+                        .background(.black.opacity(on ? 0.5 : 0.35), in: Circle())
+                        .frame(width: 40, height: 40)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Zbliżenie \(step)×")
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(4)
-        .liquidGlass(Tile())
+        .frame(height: 36)
     }
 
     private func unavailable(_ message: String) -> some View {
@@ -422,7 +435,7 @@ struct CameraView: View {
         }
     }
 
-    private var viewfinder: some View {
+    private func viewfinder(zooms: Bool) -> some View {
         ZStack {
             Color.surface
             if let session = camera.previewSession {
@@ -483,9 +496,7 @@ struct CameraView: View {
             }
         }
         .overlay(alignment: .bottom) {
-            #if !targetEnvironment(simulator)
-            zoomRow.padding(.bottom, 12)
-            #endif
+            if zooms, filming == nil { zoomRow.padding(.bottom, 12) }
         }
         .contentShape(Rectangle())
         .onTapGesture { wordsChosen = false }
@@ -524,7 +535,7 @@ struct CameraView: View {
         .allowsHitTesting(false)
     }
 
-    /// The shutter between the gallery and the other side of the phone, as on every camera, on one piece of glass.
+    /// The shutter between the gallery and the other side of the phone, as on every camera. Nothing lies under them.
     private var dock: some View {
         HStack(spacing: 0) {
             Group {
@@ -546,15 +557,14 @@ struct CameraView: View {
                 .disabled(!resting)
         }
         .buttonStyle(RailPress())
-        .padding(.horizontal, 20)
-        .frame(maxWidth: 420).frame(height: 96)
-        .background { Color.clear.liquidGlass(Capsule()).opacity(filming == nil ? 1 : 0) }
+        .padding(.horizontal, 22)
+        .frame(maxWidth: 380).frame(height: 84)
         .animation(.easeOut(duration: 0.2), value: filming == nil)
     }
 
     private func side(_ symbol: String) -> some View {
         Image(systemName: symbol).font(.system(size: 21, weight: .semibold)).foregroundStyle(.white)
-            .frame(width: 52, height: 52).background(.white.opacity(0.12), in: Circle()).contentShape(Circle())
+            .frame(width: 50, height: 50).liquidGlass(Circle()).contentShape(Circle())
     }
 
     private var shutter: some View {
@@ -699,6 +709,27 @@ private final class PreviewView: UIView {
     }
 }
 
+/// What lies around the picture of the camera: the same, far out of focus. It changes slowly, so nothing flickers.
+private struct CameraBackdrop: View {
+    @ObservedObject var glimpse: Glimpse
+    let sample: CGImage?
+
+    var body: some View {
+        ZStack {
+            Color.black
+            if let picture = sample ?? glimpse.picture {
+                Color.clear.overlay { Image(decorative: picture, scale: 1).resizable().scaledToFill() }
+                    .blur(radius: 26, opaque: true)
+                    .id(ObjectIdentifier(picture))
+                    .transition(.opacity)
+            }
+        }
+        .animation(.linear(duration: 0.7), value: (sample ?? glimpse.picture).map { ObjectIdentifier($0) })
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 /// A thin ring with a circle inside, which gives a little under the finger. While a film is taken the ring opens and
 /// fills up with the time, and the circle is the square of a stop.
 private struct ShutterFace: View {
@@ -720,10 +751,10 @@ private struct ShutterFace: View {
                 .rotationEffect(.degrees(-90))
             RoundedRectangle(cornerRadius: stops ? 7 : 32, style: .continuous)
                 .fill(films || holding ? Color.brand : .white).opacity(enabled || holding ? 1 : 0.35)
-                .frame(width: stops ? 28 : 64, height: stops ? 28 : 64)
+                .frame(width: stops ? 28 : 66, height: stops ? 28 : 66)
                 .scaleEffect(holding ? 0.62 : pressed ? 0.88 : 1)
         }
-        .frame(width: 76, height: 76)
+        .frame(width: 80, height: 80)
         .scaleEffect(filming || holding ? 1.12 : 1)
         .animation(.easeOut(duration: 0.12), value: pressed)
         .animation(.snappy(duration: 0.25), value: stops)

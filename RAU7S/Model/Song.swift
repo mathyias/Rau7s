@@ -237,3 +237,98 @@ extension SongLine {
         return min(1, max(0, (time - at) / length))
     }
 }
+
+/// What stands in the frame at one time: as many words as fit, coming one after another, until the frame is full and a
+/// new page begins.
+struct SongPage: Equatable, Sendable {
+    struct Word: Equatable, Sendable {
+        let at: Double
+        let text: String
+    }
+
+    let words: [Word]
+    /// Until when it stays: the beginning of the next one, or of a pause.
+    let until: Double
+    let rows: [Range<Int>]
+
+    init(words: [Word], until: Double) {
+        self.words = words
+        self.until = until
+        rows = Self.cut(words)
+    }
+
+    var at: Double { words.first?.at ?? 0 }
+    var text: String { words.map(\.text).joined(separator: " ") }
+    static let full = 11
+
+    static func pages(_ lines: [SongLine]) -> [SongPage] {
+        var pages: [SongPage] = [], open: [Word] = []
+        func close(_ until: Double) {
+            if !open.isEmpty { pages.append(SongPage(words: open, until: until)) }
+            open = []
+        }
+        for (index, line) in lines.enumerated() {
+            let texts = line.text.split(separator: " ").map(String.init)
+            guard !texts.isEmpty else { close(line.at); continue }
+            let next = lines.indices.contains(index + 1) ? lines[index + 1] : nil
+            let usual = 0.5 + Double(line.text.count) * 0.075
+            let gap = next.map { max(0.4, $0.at - line.at) } ?? usual * 1.3
+            // Most of the time to the next line is sung, unless that is a long way off.
+            let length = gap > usual * 2 ? usual * 1.3 : gap * 0.92
+            let letters = Double(max(1, texts.reduce(0) { $0 + $1.count }))
+            var before = 0
+            var words: [Word] = []
+            for text in texts {
+                words.append(Word(at: line.at + length * Double(before) / letters, text: text))
+                before += text.count
+            }
+            if open.count + words.count > full { close(line.at) }
+            // A line too long for one page is cut in equal parts.
+            let parts = (words.count + full - 1) / full, size = (words.count + parts - 1) / parts
+            for part in 0..<parts {
+                if part > 0 { close(words[part * size].at) }
+                open += words[(part * size)..<min(words.count, (part + 1) * size)]
+            }
+            let end = line.at + length
+            if next == nil { close(end + 3) } else if gap - length > 2 { close(end + 1.6) }
+        }
+        close(.infinity)
+        return pages
+    }
+
+    /// Every row is written as wide as the frame, so a short one is large and a long one small. Of all the ways to cut the
+    /// page the one is taken that fills the height of the frame best and has the most different rows.
+    private static func cut(_ words: [Word]) -> [Range<Int>] {
+        guard words.count > 1 else { return words.isEmpty ? [] : [0..<1] }
+        let letters = words.map(\.text.count)
+        var best: [Range<Int>] = [], least = Double.infinity
+        for mask in 0..<(1 << (words.count - 1)) {
+            var rows: [Range<Int>] = [], from = 0
+            for index in 1...words.count where index == words.count || mask & (1 << (index - 1)) != 0 {
+                rows.append(from..<index)
+                from = index
+            }
+            guard rows.allSatisfy({ $0.count <= 4 }) else { continue }
+            let widths = rows.map { row in Double(max(3, letters[row].reduce(row.count - 1, +))) }
+            let high = widths.reduce(0) { $0 + min(0.6, 1 / $1) * Self.share }
+            let spread = 1 - (widths.min() ?? 1) / (widths.max() ?? 1)
+            let price = (high > 1 ? (high - 1) * 2.5 : 1 - high) - spread * 0.12
+            if price < least { least = price; best = rows }
+        }
+        return best
+    }
+
+    /// The height of a row of one letter, as a part of the height of the frame.
+    static let letter = 0.78, line = 1.06, share = line / letter / 0.7
+
+    /// How many letters are there by then, the spaces between the words counted, when it is written as on a keyboard.
+    func typed(by time: Double) -> Int {
+        var count = 0
+        for (index, word) in words.enumerated() {
+            guard word.at <= time else { break }
+            let long = max(0.08, min(Double(word.text.count) * 0.09, (words.indices.contains(index + 1) ? words[index + 1].at : until) - word.at))
+            count += Int((min(1, (time - word.at) / long) * Double(word.text.count)).rounded(.up)) + (index == 0 ? 0 : 1)
+        }
+        return count
+    }
+}

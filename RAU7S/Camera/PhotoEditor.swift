@@ -944,11 +944,12 @@ struct PhotoEditor: View {
         case "studio-look-b":
             adjustments.look = FilmLook.allCases[4]
             tool = .look
-        case "studio-frame", "studio-frame-b", "studio-frame-c":
+        case "studio-frame", "studio-frame-b", "studio-frame-c", "studio-typed":
             music = SongBook.all.first.map { PostMusic($0) }
             music?.style = screen.hasSuffix("b") ? .single : screen.hasSuffix("c") ? .rise : .line
             if screen.hasSuffix("b") { music?.resize(to: 0.7); music?.y = 0.4 }
             if screen.hasSuffix("c") { music?.resize(to: 1.4) }
+            if screen == "studio-frame" || screen == "studio-typed" { art = Artwork(); music?.style = screen == "studio-typed" ? .typed : .beat }
             Task { try? await Task.sleep(for: .seconds(1)); wordsChosen = true }
         case "studio-places":
             art.strokes = []
