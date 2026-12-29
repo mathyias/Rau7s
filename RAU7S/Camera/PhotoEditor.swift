@@ -29,7 +29,7 @@ private enum StudioTool: String, CaseIterable, Identifiable {
     /// How high its window is on the folded screen: enough for what is in it, so the photo is seen. The music sets its own.
     var height: CGFloat {
         switch self {
-        case .look, .effects: 186
+        case .look, .effects: 170
         case .draw: 210
         case .text, .stickers, .music: SongSheet.height
         }
@@ -312,7 +312,8 @@ struct PhotoEditor: View {
     }
 
     private var fullRoom: PresentationDetent {
-        .height(clock.fitting(inWindow == .look && tuning ? SongSheet.height : inWindow.height))
+        // There is no end to these: up to the clock.
+        inWindow == .stickers ? OptionSheet.tall : .height(clock.fitting(inWindow == .look && tuning ? SongSheet.height : inWindow.height))
     }
 
     /// The open tool, folded: the same window for each of them.
