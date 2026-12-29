@@ -89,7 +89,7 @@ struct CameraView: View {
         .tint(.white)
         .preferredColorScheme(.dark)
         .onChange(of: scene, initial: true) { _, scene in
-            if scene == .active { if picked == nil, !choosingMusic { camera.resume() } }
+            if scene == .active { if picked == nil { camera.resume() } }
             else { stopCounting(); camera.pause() }
         }
         .onChange(of: filming) { _, now in
@@ -171,7 +171,7 @@ struct CameraView: View {
             // Somebody came here to use this sound.
             if store.challengeTarget == nil, music == nil, let offered = store.offeredMusic { music = offered }
         }
-        .onChange(of: music == nil, initial: true) { _, none in camera.hear(none) }
+        .onChange(of: music == nil, initial: true) { _, none in camera.hear(none && !choosingMusic) }
         .onChange(of: music?.sound == nil ? music?.span : nil, initial: true) { _, span in camera.limit(span ?? FilmLimits.longest) }
         .task(id: music?.song) {
             guard let music, let song = SongBook.song(music) else { tuned = true; return }
@@ -201,7 +201,7 @@ struct CameraView: View {
             found.words = finding
             music = found
         }
-        .sheet(isPresented: $choosingMusic, onDismiss: { if finding { camera.resume() } }) {
+        .sheet(isPresented: $choosingMusic, onDismiss: { camera.hear(music == nil); if finding { camera.resume() } }) {
             SongSheet(music: $music, film: camera.takesFilms, making: $makingSound).environmentObject(store)
         }
         #if DEBUG
@@ -221,11 +221,11 @@ struct CameraView: View {
         return picked == nil
     }
 
-    /// The camera rests meanwhile: it and the player would fight over the sound.
+    /// The camera goes on under the window, only without the microphone: that and the player would fight over the sound.
     private func chooseMusic() {
         stopCounting()
         choosingMusic = true
-        camera.pause()
+        camera.hear(false)
     }
 
     private func leaveGallery() {

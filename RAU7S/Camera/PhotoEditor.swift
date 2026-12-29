@@ -97,8 +97,6 @@ struct PhotoEditor: View {
     /// The hour and the day that can be put on the picture.
     private let opened = Date()
     /// The sliders instead of the looks.
-    /// Where the words ran when the window of the music opened: the picture goes up for them to be seen.
-    @State private var lifted: Double?
     @State private var tuning = false
     @State private var caption = ""
     @State private var writing = false
@@ -123,12 +121,8 @@ struct PhotoEditor: View {
             Stage(covered: windowOpen) { plan, _ in
                 canvas(wide: plan.wide)
                     .onChange(of: plan.wide, initial: true) { _, now in narrow = !now }
-                    .offset(y: lifted.map { -wordsLift(plan, $0) } ?? 0)
                     .clipped()
                     .placed(plan.picture)
-                    .onChange(of: !plan.wide && tool == .music && music?.words == true, initial: true) { _, hidden in
-                        withAnimation(.snappy(duration: 0.28)) { lifted = hidden ? music?.y ?? 0.5 : nil }
-                    }
                 if plan.wide {
                     sidePanel.placed(plan.panel, alignment: .top)
                 } else {
@@ -232,15 +226,6 @@ struct PhotoEditor: View {
         }
         .notice("Nie udało się zapisać zmian", $error)
         .notice("Efekt się nie udał", $nobody)
-    }
-
-    /// The open panel covers the lower part of the picture, where the words mostly run: how far up the picture goes
-    /// for them to be seen. `y` is where they were when it opened, so nothing moves under the finger that drags them.
-    private func wordsLift(_ plan: StagePlan, _ y: Double) -> CGFloat {
-        let panel = SongSheet.height + 24
-        let seen = plan.screen.height - panel - plan.picture.minY
-        let place = CGFloat(y) * plan.picture.height
-        return min(max(0, place - seen * 0.6), max(0, plan.picture.height - seen))
     }
 
     private var answers: Bool { store.challengeTarget != nil }

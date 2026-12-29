@@ -7,7 +7,10 @@ import SwiftUI
 enum OptionSheet {
     /// Lists that can be long end below the clock, which stands at the side of the folded Duo. Whoever uses it has to
     /// watch ClockColumn, so that the window follows.
-    static var tall: PresentationDetent { .fraction(ClockColumn.shared.room) }
+    static var tall: PresentationDetent {
+        let clock = ClockColumn.shared
+        return clock.beside ? .height(clock.free) : .fraction(0.74)
+    }
 }
 
 /// How low the column of the clock reaches on the folded Duo. Music or a call puts the Dynamic Island above the clock and
@@ -15,9 +18,15 @@ enum OptionSheet {
 @MainActor
 final class ClockColumn: ObservableObject {
     static let shared = ClockColumn()
-    /// The part of the screen a tall window may take.
-    @Published private(set) var room: CGFloat = 0.6
-    private static let most: CGFloat = 0.74
+    /// The height a tall window may ask for. In points: the system counts a part of the screen from a height of its own,
+    /// and the window ended far below the clock.
+    @Published private(set) var free: CGFloat = 380
+    /// The clock stands beside the page: only on the folded Duo.
+    @Published private(set) var beside = false
+    /// Between the clock and the window.
+    private static let gap: CGFloat = 20
+    /// What the system adds to the height asked for: the edge at the bottom of the screen.
+    private static let edge: CGFloat = 34
     /// From the end of the island, or of the camera when nothing goes on, to the end of the clock and the battery.
     private static let clock: CGFloat = 101
     /// Where the column ends with the whole island in it.
@@ -31,19 +40,17 @@ final class ClockColumn: ObservableObject {
     /// `height` is that of the screen, or nil when no clock stands beside the page.
     func stands(_ height: CGFloat?, island: CGFloat?) {
         self.height = height ?? 0
+        if beside != (self.height > 0) { beside.toggle() }
         if height != nil, let island { remember(island) }
-        var share = Self.most
-        if let height, height > 0 {
-            var end = Self.longest
-            if let island { end = speaks ? island + Self.clock : max(end, island + Self.clock) }
-            share = min(Self.most, max(0.4, (height - end - 36) / height))
-        }
-        share = (share * 200).rounded() / 200
-        if share != room { withAnimation(.snappy(duration: 0.3)) { room = share } }
+        guard let height, height > 0 else { return }
+        var end = Self.longest
+        if let island { end = speaks ? island + Self.clock : max(end, island + Self.clock) }
+        let now = max(270, height - end - Self.gap - Self.edge).rounded(.down)
+        if now != free { withAnimation(.snappy(duration: 0.3)) { free = now } }
     }
 
     /// No window higher than what is free under the clock.
-    func fitting(_ wanted: CGFloat) -> CGFloat { height > 0 ? min(wanted, (height * room).rounded(.down)) : wanted }
+    func fitting(_ wanted: CGFloat) -> CGFloat { beside ? min(wanted, free) : wanted }
 
     #if DEBUG
     /// The simulator has no music to play: this stands for it in a picture.

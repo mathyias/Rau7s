@@ -46,7 +46,13 @@ struct VerificationPage: View {
     @State private var copied = false
     @State private var trouble: String?
 
-    private var badge: String? { store.verified(store.viewer) }
+    private var badge: String? {
+        #if DEBUG
+        if ScreenTour.screen == "verify-mine" { return "official" }
+        if ScreenTour.screen == "verify-have" { return "yes" }
+        #endif
+        return store.verified(store.viewer)
+    }
     private var address: URL? { place(link) }
     private var other: URL? { place(second) }
     private func place(_ typed: String) -> URL? {
@@ -70,6 +76,39 @@ struct VerificationPage: View {
     }
 
     var body: some View {
+        if badge != nil {
+            MiddlePage { mine }.settingsPage("Weryfikacja")
+        } else {
+            asked
+        }
+    }
+
+    /// The account has its sign: what it means, and nothing left to do.
+    private var mine: some View {
+        VStack(spacing: 28) {
+            VStack(spacing: 14) {
+                Avatar(person: store.viewer, size: 104)
+                HStack(spacing: 8) {
+                    Text(store.name(store.viewer))
+                    Image(systemName: "checkmark.square.fill").symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, Color.brand).imageScale(.small).accessibilityHidden(true)
+                }
+                .font(.display(28)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(badge == "official" ? "To oficjalne konto Trendy." : "Twoje konto jest zweryfikowane.")
+                    .font(.subheadline).foregroundStyle(Color.textSecondary).multilineTextAlignment(.center)
+            }
+            PointList {
+                PointRow(sign: "eye", title: "Widać go wszędzie", words: "Stoi przy Twoim nicku w całej apce.")
+                if badge == "official" {
+                    PointRow(sign: "lock", title: "Tylko dla nas", words: "Oficjalny znaczek mają wyłącznie konta naszego zespołu.")
+                } else {
+                    PointRow(sign: "lock", title: "Chroni nazwę i nick", words: "Żeby je zmienić, napisz do wsparcia.")
+                }
+            }
+        }
+    }
+
+    private var asked: some View {
         List {
             Section {
                 VStack(spacing: 10) {
@@ -78,7 +117,7 @@ struct VerificationPage: View {
                         Text(store.name(store.viewer))
                         // As it will look; it stands for real beside the name only once it has been given.
                         Image(systemName: "checkmark.square.fill").symbolRenderingMode(.palette)
-                            .foregroundStyle(.white, badge == nil ? Color.textSecondary.opacity(0.45) : Color.brand)
+                            .foregroundStyle(.white, Color.textSecondary.opacity(0.45))
                             .imageScale(.small).accessibilityHidden(true)
                     }
                     .font(.display(22)).lineLimit(1).minimumScaleFactor(0.7)
@@ -127,11 +166,6 @@ struct VerificationPage: View {
     }
 
     private var words: LocalizedStringKey? {
-        switch badge {
-        case "official": return "To oficjalne konto Trendy."
-        case .some: return "Twoje konto jest zweryfikowane. Żeby zmienić nazwę lub nick, napisz do wsparcia."
-        case nil: break
-        }
         guard let state else { return nil }
         switch state.status {
         case "open": return "Sprawdzamy Twoje konto. Damy znać powiadomieniem."
