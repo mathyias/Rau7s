@@ -692,24 +692,24 @@ struct PhotoEditor: View {
         case .look:
             VStack(spacing: 10) {
                 if wide { lookSwitch.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16) }
-                if tuning { sliders } else { looks }
+                if tuning { sliders } else { filterWheel }
             }
         case .stickers: StickerShelf(opened: opened, add: add)
-        case .effects: effects
+        case .effects: effectWheel
         case .draw: pens(wide: wide)
         case .music: SongPicker(music: $music, making: $making, film: shot.film != nil).padding(.top, 6)
         case .text: EmptyView()
         }
     }
 
-    private var looks: some View {
+    private var filterWheel: some View {
         Wheel(items: FilmLook.allCases, selected: adjustments.look, wait: .milliseconds(60), title: { LocalizedStringKey($0.rawValue) }) {
             adjustments.look = $0
         } face: { LookThumb(look: $0, original: picture) }
     }
 
     /// Those that look for the person or move. The first place is for none.
-    private var effects: some View {
+    private var effectWheel: some View {
         Wheel(items: [nil] + PhotoEffect.allCases, selected: effect, wait: .milliseconds(450), title: { $0?.title ?? "Bez efektu" }) { item in
             withAnimation(.easeOut(duration: 0.15)) { effect = item }
         } face: { item in
