@@ -257,7 +257,7 @@ struct DropViewer: View {
                 ZStack(alignment: .topLeading) {
                     if let drop, let person {
                         card(drop, person, plan).placed(plan.picture)
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 6) {
                             // Under the picture and in quiet letters: over it, it ran into the words of the song.
                             if !drop.caption.isEmpty, !(plan.over && typing) {
                                 MentionText(drop.caption, linked: false).font(.subheadline).foregroundStyle(.white).lineLimit(2)
@@ -643,7 +643,7 @@ private struct DropPlan {
             top = max(0, inset.top - 4)
             clock = max(0, picture.maxX - (plan.screen.width - column))
             // The keyboard is a part of the inset: the answer rises over the picture.
-            foot = CGRect(x: 10, y: 0, width: plan.screen.width - column - 14, height: plan.screen.height - max(10, inset.bottom))
+            foot = CGRect(x: 10, y: 0, width: plan.screen.width - column - 14, height: plan.screen.height - (inset.bottom > 100 ? inset.bottom + 8 : 10))
         } else {
             top = 0
             clock = 0
