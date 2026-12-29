@@ -647,6 +647,8 @@ struct SongWords: View {
         }
         .foregroundStyle(.white)
         .buttonStyle(.plain)
+        // Other words may lie under it, and on glass alone they mixed with its own.
+        .background(.black.opacity(0.5), in: Capsule())
         .liquidGlass(Capsule())
         .sensoryFeedback(.selection, trigger: music.style)
         .sensoryFeedback(.selection, trigger: music.font)
