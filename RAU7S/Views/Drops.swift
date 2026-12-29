@@ -229,7 +229,7 @@ struct DropViewer: View {
     @State private var lasting = false
     @GestureState private var touching = false
     @State private var pull: CGFloat = 0
-    @State private var width: CGFloat = 600
+    @Environment(\.railColumn) private var column
     @State private var answer = ""
     @FocusState private var typing: Bool
     @State private var sending = false
@@ -239,6 +239,7 @@ struct DropViewer: View {
     @State private var asking = false
     @State private var reporting = false
     @State private var resting: String?
+    @State private var open = false
 
     private var person: Person? { queue.people.indices.contains(turn) ? queue.people[turn] : nil }
     private var drop: Post? { drops.indices.contains(place) ? drops[place] : nil }
@@ -250,15 +251,28 @@ struct DropViewer: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 12) {
-                if let drop, let person {
-                    card(drop, person)
-                    // As wide as the picture, but never too narrow to write in.
-                    foot(drop, person).frame(maxWidth: max(320, width))
+            GeometryReader { proxy in
+                let edge = proxy.safeAreaInsets.trailing
+                let plan = DropPlan(proxy, column: column > 0 ? column : edge >= 40 ? edge : 0, captioned: drop?.caption.isEmpty == false)
+                ZStack(alignment: .topLeading) {
+                    if let drop, let person {
+                        card(drop, person, plan).placed(plan.picture)
+                        VStack(alignment: .leading, spacing: 8) {
+                            // Under the picture and in quiet letters: over it, it ran into the words of the song.
+                            if !drop.caption.isEmpty, !(plan.over && typing) {
+                                MentionText(drop.caption, linked: false).font(.subheadline).foregroundStyle(.white).lineLimit(2)
+                                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
+                                    .shadow(color: .black.opacity(plan.over ? 0.6 : 0), radius: 4)
+                                    .allowsHitTesting(false)
+                            }
+                            foot(drop, person)
+                        }
+                        .placed(plan.foot, alignment: plan.over ? .bottom : .top)
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .ignoresSafeArea()
             }
-            .padding(.horizontal, 10).padding(.vertical, 8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.black.ignoresSafeArea())
             .offset(y: pull)
             .toolbarBackground(.hidden, for: .navigationBar)
@@ -267,6 +281,7 @@ struct DropViewer: View {
         }
         .environment(\.colorScheme, .dark)
         .onAppear {
+            open = true
             resting = stage.current
             stage.enterDrops()
             begin(from: 0)
@@ -278,6 +293,7 @@ struct DropViewer: View {
             #endif
         }
         .onDisappear {
+            open = false
             stage.hold(false)
             MusicPlayer.shared.stop()
             stage.show(nil)
@@ -310,7 +326,7 @@ struct DropViewer: View {
 
     // MARK: The picture
 
-    private func card(_ drop: Post, _ person: Person) -> some View {
+    private func card(_ drop: Post, _ person: Person, _ plan: DropPlan) -> some View {
         let round = visit
         return Color.black
             .overlay {
@@ -326,26 +342,15 @@ struct DropViewer: View {
                     .id(round)
             }
             // Held, only the picture is there.
-            .overlay(alignment: .top) { head(drop, person).opacity(bare ? 0 : 1) }
-            .overlay(alignment: .bottomLeading) {
-                if !drop.caption.isEmpty {
-                    MentionText(drop.caption, linked: false).font(.display(17)).foregroundStyle(.white).lineLimit(4)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 14).padding(.top, 40).padding(.bottom, 14)
-                        .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
-                        .allowsHitTesting(false)
-                        .opacity(bare ? 0 : 1)
-                }
-            }
+            .overlay(alignment: .top) { head(drop, person, plan).opacity(bare ? 0 : 1) }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: bare)
-            .aspectRatio(0.8, contentMode: .fit)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width.rounded() } action: { width = $0 }
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: plan.over ? 0 : 24, bottomLeadingRadius: 24, bottomTrailingRadius: 24,
+                                              topTrailingRadius: plan.over ? 0 : 24, style: .continuous))
             .overlay {
                 GeometryReader { proxy in
                     Color.clear.contentShape(Rectangle()).gesture(touch(proxy.size.width))
                         // The line with the person has buttons of its own.
-                        .padding(.top, 64)
+                        .padding(.top, 64 + plan.top)
                 }
             }
             .accessibilityElement(children: .contain)
@@ -353,7 +358,7 @@ struct DropViewer: View {
             .accessibilityAction(named: "Poprzedni") { back() }
     }
 
-    private func head(_ drop: Post, _ person: Person) -> some View {
+    private func head(_ drop: Post, _ person: Person, _ plan: DropPlan) -> some View {
         VStack(spacing: 8) {
             DropBars(clock: clock, count: drops.count, place: place)
             HStack(spacing: 8) {
@@ -380,7 +385,9 @@ struct DropViewer: View {
             }
             .foregroundStyle(.white)
         }
-        .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 26)
+        .padding(.horizontal, 12).padding(.top, 10 + plan.top).padding(.bottom, 26)
+        // The clock and the signs beside it lie on the picture there.
+        .padding(.trailing, plan.clock)
         .background(LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom))
         .dynamicTypeSize(...DynamicTypeSize.large)
     }
@@ -527,6 +534,9 @@ struct DropViewer: View {
 
     private func start() {
         clock.part = 0
+        // The same Drop anew has the same song: it may only begin once the one before is gone, or that would stop it.
+        MusicPlayer.shared.stop()
+        stage.show(nil)
         // The film of the visit before is of no use any more, even if it is the same one.
         stage.plays(nil, as: nil)
         visit += 1
@@ -555,8 +565,12 @@ struct DropViewer: View {
 
     private func arrive() {
         guard let drop else { return }
-        MusicPlayer.shared.stop()
-        stage.show("drop/" + drop.id)
+        let round = visit
+        Task {
+            try? await Task.sleep(for: .milliseconds(40))
+            // It may have been closed meanwhile.
+            if round == visit, open { stage.show("drop/" + drop.id) }
+        }
         store.sawDrop(drop)
         // The song is brought ahead, so that it is heard at once when the sound is turned on.
         if let music = drop.music, let song = SongBook.song(music) { Task { try? await MusicPlayer.fetch(song) } }
@@ -607,6 +621,41 @@ struct DropViewer: View {
             if drop.film != nil, waited < 10 { waited += passed; continue }
             clock.part = min(1, clock.part + passed / length)
             if clock.part >= 1 { next(); return }
+        }
+    }
+}
+
+/// Where the parts of a Drop stand. Folded, the picture is as wide as the screen, as in the camera, and what is over it keeps
+/// clear of the clock; elsewhere it is as large as the room over the answer allows.
+private struct DropPlan {
+    let over: Bool
+    let picture: CGRect
+    let foot: CGRect
+    /// How far the names are pushed down and away from the edge.
+    let top: CGFloat
+    let clock: CGFloat
+
+    @MainActor init(_ proxy: GeometryProxy, column: CGFloat, captioned: Bool) {
+        let plan = StagePlan(proxy, column: column), inset = proxy.safeAreaInsets
+        over = plan.over
+        if over {
+            picture = plan.picture
+            top = max(0, inset.top - 4)
+            clock = max(0, picture.maxX - (plan.screen.width - column))
+            // The keyboard is a part of the inset: the answer rises over the picture.
+            foot = CGRect(x: 10, y: 0, width: plan.screen.width - column - 14, height: plan.screen.height - max(10, inset.bottom))
+        } else {
+            top = 0
+            clock = 0
+            let under: CGFloat = captioned ? 102 : 58
+            let room = CGSize(width: max(1, proxy.size.width - 20), height: max(1, proxy.size.height - 16))
+            let width = max(1, min(room.width, (room.height - under) * 0.8)), high = width * 1.25
+            let middle = inset.leading + proxy.size.width / 2
+            let y = inset.top + 8 + max(0, (room.height - high - under) / 2)
+            picture = CGRect(x: middle - width / 2, y: y, width: width, height: high)
+            // As wide as the picture, but never too narrow to write in.
+            let wide = min(room.width, max(320, width))
+            foot = CGRect(x: middle - wide / 2, y: y + high + 12, width: wide, height: under - 12)
         }
     }
 }
