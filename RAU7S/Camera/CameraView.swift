@@ -15,6 +15,8 @@ struct NewPhoto {
     var film: FilmRecipe?
     /// Set when it goes out as a Drop, for a day.
     var drop: DropAudience?
+    /// Its copy on this phone, thrown away once it is out.
+    var draft: UUID?
 }
 
 @MainActor
@@ -52,11 +54,16 @@ struct CameraView: View {
     @State private var seeking = false
     /// Whether the words ran while the film was taken: so it is again when it is taken once more.
     @State private var prompted: Bool?
+    @ObservedObject private var drafts = Drafts.shared
+    @State private var showingDrafts = false
+    /// The one that is open again.
+    @State private var draft: Draft?
 
     var body: some View {
         Group {
             if case .review(let shot) = camera.phase {
-                PhotoEditor(shot: shot, music: $music, retake: {
+                PhotoEditor(shot: shot, draft: draft, music: $music, retake: {
+                    draft = nil
                     if let prompted { music?.words = prompted }
                     prompted = nil
                     camera.restart()
@@ -148,6 +155,16 @@ struct CameraView: View {
                 fetching = nil
             }
         }
+        .onAppear { drafts.open(store.viewer) }
+        .sheet(isPresented: $showingDrafts) {
+            DraftList { chosen in
+                guard let shot = drafts.shot(chosen) else { galleryError = String(localized: "Tej kopii nie da się otworzyć."); return }
+                store.resume(chosen)
+                music = chosen.music
+                draft = chosen
+                camera.review(shot)
+            }
+        }
         .notice("Nie udało się wczytać z galerii", $galleryError)
         .notice("Nie udało się wczytać muzyki", $musicError)
         .onAppear {
@@ -231,6 +248,11 @@ struct CameraView: View {
         Button { camera.restart(flip: true) } label: { StageIcon(symbol: "arrow.triangle.2.circlepath") }
             .accessibilityLabel("Zmień obiektyw")
             .disabled(!resting)
+        if !drafts.list.isEmpty {
+            Button { stopCounting(); showingDrafts = true } label: { StageIcon(symbol: "folder", dot: true) }
+                .accessibilityLabel("Kopie robocze")
+                .disabled(!resting)
+        }
         if fetching != nil {
             RaulsLoader(size: 26).frame(width: 44, height: 44)
         } else {
@@ -247,7 +269,7 @@ struct CameraView: View {
     #if DEBUG
     /// A sample from "the gallery", for the pictures of tools/screens.sh.
     private func tourGallery() async {
-        guard let screen = ScreenTour.screen, screen == "camera-frame" || screen == "camera-music" || screen == "camera-wordless" || screen == "camera-window" || screen.hasPrefix("camera-words") || screen.hasPrefix("camera-film-") else { return }
+        guard let screen = ScreenTour.screen, screen == "camera-frame" || screen == "camera-music" || screen == "camera-wordless" || screen == "camera-window" || screen == "camera-drafts" || screen.hasPrefix("camera-words") || screen.hasPrefix("camera-film-") else { return }
         try? await Task.sleep(for: .seconds(2))
         if screen.hasPrefix("camera-words") {
             var song = SongBook.all.first.map { PostMusic($0) }
@@ -260,6 +282,15 @@ struct CameraView: View {
             return
         }
         if screen == "camera-wordless" { music = SongBook.all.first { $0.lines.isEmpty }.map { PostMusic($0) }; return }
+        if screen == "camera-drafts" {
+            for name in ["coast2", "coast1", "coast3"] {
+                guard let url = Bundle.main.url(forResource: name, withExtension: "jpg"), let data = try? Data(contentsOf: url),
+                      let image = GalleryImport.photo(from: data) else { continue }
+                drafts.keep(Draft(id: UUID()), shot: CapturedShot(photo: image, film: nil, imported: true))
+            }
+            showingDrafts = true
+            return
+        }
         if screen == "camera-window" { music = SongBook.all.first.map { PostMusic($0) }; choosingMusic = true; return }
         if screen == "camera-music" { music = SongBook.all.first.map { PostMusic($0) }; music?.words = true; camera.take(films: true); return }
         if screen == "camera-frame", let url = Bundle.main.url(forResource: "coast2", withExtension: "jpg"),
@@ -408,7 +439,12 @@ struct CameraView: View {
                 }
                 .clipped()
             } else {
-                PatientLoader()
+                // Never an empty grey page: what the camera saw last, out of focus, until it sees again.
+                if let frozen = camera.frozen {
+                    Color.clear.overlay { Image(decorative: frozen, scale: 1).resizable().scaledToFill().blur(radius: 14, opaque: true) }
+                        .overlay(Color.black.opacity(0.25)).clipped()
+                }
+                if !choosingMusic { PatientLoader() }
             }
             if showsGrid { grid }
             if let countdown {

@@ -191,30 +191,32 @@ struct GifPicker: View {
     }
 
     private func grid(_ found: [Gif]) -> some View {
-        ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 6)], spacing: 6) {
-                ForEach(Array(found.enumerated()), id: \.offset) { _, gif in
-                    Button {
-                        Klipy.sent(gif, words: asked.words)
-                        pick(gif)
-                        dismiss()
-                    } label: {
-                        Color.clear.aspectRatio(1, contentMode: .fit)
-                            .overlay { GifView(gif: gif, fills: !gif.sticker).allowsHitTesting(false) }
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .contentShape(Rectangle())
+        VStack(spacing: 0) {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 6)], spacing: 6) {
+                    ForEach(Array(found.enumerated()), id: \.offset) { _, gif in
+                        Button {
+                            Klipy.sent(gif, words: asked.words)
+                            pick(gif)
+                            dismiss()
+                        } label: {
+                            Color.clear.aspectRatio(1, contentMode: .fit)
+                                .overlay { GifView(gif: gif, fills: !gif.sticker).allowsHitTesting(false) }
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
+                .padding(.horizontal, 16)
+                if more { LoadsMore { await next() } }
             }
-            .padding(.horizontal, 16)
-            if more { LoadsMore { await next() } }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.immediately)
+            // On ground of its own: over the pictures it could not be read.
             Text(verbatim: "Powered by KLIPY").font(.caption2.weight(.medium)).foregroundStyle(Color.textSecondary)
-                .frame(maxWidth: .infinity).padding(.vertical, 6)
+                .frame(maxWidth: .infinity).padding(.top, 6).padding(.bottom, 8)
         }
-        .scrollDismissesKeyboard(.immediately)
     }
 
     private func tab(_ name: LocalizedStringKey, _ value: Klipy.Kind) -> some View {

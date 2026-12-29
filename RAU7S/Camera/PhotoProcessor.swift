@@ -2,7 +2,7 @@ import SwiftUI
 import CoreImage
 import ImageIO
 
-enum FilmLook: String, CaseIterable {
+enum FilmLook: String, Codable, CaseIterable, Sendable {
     case original = "Oryginał"
     case chrome = "Chrom"
     case instant = "Retro"
@@ -94,7 +94,7 @@ enum FilmLook: String, CaseIterable {
 }
 
 /// Own finishing touches. 0 leaves the photo as it is; the first four go both ways (-1...1), the others only up (0...1).
-struct PhotoAdjustments: Equatable, Sendable {
+struct PhotoAdjustments: Codable, Equatable, Sendable {
     var look = FilmLook.original
     var light = 0.0
     var contrast = 0.0

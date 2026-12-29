@@ -202,6 +202,7 @@ final class AppSession: ObservableObject {
             throw CloudFailure(CloudFailure.describe(error))
         }
         UserDefaults.standard.removeObject(forKey: "taste-" + user.uid)
+        Drafts.shared.wipe(user.uid)
         await cover()
         try? Auth.auth().signOut()
         closeCloud()

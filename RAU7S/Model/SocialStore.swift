@@ -528,6 +528,7 @@ final class SocialStore: ObservableObject {
                     Task { @MainActor [weak self] in self?.report(making + value * (1 - making)) }
                 }
                 job.photo.film?.film.discard()
+                if let draft = job.photo.draft { Drafts.shared.remove(draft) }
                 pendingUpload = nil
                 renderedFilm = nil
                 if job.photo.drop == nil { lastPublished = id }
@@ -583,6 +584,13 @@ final class SocialStore: ObservableObject {
 
     func removeDrop(_ drop: Post) async -> Bool {
         do { try await cloud.removeDrop(drop); return true } catch { problem = CloudFailure.describe(error); return false }
+    }
+
+    /// A draft goes on being what it was: a Drop, an answer to a post, or neither.
+    func resume(_ draft: Draft) {
+        dropping = draft.dropping
+        offeredMusic = nil
+        challengeTarget = draft.challenge.flatMap { library.post($0) }
     }
 
     func openCameraForDrop() {

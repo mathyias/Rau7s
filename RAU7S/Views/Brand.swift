@@ -265,6 +265,32 @@ private let decodedCache: NSCache<NSString, DecodedImage> = {
     return cache
 }()
 
+/// The pictures shown last. The cache of the system is emptied whenever the app leaves the screen; these stay, so that
+/// nothing on a page has to come again after a moment in another app or on another page.
+@MainActor
+private enum LastPictures {
+    private static var rows: [(key: String, image: CGImage)] = []
+    private static let watch = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification,
+                                                                      object: nil, queue: .main) { _ in
+        MainActor.assumeIsolated { rows.removeAll() }
+    }
+
+    static func image(_ key: String) -> CGImage? {
+        rows.last { $0.key == key }?.image ?? decodedCache.object(forKey: key as NSString)?.image
+    }
+
+    static func keep(_ image: CGImage, _ key: String) {
+        _ = watch
+        rows.removeAll { $0.key == key }
+        rows.append((key, image))
+        var size = rows.reduce(0) { $0 + $1.image.bytesPerRow * $1.image.height }
+        while size > 90 * 1024 * 1024, rows.count > 1 {
+            let old = rows.removeFirst().image
+            size -= old.bytesPerRow * old.height
+        }
+    }
+}
+
 struct Photo: View {
     let url: URL?
     var fill = true
@@ -302,6 +328,12 @@ private enum ImageDecoder {
 }
 
 extension Photo {
+    /// The picture of this address, when it was shown a moment ago.
+    private var known: CGImage? {
+        guard let url else { return nil }
+        return LastPictures.image("\(Auth.auth().currentUser?.uid ?? "")|\(url.absoluteString)|\(Int(maxSide))")
+    }
+
     var body: some View {
         (fill ? Color.surface : Color.clear).overlay {
             if bitmap == nil && !failed && fill {
@@ -318,15 +350,18 @@ extension Photo {
         .clipped()
         .contentShape(Rectangle())
         .onDisappear { bitmap = nil }
+        // Before the first frame is drawn, so that nothing flashes.
+        .onAppear { if bitmap == nil, let known { bitmap = known } }
         .task(id: url) {
             failed = false
-            bitmap = nil
+            if bitmap == nil || known == nil { bitmap = nil }
             guard let url else { failed = true; return }
             let viewer = Auth.auth().currentUser?.uid ?? ""
             let key = "\(viewer)|\(url.absoluteString)|\(Int(maxSide))" as NSString
-            if let hit = decodedCache.object(forKey: key) {
-                bitmap = hit.image
-                onReady?(url, hit.image)
+            if let hit = LastPictures.image(key as String) {
+                bitmap = hit
+                LastPictures.keep(hit, key as String)
+                onReady?(url, hit)
                 return
             }
             do {
@@ -347,6 +382,7 @@ extension Photo {
                 guard let decoded else { failed = true; return }
                 decodedCache.setObject(DecodedImage(decoded), forKey: key,
                                        cost: decoded.bytesPerRow * decoded.height)
+                LastPictures.keep(decoded, key as String)
                 bitmap = decoded
                 onReady?(url, decoded)
             } catch {
