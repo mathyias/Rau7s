@@ -523,7 +523,7 @@ struct SongWords: View {
             if let spot = music.spot(at: line.at - music.start) { return spot }
         case .free: break
         }
-        return WordSpot(at: 0, x: music.x, y: music.y, scale: music.grown, width: min(0.98, WordPlacer.wide * max(1, music.grown)))
+        return WordSpot(at: 0, x: music.x, y: music.y, scale: music.grown, width: min(0.92, WordPlacer.wide * max(1, music.grown)))
     }
 
     /// What the finger takes hold of. Words that are moved by hand stay where they are put.
