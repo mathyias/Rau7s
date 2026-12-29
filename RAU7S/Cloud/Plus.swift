@@ -116,10 +116,11 @@ struct PlusPage: View {
     }
 
     private func page<Bottom: View>(@ViewBuilder _ bottom: () -> Bottom) -> some View {
-        MiddlePage {
+        let below = bottom()
+        return MiddlePage {
             VStack(spacing: 28) {
                 gifts
-                bottom()
+                below
             }
         }
     }
