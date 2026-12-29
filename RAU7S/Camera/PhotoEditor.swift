@@ -452,7 +452,7 @@ struct PhotoEditor: View {
         let covered = !wide && tool != nil
         return StudioCanvas(image: preview ?? picture, art: $art, selected: $selected, busy: $busy,
                      pen: tool == .draw ? (brush: brush, ink: ink, width: CGFloat(width)) : nil,
-                     editable: true, slid: { if tool != .effects { push($0) } }, slidEnd: { if tool == .effects { turn($0) } else { settle($0) } }, moving: {
+                     editable: !writing && composing == nil, slid: { if tool != .effects { push($0) } }, slidEnd: { if tool == .effects { turn($0) } else { settle($0) } }, moving: {
             if let film {
                 StudioFilm(film: film, adjustments: adjustments,
                            heard: keepsSound && music == nil && composing == nil && !making,
@@ -471,7 +471,7 @@ struct PhotoEditor: View {
             guard music.words, rendering == nil else { return nil }
             let box = music.place == .free ? music.box : CGSize(width: 0.9, height: 0.3)
             return (CGRect(x: music.x - box.width / 2, y: music.y - box.height / 2, width: box.width, height: box.height), music.grown)
-        }, wordsChosen: $wordsChosen, resize: { music?.resize(to: $0) }, words: {
+        }, wordsChosen: $wordsChosen, resize: { music?.resize(to: $0) }, carry: { music?.move(by: $0) }, words: {
             // Dragged to where they should run; not while something is drawn or a sticker is moved.
             if let music, music.words, rendering == nil {
                 SongWords(music: music, owner: SongPicker.owner, place: $music, chosen: $wordsChosen, inFilm: behind)

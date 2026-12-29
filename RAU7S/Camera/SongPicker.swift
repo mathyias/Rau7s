@@ -34,6 +34,9 @@ struct SongPicker: View {
     @State private var high: CGFloat?
     /// Putting the words right by ear: the song is stopped where a line begins, the line is chosen, and it is heard again.
     private enum Tuning { case listen, choose, check }
+    /// Where the words stood before they were put earlier or later by steps, and the step that waits to be heard.
+    @State private var fitted: Double?
+    @State private var hearing: Task<Void, Never>?
     @State private var tuning: Tuning?
     /// Where in the song it was stopped.
     @State private var paused: Double?
@@ -533,10 +536,14 @@ struct SongPicker: View {
                     .font(.footnote.weight(.semibold)).frame(height: 36)
             case .check:
                 stage(song, music)
+                HStack(spacing: 10) {
+                    WordTrack(lines: sung(music).map(\.at), now: { player.owner == Self.owner ? player.time : paused ?? music.start })
+                    correction(music).frame(width: 104, alignment: .trailing)
+                }
                 HStack(spacing: 8) {
                     // Later words begin nearer to the start of the whole song.
-                    nudge("Tekst się spóźnia", 0.3)
-                    nudge("Tekst się spieszy", -0.3)
+                    nudge("Tekst się spóźnia", 0.2, song)
+                    nudge("Tekst się spieszy", -0.2, song)
                 }
                 HStack(spacing: 8) {
                     wide(Text("Od nowa"), .white.opacity(0.12)) { begin(song, music) }
@@ -547,8 +554,41 @@ struct SongPicker: View {
         .buttonStyle(.plain)
     }
 
-    private func nudge(_ title: LocalizedStringKey, _ step: Double) -> some View {
-        wide(Text(title), .white.opacity(0.12)) { move(to: (music?.apple?.shift ?? 0) + step) }
+    private func nudge(_ title: LocalizedStringKey, _ step: Double, _ song: Song) -> some View {
+        wide(Text(title), .white.opacity(0.12)) {
+            withAnimation(.snappy(duration: 0.25)) { move(to: (music?.apple?.shift ?? 0) + step) }
+            hearAgain(song)
+        }
+        .sensoryFeedback(.selection, trigger: music?.apple?.shift)
+    }
+
+    /// How far the words have been moved since the line was chosen.
+    private func correction(_ music: PostMusic) -> some View {
+        let steps = (music.apple?.shift ?? 0) - (fitted ?? music.apple?.shift ?? 0)
+        let far = abs(steps).formatted(.number.precision(.fractionLength(1)))
+        return Group {
+            if abs(steps) < 0.05 { Text("bez zmian") } else if steps > 0 { Text("\(far) s wcześniej") } else { Text("\(far) s później") }
+        }
+        .font(.footnote.weight(.bold).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7)
+        .foregroundStyle(abs(steps) < 0.05 ? .white.opacity(0.55) : Color.brand)
+        .contentTransition(.numericText())
+    }
+
+    /// A moment after the last step the same line is sung once more: only the ear can tell whether it helped.
+    private func hearAgain(_ song: Song) {
+        hearing?.cancel()
+        hearing = Task {
+            try? await Task.sleep(for: .milliseconds(550))
+            guard !Task.isCancelled, tuning == .check, let music, music.song == song.id else { return }
+            let now = player.owner == Self.owner ? player.time : paused ?? music.start
+            let line = sung(music).last { $0.at <= now + 0.3 }?.at ?? now
+            player.stop(for: Self.owner)
+            player.play(song, from: music.start, for: Self.owner, span: music.span, at: line - 1.6)
+        }
+    }
+
+    private func sung(_ music: PostMusic) -> [SongLine] {
+        SongLine.fragment(lyrics ?? [], shift: music.apple?.shift ?? 0, start: music.start, span: music.span).filter { !$0.text.isEmpty }
     }
 
     private func wide(_ title: Text, _ color: Color, act: @escaping () -> Void) -> some View {
@@ -593,6 +633,7 @@ struct SongPicker: View {
         let place = paused ?? music.start
         // A finger comes a little after the ear.
         move(to: line.at - place + 0.3)
+        fitted = self.music?.apple?.shift
         tuning = .check
         player.play(song, from: music.start, for: Self.owner, span: music.span, at: place - 2.5)
     }
@@ -610,7 +651,7 @@ struct SongPicker: View {
             move(to: 45, heard: false)
             if ScreenTour.screen?.hasSuffix("listen") == true { tuning = .listen }
             if ScreenTour.screen?.hasSuffix("choose") == true { tuning = .choose; paused = 9.2 }
-            if ScreenTour.screen?.hasSuffix("check") == true { tuning = .check; paused = 9.2 }
+            if ScreenTour.screen?.hasSuffix("check") == true { tuning = .check; paused = 9.2; fitted = 44.6 }
             return
         }
         #endif
@@ -640,6 +681,39 @@ struct SongPicker: View {
     private func setWords() {
         guard let lyrics, let music, let shift = music.apple?.shift else { return }
         self.music?.apple?.lyrics = SongLine.pack(SongLine.fragment(lyrics, shift: shift, start: music.start, span: music.span))
+    }
+}
+
+/// The beginnings of the lines run towards a mark: where one meets it, that line should be sung. Words that are put
+/// earlier or later are seen to move.
+private struct WordTrack: View {
+    let lines: [Double]
+    let now: () -> Double
+    private static let ahead = 5.0, past = 1.5
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30)) { _ in
+            let now = self.now()
+            GeometryReader { proxy in
+                let second = proxy.size.width / (Self.ahead + Self.past), mark = Self.past * second
+                ZStack {
+                    Capsule().fill(.white.opacity(0.12)).frame(height: 4).position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+                    ForEach(lines, id: \.self) { at in
+                        let far = at - now
+                        if far > -Self.past, far < Self.ahead {
+                            Capsule().fill(.white.opacity(far > 0 ? 0.9 : 0.35)).frame(width: 6, height: 18)
+                                .position(x: mark + far * second, y: proxy.size.height / 2)
+                        }
+                    }
+                    // It lights up while a line begins.
+                    let hit = lines.contains { now >= $0 && now - $0 < 0.25 }
+                    Circle().strokeBorder(Color.brand, lineWidth: 3).background(Circle().fill(Color.brand.opacity(hit ? 1 : 0)))
+                        .frame(width: hit ? 26 : 20, height: hit ? 26 : 20)
+                        .position(x: mark, y: proxy.size.height / 2)
+                }
+            }
+        }
+        .frame(height: 30).clipped().accessibilityHidden(true)
     }
 }
 

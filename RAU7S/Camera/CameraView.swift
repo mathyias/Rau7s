@@ -522,6 +522,13 @@ struct CameraView: View {
             if !over, filming == nil { zoomRow.padding(.bottom, 12) }
         }
         .contentShape(Rectangle())
+        .background {
+            GeometryReader { proxy in
+                TwoFingers(enabled: wordsChosen && resting && music != nil, moved: { way, _ in
+                    music?.move(by: CGSize(width: way.width / max(1, proxy.size.width), height: way.height / max(1, proxy.size.height)))
+                }, ended: { _ in })
+            }
+        }
         .onTapGesture { wordsChosen = false }
         .gesture(
             MagnifyGesture()

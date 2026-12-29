@@ -613,6 +613,7 @@ struct SongWords: View {
         DragGesture(minimumDistance: 3, coordinateSpace: .named("words"))
             .updating($held) { _, state, _ in state = true }
             .onChanged { value in
+                guard !TwoFingers.joined else { return }
                 let from = origin ?? CGPoint(x: area.midX / frame.width, y: area.midY / frame.height)
                 origin = from
                 var x = min(0.9, max(0.1, from.x + value.translation.width / frame.width))
@@ -697,6 +698,13 @@ extension PostMusic {
         // Words made larger or smaller by hand stay where they are.
         if place == .avoid { place = .free }
         size = min(place == .free ? 1.5 : Self.sizes.upperBound, max(Self.sizes.lowerBound, scale))
+    }
+
+    /// Words that are moved by hand stay where they are put.
+    mutating func move(by way: CGSize) {
+        if place == .avoid { place = .free }
+        x = min(0.9, max(0.1, x + way.width))
+        y = min(0.95, max(0.05, y + way.height))
     }
 
     var lettering: Lettering {
