@@ -249,6 +249,14 @@ struct SongPage: Equatable, Sendable {
     let words: [Word]
     /// Until when it stays: the beginning of the next one, or of a pause.
     let until: Double
+    let rows: [Range<Int>]
+
+    init(words: [Word], until: Double) {
+        self.words = words
+        self.until = until
+        rows = Self.cut(words)
+    }
+
     var at: Double { words.first?.at ?? 0 }
     var text: String { words.map(\.text).joined(separator: " ") }
     static let full = 11
@@ -288,21 +296,30 @@ struct SongPage: Equatable, Sendable {
         return pages
     }
 
-    /// One under another, from one to three words in a row: short rows are written large, long ones small.
-    var rows: [Range<Int>] {
-        let widths = [7, 12, 5, 11, 8]
-        var rows: [Range<Int>] = [], from = 0
-        while from < words.count {
-            var to = from + 1, letters = words[from].text.count
-            while to < words.count, to - from < 3, letters + 1 + words[to].text.count <= widths[rows.count % widths.count] {
-                letters += 1 + words[to].text.count
-                to += 1
+    /// Every row is written as wide as the frame, so a short one is large and a long one small. Of all the ways to cut the
+    /// page the one is taken that fills the height of the frame best and has the most different rows.
+    private static func cut(_ words: [Word]) -> [Range<Int>] {
+        guard words.count > 1 else { return words.isEmpty ? [] : [0..<1] }
+        let letters = words.map(\.text.count)
+        var best: [Range<Int>] = [], least = Double.infinity
+        for mask in 0..<(1 << (words.count - 1)) {
+            var rows: [Range<Int>] = [], from = 0
+            for index in 1...words.count where index == words.count || mask & (1 << (index - 1)) != 0 {
+                rows.append(from..<index)
+                from = index
             }
-            rows.append(from..<to)
-            from = to
+            guard rows.allSatisfy({ $0.count <= 4 }) else { continue }
+            let widths = rows.map { row in Double(max(3, letters[row].reduce(row.count - 1, +))) }
+            let high = widths.reduce(0) { $0 + min(0.6, 1 / $1) * Self.share }
+            let spread = 1 - (widths.min() ?? 1) / (widths.max() ?? 1)
+            let price = (high > 1 ? (high - 1) * 2.5 : 1 - high) - spread * 0.12
+            if price < least { least = price; best = rows }
         }
-        return rows
+        return best
     }
+
+    /// The height of a row of one letter, as a part of the height of the frame.
+    static let letter = 0.78, line = 1.06, share = line / letter / 0.7
 
     /// How many letters are there by then, the spaces between the words counted, when it is written as on a keyboard.
     func typed(by time: Double) -> Int {

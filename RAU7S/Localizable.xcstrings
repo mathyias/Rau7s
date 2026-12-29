@@ -38521,42 +38521,42 @@
         }
       }
     },
-    "Jak na klawiaturze": {
+    "Klawiatura": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Like typing"
+            "value": "Typing"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wie getippt"
+            "value": "Tastatur"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Comme au clavier"
+            "value": "Clavier"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Como al teclear"
+            "value": "Teclado"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Come alla tastiera"
+            "value": "Tastiera"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jak na klawiaturze"
+            "value": "Klawiatura"
           }
         }
       }

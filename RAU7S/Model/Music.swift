@@ -744,7 +744,7 @@ extension WordStyle {
         case .line: "Wersy"
         case .karaoke: "Karaoke"
         case .plate: "Pasek"
-        case .typed: "Jak na klawiaturze"
+        case .typed: "Klawiatura"
         case .rise: "Słowo po słowie"
         case .single: "Jedno słowo"
         }
@@ -778,9 +778,9 @@ struct PageLook: View {
         let rows = page.rows
         // As large as makes the row as wide as the frame; all of them smaller together when they are too high for it.
         let wanted = rows.map { row in
-            min(box.height * 0.42, box.width / (CGFloat(max(3, page.words[row].reduce(row.count - 1) { $0 + $1.text.count })) * 0.78))
+            min(box.height * 0.42, box.width / (CGFloat(max(3, page.words[row].reduce(row.count - 1) { $0 + $1.text.count })) * SongPage.letter))
         }
-        let part = min(1, box.height / max(1, wanted.reduce(0, +) * 1.06))
+        let part = min(1, box.height / max(1, wanted.reduce(0, +) * SongPage.line))
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(rows.indices, id: \.self) { index in
                 let size = wanted[index] * part
@@ -793,7 +793,7 @@ struct PageLook: View {
                             .animation(.snappy(duration: 0.16, extraBounce: 0.12), value: there)
                     }
                 }
-                .frame(width: box.width, height: size * 1.06, alignment: .leading)
+                .frame(width: box.width, height: size * SongPage.line, alignment: .leading)
             }
         }
     }

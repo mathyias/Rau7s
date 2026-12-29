@@ -71,6 +71,9 @@ struct SongTests {
         precondition(zip(pages, pages.dropFirst()).allSatisfy { $0.until <= $1.at } && pages[0].until < 20)
         precondition(pages[0].typed(by: 0) == 0 && pages[0].typed(by: 100) == pages[0].text.count)
         precondition(SongPage.pages([]).isEmpty)
+        // The rows fill the frame, neither half of it nor twice as much.
+        let filled = pages[0].rows.reduce(0.0) { $0 + SongPage.share / Double(pages[0].words[$1].map(\.text).joined(separator: " ").count) }
+        precondition(filled > 0.75 && filled < 1.2)
         print("Song tests passed")
     }
 }
