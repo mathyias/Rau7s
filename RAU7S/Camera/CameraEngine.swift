@@ -63,6 +63,10 @@ final class CameraController: ObservableObject {
         }, cutout: place == .behind)
     }
 
+    /// Where the picture of the post stands on a screen that the camera fills as a whole. Without it the photo is cut from
+    /// the middle.
+    func show(_ picture: CGRect?, of screen: CGSize) { worker.show(picture, of: screen) }
+
     func limit(_ seconds: Double) {
         longest = seconds
         worker.limit(seconds)
@@ -158,6 +162,7 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var soundOutput: AVCaptureAudioDataOutput?
     /// Made ready before the button is pressed.
     private var writer: FilmWriter?
+    private var window: (picture: CGRect, screen: CGSize)?
     private var wantsFilm = false
     private var film: FilmTake?
     private var latestTimestamp: Double?
@@ -228,6 +233,10 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
                 self.configure(position: position)
             }
         }
+    }
+
+    func show(_ picture: CGRect?, of screen: CGSize) {
+        queue.async { self.window = picture.flatMap { screen.width > 0 && screen.height > 0 ? ($0, screen) : nil } }
     }
 
     func limit(_ seconds: Double) {
@@ -551,8 +560,17 @@ private final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuffer
         }
     }
 
-    /// Four to five, from the middle of what the camera sees.
+    /// Four to five: exactly what stood in its place on the screen, or the middle of what the camera sees.
     private func framing(_ bounds: CGRect) -> CGRect? {
+        if let window, bounds.height > bounds.width {
+            // The preview fills the screen from the middle; here up is up, on the screen it is down.
+            let scale = min(bounds.width / window.screen.width, bounds.height / window.screen.height)
+            let left = bounds.midX - window.screen.width * scale / 2, top = bounds.midY + window.screen.height * scale / 2
+            let unit = floor(window.picture.width * scale / 4)
+            guard unit > 0 else { return nil }
+            let crop = CGRect(x: floor(left + window.picture.minX * scale), y: floor(top - window.picture.minY * scale - 5 * unit), width: 4 * unit, height: 5 * unit)
+            if bounds.contains(crop) { return crop }
+        }
         let unit = floor(min(bounds.width / 4, bounds.height / 5))
         guard unit > 0 else { return nil }
         return CGRect(x: floor(bounds.midX - 2 * unit), y: floor(bounds.midY - 2.5 * unit),
