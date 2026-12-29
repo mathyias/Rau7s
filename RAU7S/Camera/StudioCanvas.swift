@@ -21,6 +21,8 @@ struct StudioCanvas<Moving: View, Words: View>: View {
     let sung: (area: CGRect, scale: Double)?
     @Binding var wordsChosen: Bool
     let resize: (Double) -> Void
+    /// Two fingers, or the one that is left of them, carry the words along: how far, in parts of the picture.
+    let carry: (CGSize) -> Void
     /// The words themselves, over everything.
     @ViewBuilder let words: Words
     /// A tap on words that are already chosen opens them for writing.
@@ -38,6 +40,8 @@ struct StudioCanvas<Moving: View, Words: View>: View {
     private enum Held { case sticker(UUID), words }
     /// What two fingers have taken hold of.
     @State private var held: Held?
+    /// The same thing until the last finger is gone: the one that is left goes on moving it.
+    @State private var carried: Held?
     @State private var drawing = false
     @State private var sliding = false
     /// On its way into the bin.
@@ -55,7 +59,7 @@ struct StudioCanvas<Moving: View, Words: View>: View {
                     .gesture(DragGesture(minimumDistance: 14)
                         .updating($pulling) { _, state, _ in state = true }
                         .onChanged { value in
-                            guard editable, held == nil, sliding || abs(value.translation.width) > abs(value.translation.height) * 1.3 else { return }
+                            guard editable, held == nil, !TwoFingers.joined, sliding || abs(value.translation.width) > abs(value.translation.height) * 1.3 else { return }
                             sliding = true
                             slid(value.translation.width / size.width)
                         }
@@ -79,6 +83,7 @@ struct StudioCanvas<Moving: View, Words: View>: View {
             .frame(width: size.width, height: size.height)
             .coordinateSpace(.named("studio"))
             .simultaneousGesture(shape(size), including: editable && pen == nil ? .all : .subviews)
+            .background { TwoFingers(enabled: editable && pen == nil, moved: { haul(by: $0, at: $1, size) }, ended: letGo) }
         }
         .onChange(of: drawing || dragging != nil) { _, now in busy = now }
         .onChange(of: selected) { _, now in if now != nil { wordsChosen = false } }
@@ -88,7 +93,7 @@ struct StudioCanvas<Moving: View, Words: View>: View {
             guard !now else { return }
             // After the end of the gesture, if it had one.
             Task { @MainActor in
-                guard !pulling else { return }
+                guard !pulling, carried == nil else { return }
                 dragging = nil; overBin = false; drawing = false
                 if sliding { sliding = false; slidEnd(0) }
             }
@@ -123,6 +128,7 @@ struct StudioCanvas<Moving: View, Words: View>: View {
                 DragGesture(minimumDistance: 3, coordinateSpace: .named("studio"))
                     .updating($pulling) { _, state, _ in state = true }
                     .onChanged { value in
+                        guard !TwoFingers.joined else { return }
                         if dragging != sticker.id {
                             dragging = sticker.id
                             dragStart = sticker.center
@@ -136,6 +142,7 @@ struct StudioCanvas<Moving: View, Words: View>: View {
                         overBin = hypot(value.location.x - bin.x, value.location.y - bin.y) < 44
                     }
                     .onEnded { _ in
+                        guard !TwoFingers.joined else { return }
                         if overBin { drop(sticker.id) }
                         dragging = nil
                         overBin = false
@@ -184,13 +191,42 @@ struct StudioCanvas<Moving: View, Words: View>: View {
         return under.isEmpty && words ? .words : .sticker(near.id)
     }
 
+    /// What two fingers hold goes with them, and with the one that stays when the other is lifted.
+    private func haul(by way: CGSize, at place: CGPoint, _ size: CGSize) {
+        guard size.width > 0, size.height > 0 else { return }
+        if carried == nil {
+            carried = held ?? dragging.map { .sticker($0) } ?? take(at: place, size)
+            if sliding { sliding = false; slidEnd(0) }
+        }
+        switch carried {
+        case .words:
+            wordsChosen = true
+            carry(CGSize(width: way.width / size.width, height: way.height / size.height))
+        case .sticker(let id):
+            if dragging != id { dragging = id; choose(id) }
+            change(id) {
+                $0.center = CGPoint(x: min(1, max(0, $0.center.x + way.width / size.width)), y: min(1, max(0, $0.center.y + way.height / size.height)))
+            }
+            // Two fingers that make it larger over the bin do not mean to throw it away.
+            overBin = !shaping && hypot(place.x - size.width / 2, place.y - (size.height - 40)) < 44
+        case nil: break
+        }
+    }
+
+    private func letGo(_ whole: Bool) {
+        if whole, overBin, case .sticker(let id) = carried { drop(id) }
+        carried = nil
+        dragging = nil
+        overBin = false
+    }
+
     private func shape(_ size: CGSize) -> some Gesture {
         SimultaneousGesture(MagnifyGesture(), RotateGesture())
             .updating($shaping) { _, state, _ in state = true }
             .onChanged { value in
                 if held == nil {
                     guard let place = value.first?.startLocation ?? value.second?.startLocation else { return }
-                    held = take(at: place, size)
+                    held = carried ?? dragging.map { .sticker($0) } ?? take(at: place, size)
                     // The first finger had begun to push the filter: it goes back.
                     if sliding { sliding = false; slidEnd(0) }
                     switch held {
