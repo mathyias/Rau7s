@@ -466,7 +466,7 @@ struct PhotoEditor: View {
         }
         .overlay {
             // Dragged to where they should run; not while something is drawn or a sticker is moved.
-            if let music, music.words {
+            if let music, music.words, rendering == nil {
                 SongWords(music: music, owner: SongPicker.owner, place: $music, inFilm: behind)
                     .allowsHitTesting(!busy && tool != .draw)
             }
@@ -794,7 +794,8 @@ struct PhotoEditor: View {
 
     private var stickerShelf: some View {
         ScrollView {
-            VStack(spacing: 12) {
+            // Only the rows on the screen move.
+            LazyVStack(spacing: 12) {
                 HStack(spacing: 8) {
                     Button { markingPlace = true } label: { wideMark { Label("Miejsce", systemImage: "mappin.and.ellipse") } }
                     Button { add(.logo) } label: { wideMark { Wordmark().frame(width: 60, height: 15) } }
@@ -1075,13 +1076,14 @@ struct PhotoEditor: View {
                         Sticker(content: .date(time, look), center: CGPoint(x: 0.72, y: y)),
                         Sticker(content: .place("Rynek Główny", look), center: CGPoint(x: 0.5, y: y + 0.13), scale: 0.9)]
             }
-        case "studio-moving", "studio-moving-more":
-            // All of them on one picture.
-            let half = MovingSticker.all.count / 2
-            let some = screen == "studio-moving" ? MovingSticker.all.prefix(half) : MovingSticker.all.suffix(MovingSticker.all.count - half)
+        case "studio-moving", "studio-moving-b", "studio-moving-c", "studio-moving-d", "studio-moving-e":
+            // All of them, a fifth on each picture.
+            music = nil
+            let turn = ["b": 1, "c": 2, "d": 3, "e": 4][String(screen.suffix(1))] ?? 0
+            let some = MovingSticker.all.dropFirst(turn * 20).prefix(20)
             art.strokes = []
             art.stickers = some.enumerated().map { index, one in
-                Sticker(content: .moving(one.id), center: CGPoint(x: 0.17 + Double(index % 3) * 0.33, y: 0.13 + Double(index / 3) * 0.245), scale: 0.72)
+                Sticker(content: .moving(one.id), center: CGPoint(x: 0.14 + Double(index % 4) * 0.24, y: 0.11 + Double(index / 4) * 0.195), scale: 0.55)
             }
         case "studio-leave": leaving = true
         case "studio-quit": quitting = true
