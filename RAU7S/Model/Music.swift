@@ -488,8 +488,8 @@ struct SongWords: View {
                         ZStack {
                             if let index, let line, let spot {
                                 WordLook(line: line, next: lines.indices.contains(index + 1) ? lines[index + 1].at : nil, time: time,
-                                         style: music.place == .behind ? music.style.behind : music.style, size: size * spot.scale,
-                                         width: proxy.size.width * spot.width)
+                                         style: music.place == .behind ? music.style.behind : music.style, font: music.font,
+                                         size: size * spot.scale, width: proxy.size.width * spot.width)
                                     .frame(width: proxy.size.width * spot.width)
                                     .position(x: proxy.size.width * spot.x, y: proxy.size.height * spot.y)
                                     .id(index)
@@ -517,13 +517,13 @@ struct SongWords: View {
 
     private func spot(_ line: SongLine, sung: Bool) -> WordSpot {
         switch music.place {
-        case .behind: return WordPlacer.behind(line.text, music.style, x: music.x, y: music.y)
+        case .behind: return music.behind(line)
         case .avoid:
             if let room { return room.spot(line, music, sung: sung) }
             if let spot = music.spot(at: line.at - music.start) { return spot }
         case .free: break
         }
-        return WordSpot(at: 0, x: music.x, y: music.y, scale: 1, width: WordPlacer.wide)
+        return WordSpot(at: 0, x: music.x, y: music.y, scale: music.grown, width: min(0.98, WordPlacer.wide * max(1, music.grown)))
     }
 
     /// What the finger takes hold of. Words that are moved by hand stay where they are put.
@@ -532,6 +532,8 @@ struct SongWords: View {
             .frame(width: frame.width * spot.width, height: size * 3 * spot.scale)
             .contentShape(Rectangle())
             .position(x: frame.width * spot.x, y: frame.height * spot.y)
+            // Other letters, as with a clock or a date.
+            .onTapGesture { place?.wrappedValue?.changeLetters() }
             .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .named("words"))
                 .onChanged { value in
                     let from = origin ?? CGPoint(x: spot.x, y: spot.y)
@@ -555,6 +557,20 @@ extension PostMusic {
         let lines = SongBook.song(self)?.lines(from: start, span: span) ?? []
         return style == .beat ? SongLine.beats(lines) : lines
     }
+
+    /// Behind somebody the words are large already; what two fingers made of them counts on top of that.
+    func behind(_ line: SongLine) -> WordSpot {
+        var spot = WordPlacer.behind(line.text, style, x: x, y: y)
+        spot.scale *= grown
+        return spot
+    }
+
+    var lettering: Lettering {
+        let all = Lettering.allCases
+        return font.flatMap { all.indices.contains($0) ? all[$0] : nil } ?? .bold
+    }
+
+    mutating func changeLetters() { font = ((Lettering.allCases.firstIndex(of: lettering) ?? 0) + 1) % Lettering.allCases.count }
 }
 
 /// Everything but the person before the camera.
@@ -584,9 +600,17 @@ struct WordLook: View {
     var next: Double?
     var time: Double?
     let style: WordStyle
+    var font: Int?
     let size: CGFloat
     /// How wide it may be.
     let width: CGFloat
+
+    /// One kind of letters for all the words of a song: only their size changes.
+    private func letters(_ size: CGFloat) -> Font {
+        let all = Lettering.allCases
+        guard let font, all.indices.contains(font), all[font] != .bold else { return .display(size) }
+        return all[font].font(size)
+    }
 
     /// The main word as large as it fits, the others small over and under it. The large one always stands in the same
     /// place, so the eye rests while the words change.
@@ -599,12 +623,12 @@ struct WordLook: View {
         let large = min(size * 2.58, width * 0.98 / (CGFloat(max(1, part.key.count)) * 0.86))
         let row = size * 1.05
         func small(_ text: String, shown: Bool) -> some View {
-            Text(verbatim: text.lowercased()).font(.system(size: size * 0.95, weight: .semibold, design: .serif).italic())
+            Text(verbatim: text).font(letters(size * 0.86))
                 .lineLimit(1).minimumScaleFactor(0.5)
                 .frame(height: row)
                 .opacity(shown ? 1 : 0)
         }
-        return Text(verbatim: part.key.uppercased()).font(.display(large))
+        return Text(verbatim: part.key).font(letters(large))
             .lineLimit(1).minimumScaleFactor(0.3)
             .opacity(main ? 1 : 0)
             .scaleEffect(main ? 1 : 0.85, anchor: .leading)
@@ -621,13 +645,13 @@ struct WordLook: View {
         switch style {
         case .beat: beat
         case .line:
-            Text(verbatim: line.text).font(.system(size: size, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+            Text(verbatim: line.text).font(letters(size)).foregroundStyle(.white)
                 .shadow(color: .black.opacity(0.7), radius: size / 5, y: 1).multilineTextAlignment(.center)
         case .karaoke:
-            Text(Self.sung(line.text, time.map { line.sung(at: $0, next: next) } ?? 1)).font(.display(size))
+            Text(Self.sung(line.text, time.map { line.sung(at: $0, next: next) } ?? 1)).font(letters(size))
                 .shadow(color: .black.opacity(0.7), radius: size / 5, y: 1).multilineTextAlignment(.center)
         case .plate:
-            Text(verbatim: line.text).font(.display(size * 0.82)).foregroundStyle(.white).multilineTextAlignment(.center)
+            Text(verbatim: line.text).font(letters(size * 0.82)).foregroundStyle(.white).multilineTextAlignment(.center)
                 .padding(.horizontal, size * 0.56).padding(.vertical, size * 0.32)
                 .background(Color.brand, in: RoundedRectangle(cornerRadius: size * 0.48, style: .continuous))
         }

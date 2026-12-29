@@ -168,13 +168,15 @@ service cloud.firestore {
         && d.music.song is string && d.music.start is number && d.music.start >= 0 && d.music.start < 3600
         && d.music.words is bool
         && validWords(d.music)
-        && ((d.music.keys().hasOnly(['song', 'start', 'words', 'x', 'y', 'style', 'span', 'spots']) && d.music.song.matches('^[a-z0-9]{1,40}$'))
+        && ((d.music.keys().hasOnly(['song', 'start', 'words', 'x', 'y', 'style', 'font', 'size', 'span', 'spots']) && d.music.song.matches('^[a-z0-9]{1,40}$'))
           || validTrack(d.music) || validSound(d.music) || validApple(d.music)));
     }
     // Where on the picture the words run and how they look.
     function validWords(m) {
       return (!('x' in m) || (m.x is number && m.x >= 0 && m.x <= 1)) && (!('y' in m) || (m.y is number && m.y >= 0 && m.y <= 1))
         && (!('style' in m) || (m.style is int && m.style >= 0 && m.style <= 3))
+        && (!('font' in m) || (m.font is int && m.font >= 0 && m.font <= 9))
+        && (!('size' in m) || (m.size is number && m.size >= 0.5 && m.size <= 2.2))
         // A place for every line, so that none lies on the person: a row of numbers for each.
         && (!('spots' in m) || (m.spots is string && m.spots.size() <= 2000 && m.spots.matches('^[0-9. \\n]*$')))
         // How many seconds of the song go round.
@@ -182,7 +184,7 @@ service cloud.firestore {
     }
     // A song of Apple's catalogue: its open preview, only from Apple's own server, and the words of the fragment.
     function validApple(m) {
-      return m.keys().hasOnly(['song', 'start', 'words', 'x', 'y', 'style', 'span', 'spots', 'title', 'artist', 'preview', 'cover', 'lyrics', 'shift'])
+      return m.keys().hasOnly(['song', 'start', 'words', 'x', 'y', 'style', 'font', 'size', 'span', 'spots', 'title', 'artist', 'preview', 'cover', 'lyrics', 'shift'])
         && m.keys().hasAll(['title', 'artist', 'preview']) && m.song.matches('^[0-9]{1,20}$') && m.start <= 30
         && m.title is string && m.title.size() > 0 && m.title.size() <= 240
         && m.artist is string && m.artist.size() > 0 && m.artist.size() <= 240

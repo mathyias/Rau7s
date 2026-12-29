@@ -52,8 +52,6 @@ struct CameraView: View {
     @State private var musicError: String?
     /// The words of the song are being looked for.
     @State private var seeking = false
-    /// Whether the words ran while the film was taken: so it is again when it is taken once more.
-    @State private var prompted: Bool?
     @ObservedObject private var drafts = Drafts.shared
     @State private var showingDrafts = false
     /// The one that is open again.
@@ -64,8 +62,6 @@ struct CameraView: View {
             if case .review(let shot) = camera.phase {
                 PhotoEditor(shot: shot, draft: draft, music: $music, retake: {
                     draft = nil
-                    if let prompted { music?.words = prompted }
-                    prompted = nil
                     camera.restart()
                 }, quit: { dismiss() }) { photo in
                     onPublish(photo)
@@ -104,11 +100,7 @@ struct CameraView: View {
             case .after: MusicPlayer.shared.stop(for: SongPicker.owner)
             case nil:
                 // In the studio it plays on.
-                if case .review(let shot) = camera.phase {
-                    // They were there to sing along. Whether the post shows them is said in the studio.
-                    if shot.film != nil, let music { prompted = music.words; self.music?.words = false }
-                    break
-                }
+                if case .review = camera.phase { break }
                 MusicPlayer.shared.stop(for: SongPicker.owner)
             }
         }
@@ -320,6 +312,7 @@ struct CameraView: View {
                 if case .unavailable(let message) = camera.phase { unavailable(message) } else { viewfinder }
             }
             .frame(width: plan.picture.width, height: plan.picture.height).clipped()
+            .environment(\.stageTop, plan.over ? plan.header.maxY : 0)
             .placed(plan.picture)
             if plan.wide {
                 VStack(spacing: 0) {
@@ -333,6 +326,7 @@ struct CameraView: View {
                 .padding(.horizontal, 16).padding(.bottom, 18)
                 .placed(plan.panel)
             } else {
+                if plan.over { StageShade() }
                 heading.padding(.horizontal, 14).placed(plan.header)
                 shutter.placed(CGRect(origin: plan.panel.origin, size: CGSize(width: plan.row ? plan.panel.width : plan.picture.width, height: plan.panel.height)))
                     // Its white would shine through the glass of the music.
@@ -462,7 +456,7 @@ struct CameraView: View {
             }
         }
         .overlay(alignment: .topLeading) {
-            VStack(alignment: .leading, spacing: -4) {
+            StageNotes {
                 if resting, camera.silent, music == nil {
                     StageNote(text: Text("Bez mikrofonu film będzie niemy"), symbol: "mic.slash.fill")
                 }
@@ -475,10 +469,8 @@ struct CameraView: View {
                 if let music, music.song != store.offeredMusic?.song || store.challengeTarget == nil, let song = SongBook.song(music) {
                     StageNote(text: Text(verbatim: "\(song.title) · \(song.artist)"), symbol: tuned ? "music.note" : "arrow.down")
                 }
-                if resting, music?.hasWords == true {
-                    WordsSwitch(title: camera.takesFilms ? "Tekst podczas nagrywania" : "Tekst w poście", music: $music)
-                    PlaceSwitch(film: camera.takesFilms, music: $music)
-                } else if resting, let music, music.sound == nil {
+                // Whether the words run, how and where is set in the window of the music, and only there.
+                if resting, let music, music.sound == nil, !music.hasWords {
                     // Said aloud, or somebody looks for the switch of the words in vain.
                     StageNote(text: seeking ? Text("Szukam tekstu piosenki…") : music.apple?.shift != nil ? Text("W tym fragmencie nie ma słów.")
                         : Text("Ta piosenka nie ma tekstu"), symbol: seeking ? "magnifyingglass" : "text.bubble")

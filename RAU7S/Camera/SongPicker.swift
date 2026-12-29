@@ -442,6 +442,14 @@ struct SongPicker: View {
             HStack(spacing: 8) {
                 PlaceSwitch(film: film, music: $music).padding(.horizontal, -10)
                 Spacer(minLength: 0)
+                // The letters, each tap the next ones. The words on the picture change with it.
+                Button { self.music?.changeLetters(); self.music?.words = true } label: {
+                    Text(verbatim: "Aa").font(music.lettering == .bold ? .display(17) : music.lettering.font(18))
+                        .frame(width: 58, height: 36).background(.white.opacity(0.16), in: Tile()).contentShape(Tile())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Krój liter").accessibilityValue(music.lettering.title)
+                .sensoryFeedback(.selection, trigger: music.font)
             }
         }
     }
@@ -791,20 +799,6 @@ extension PostMusic {
         music.apple?.shift = shift
         music.apple?.lyrics = SongLine.pack(SongLine.fragment(found, shift: shift, start: start, span: span))
         return music
-    }
-}
-
-/// The words of the song on the picture: on or off with one tap.
-struct WordsSwitch: View {
-    let title: LocalizedStringKey
-    @Binding var music: PostMusic?
-
-    var body: some View {
-        let on = music?.words == true
-        Button { music?.words = !on } label: { TickLabel(text: Text(title), on: on) }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(on ? .isSelected : [])
-            .sensoryFeedback(.selection, trigger: on)
     }
 }
 

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Where things stand while a post is made: exactly as they do on its page in the feed. The picture begins at the leading
-/// edge under the words at the top, what belongs to it is below (beside it on the unfolded screen), and the buttons stand
+/// edge, on the folded Duo at the very top and as wide as the screen, with the words and the buttons over it; what belongs to it is below (beside it on the unfolded screen), and the buttons stand
 /// in the column of the menu; an iPhone without that column has them in a row at the bottom, where its menu is, and the
 /// picture takes the whole width. Nothing jumps between the camera, the cut and the studio.
 struct StagePlan {
@@ -16,6 +16,8 @@ struct StagePlan {
     /// The buttons stand in a row at the bottom, and this much of the page belongs to them.
     let row: Bool
     let foot: CGFloat
+    /// The picture takes the whole width, and the words at the top and the buttons lie on it.
+    let over: Bool
 
     init(_ proxy: GeometryProxy, column: CGFloat) {
         let inset = proxy.safeAreaInsets
@@ -24,6 +26,7 @@ struct StagePlan {
                         height: proxy.size.height + inset.top + inset.bottom)
         wide = screen.width > screen.height * 1.1
         row = column == 0 && !wide
+        over = column > 0 && !wide
         foot = row ? Rail.width + max(inset.bottom, 12) + 8 : 0
         let side = column > 0 ? column : row ? 0 : 2 * Rail.middle(0)
         let room = max(1, screen.width - side)
@@ -36,8 +39,14 @@ struct StagePlan {
             let top = max(inset.top, 10)
             let width = max(1, min(room, (screen.height - top - Self.line - 6 - 126 - foot) * 0.8))
             header = CGRect(x: 0, y: top, width: room, height: Self.line)
-            picture = CGRect(x: row ? (screen.width - width) / 2 : 0, y: top + Self.line + 6, width: width, height: width * 1.25)
-            panel = CGRect(x: 0, y: picture.maxY, width: room, height: max(0, screen.height - foot - picture.maxY))
+            if over {
+                let width = min(screen.width, (screen.height - 88) * 0.8)
+                picture = CGRect(x: 0, y: 0, width: width, height: width * 1.25)
+                panel = CGRect(x: 0, y: screen.height - 126, width: room, height: 126)
+            } else {
+                picture = CGRect(x: row ? (screen.width - width) / 2 : 0, y: top + Self.line + 6, width: width, height: width * 1.25)
+                panel = CGRect(x: 0, y: picture.maxY, width: room, height: max(0, screen.height - foot - picture.maxY))
+            }
         }
     }
 }
@@ -117,6 +126,8 @@ struct StageIcon: View {
 struct StageButton: View {
     let title: LocalizedStringKey
     var busy = false
+    /// It lies on a picture.
+    var glass = false
     let action: () -> Void
 
     var body: some View {
@@ -126,12 +137,43 @@ struct StageButton: View {
             }
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity).frame(height: 48)
-            .background(busy ? Color.ink.opacity(0.12) : Color.brand, in: Tile())
+            .background { if !glass { Tile().fill(busy ? Color.ink.opacity(0.12) : Color.brand) } }
+            .modifier(OnPicture(on: glass))
             .contentShape(Tile())
         }
         .buttonStyle(RailPress())
         .disabled(busy)
     }
+}
+
+private struct OnPicture: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View { if on { content.liquidGlass(Tile()) } else { content } }
+}
+
+/// The white words at the top and the clock beside them have to be read on a bright picture as well.
+struct StageShade: View {
+    var body: some View {
+        LinearGradient(colors: [.black.opacity(0.42), .black.opacity(0.18), .clear], startPoint: .top, endPoint: .bottom)
+            .frame(height: 210).frame(maxWidth: .infinity).allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+private struct StageTopKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
+extension EnvironmentValues {
+    /// How much of the top of the picture the words over it take.
+    var stageTop: CGFloat {
+        get { self[StageTopKey.self] }
+        set { self[StageTopKey.self] = newValue }
+    }
+}
+
+/// Short notes one under another in the corner of the picture, below the words that lie over it.
+struct StageNotes<Notes: View>: View {
+    @Environment(\.stageTop) private var top
+    @ViewBuilder let notes: () -> Notes
+
+    var body: some View { VStack(alignment: .leading, spacing: -4) { notes() }.padding(.top, top) }
 }
 
 /// A short note on the picture, like the song on a post.

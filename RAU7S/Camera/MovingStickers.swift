@@ -438,10 +438,13 @@ struct MovingFace: View {
 struct LiveMovingFace: View {
     let id: String
     let side: CGFloat
+    /// On the shelf there are many of them at once, so they move less often, and not at all while it is scrolled.
+    var rate = Double(MovingSticker.rate)
+    var resting = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / Double(MovingSticker.rate), paused: reduceMotion)) { moment in
+        TimelineView(.animation(minimumInterval: 1 / rate, paused: reduceMotion || resting)) { moment in
             MovingFace(id: id, time: reduceMotion ? MovingSticker.pose : moment.date.timeIntervalSinceReferenceDate, side: side)
         }
     }

@@ -224,6 +224,7 @@ struct GalleryFrame: View {
                 .padding(.horizontal, 16).padding(.vertical, 18)
                 .placed(plan.panel)
             } else {
+                if plan.over { StageShade() }
                 title.padding(.horizontal, 14).placed(plan.header, alignment: .leading)
                 VStack(spacing: 10) {
                     hints
