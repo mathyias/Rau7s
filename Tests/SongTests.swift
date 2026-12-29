@@ -62,6 +62,15 @@ struct SongTests {
         precondition(sung.allSatisfy { $0.text.split(separator: " ").count <= 3 } && zip(sung, sung.dropFirst()).allSatisfy { $0.at < $1.at })
         precondition(sung.first?.at == 2 && sung.contains { $0.text.isEmpty && $0.at > 6 && $0.at < 10 })
         precondition(sung[0].beat == ("I gave", "chase", "") && SongLine(at: 0, text: "").beat.key.isEmpty)
+        // As many as fit together, all of them in order; a pause empties the frame.
+        let pages = SongPage.pages([SongLine(at: 2, text: "I gave chase but then I let you win"), SongLine(at: 6, text: "extraordinarily"), SongLine(at: 20, text: ""),
+                                    SongLine(at: 21, text: "a b c d e f g h i j k l m n")])
+        precondition(pages.count == 4 && pages[0].words.count == 9 && pages[1].text == "extraordinarily" || pages.count == 3 && pages[0].words.count == 10)
+        precondition(pages.allSatisfy { $0.words.count <= SongPage.full && $0.until > $0.at && $0.rows.flatMap { Array($0) } == Array($0.words.indices) })
+        precondition(pages.map(\.text).joined(separator: " ") == "I gave chase but then I let you win extraordinarily a b c d e f g h i j k l m n")
+        precondition(zip(pages, pages.dropFirst()).allSatisfy { $0.until <= $1.at } && pages[0].until < 20)
+        precondition(pages[0].typed(by: 0) == 0 && pages[0].typed(by: 100) == pages[0].text.count)
+        precondition(SongPage.pages([]).isEmpty)
         print("Song tests passed")
     }
 }

@@ -482,14 +482,25 @@ struct SongWords: View {
         GeometryReader { proxy in
             let lines = music.lines
             let playing = player.owner == owner
+            // Put by hand, the words fill their frame page after page.
+            let pages = music.place == .free && music.style.fills ? SongPage.pages(music.wholeLines) : nil
             if playing || place != nil, !lines.isEmpty {
                 ZStack {
-                    TimelineView(.periodic(from: .now, by: playing ? 0.1 : room == nil ? 60 : 0.8)) { _ in
+                    TimelineView(.periodic(from: .now, by: playing ? (pages == nil ? 0.1 : 0.05) : room == nil ? 60 : 0.8)) { _ in
                         let time = playing ? player.time : nil
+                        let page = pages.flatMap { self.page($0) }
                         let index = current(lines)
                         let line = index.flatMap { lines[$0].text.isEmpty ? nil : lines[$0] }
                         ZStack {
-                            if let index, let line {
+                            if pages != nil {
+                                if let page {
+                                    PageLook(page: page, time: time, style: music.style, font: music.font,
+                                             box: CGSize(width: proxy.size.width * music.box.width, height: proxy.size.height * music.box.height))
+                                        .position(x: proxy.size.width * music.x, y: proxy.size.height * music.y)
+                                        .id(page.at)
+                                        .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                                }
+                            } else if let index, let line {
                                 let spot = self.spot(line, sung: playing)
                                 look(line, next: lines.indices.contains(index + 1) ? lines[index + 1].at : nil, time, spot, proxy.size)
                                     .position(x: proxy.size.width * spot.x, y: proxy.size.height * spot.y)
@@ -500,7 +511,7 @@ struct SongWords: View {
                                     .animation(.snappy(duration: 0.35), value: playing || origin != nil ? nil : spot)
                             }
                         }
-                        .animation(.snappy(duration: 0.22), value: index)
+                        .animation(.snappy(duration: 0.22), value: pages == nil ? index : page.map { Int($0.at * 100) })
                         .opacity(inFilm && origin == nil ? 0 : 1)
                         .behind(music.place == .behind ? room : nil)
                     }
@@ -525,6 +536,12 @@ struct SongWords: View {
         guard player.owner == owner else { return lines.firstIndex { $0.at >= music.start && !$0.text.isEmpty } }
         let now = player.time
         return lines.lastIndex { $0.at <= now + 0.05 }
+    }
+
+    private func page(_ pages: [SongPage]) -> SongPage? {
+        guard player.owner == owner else { return pages.first { $0.until > music.start } ?? pages.first }
+        let now = player.time + 0.05
+        return pages.last { $0.at <= now }.flatMap { $0.until > now ? $0 : nil }
     }
 
     /// Put by hand, they stand in a frame and are as large as fits into it; elsewhere their size is that of the place.
@@ -630,10 +647,14 @@ struct SongWords: View {
     /// The letters, the way the words come in, and a way to be without them.
     private var choices: some View {
         HStack(spacing: 0) {
-            Button { place?.wrappedValue?.changeLetters() } label: {
-                Text(verbatim: "Aa").font(music.lettering == .bold ? .display(15) : music.lettering.font(16)).frame(width: 52, height: 40).contentShape(Rectangle())
+            // Written letter after letter, as on a keyboard, or back to the way that suits the beat.
+            Button { place?.wrappedValue?.style = music.style == .typed ? .beat : .typed } label: {
+                Image(systemName: music.style == .typed ? "keyboard.fill" : "keyboard").font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(music.style == .typed ? Color.brand : .white)
+                    .frame(width: 56, height: 40).contentShape(Rectangle())
             }
-            .accessibilityLabel("Krój liter")
+            .accessibilityLabel(WordStyle.typed.title)
+            .accessibilityAddTraits(music.style == .typed ? .isSelected : [])
             Rectangle().fill(.white.opacity(0.25)).frame(width: 1, height: 18)
             Button { place?.wrappedValue?.style = music.style.following } label: {
                 Label { Text(music.style.title).contentTransition(.opacity) } icon: { Image(systemName: "sparkles") }
@@ -651,16 +672,13 @@ struct SongWords: View {
         .background(.black.opacity(0.5), in: Capsule())
         .liquidGlass(Capsule())
         .sensoryFeedback(.selection, trigger: music.style)
-        .sensoryFeedback(.selection, trigger: music.font)
     }
 }
 
 extension PostMusic {
     /// The words of the fragment as they are shown one after another.
-    @MainActor var lines: [SongLine] {
-        let lines = SongBook.song(self)?.lines(from: start, span: span) ?? []
-        return style == .beat ? SongLine.beats(lines) : lines
-    }
+    @MainActor var lines: [SongLine] { style == .beat ? SongLine.beats(wholeLines) : wholeLines }
+    @MainActor var wholeLines: [SongLine] { SongBook.song(self)?.lines(from: start, span: span) ?? [] }
 
     /// Behind somebody the words are large already; what two fingers made of them counts on top of that.
     func behind(_ line: SongLine) -> WordSpot {
@@ -712,6 +730,9 @@ extension WordStyle {
     /// The line does not come as a whole.
     var comesByWords: Bool { [.typed, .rise, .single].contains(self) }
 
+    /// Word after word until the frame is full.
+    var fills: Bool { self == .beat || self == .typed }
+
     var following: WordStyle {
         let all = Self.offered
         return all[((all.firstIndex(of: self) ?? 0) + 1) % all.count]
@@ -723,10 +744,73 @@ extension WordStyle {
         case .line: "Wersy"
         case .karaoke: "Karaoke"
         case .plate: "Pasek"
-        case .typed: "Litera po literze"
+        case .typed: "Jak na klawiaturze"
         case .rise: "Słowo po słowie"
         case .single: "Jedno słowo"
         }
+    }
+}
+
+/// A page of words in their frame. To the beat they stand one under another, large and small, each row as wide as the
+/// frame; as on a keyboard they are written one after another behind the caret.
+struct PageLook: View {
+    let page: SongPage
+    /// Nil while nothing plays: then all of it is there.
+    var time: Double?
+    let style: WordStyle
+    var font: Int?
+    let box: CGSize
+
+    private func written(_ size: CGFloat) -> Font {
+        let all = Lettering.allCases
+        guard let font, all.indices.contains(font) else { return style == .typed ? Lettering.typewriter.font(size) : .display(size) }
+        return all[font] == .bold ? .display(size) : all[font].font(size)
+    }
+
+    var body: some View {
+        Group { if style == .typed { typed } else { beat } }
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.65), radius: box.width / 45, y: 1)
+            .frame(width: box.width, height: box.height)
+    }
+
+    private var beat: some View {
+        let rows = page.rows
+        // As large as makes the row as wide as the frame; all of them smaller together when they are too high for it.
+        let wanted = rows.map { row in
+            min(box.height * 0.42, box.width / (CGFloat(max(3, page.words[row].reduce(row.count - 1) { $0 + $1.text.count })) * 0.78))
+        }
+        let part = min(1, box.height / max(1, wanted.reduce(0, +) * 1.06))
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(rows.indices, id: \.self) { index in
+                let size = wanted[index] * part
+                HStack(alignment: .firstTextBaseline, spacing: size * 0.26) {
+                    ForEach(rows[index], id: \.self) { word in
+                        let there = time.map { page.words[word].at <= $0 + 0.05 } ?? true
+                        Text(verbatim: page.words[word].text).font(written(size)).lineLimit(1).minimumScaleFactor(0.4)
+                            .opacity(there ? 1 : 0)
+                            .scaleEffect(there ? 1 : 0.7, anchor: .bottomLeading)
+                            .animation(.snappy(duration: 0.16, extraBounce: 0.12), value: there)
+                    }
+                }
+                .frame(width: box.width, height: size * 1.06, alignment: .leading)
+            }
+        }
+    }
+
+    private var typed: some View {
+        let count = CGFloat(max(8, page.text.count))
+        let longest = CGFloat(max(4, page.words.map(\.text.count).max() ?? 4))
+        let size = min(box.width * 0.15, box.width / (longest * 0.74), (box.width * box.height / (count * 1.12)).squareRoot())
+        let there = time.map { page.typed(by: $0 + 0.05) } ?? page.text.count
+        // It blinks only while nothing is being written.
+        let lit = there < page.text.count || time.map { Int($0 * 2) % 2 == 0 } ?? true
+        var words = AttributedString(String(page.text.prefix(there)))
+        words.foregroundColor = .white
+        var caret = AttributedString("|")
+        caret.foregroundColor = lit ? Color.brand : Color.clear
+        return Text(words + caret).font(written(size)).multilineTextAlignment(.leading).minimumScaleFactor(0.5)
+            .frame(width: box.width, height: box.height, alignment: .topLeading)
     }
 }
 
