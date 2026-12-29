@@ -309,17 +309,25 @@ struct CameraView: View {
     private var finder: some View {
         // During a film nothing lies on the picture: the words are sung from there.
         Stage(buttonsShown: filming == nil, covered: choosingMusic) { plan, _ in
-            // Below its edge the picture goes on as its own reflection, live, for the glass that lies there.
+            // The camera sees more than a post shows: folded it fills the whole screen, with nothing added below the picture.
             if plan.over {
                 Color.black.frame(width: plan.screen.width, height: plan.screen.height)
-                if let session = camera.previewSession {
-                    CameraPreview(session: session, reflected: true).placed(plan.picture)
-                } else if let still = sample ?? camera.frozen {
-                    Color.clear.overlay { Image(decorative: still, scale: 1).resizable().scaledToFill() }
-                        .frame(width: plan.picture.width, height: plan.picture.height).clipped()
-                        .scaleEffect(y: -1)
-                        .offset(x: plan.picture.minX, y: plan.picture.maxY)
+                Group {
+                    if let session = camera.previewSession {
+                        CameraPreview(session: session).allowsHitTesting(false)
+                    } else if let still = sample ?? camera.frozen {
+                        Color.clear.overlay {
+                            Image(decorative: still, scale: 1).resizable().scaledToFill().blur(radius: sample == nil ? 14 : 0, opaque: true)
+                        }
+                        .overlay(Color.black.opacity(sample == nil ? 0.25 : 0))
+                    }
                 }
+                .frame(width: plan.screen.width, height: plan.screen.height).clipped()
+                .overlay { Color.black.opacity(flash ? 0.7 : 0) }
+                .allowsHitTesting(false)
+                .onAppear { camera.show(plan.picture, of: plan.screen) }
+                .onChange(of: plan.screen) { camera.show(plan.picture, of: plan.screen) }
+                .onDisappear { camera.show(nil, of: .zero) }
             }
             Group {
                 if case .unavailable(let message) = camera.phase { unavailable(message) } else { viewfinder(over: plan.over) }
@@ -341,9 +349,10 @@ struct CameraView: View {
             } else {
                 if plan.over {
                     StageShade()
-                    // The shutter stands on it as a whole, never across the edge of the picture.
-                    Color.clear.liquidGlass(UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26, style: .continuous), tint: .black.opacity(0.22))
-                        .placed(CGRect(x: 0, y: plan.picture.maxY, width: plan.screen.width, height: plan.screen.height - plan.picture.maxY))
+                    // What is below the picture is not on the photo: it lies in the shade, without a line across it.
+                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.5), location: 0.5), .init(color: .black.opacity(0.72), location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .placed(CGRect(x: 0, y: plan.picture.maxY - 70, width: plan.screen.width, height: plan.screen.height - plan.picture.maxY + 70))
                         .allowsHitTesting(false)
                     zoomRow.opacity(filming == nil && !choosingMusic ? 1 : 0)
                         .placed(CGRect(x: 0, y: plan.picture.maxY - 46, width: plan.panel.width, height: 36))
@@ -443,28 +452,31 @@ struct CameraView: View {
         }
     }
 
-    /// `over`: the live picture lies below it already, together with its reflection.
+    /// `over`: the live picture fills the screen below it already.
     private func viewfinder(over: Bool) -> some View {
         ZStack {
-            if over, camera.previewSession != nil { Color.clear } else { Color.surface }
-            if over, camera.previewSession != nil {
-                EmptyView()
-            } else if let session = camera.previewSession {
-                // Live picture straight from the capture session: smooth, no per-frame SwiftUI work. The layer fills the
-                // frame from the middle, as the photo is cut.
-                CameraPreview(session: session)
-            } else if let frame = sample {
-                Color.clear.overlay {
-                    Image(decorative: frame, scale: 1).resizable().scaledToFill()
-                }
-                .clipped()
+            if over {
+                Color.clear
+                if camera.previewSession == nil, sample == nil, !choosingMusic { PatientLoader() }
             } else {
-                // Never an empty grey page: what the camera saw last, out of focus, until it sees again.
-                if let frozen = camera.frozen {
-                    Color.clear.overlay { Image(decorative: frozen, scale: 1).resizable().scaledToFill().blur(radius: 14, opaque: true) }
-                        .overlay(Color.black.opacity(0.25)).clipped()
+                Color.surface
+                if let session = camera.previewSession {
+                    // Live picture straight from the capture session: smooth, no per-frame SwiftUI work. The layer fills the
+                    // frame from the middle, as the photo is cut.
+                    CameraPreview(session: session)
+                } else if let frame = sample {
+                    Color.clear.overlay {
+                        Image(decorative: frame, scale: 1).resizable().scaledToFill()
+                    }
+                    .clipped()
+                } else {
+                    // Never an empty grey page: what the camera saw last, out of focus, until it sees again.
+                    if let frozen = camera.frozen {
+                        Color.clear.overlay { Image(decorative: frozen, scale: 1).resizable().scaledToFill().blur(radius: 14, opaque: true) }
+                            .overlay(Color.black.opacity(0.25)).clipped()
+                    }
+                    if !choosingMusic { PatientLoader() }
                 }
-                if !choosingMusic { PatientLoader() }
             }
             if showsGrid { grid }
             if let countdown {
@@ -473,7 +485,7 @@ struct CameraView: View {
                     .contentTransition(.numericText(countsDown: true))
                     .shadow(color: .black.opacity(0.5), radius: 12)
             }
-            Color.black.opacity(flash ? 0.7 : 0).allowsHitTesting(false)
+            Color.black.opacity(flash && !over ? 0.7 : 0).allowsHitTesting(false)
         }
         .overlay {
             // Shown where they will run, and dragged there; during the film they are sung along.
@@ -681,13 +693,9 @@ struct CameraView: View {
 /// Draws the capture session with the system preview layer, filling the screen.
 private struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
-    /// Once more below its bottom edge, upside down. The system draws both from the same frame.
-    var reflected = false
 
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()
-        view.isUserInteractionEnabled = false
-        view.copies.instanceCount = reflected ? 2 : 1
         view.attach(session)
         return view
     }
@@ -698,27 +706,12 @@ private struct CameraPreview: UIViewRepresentable {
 }
 
 private final class PreviewView: UIView {
-    override class var layerClass: AnyClass { CAReplicatorLayer.self }
-    var copies: CAReplicatorLayer { layer as! CAReplicatorLayer }
-    let previewLayer = AVCaptureVideoPreviewLayer()
+    override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+    var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
     private var coordinator: AVCaptureDevice.RotationCoordinator?
     private var observation: NSKeyValueObservation?
 
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        previewLayer.frame = bounds
-        // About the middle of the layer: turned over, and moved down by its height.
-        copies.instanceTransform = CATransform3DScale(CATransform3DMakeTranslation(0, bounds.height, 0), 1, -1, 1)
-        CATransaction.commit()
-    }
-
     func attach(_ session: AVCaptureSession) {
-        if previewLayer.superlayer == nil {
-            previewLayer.masksToBounds = true
-            layer.addSublayer(previewLayer)
-        }
         previewLayer.session = session
         previewLayer.videoGravity = .resizeAspectFill
         observation = nil

@@ -57,6 +57,7 @@ capture() { # device, file, display
 }
 size() { if [[ -f "$1" ]]; then stat -f %z "$1"; else echo 0; fi; }
 shoot() { # device, prefix, screen, language, wait
+  awake "$1"
   SIMCTL_CHILD_TOUR_SCREEN="$3" SIMCTL_CHILD_TOUR_EMAIL="$TOUR_EMAIL" SIMCTL_CHILD_TOUR_PASSWORD="$TOUR_PASSWORD" \
     limit 60 xcrun simctl launch --terminate-running-process "$1" pl.rauls -pushAsked YES -AppleLanguages "($4)" >/dev/null ||
     { echo "no launch: $2-$3-$4"; return 0; }
@@ -94,11 +95,19 @@ shoot() { # device, prefix, screen, language, wait
     echo "no picture: $name"
   fi
 }
+# On a busy machine the simulator sometimes goes off in the middle of the work: it is started again, the app is still there.
+awake() { # device
+  ! limit 30 xcrun simctl list devices | grep "$1" | grep -q "(Booted)" || return 0
+  step "the simulator went off"
+  limit 120 xcrun simctl boot "$1" || true
+  limit 420 xcrun simctl bootstatus "$1" -b >/dev/null || true
+}
 # Moves the hinge and waits until the screen of that posture is lit. The one that is off is captured as plain black,
 # which makes a very small file.
 posture() { # device, degrees, display
   local try
   for try in 1 2 3 4 5 6; do
+    awake "$1"
     limit 30 xcrun simctl spawn "$1" "$temp/hinge" "$2" || true
     sleep 6
     if capture "$1" "$temp/posture.png" "$3" && [[ $(size "$temp/posture.png") -gt 90000 ]]; then
