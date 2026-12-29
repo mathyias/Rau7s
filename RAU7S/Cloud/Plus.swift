@@ -116,15 +116,13 @@ struct PlusPage: View {
     }
 
     private func page<Bottom: View>(@ViewBuilder _ bottom: () -> Bottom) -> some View {
-        ScrollView {
+        let below = bottom()
+        return MiddlePage {
             VStack(spacing: 28) {
                 gifts
-                bottom()
+                below
             }
-            .frame(maxWidth: 420).frame(maxWidth: .infinity)
-            .padding(24)
         }
-        .scrollBounceBehavior(.basedOnSize)
     }
 
     /// For whoever has it already: nothing to buy, only a way to change or stop it.
@@ -149,30 +147,64 @@ struct PlusPage: View {
     }
 
     private var gifts: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 18) {
             HStack(alignment: .top, spacing: 4) {
-                Wordmark().frame(width: 150, height: 38)
-                Image(systemName: "plus").font(.system(size: 20, weight: .black)).foregroundStyle(Color.brand)
+                Wordmark().frame(width: 190, height: 48)
+                Image(systemName: "plus").font(.system(size: 24, weight: .black)).foregroundStyle(Color.brand)
             }
             .accessibilityElement(children: .ignore).accessibilityLabel(Text(verbatim: "Trendy+"))
             if plus.active {
                 Label("Masz Trendy+", systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(Color.brand)
             }
-            VStack(alignment: .leading, spacing: 14) {
-                gift("rectangle.slash", "Feed bez reklam", "Działa od razu po zakupie.")
-                gift("checkmark.square", "Znaczek weryfikacji", "Poprosisz o niego w ustawieniach. Najpierw sprawdzamy, czy konto jest Twoje. Jeśli odmówimy, reszta Trendy+ działa dalej.")
+            PointList {
+                PointRow(sign: "rectangle.slash", title: "Feed bez reklam", words: "Działa od razu po zakupie.")
+                PointRow(sign: "checkmark.square", title: "Znaczek weryfikacji", words: "Poprosisz o niego w ustawieniach. Najpierw sprawdzamy, czy konto jest Twoje. Jeśli odmówimy, reszta Trendy+ działa dalej.")
             }
-            .frame(maxWidth: 420, alignment: .leading)
         }
         .foregroundStyle(Color.textPrimary)
     }
+}
 
-    private func gift(_ sign: String, _ title: LocalizedStringKey, _ words: LocalizedStringKey) -> some View {
+/// A page with little on it: it stands in the middle of the screen, and scrolls once the text is too large for it.
+struct MiddlePage<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        GeometryReader { proxy in
+            ScrollView {
+                content()
+                    .frame(maxWidth: 420)
+                    .padding(.horizontal, 20).padding(.vertical, 24)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+}
+
+/// What something gives, point by point on one plate.
+struct PointList<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) { content() }
+            .padding(18)
+            .frame(maxWidth: 420, alignment: .leading)
+            .background(Color.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+struct PointRow: View {
+    let sign: String
+    let title: LocalizedStringKey
+    let words: LocalizedStringKey
+
+    var body: some View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: sign).font(.system(size: 19, weight: .semibold)).foregroundStyle(Color.brand).frame(width: 28)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.headline).foregroundStyle(Color.textPrimary)
                 Text(words).font(.subheadline).foregroundStyle(Color.textSecondary)
             }
             .fixedSize(horizontal: false, vertical: true)

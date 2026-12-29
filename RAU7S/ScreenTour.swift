@@ -128,7 +128,7 @@ struct TourPage: View {
         case "pushsettings", "pushmenu": NavigationStack { NotificationSettings() }
         case "security": NavigationStack { SecuritySettings() }
         case "nick": NavigationStack { NickEditor(nick: "trendy.fan") }
-        case "verify", "verify-form": NavigationStack { VerificationPage() }
+        case "verify", "verify-form", "verify-mine", "verify-have": NavigationStack { VerificationPage() }
         case "account": NavigationStack { AccountSettings() }
         case "appearance": NavigationStack { AppearanceSettings() }
         case "editprofile": NavigationStack { EditorPage() }
@@ -139,7 +139,7 @@ struct TourPage: View {
         }
     }
 
-    static func covers(_ name: String?) -> Bool { ["settings", "privacy", "privacymenu", "friendlist", "notifications", "pushsettings", "pushmenu", "account", "security", "nick", "plus", "plus-have", "verify", "verify-form", "appearance", "editprofile", "credits", "crop", "island"].contains(name) }
+    static func covers(_ name: String?) -> Bool { ["settings", "privacy", "privacymenu", "friendlist", "notifications", "pushsettings", "pushmenu", "account", "security", "nick", "plus", "plus-have", "verify", "verify-form", "verify-mine", "verify-have", "appearance", "editprofile", "credits", "crop", "island"].contains(name) }
 
     /// What the lock screen and the Dynamic Island show of a post and of a Drop on their way.
     private var islands: some View {

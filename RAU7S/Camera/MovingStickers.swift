@@ -6,7 +6,7 @@ import SwiftUI
 /// to where it began after `MovingSticker.loop` seconds.
 struct MovingSticker: Identifiable {
     enum Theme: String, CaseIterable, Identifiable {
-        case love, fun, mood, trendy
+        case trendy, words, love, fun, mood, party, animals, food, travel, sport
         var id: String { rawValue }
         var title: LocalizedStringKey {
             switch self {
@@ -14,6 +14,12 @@ struct MovingSticker: Identifiable {
             case .fun: "Śmieszne"
             case .mood: "Nastrój"
             case .trendy: "Trendy"
+            case .words: "Słowa"
+            case .party: "Impreza"
+            case .animals: "Zwierzaki"
+            case .food: "Jedzenie"
+            case .travel: "Podróże"
+            case .sport: "Sport"
             }
         }
     }
@@ -26,7 +32,8 @@ struct MovingSticker: Identifiable {
     /// What is drawn at a part 0...1 of the round.
     let draw: (inout StickerPen, Double) -> Void
 
-    static func named(_ id: String) -> MovingSticker? { all.first { $0.id == id } }
+    static func named(_ id: String) -> MovingSticker? { known[id] }
+    private static let known = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { one, _ in one })
 }
 
 /// Draws in hundredths of the sticker.
@@ -152,7 +159,10 @@ private let violet = Color(red: 0.55, green: 0.33, blue: 0.96), night = Color(re
 private let party = [red, yellow, blue, green, violet, orange]
 
 extension MovingSticker {
-    static let all: [MovingSticker] = loves + funny + moods + trends
+    static let all: [MovingSticker] = {
+        let first = loves + moreLoves + funny + moreFunny, second = moods + moreMoods + trends + words
+        return first + second + parties + animals + foods + travels + sports
+    }()
 
     private static let loves = [
         MovingSticker(id: "heartbeat", theme: .love) { pen, p in
@@ -428,10 +438,13 @@ struct MovingFace: View {
 struct LiveMovingFace: View {
     let id: String
     let side: CGFloat
+    /// On the shelf there are many of them at once, so they move less often, and not at all while it is scrolled.
+    var rate = Double(MovingSticker.rate)
+    var resting = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / Double(MovingSticker.rate), paused: reduceMotion)) { moment in
+        TimelineView(.animation(minimumInterval: 1 / rate, paused: reduceMotion || resting)) { moment in
             MovingFace(id: id, time: reduceMotion ? MovingSticker.pose : moment.date.timeIntervalSinceReferenceDate, side: side)
         }
     }
@@ -525,4 +538,297 @@ enum StillFilm {
             }
         }.value
     }
+}
+
+/// The ways in which a sign can move; every one of them ends where it began.
+private enum Motion {
+    case bounce, swing, spin, pulse, shake, float, flip, roll, jump, pop, nod
+
+    func move(_ pen: StickerPen, _ p: Double, x: Double = 50, y: Double = 50, _ body: (inout StickerPen) -> Void) {
+        switch self {
+        case .bounce:
+            let up = abs(wave(p, 2))
+            pen.fill(Path(ellipseIn: CGRect(x: x - 16 + up * 5, y: y + 33, width: 32 - up * 10, height: 6)), .black.opacity(0.25))
+            pen.at(x, y + 4 - up * 17, scale: 0.95 + up * 0.05, body)
+        case .swing: pen.at(x, y, turn: wave(p, 2) * 15, body)
+        case .spin: pen.at(x, y, turn: p * 360, body)
+        case .pulse: pen.at(x, y, scale: 0.88 + 0.18 * beat(p, 2), body)
+        case .shake:
+            let on = p < 0.55 ? sin(part(p, 0, 0.55) * .pi) : 0
+            pen.at(x + wave(p, 16) * 4 * on, y, turn: wave(p, 12) * 9 * on, body)
+        case .float: pen.at(x + wave(p) * 7, y + wave(p, 2) * 6, turn: wave(p) * 7, body)
+        case .flip:
+            let side = cos(p * 2 * .pi)
+            pen.at(x, y, scaleX: abs(side) < 0.06 ? 0.06 : side, body)
+        case .roll:
+            let way = wave(p, 1, -0.25)
+            pen.at(x + way * 22, y + 4, turn: way * 110, body)
+        case .jump:
+            let on = sin(part(p, 0.1, 0.5) * .pi), again = sin(part(p, 0.5, 0.75) * .pi)
+            pen.at(x, y + 8 - on * 24 - again * 9, turn: smooth(part(p, 0.1, 0.5)) * 360, body)
+        case .pop: pen.at(x, y, turn: wave(p, 2) * 4, scale: max(0.01, settled(p, 0.02) * (1 - part(p, 0.9, 1))), body)
+        case .nod: pen.at(x, y + abs(wave(p, 2)) * 6, turn: wave(p, 1) * 5, scale: 1 + wave(p, 2) * 0.03, body)
+        }
+    }
+}
+
+/// `pop` under another name, for where `pop` is a motion.
+private func settled(_ p: Double, _ start: Double) -> Double { pop(p, from: start) }
+
+extension MovingSticker {
+    /// An emoji that moves, with something small that flies off it.
+    private static func sign(_ id: String, _ theme: Theme, _ sign: String, _ motion: Motion, size: Double = 60, off: String? = nil) -> MovingSticker {
+        MovingSticker(id: id, theme: theme) { pen, p in
+            motion.move(pen, p) { $0.emoji(sign, size) }
+            guard let off else { return }
+            for index in 0..<3 {
+                let q = (p + Double(index) / 3).truncatingRemainder(dividingBy: 1), side = Double(index - 1)
+                pen.at(50 + side * (20 + q * 16), 34 - q * 24, turn: side * 18 + wave(q) * 10, scale: 0.5 + q * 0.5,
+                       opacity: min(1, q * 5) * min(1, (1 - q) * 3)) { $0.emoji(off, 17) }
+            }
+        }
+    }
+
+    private enum Say { case hop, wave, drop, plate, burst, stamp, neon }
+
+    /// A word of ours. Long ones get smaller letters.
+    private static func say(_ id: String, _ word: String, _ way: Say, _ colours: [Color]) -> MovingSticker {
+        let count = Double(word.count), step = min(27, 92 / count), size = step * 1.12
+        return MovingSticker(id: id, theme: .words) { pen, p in
+            func colour(_ index: Int) -> Color { colours[index % colours.count] }
+            switch way {
+            case .hop:
+                pen.at(50, 52, turn: -5) {
+                    $0.letters(word, size, step: step) { index in
+                        let on = beat((p + 1 - Double(index) * 0.07).truncatingRemainder(dividingBy: 1), 1)
+                        return (colour(index), -15 * on, on * 8, 1 + 0.1 * on)
+                    }
+                }
+            case .wave:
+                pen.at(50, 50) {
+                    $0.letters(word, size, step: step, edge: night) { index in
+                        (colour(index), wave(p, 2, Double(index) * -0.12) * 7, wave(p, 2, Double(index) * -0.12 + 0.25) * 9, 1)
+                    }
+                }
+            case .drop:
+                pen.at(50, 50, turn: 4, opacity: 1 - part(p, 0.92, 1)) {
+                    $0.letters(word, size, step: step) { index in
+                        let start = 0.03 + Double(index) * 0.05, fall = pop(p, from: start, in: 0.2)
+                        return (colour(index), -70 * (1 - fall), (1 - fall) * 40, max(0.01, min(1, part(p, start, start + 0.05))))
+                    }
+                }
+            case .plate:
+                let on = 0.94 + 0.09 * beat(p, 2)
+                pen.at(50, 50, turn: -7 + wave(p) * 4, scale: on) {
+                    $0.cut(Path(roundedRect: CGRect(x: -47, y: -size * 0.78, width: 94, height: size * 1.56), cornerRadius: size * 0.42), colour(0))
+                    $0.letters(word, size * 0.86, step: step * 0.88, edge: .clear) { _ in (.white, 0, 0, 1) }
+                }
+            case .burst:
+                pen.at(50, 50, turn: p * 30) { $0.cut(Figure.star(12, 46, 35), colour(0), edge: 4) }
+                pen.at(50, 50, turn: -8, scale: 0.78 + 0.13 * beat(p, 2)) { $0.letters(word, size, step: step, edge: night) { _ in (.white, 0, 0, 1) } }
+            case .stamp:
+                let down = part(p, 0.05, 0.16), away = part(p, 0.92, 1)
+                pen.at(50, 50, turn: -12, scale: 2.2 - 1.2 * smooth(down), opacity: down * (1 - away)) {
+                    let frame = Path(roundedRect: CGRect(x: -46, y: -size * 0.8, width: 92, height: size * 1.6), cornerRadius: 5)
+                    $0.cut(frame, .white, edge: 7)
+                    $0.line(frame, colour(0), 3)
+                    $0.letters(word, size * 0.84, step: step * 0.86, edge: .clear) { _ in (colour(0), 0, 0, 1) }
+                }
+            case .neon:
+                let step12 = Int(p * 20), on = [3, 4, 7].contains(step12) ? 0.35 : 1.0
+                pen.at(50, 50) {
+                    $0.fill(Path(roundedRect: CGRect(x: -49, y: -size * 0.85, width: 98, height: size * 1.7), cornerRadius: 12), night)
+                    $0.letters(word, size * 0.9, step: step * 0.92, edge: colour(0).opacity(0.75 * on)) { _ in (.white.opacity(0.35 + 0.65 * on), 0, 0, 1) }
+                }
+            }
+        }
+    }
+
+    private static let words = [
+        say("lol", "LOL", .hop, [yellow, orange, red]), say("yes", "YES", .burst, [green]), say("nope", "NOPE", .stamp, [red]),
+        say("cool", "COOL", .wave, [blue, .white]), say("hello", "HELLO", .hop, [pink, violet, blue, green, orange]), say("bye", "BYE", .drop, [violet, pink, blue]),
+        say("wait", "WAIT", .plate, [orange]), say("slay", "SLAY", .neon, [pink]), say("vibes", "VIBES", .wave, [pink, yellow, blue]),
+        say("mood-word", "MOOD", .plate, [violet]), say("sorry", "SORRY", .drop, [blue]), say("thx", "THX", .burst, [pink]),
+        say("noway", "NO WAY", .stamp, [blue]), say("live", "TONIGHT", .neon, [blue]),
+    ]
+
+    private static let moreLoves = [
+        sign("inlove", .love, "😍", .pulse, off: "❤️"), sign("blow", .love, "😘", .nod, off: "💋"), sign("rose", .love, "🌹", .swing), sign("letter", .love, "💌", .float, off: "💗"),
+        sign("hug", .love, "🤗", .swing, off: "💛"), sign("teddy", .love, "🧸", .bounce, off: "❤️"), sign("ring", .love, "💍", .pop, off: "✨"),
+        MovingSticker(id: "orbit", theme: .love) { pen, p in
+            for index in 0..<6 {
+                let a = (p + Double(index) / 6) * 2 * .pi, near = sin(a)
+                guard near < 0 else { continue }
+                pen.at(50 + cos(a) * 38, 50 + near * 12, scale: 0.75 + near * 0.2) { $0.cut(Figure.heart(17), [pink, violet, yellow][index % 3], edge: 3) }
+            }
+            pen.at(50, 50, scale: 0.94 + 0.08 * beat(p, 2)) { $0.cut(Figure.heart(46), red) }
+            for index in 0..<6 {
+                let a = (p + Double(index) / 6) * 2 * .pi, near = sin(a)
+                guard near >= 0 else { continue }
+                pen.at(50 + cos(a) * 38, 50 + near * 12, scale: 0.75 + near * 0.2) { $0.cut(Figure.heart(17), [pink, violet, yellow][index % 3], edge: 3) }
+            }
+        },
+    ]
+
+    private static let moreFunny = [
+        sign("skull", .fun, "💀", .shake), sign("clown", .fun, "🤡", .swing, off: "🎈"), sign("mindblown", .fun, "🤯", .pulse, off: "💥"), sign("alien", .fun, "👽", .float, off: "🛸"),
+        sign("robot", .fun, "🤖", .nod), sign("poop", .fun, "💩", .bounce, off: "🪰"), sign("crazy", .fun, "🤪", .jump), sign("upside", .fun, "🙃", .flip),
+        MovingSticker(id: "facepalm", theme: .fun) { pen, p in
+            // The hand comes from the side and covers it all.
+            let on = smooth(part(p, 0.15, 0.3)) - smooth(part(p, 0.85, 1))
+            pen.at(50, 54 + on * 3) { $0.emoji(p < 0.24 || p > 0.93 ? "😐" : "😑", 62) }
+            pen.at(104 - on * 50, 50, turn: 30 - on * 24) { $0.emoji("✋", 52) }
+        },
+        MovingSticker(id: "typing", theme: .fun) { pen, p in
+            pen.at(50, 48) { pen in
+                let bubble = Path { b in
+                    b.addRoundedRect(in: CGRect(x: -42, y: -26, width: 84, height: 48), cornerSize: CGSize(width: 24, height: 24))
+                    b.addPath(Figure.poly([(-28, 14), (-34, 36), (-10, 20)]))
+                }
+                pen.cut(bubble, blue)
+                for index in 0..<3 {
+                    let on = max(0, wave(p, 2, -Double(index) * 0.13))
+                    pen.dot(Double(index - 1) * 20, -2 - on * 9, 6.5, .white.opacity(0.6 + 0.4 * on))
+                }
+            }
+        },
+    ]
+
+    private static let moreMoods = [
+        sign("sleepy", .mood, "😴", .nod, off: "💤"), sign("crying", .mood, "😭", .shake, off: "💧"), sign("angry", .mood, "😡", .shake, off: "💢"),
+        sign("chill", .mood, "😌", .float, off: "✨"), sign("freezing", .mood, "🥶", .shake, off: "❄️"),
+        MovingSticker(id: "battery", theme: .mood) { pen, p in
+            // It fills up and is empty again.
+            let full = smooth(part(p, 0.1, 0.8)) * (1 - part(p, 0.93, 1))
+            pen.at(48, 50) { pen in
+                pen.cut(Path(roundedRect: CGRect(x: -38, y: -21, width: 76, height: 42), cornerRadius: 10), night)
+                pen.cut(Path(roundedRect: CGRect(x: 40, y: -8, width: 6, height: 16), cornerRadius: 3), night, edge: 3)
+                pen.fill(Path(roundedRect: CGRect(x: -33, y: -16, width: max(6, 66 * full), height: 32), cornerRadius: 6), full < 0.3 ? red : full < 0.65 ? yellow : green)
+                pen.at(0, 0) { $0.emoji("⚡️", 22) }
+            }
+        },
+    ]
+
+    private static let parties = [
+        sign("disco", .party, "🪩", .swing, off: "✨"), sign("cheers", .party, "🥂", .pulse, off: "✨"), sign("cake", .party, "🎂", .bounce, off: "🎉"), sign("gift", .party, "🎁", .shake, off: "⭐️"),
+        sign("dj", .party, "🎧", .nod, off: "🎵"), sign("dancer", .party, "💃", .swing, off: "🎶"),
+        MovingSticker(id: "balloons", theme: .party) { pen, p in
+            for (index, spot) in [(28.0, 46.0), (72, 44), (50, 32)].enumerated() {
+                let x = spot.0 + wave(p, 1, Double(index) * 0.3) * 4, y = spot.1 + wave(p, 2, Double(index) * 0.3) * 4
+                pen.line(Path { s in
+                    s.move(to: CGPoint(x: x, y: y + 20))
+                    s.addQuadCurve(to: CGPoint(x: 50, y: 94), control: CGPoint(x: x + wave(p, 1, 0.2) * 8, y: 74))
+                }, .white, 1.6)
+                pen.at(x, y, turn: wave(p, 1, Double(index) * 0.3) * 6) {
+                    $0.cut(Figure.poly([(-4, 23), (4, 23), (0, 17)]), [red, blue, yellow][index], edge: 3)
+                    $0.cut(Path(ellipseIn: CGRect(x: -16, y: -20, width: 32, height: 39)), [red, blue, yellow][index], edge: 3)
+                    $0.at(-6, -9, turn: 25) { $0.fill(Path(ellipseIn: CGRect(x: -3, y: -5, width: 6, height: 10)), .white.opacity(0.6)) }
+                }
+            }
+        },
+        MovingSticker(id: "fireworks", theme: .party) { pen, p in
+            for (index, spot) in [(50.0, 44.0), (24, 66), (76, 68)].enumerated() {
+                let q = (p + Double(index) / 3).truncatingRemainder(dividingBy: 1), out = 1 - pow(1 - min(1, q * 1.5), 3), reach = index == 0 ? 36.0 : 22.0
+                for ray in 0..<12 {
+                    pen.at(spot.0, spot.1 + q * q * 8, turn: Double(ray) * 30, opacity: 1 - part(q, 0.55, 0.95)) {
+                        $0.line(Figure.poly([(0, -reach * out * (0.35 + q * 0.6)), (0, -reach * out)], closed: false), party[(index * 2 + ray % 2) % party.count], 3.4)
+                    }
+                }
+            }
+        },
+    ]
+
+    private static let foods = [
+        sign("pizza", .food, "🍕", .swing, off: "🌶️"), sign("burger", .food, "🍔", .bounce), sign("icecream", .food, "🍦", .float), sign("donut", .food, "🍩", .spin),
+        sign("popcorn", .food, "🍿", .shake, off: "🍿"), sign("sushi", .food, "🍣", .jump), sign("avocado", .food, "🥑", .roll),
+        MovingSticker(id: "coffee", theme: .food) { pen, p in
+            for index in 0..<3 {
+                let x = 32 + Double(index) * 13
+                pen.line(Path { s in
+                    for step in 0...10 {
+                        let y = 36 - Double(step) * 2.6, point = CGPoint(x: x + wave(p, 2, Double(step) * 0.08 + Double(index) * 0.3) * 3.5, y: y)
+                        if step == 0 { s.move(to: point) } else { s.addLine(to: point) }
+                    }
+                }, .white.opacity(0.85), 3.4)
+            }
+            pen.at(48, 64, turn: wave(p) * 3) { pen in
+                pen.line(Path { $0.addArc(center: CGPoint(x: 28, y: 0), radius: 10, startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: false) }, .white, 9)
+                pen.line(Path { $0.addArc(center: CGPoint(x: 28, y: 0), radius: 10, startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: false) }, .brand, 5)
+                pen.cut(Path { c in
+                    c.move(to: CGPoint(x: -29, y: -20))
+                    c.addLine(to: CGPoint(x: 29, y: -20))
+                    c.addQuadCurve(to: CGPoint(x: 13, y: 24), control: CGPoint(x: 28, y: 20))
+                    c.addLine(to: CGPoint(x: -13, y: 24))
+                    c.addQuadCurve(to: CGPoint(x: -29, y: -20), control: CGPoint(x: -28, y: 20))
+                }, .brand)
+                pen.at(0, 2) { $0.word("T", 21, .white, edge: .clear) }
+            }
+        },
+    ]
+
+    private static let animals = [
+        sign("cat", .animals, "😺", .nod, off: "🐾"), sign("dog", .animals, "🐶", .swing, off: "🦴"), sign("frog", .animals, "🐸", .bounce), sign("monkey", .animals, "🙈", .shake),
+        sign("unicorn", .animals, "🦄", .float, off: "✨"), sign("penguin", .animals, "🐧", .swing), sign("sloth", .animals, "🦥", .float, off: "💤"), sign("chick", .animals, "🐥", .bounce, off: "🎵"),
+        sign("butterfly", .animals, "🦋", .flip),
+        MovingSticker(id: "catpeek", theme: .animals) { pen, p in
+            // A cat looks up over the edge, blinks and is gone.
+            let up = pop(p, from: 0.1, in: 0.2) - smooth(part(p, 0.84, 0.96)), shut = max(0, 1 - abs(p - 0.55) / 0.05)
+            pen.at(50, 86 - 40 * up) { pen in
+                let head = Path { h in
+                    h.addEllipse(in: CGRect(x: -30, y: -22, width: 60, height: 52))
+                    h.addPath(Figure.poly([(-28, -4), (-27, -38), (-6, -20)]))
+                    h.addPath(Figure.poly([(28, -4), (27, -38), (6, -20)]))
+                }
+                pen.cut(head, night)
+                for side in [-1.0, 1] {
+                    let open = 9 * (1 - shut * 0.9)
+                    pen.fill(Path(ellipseIn: CGRect(x: side * 12 - 8, y: -open, width: 16, height: open * 2)), yellow)
+                    pen.fill(Path(ellipseIn: CGRect(x: side * 12 - 2, y: -open * 0.85, width: 4, height: open * 1.7)), night)
+                }
+                pen.fill(Figure.poly([(-3.5, 11), (3.5, 11), (0, 15)]), pink)
+            }
+            for side in [-1.0, 1] where up > 0.5 { pen.at(50 + side * 30, 88) { $0.cut(Path(ellipseIn: CGRect(x: -9, y: -7, width: 18, height: 15)), night, edge: 4) } }
+        },
+    ]
+
+    private static let travels = [
+        sign("rocket", .travel, "🚀", .shake, off: "⭐️"), sign("palm", .travel, "🌴", .swing), sign("rainbow", .travel, "🌈", .pop, off: "✨"), sign("camp", .travel, "🏕️", .pulse, off: "✨"),
+        sign("beach", .travel, "🏖️", .nod, off: "☀️"),
+        MovingSticker(id: "plane", theme: .travel) { pen, p in
+            // It flies through from the left, with its line behind it.
+            let x = -22 + p * 144, y = 62 - p * 30 + wave(p, 2) * 4
+            for step in 1..<8 {
+                let back = Double(step) * 9
+                pen.dot(x - 8 - back, y + 4 + back * 0.21, 2.6, .white.opacity(0.9 - Double(step) * 0.11))
+            }
+            pen.at(x, y, turn: 33) { $0.emoji("✈️", 38) }
+        },
+        MovingSticker(id: "rain", theme: .travel) { pen, p in
+            for index in 0..<9 {
+                let q = (p * 2 + Double(index * 5 % 9) / 9).truncatingRemainder(dividingBy: 1), x = 22 + Double(index) * 7
+                pen.line(Figure.poly([(x, 52 + q * 40), (x - 2, 60 + q * 40)], closed: false), blue.opacity(min(1, (1 - q) * 3)), 3.4)
+            }
+            pen.at(50 + wave(p) * 3, 38) { $0.emoji("☁️", 66) }
+        },
+        MovingSticker(id: "pin", theme: .travel) { pen, p in
+            let down = pop(p, from: 0.05, in: 0.24), away = part(p, 0.92, 1)
+            for ring in 0..<2 {
+                let q = part(p, 0.24 + Double(ring) * 0.2, 0.75 + Double(ring) * 0.15)
+                pen.line(Path(ellipseIn: CGRect(x: 50 - 34 * q, y: 84 - 11 * q, width: 68 * q, height: 22 * q)), .white.opacity(1 - q), 3)
+            }
+            pen.at(50, 84 - 70 * (1 - min(1, down)), opacity: 1 - away) { pen in
+                pen.cut(Path { d in
+                    d.move(to: .zero)
+                    d.addCurve(to: CGPoint(x: -23, y: -42), control1: CGPoint(x: -5, y: -16), control2: CGPoint(x: -23, y: -24))
+                    d.addArc(center: CGPoint(x: 0, y: -42), radius: 23, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+                    d.addCurve(to: .zero, control1: CGPoint(x: 23, y: -24), control2: CGPoint(x: 5, y: -16))
+                }, .brand)
+                pen.dot(0, -42, 9.5, .white)
+            }
+        },
+    ]
+
+    private static let sports = [
+        sign("football", .sport, "⚽️", .roll), sign("basketball", .sport, "🏀", .bounce), sign("muscle", .sport, "💪", .pulse, off: "🔥"), sign("trophy", .sport, "🏆", .pop, off: "✨"),
+    ]
 }

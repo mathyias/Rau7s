@@ -3,7 +3,7 @@ import SwiftUI
 /// The photo with everything on it. Stickers are dragged with one finger and turned and resized with two; one dropped
 /// on the bin goes away. While the pen is out, a finger draws.
 @MainActor
-struct StudioCanvas<Moving: View>: View {
+struct StudioCanvas<Moving: View, Words: View>: View {
     let image: CGImage
     @Binding var art: Artwork
     @Binding var selected: UUID?
@@ -17,6 +17,11 @@ struct StudioCanvas<Moving: View>: View {
     let slidEnd: (CGFloat) -> Void
     /// The film, when it is one: it lies over its first picture, under everything that is put on it.
     @ViewBuilder let moving: Moving
+    /// Where the words of the song stand and how large they are, for two fingers to take hold of them.
+    let sung: (center: CGPoint, scale: Double)?
+    let resize: (Double) -> Void
+    /// The words themselves, over everything.
+    @ViewBuilder let words: Words
     /// A tap on words that are already chosen opens them for writing.
     let edit: (Sticker) -> Void
 
@@ -25,6 +30,9 @@ struct StudioCanvas<Moving: View>: View {
     @State private var overBin = false
     @State private var pinchStart: CGFloat?
     @State private var turnStart: Angle?
+    private enum Held { case sticker(UUID), words }
+    /// What two fingers have taken hold of.
+    @State private var held: Held?
     @State private var drawing = false
     @State private var sliding = false
     /// On its way into the bin.
@@ -41,7 +49,7 @@ struct StudioCanvas<Moving: View>: View {
                     .onTapGesture { selected = nil }
                     .gesture(DragGesture(minimumDistance: 14)
                         .onChanged { value in
-                            guard editable, sliding || abs(value.translation.width) > abs(value.translation.height) * 1.3 else { return }
+                            guard editable, held == nil, sliding || abs(value.translation.width) > abs(value.translation.height) * 1.3 else { return }
                             sliding = true
                             slid(value.translation.width / size.width)
                         }
@@ -58,12 +66,13 @@ struct StudioCanvas<Moving: View>: View {
                 if let pen, editable {
                     Color.clear.contentShape(Rectangle()).gesture(draw(pen, size: size))
                 }
+                words
                 if dragging != nil || binStays { bin.transition(.scale(scale: 0.4, anchor: .bottom).combined(with: .opacity)) }
             }
             .animation(.snappy(duration: 0.22), value: dragging != nil || binStays)
             .frame(width: size.width, height: size.height)
             .coordinateSpace(.named("studio"))
-            .simultaneousGesture(shape, including: editable && pen == nil && selected != nil ? .all : .subviews)
+            .simultaneousGesture(shape(size), including: editable && pen == nil ? .all : .subviews)
         }
         .onChange(of: drawing || dragging != nil) { _, now in busy = now }
         .aspectRatio(CGFloat(image.width) / CGFloat(image.height), contentMode: .fit)
@@ -139,11 +148,33 @@ struct StudioCanvas<Moving: View>: View {
             .allowsHitTesting(false)
     }
 
-    /// Two fingers anywhere on the photo turn and resize the chosen sticker, so a small one is easy to work with too.
-    private var shape: some Gesture {
+    /// Two fingers turn and resize whatever is closest to them; far from everything, the chosen one.
+    private func take(at place: CGPoint, _ size: CGSize) -> Held? {
+        func far(_ center: CGPoint) -> CGFloat { hypot(center.x * size.width - place.x, center.y * size.height - place.y) }
+        var best: (held: Held, far: CGFloat)?
+        for sticker in art.stickers where far(sticker.center) < best?.far ?? .infinity { best = (.sticker(sticker.id), far(sticker.center)) }
+        if let sung, far(sung.center) < best?.far ?? .infinity { best = (.words, far(sung.center)) }
+        if let best, best.far < size.width * 0.28 { return best.held }
+        if let selected, art.stickers.contains(where: { $0.id == selected }) { return .sticker(selected) }
+        return best?.held
+    }
+
+    private func shape(_ size: CGSize) -> some Gesture {
         SimultaneousGesture(MagnifyGesture(), RotateGesture())
             .onChanged { value in
-                guard let id = selected, let sticker = art.stickers.first(where: { $0.id == id }) else { return }
+                if held == nil {
+                    guard let place = value.first?.startLocation ?? value.second?.startLocation else { return }
+                    held = take(at: place, size)
+                    // The first finger had begun to push the filter: it goes back.
+                    if sliding { sliding = false; slidEnd(0) }
+                    if case .sticker(let id) = held { selected = id }
+                }
+                if case .words = held, let sung, let pinch = value.first {
+                    let start = pinchStart ?? sung.scale
+                    pinchStart = start
+                    resize(start * pinch.magnification)
+                }
+                guard case .sticker(let id) = held, let sticker = art.stickers.first(where: { $0.id == id }) else { return }
                 if let pinch = value.first {
                     let start = pinchStart ?? sticker.scale
                     pinchStart = start
@@ -155,7 +186,7 @@ struct StudioCanvas<Moving: View>: View {
                     change(id) { $0.angle = start + turn.rotation }
                 }
             }
-            .onEnded { _ in pinchStart = nil; turnStart = nil }
+            .onEnded { _ in pinchStart = nil; turnStart = nil; held = nil }
     }
 
     private func draw(_ pen: (brush: Brush, ink: Int, width: CGFloat), size: CGSize) -> some Gesture {

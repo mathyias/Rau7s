@@ -188,11 +188,11 @@ struct WordsBehind: @unchecked Sendable {
         finder = PersonFinder(finest ? .accurate : .balanced)
         span = music.span
         lines = music.lines.map { line in
-            let spot = WordPlacer.behind(line.text, music.style, x: music.x, y: music.y)
+            let spot = music.behind(line)
             var picture: CIImage?
             if !line.text.isEmpty {
                 // As large as the film is wide: 1080.
-                let renderer = ImageRenderer(content: WordLook(line: line, style: music.style.behind, size: 25 / 340 * 1080 * spot.scale,
+                let renderer = ImageRenderer(content: WordLook(line: line, style: music.style.behind, font: music.font, size: 25 / 340 * 1080 * spot.scale,
                                                                  width: 1080 * spot.width)
                     .frame(width: 1080 * spot.width).padding(16).environment(\.dynamicTypeSize, .large))
                 // There can be forty of them: a little smaller than the film, which nobody sees behind somebody who moves.

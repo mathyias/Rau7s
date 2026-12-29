@@ -224,14 +224,23 @@ struct GalleryFrame: View {
                 .padding(.horizontal, 16).padding(.vertical, 18)
                 .placed(plan.panel)
             } else {
+                if plan.over { StageShade() }
                 title.padding(.horizontal, 14).placed(plan.header, alignment: .leading)
+                if plan.over, !long {
+                    StageNote(text: Text("Przeciągnij i powiększ, by ustawić kadr."), symbol: "arrow.up.and.down.and.arrow.left.and.right")
+                        .offset(y: plan.header.maxY)
+                }
                 VStack(spacing: 10) {
-                    hints
-                    Spacer(minLength: 0)
+                    // On the picture the choice of the part has its own glass.
+                    if plan.over { if long { hints.padding(12).liquidGlass(RoundedRectangle(cornerRadius: 22, style: .continuous)) } }
+                    else {
+                        hints
+                        Spacer(minLength: 0)
+                    }
                     StageButton(title: "Dalej", busy: working != nil, action: finish)
                 }
-                .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 18)
-                .placed(plan.panel)
+                .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, plan.over ? 27 : 18)
+                .placed(plan.over ? CGRect(x: 0, y: plan.screen.height - 220, width: plan.panel.width, height: 220) : plan.panel, alignment: .bottom)
             }
         } buttons: { _ in
             Button {

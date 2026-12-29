@@ -7,7 +7,10 @@ import SwiftUI
 enum OptionSheet {
     /// Lists that can be long end below the clock, which stands at the side of the folded Duo. Whoever uses it has to
     /// watch ClockColumn, so that the window follows.
-    static var tall: PresentationDetent { .fraction(ClockColumn.shared.room) }
+    static var tall: PresentationDetent {
+        let clock = ClockColumn.shared
+        return clock.beside ? .height(clock.free) : .fraction(0.74)
+    }
 }
 
 /// How low the column of the clock reaches on the folded Duo. Music or a call puts the Dynamic Island above the clock and
@@ -15,54 +18,36 @@ enum OptionSheet {
 @MainActor
 final class ClockColumn: ObservableObject {
     static let shared = ClockColumn()
-    /// The part of the screen a tall window may take.
-    @Published private(set) var room: CGFloat = 0.6
-    private static let most: CGFloat = 0.74
-    /// From the end of the island, or of the camera when nothing goes on, to the end of the clock and the battery.
-    private static let clock: CGFloat = 101
-    /// Where the column ends with the whole island in it.
+    /// The height a tall window may ask for. In points: the system counts a part of the screen from a height of its own,
+    /// and the window ended far below the clock.
+    @Published private(set) var free: CGFloat = 380
+    /// The clock stands beside the page: only on the folded Duo.
+    @Published private(set) var beside = false
+    /// Between the clock and the window.
+    private static let gap: CGFloat = 20
+    /// What the system adds to the height asked for: the edge at the bottom of the screen.
+    private static let edge: CGFloat = 34
+    /// Where the column ends with the whole island in it, for a system that does not tell.
     private static let longest: CGFloat = 234
     private var height: CGFloat = 0
-    /// The shortest and the longest island this phone has told of. Until it has told of two there is always room for the
-    /// longest one: a system that does not speak of the island must not lead to a window over the clock.
-    private var least = UserDefaults.standard.object(forKey: "island-least") as? Double
-    private var longestSeen = UserDefaults.standard.object(forKey: "island-most") as? Double
 
     /// `height` is that of the screen, or nil when no clock stands beside the page.
     func stands(_ height: CGFloat?, island: CGFloat?) {
         self.height = height ?? 0
-        if height != nil, let island { remember(island) }
-        var share = Self.most
-        if let height, height > 0 {
-            var end = Self.longest
-            if let island { end = speaks ? island + Self.clock : max(end, island + Self.clock) }
-            share = min(Self.most, max(0.4, (height - end - 36) / height))
-        }
-        share = (share * 200).rounded() / 200
-        if share != room { withAnimation(.snappy(duration: 0.3)) { room = share } }
+        if beside != (self.height > 0) { beside.toggle() }
+        guard let height, height > 0 else { return }
+        // The system keeps free the whole column in one piece: the camera or the island, the clock and the battery under it.
+        let now = max(270, height - (island ?? Self.longest) - Self.gap - Self.edge).rounded(.down)
+        if now != free { withAnimation(.snappy(duration: 0.3)) { free = now } }
     }
 
     /// No window higher than what is free under the clock.
-    func fitting(_ wanted: CGFloat) -> CGFloat { height > 0 ? min(wanted, (height * room).rounded(.down)) : wanted }
+    func fitting(_ wanted: CGFloat) -> CGFloat { beside ? min(wanted, free) : wanted }
 
     #if DEBUG
     /// The simulator has no music to play: this stands for it in a picture.
-    func grows() { if height > 0 { stands(height, island: Self.longest - Self.clock) } }
+    func grows() { if height > 0 { stands(height, island: Self.longest) } }
     #endif
-
-    private var speaks: Bool {
-        #if DEBUG
-        if ScreenTour.screen != nil { return true }
-        #endif
-        guard let least, let longestSeen else { return false }
-        return longestSeen - least > 20
-    }
-
-    private func remember(_ island: CGFloat) {
-        let end = Double(island)
-        if end < least ?? .infinity { least = end; UserDefaults.standard.set(end, forKey: "island-least") }
-        if end > longestSeen ?? 0 { longestSeen = end; UserDefaults.standard.set(end, forKey: "island-most") }
-    }
 }
 
 /// Lies under a whole page and reads where the island is. The system draws it anew when the island grows or goes.

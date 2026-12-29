@@ -123,6 +123,12 @@ struct PostMusic: Codable, Equatable, Sendable {
     var x = 0.5
     var y = 0.62
     var style = WordStyle.line
+    /// In which letters they are written (Lettering, by its place), and how much larger or smaller than usual. A copy kept
+    /// on the phone from before has neither.
+    var font: Int?
+    var size: Double?
+    static let sizes = 0.5...2.2
+    var grown: Double { min(Self.sizes.upperBound, max(Self.sizes.lowerBound, size ?? 1)) }
     /// How many seconds of the song go round.
     var span = 15.0
     var place = WordPlace.free

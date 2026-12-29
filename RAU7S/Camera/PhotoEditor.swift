@@ -29,7 +29,7 @@ private enum StudioTool: String, CaseIterable, Identifiable {
     /// How high its window is on the folded screen: enough for what is in it, so the photo is seen. The music sets its own.
     var height: CGFloat {
         switch self {
-        case .look, .effects: 194
+        case .look, .effects: 170
         case .draw: 210
         case .text, .stickers, .music: SongSheet.height
         }
@@ -97,15 +97,12 @@ struct PhotoEditor: View {
     /// The hour and the day that can be put on the picture.
     private let opened = Date()
     /// The sliders instead of the looks.
-    /// Where the words ran when the window of the music opened: the picture goes up for them to be seen.
-    @State private var lifted: Double?
     @State private var tuning = false
     @State private var caption = ""
     @State private var writing = false
     /// The place on the post itself; one on the picture is a sticker.
     @State private var place: String?
     @State private var findingPlace = false
-    @State private var markingPlace = false
     @Environment(\.scenePhase) private var scene
     /// The sound the film was taken with. A song takes its place.
     @State private var keepsSound = true
@@ -121,17 +118,16 @@ struct PhotoEditor: View {
     var body: some View {
         NavigationStack {
             Stage(covered: windowOpen) { plan, _ in
+                if plan.over { backdrop(plan.screen) }
                 canvas(wide: plan.wide)
+                    .environment(\.stageTop, plan.over ? plan.header.maxY : 0)
                     .onChange(of: plan.wide, initial: true) { _, now in narrow = !now }
-                    .offset(y: lifted.map { -wordsLift(plan, $0) } ?? 0)
                     .clipped()
                     .placed(plan.picture)
-                    .onChange(of: !plan.wide && tool == .music && music?.words == true, initial: true) { _, hidden in
-                        withAnimation(.snappy(duration: 0.28)) { lifted = hidden ? music?.y ?? 0.5 : nil }
-                    }
                 if plan.wide {
                     sidePanel.placed(plan.panel, alignment: .top)
                 } else {
+                    if plan.over { StageShade() }
                     title.padding(.horizontal, 14).placed(plan.header, alignment: .leading)
                     below(plan)
                         .frame(width: plan.panel.width, height: plan.screen.height - plan.foot, alignment: .bottom)
@@ -234,13 +230,12 @@ struct PhotoEditor: View {
         .notice("Efekt się nie udał", $nobody)
     }
 
-    /// The open panel covers the lower part of the picture, where the words mostly run: how far up the picture goes
-    /// for them to be seen. `y` is where they were when it opened, so nothing moves under the finger that drags them.
-    private func wordsLift(_ plan: StagePlan, _ y: Double) -> CGFloat {
-        let panel = SongSheet.height + 24
-        let seen = plan.screen.height - panel - plan.picture.minY
-        let place = CGFloat(y) * plan.picture.height
-        return min(max(0, place - seen * 0.6), max(0, plan.picture.height - seen))
+    /// The picture itself goes on under the button, out of focus, so that no black strip is left under it.
+    private func backdrop(_ screen: CGSize) -> some View {
+        Image(decorative: preview ?? picture, scale: 1).resizable().scaledToFill()
+            .frame(width: screen.width, height: screen.height)
+            .blur(radius: 26, opaque: true).overlay(.black.opacity(0.3)).clipped()
+            .allowsHitTesting(false)
     }
 
     private var answers: Bool { store.challengeTarget != nil }
@@ -261,7 +256,7 @@ struct PhotoEditor: View {
                         .font(.footnote).lineLimit(1)
                     }
                     .padding(.leading, 6).padding(.trailing, 13).frame(height: 36)
-                    .background(.white.opacity(0.12), in: Tile())
+                    .liquidGlass(Tile())
                     // Smaller to the eye than to the finger.
                     .frame(height: StagePlan.line).contentShape(Rectangle())
                 }
@@ -294,7 +289,8 @@ struct PhotoEditor: View {
     @ViewBuilder private func bar(_ wide: Bool) -> some View {
         // Beside the picture there is always room for one of them, so one is always open.
         let current = wide ? tool ?? .look : tool
-        ForEach(StudioTool.allCases) { item in
+        // Folded, a chosen song stands at the top and leads to its window: one way there is enough.
+        ForEach(StudioTool.allCases.filter { wide || $0 != .music || music == nil }) { item in
             Button { open(item) } label: {
                 // Folded, the window itself says what is open: a circle would only flash up as the window comes and goes.
                 // Signs alone, as in the menu: with a word under it the sign did not fit its circle.
@@ -316,7 +312,8 @@ struct PhotoEditor: View {
     }
 
     private var fullRoom: PresentationDetent {
-        .height(clock.fitting(inWindow == .look && tuning ? SongSheet.height : inWindow.height))
+        // There is no end to these: up to the clock.
+        inWindow == .stickers ? OptionSheet.tall : .height(clock.fitting(inWindow == .look && tuning ? SongSheet.height : inWindow.height))
     }
 
     /// The open tool, folded: the same window for each of them.
@@ -343,10 +340,10 @@ struct PhotoEditor: View {
     /// Folded: under the picture is only the way on. What is written about it comes after the picture is done.
     @ViewBuilder private func below(_ plan: StagePlan) -> some View {
         if composing == nil {
-            StageButton(title: "Dalej", busy: saving || rendering != nil, action: describe)
+            StageButton(title: "Dalej", busy: saving || rendering != nil, glass: plan.over, action: describe)
             .padding(.horizontal, 14)
             .frame(height: plan.panel.height)
-            // Its orange would shine through the glass of the window.
+            // It would shine through the glass of the window.
             .opacity(windowOpen ? 0 : 1)
             .animation(.easeOut(duration: 0.2), value: windowOpen)
         }
@@ -442,7 +439,7 @@ struct PhotoEditor: View {
         let covered = !wide && tool != nil
         return StudioCanvas(image: preview ?? picture, art: $art, selected: $selected, busy: $busy,
                      pen: tool == .draw ? (brush: brush, ink: ink, width: CGFloat(width)) : nil,
-                     editable: true, slid: { push($0) }, slidEnd: { settle($0) }, moving: {
+                     editable: true, slid: { if tool != .effects { push($0) } }, slidEnd: { if tool == .effects { turn($0) } else { settle($0) } }, moving: {
             if let film {
                 StudioFilm(film: film, adjustments: adjustments,
                            heard: keepsSound && music == nil && composing == nil && !making,
@@ -457,18 +454,21 @@ struct PhotoEditor: View {
                 }
                 .allowsHitTesting(false)
             }
+        }, sung: music.flatMap { $0.words && rendering == nil ? (CGPoint(x: $0.x, y: $0.y), $0.grown) : nil }, resize: { size in
+            // Words made larger or smaller by hand stay where they are.
+            if music?.place == .avoid { music?.place = .free }
+            music?.size = min(PostMusic.sizes.upperBound, max(PostMusic.sizes.lowerBound, size))
+        }, words: {
+            // Dragged to where they should run; not while something is drawn or a sticker is moved.
+            if let music, music.words, rendering == nil {
+                SongWords(music: music, owner: SongPicker.owner, place: $music, inFilm: behind)
+                    .allowsHitTesting(!busy && tool != .draw)
+            }
         }) { sticker in
             if case .text = sticker.content { composing = sticker }
             // A clock, a date or a place shows its next face.
             else if let next = sticker.content.restyled, let index = art.stickers.firstIndex(where: { $0.id == sticker.id }) {
                 withAnimation(.snappy(duration: 0.2)) { art.stickers[index].content = next }
-            }
-        }
-        .overlay {
-            // Dragged to where they should run; not while something is drawn or a sticker is moved.
-            if let music, music.words {
-                SongWords(music: music, owner: SongPicker.owner, place: $music, inFilm: behind)
-                    .allowsHitTesting(!busy && tool != .draw)
             }
         }
         .overlay(alignment: .bottomLeading) {
@@ -489,13 +489,10 @@ struct PhotoEditor: View {
         }
         .overlay(alignment: .topLeading) {
             if !busy, !covered {
-                VStack(alignment: .leading, spacing: -4) {
+                StageNotes {
                     if let target = store.challengeTarget {
                         StageNote(text: Text("Trenduj z \(store.nick(target.author))"), symbol: "arrow.up.forward")
                         if let offered = store.offeredMusic, let song = SongBook.song(offered) { SameSong(offered: offered, song: song, music: $music) }
-                    }
-                    if tool != .music, tool != .draw, music?.hasWords == true { WordsSwitch(title: "Tekst w poście", music: $music)
-                        PlaceSwitch(film: shot.film != nil, music: $music)
                     }
                 }
             }
@@ -618,6 +615,13 @@ struct PhotoEditor: View {
         wipe.value = (neighbour(slide), slide)
     }
 
+    /// With the effects open the finger goes through them instead of the filters.
+    private func turn(_ predicted: CGFloat) {
+        let all: [PhotoEffect?] = [nil] + PhotoEffect.allCases
+        guard abs(predicted) > 0.35, let now = all.firstIndex(of: effect) else { return }
+        effect = all[min(all.count - 1, max(0, now + (predicted < 0 ? 1 : -1)))]
+    }
+
     private func settle(_ predicted: CGFloat) {
         guard !settling, slide != 0 else { return }
         settling = true
@@ -689,47 +693,29 @@ struct PhotoEditor: View {
         case .look:
             VStack(spacing: 10) {
                 if wide { lookSwitch.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16) }
-                if tuning { sliders } else { looks(wide: wide) }
+                if tuning { sliders } else { filterWheel }
             }
-        case .stickers: stickerShelf
-        case .effects: effects(wide: wide)
+        case .stickers: StickerShelf(opened: opened, add: add)
+        case .effects: effectWheel
         case .draw: pens(wide: wide)
         case .music: SongPicker(music: $music, making: $making, film: shot.film != nil).padding(.top, 6)
         case .text: EmptyView()
         }
     }
 
-    @ViewBuilder private func looks(wide: Bool) -> some View {
-        let buttons = ForEach(FilmLook.allCases, id: \.self) { look in
-            LookButton(look: look, original: picture, selected: adjustments.look == look) { adjustments.look = look }
-        }
-        shelf(wide: wide) { buttons }
+    private var filterWheel: some View {
+        Wheel(items: FilmLook.allCases, selected: adjustments.look, wait: .milliseconds(60), title: { LocalizedStringKey($0.rawValue) }) {
+            adjustments.look = $0
+        } face: { LookThumb(look: $0, original: picture) }
     }
 
-    /// Those that look for the person or move. The chosen one tapped again goes away.
-    private func effects(wide: Bool) -> some View {
-        shelf(wide: wide) {
-            ForEach(PhotoEffect.allCases) { item in
-                EffectButton(effect: item, original: shot.photo, selected: effect == item) {
-                    withAnimation(.easeOut(duration: 0.15)) { effect = effect == item ? nil : item }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private func shelf<Buttons: View>(wide: Bool, @ViewBuilder _ row: () -> Buttons) -> some View {
-        let buttons = row()
-        if wide {
-            ScrollView {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) { buttons }
-                    .padding(.horizontal, 16).padding(.vertical, 4)
-            }
-            .scrollIndicators(.hidden)
-        } else {
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) { buttons.frame(width: 70) }.padding(.horizontal, 14)
-            }
-            .scrollIndicators(.hidden)
+    /// Those that look for the person or move. The first place is for none.
+    private var effectWheel: some View {
+        Wheel(items: [nil] + PhotoEffect.allCases, selected: effect, wait: .milliseconds(450), title: { $0?.title ?? "Bez efektu" }) { item in
+            withAnimation(.easeOut(duration: 0.15)) { effect = item }
+        } face: { item in
+            if let item { EffectThumb(effect: item, original: shot.photo) }
+            else { Image(systemName: "circle.slash").font(.system(size: 22, weight: .semibold)).frame(maxWidth: .infinity, maxHeight: .infinity).background(.white.opacity(0.12)) }
         }
     }
 
@@ -783,88 +769,6 @@ struct PhotoEditor: View {
         }
         .font(.footnote.weight(.medium))
         .frame(minHeight: 40)
-    }
-
-    private static let emoji = ["❤️", "🔥", "😂", "😍", "🥹", "😎", "🤩", "🥳", "😭", "😮", "🤯", "🫶", "👏", "🙌", "💪", "✌️",
-                                "🤘", "👀", "💯", "✨", "⚡️", "🌈", "☀️", "🌙", "⭐️", "🌊", "🏔️", "🌸", "🍀", "🍕", "🍔", "🍦",
-                                "☕️", "🍻", "🎂", "🎉", "🎁", "🎈", "🎵", "🎧", "🎮", "⚽️", "🏀", "🚗", "✈️", "🏝️", "🐶", "🐱",
-                                "🦋", "🥂", "🍿", "🍓", "🥑", "🍣", "🌮", "🍩", "🧋", "🍷", "🌴", "🌻", "🌹", "🍁", "❄️", "☔️", "🌍", "🏖️", "🏙️", "🗽", "🗼", "🚲", "🏍️", "🚀", "⛵️",
-                                "🏋️", "🏃", "🧘", "🏄", "🎾", "🏐", "🏆", "🥇", "🎬", "📸", "🎤", "🎸", "🪩", "💃", "🕺", "🤝", "🙏", "🤞", "🤙", "👊", "🫡", "🤔",
-                                "😅", "😇", "🥰", "😘", "😜", "🤭", "😴", "🥶", "🥵", "😱", "😤", "🤡", "👻", "💀", "👽", "🤖", "🦊", "🐻", "🐼", "🦁", "🐸", "🦄", "👑", "💎", "🕶️", "💋", "💥", "💙", "💚", "💛", "🖤", "🤍", "💔"]
-
-    private var stickerShelf: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                HStack(spacing: 8) {
-                    Button { markingPlace = true } label: { wideMark { Label("Miejsce", systemImage: "mappin.and.ellipse") } }
-                    Button { add(.logo) } label: { wideMark { Wordmark().frame(width: 60, height: 15) } }
-                }
-                ForEach(MovingSticker.Theme.allCases) { movingRow($0) }
-                // As they will look on the picture.
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
-                        ForEach(0..<Sticker.Content.looks, id: \.self) { look in face(.time(opened, look), "Godzina") }
-                        ForEach(0..<Sticker.Content.looks, id: \.self) { look in face(.date(opened, look), "Data") }
-                    }
-                    .padding(.horizontal, 14)
-                }
-                .scrollIndicators(.hidden)
-                .padding(.horizontal, -14)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 46), spacing: 4)], spacing: 4) {
-                    ForEach(Self.emoji, id: \.self) { sign in
-                        Button { add(.emoji(sign)) } label: {
-                            Text(verbatim: sign).font(.system(size: 32)).frame(height: 46).frame(maxWidth: .infinity)
-                                .contentShape(Rectangle())
-                        }
-                    }
-                }
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 14).padding(.vertical, 4)
-        }
-        .scrollIndicators(.hidden)
-        .sheet(isPresented: $markingPlace) { PlacePicker(chosen: nil) { if let name = $0 { add(.place(name, 0)) } } }
-    }
-
-    /// The moving ones of one theme, moving already here.
-    private func movingRow(_ theme: MovingSticker.Theme) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(theme.title).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.65)).accessibilityAddTraits(.isHeader)
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: 8) {
-                    ForEach(MovingSticker.all.filter { $0.theme == theme }) { sticker in
-                        Button { add(.moving(sticker.id)) } label: {
-                            LiveMovingFace(id: sticker.id, side: 70).padding(6)
-                                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                .contentShape(Rectangle())
-                        }
-                        .accessibilityLabel(theme.title).accessibilityValue(Text(verbatim: sticker.id))
-                    }
-                }
-                .padding(.horizontal, 14)
-            }
-            .frame(height: 82)
-            .scrollIndicators(.hidden)
-            .padding(.horizontal, -14)
-        }
-    }
-
-    private func wideMark(@ViewBuilder label: () -> some View) -> some View {
-        label()
-            .font(.footnote.weight(.semibold)).lineLimit(1)
-            .frame(maxWidth: .infinity).frame(height: 40)
-            .background(.white.opacity(0.12), in: Tile()).contentShape(Tile())
-    }
-
-    private func face(_ content: Sticker.Content, _ name: LocalizedStringKey) -> some View {
-        Button { add(content) } label: {
-            StickerFace(sticker: Sticker(content: content), unit: 215)
-                .padding(.horizontal, 12)
-                .frame(minWidth: 84).frame(height: 78)
-                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .contentShape(Rectangle())
-        }
-        .accessibilityLabel(name)
     }
 
     private func add(_ content: Sticker.Content) {
@@ -1030,6 +934,11 @@ struct PhotoEditor: View {
             music = SongBook.all.first.map { PostMusic($0) }
             music?.words = false
         case "studio-look": tool = .look
+        case "studio-letters", "studio-letters-b":
+            art = Artwork()
+            music = SongBook.all.first.map { PostMusic($0) }
+            music?.style = .beat
+            if screen == "studio-letters-b" { music?.font = 2; music?.size = 1.3; music?.y = 0.4 }
         case "studio-effects": tool = .effects
         case "studio-effect": art = Artwork(); effect = .glitch
         case "studio-effect-half": art = Artwork(); Task { try? await Task.sleep(for: .seconds(2)); rendering = 0.64 }
@@ -1075,13 +984,14 @@ struct PhotoEditor: View {
                         Sticker(content: .date(time, look), center: CGPoint(x: 0.72, y: y)),
                         Sticker(content: .place("Rynek Główny", look), center: CGPoint(x: 0.5, y: y + 0.13), scale: 0.9)]
             }
-        case "studio-moving", "studio-moving-more":
-            // All of them on one picture.
-            let half = MovingSticker.all.count / 2
-            let some = screen == "studio-moving" ? MovingSticker.all.prefix(half) : MovingSticker.all.suffix(MovingSticker.all.count - half)
+        case "studio-moving", "studio-moving-b", "studio-moving-c", "studio-moving-d", "studio-moving-e":
+            // All of them, a fifth on each picture.
+            music = nil
+            let turn = ["b": 1, "c": 2, "d": 3, "e": 4][String(screen.suffix(1))] ?? 0
+            let some = MovingSticker.all.dropFirst(turn * 20).prefix(20)
             art.strokes = []
             art.stickers = some.enumerated().map { index, one in
-                Sticker(content: .moving(one.id), center: CGPoint(x: 0.17 + Double(index % 3) * 0.33, y: 0.13 + Double(index / 3) * 0.245), scale: 0.72)
+                Sticker(content: .moving(one.id), center: CGPoint(x: 0.14 + Double(index % 4) * 0.24, y: 0.11 + Double(index / 4) * 0.195), scale: 0.55)
             }
         case "studio-leave": leaving = true
         case "studio-quit": quitting = true
@@ -1096,72 +1006,202 @@ struct PhotoEditor: View {
     #endif
 }
 
-private struct LookButton: View {
+private struct LookThumb: View {
     let look: FilmLook
     let original: CGImage
-    let selected: Bool
-    let action: () -> Void
     @State private var thumbnail: CGImage?
 
     var body: some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                Color.clear
-                    .aspectRatio(0.8, contentMode: .fit)
-                    .overlay {
-                        Image(decorative: thumbnail ?? original, scale: 1)
-                            .resizable()
-                            .scaledToFill()
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .padding(3)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 15, style: .continuous)
-                            .strokeBorder(.white.opacity(selected ? 1 : 0), lineWidth: 2)
-                    }
-                Text(LocalizedStringKey(look.rawValue))
-                    .font(.caption.weight(selected ? .semibold : .regular))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.76)
-                    .foregroundStyle(.white.opacity(selected ? 1 : 0.67))
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        Color.clear.overlay { Image(decorative: thumbnail ?? original, scale: 1).resizable().scaledToFill() }.clipped()
         .task(id: ObjectIdentifier(original)) {
-            thumbnail = await PhotoProcessor.shared.preview(original,
-                                                           settings: PhotoAdjustments(look: look),
-                                                           thumbnail: true)
+            thumbnail = await PhotoProcessor.shared.preview(original, settings: PhotoAdjustments(look: look), thumbnail: true)
         }
     }
 }
 
-private struct EffectButton: View {
+private struct EffectThumb: View {
     let effect: PhotoEffect
     let original: CGImage
-    let selected: Bool
-    let action: () -> Void
     @State private var thumbnail: CGImage?
 
     var body: some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                Color.clear
-                    .aspectRatio(0.8, contentMode: .fit)
-                    .overlay { Image(decorative: thumbnail ?? original, scale: 1).resizable().scaledToFill() }
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .padding(3)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(.white.opacity(selected ? 1 : 0), lineWidth: 2)
-                    }
-                Text(effect.title)
-                    .font(.caption.weight(selected ? .semibold : .regular))
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                    .foregroundStyle(.white.opacity(selected ? 1 : 0.67))
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        Color.clear.overlay { Image(decorative: thumbnail ?? original, scale: 1).resizable().scaledToFill() }.clipped()
         .task(id: ObjectIdentifier(original)) { thumbnail = await EffectThumbs.shared.picture(effect, of: original) }
+    }
+}
+
+/// Everything that can be put on the picture. A view of its own, so that nothing that goes on in the studio draws it anew.
+private struct StickerShelf: View {
+    let opened: Date
+    let add: (Sticker.Content) -> Void
+    @State private var markingPlace = false
+    /// The moving ones stand still while a finger scrolls: twenty of them at once made it stutter.
+    @State private var settled = false
+    @State private var scrolled = false
+    @State private var slid = false
+    private static let rows = Dictionary(grouping: MovingSticker.all, by: \.theme)
+
+    private static let emoji = ["❤️", "🔥", "😂", "😍", "🥹", "😎", "🤩", "🥳", "😭", "😮", "🤯", "🫶", "👏", "🙌", "💪", "✌️",
+                                "🤘", "👀", "💯", "✨", "⚡️", "🌈", "☀️", "🌙", "⭐️", "🌊", "🏔️", "🌸", "🍀", "🍕", "🍔", "🍦",
+                                "☕️", "🍻", "🎂", "🎉", "🎁", "🎈", "🎵", "🎧", "🎮", "⚽️", "🏀", "🚗", "✈️", "🏝️", "🐶", "🐱",
+                                "🦋", "🥂", "🍿", "🍓", "🥑", "🍣", "🌮", "🍩", "🧋", "🍷", "🌴", "🌻", "🌹", "🍁", "❄️", "☔️", "🌍", "🏖️", "🏙️", "🗽", "🗼", "🚲", "🏍️", "🚀", "⛵️",
+                                "🏋️", "🏃", "🧘", "🏄", "🎾", "🏐", "🏆", "🥇", "🎬", "📸", "🎤", "🎸", "🪩", "💃", "🕺", "🤝", "🙏", "🤞", "🤙", "👊", "🫡", "🤔",
+                                "😅", "😇", "🥰", "😘", "😜", "🤭", "😴", "🥶", "🥵", "😱", "😤", "🤡", "👻", "💀", "👽", "🤖", "🦊", "🐻", "🐼", "🦁", "🐸", "🦄", "👑", "💎", "🕶️", "💋", "💥", "💙", "💚", "💛", "🖤", "🤍", "💔"]
+
+    var body: some View {
+        ScrollView {
+            // Only the rows on the screen move.
+            LazyVStack(spacing: 12) {
+                HStack(spacing: 8) {
+                    Button { markingPlace = true } label: { wideMark { Label("Miejsce", systemImage: "mappin.and.ellipse") } }
+                    Button { add(.logo) } label: { wideMark { Wordmark().frame(width: 60, height: 15) } }
+                }
+                ForEach(MovingSticker.Theme.allCases) { movingRow($0) }
+                // As they will look on the picture.
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(0..<Sticker.Content.looks, id: \.self) { look in face(.time(opened, look), "Godzina") }
+                        ForEach(0..<Sticker.Content.looks, id: \.self) { look in face(.date(opened, look), "Data") }
+                    }
+                    .padding(.horizontal, 14)
+                }
+                .scrollIndicators(.hidden)
+                .padding(.horizontal, -14)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 46), spacing: 4)], spacing: 4) {
+                    ForEach(Self.emoji, id: \.self) { sign in
+                        Button { add(.emoji(sign)) } label: {
+                            Text(verbatim: sign).font(.system(size: 32)).frame(height: 46).frame(maxWidth: .infinity)
+                                .contentShape(Rectangle())
+                        }
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 14).padding(.vertical, 4)
+        }
+        .scrollIndicators(.hidden)
+        .restsWhileScrolled($scrolled)
+        .task {
+            // Not while the window is still coming in.
+            try? await Task.sleep(for: .milliseconds(450))
+            settled = true
+        }
+        .sheet(isPresented: $markingPlace) { PlacePicker(chosen: nil) { if let name = $0 { add(.place(name, 0)) } } }
+    }
+
+    /// The moving ones of one theme, moving already here.
+    private func movingRow(_ theme: MovingSticker.Theme) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(theme.title).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.65)).accessibilityAddTraits(.isHeader)
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 8) {
+                    ForEach(Self.rows[theme] ?? []) { sticker in
+                        Button { add(.moving(sticker.id)) } label: {
+                            LiveMovingFace(id: sticker.id, side: 70, rate: 12, resting: !settled || scrolled || slid).padding(6)
+                                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel(theme.title).accessibilityValue(Text(verbatim: sticker.id))
+                    }
+                }
+                .padding(.horizontal, 14)
+            }
+            .frame(height: 82)
+            .scrollIndicators(.hidden)
+            .restsWhileScrolled($slid)
+            .padding(.horizontal, -14)
+        }
+    }
+
+    private func wideMark(@ViewBuilder label: () -> some View) -> some View {
+        label()
+            .font(.footnote.weight(.semibold)).lineLimit(1)
+            .frame(maxWidth: .infinity).frame(height: 40)
+            .background(.white.opacity(0.12), in: Tile()).contentShape(Tile())
+    }
+
+    private func face(_ content: Sticker.Content, _ name: LocalizedStringKey) -> some View {
+        Button { add(content) } label: {
+            StickerFace(sticker: Sticker(content: content), unit: 215)
+                .padding(.horizontal, 12)
+                .frame(minWidth: 84).frame(height: 78)
+                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(name)
+    }
+}
+
+private extension View {
+    @ViewBuilder func restsWhileScrolled(_ on: Binding<Bool>) -> some View {
+        if #available(iOS 18.0, *) {
+            onScrollPhaseChange { _, now in on.wrappedValue = now != .idle }
+        } else { self }
+    }
+}
+
+/// Pictures in a row that is pushed to the side: whatever comes to rest in the ring is chosen.
+private struct Wheel<Item: Hashable, Face: View>: View {
+    let items: [Item]
+    let selected: Item
+    /// How long it has to rest there.
+    let wait: Duration
+    let title: (Item) -> LocalizedStringKey
+    let choose: (Item) -> Void
+    let face: (Item) -> Face
+    @State private var at: Int?
+    private static var side: CGFloat { 62 }
+
+    init(items: [Item], selected: Item, wait: Duration, title: @escaping (Item) -> LocalizedStringKey, choose: @escaping (Item) -> Void,
+         @ViewBuilder face: @escaping (Item) -> Face) {
+        self.items = items
+        self.selected = selected
+        self.wait = wait
+        self.title = title
+        self.choose = choose
+        self.face = face
+        _at = State(initialValue: items.firstIndex(of: selected))
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(title(at.flatMap { items.indices.contains($0) ? items[$0] : nil } ?? selected))
+                .font(.subheadline.weight(.semibold)).lineLimit(1).contentTransition(.opacity)
+            GeometryReader { proxy in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 14) {
+                        ForEach(items.indices, id: \.self) { index in
+                            Button { withAnimation(.snappy(duration: 0.3)) { at = index } } label: {
+                                face(items[index]).frame(width: Self.side, height: Self.side).clipShape(Circle())
+                                    .scaleEffect(at == index ? 1 : 0.86)
+                                    .contentShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(title(items[index])))
+                            .accessibilityAddTraits(selected == items[index] ? .isSelected : [])
+                        }
+                    }
+                    .animation(.snappy(duration: 0.2), value: at)
+                    .frame(height: proxy.size.height)
+                    .scrollTargetLayout()
+                }
+                .scrollIndicators(.hidden)
+                .contentMargins(.horizontal, max(0, (proxy.size.width - Self.side) / 2), for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned)
+                .scrollPosition(id: $at, anchor: .center)
+                .overlay { Circle().strokeBorder(.white, lineWidth: 3).frame(width: 74, height: 74).allowsHitTesting(false) }
+            }
+            .frame(height: 78)
+        }
+        .sensoryFeedback(.selection, trigger: at)
+        .onChange(of: selected) { _, now in
+            guard let index = items.firstIndex(of: now), index != at else { return }
+            withAnimation(.snappy(duration: 0.3)) { at = index }
+        }
+        .task(id: at) {
+            guard let at, items.indices.contains(at), items[at] != selected else { return }
+            try? await Task.sleep(for: wait)
+            if !Task.isCancelled { choose(items[at]) }
+        }
     }
 }
