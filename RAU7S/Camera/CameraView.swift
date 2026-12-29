@@ -309,10 +309,20 @@ struct CameraView: View {
     private var finder: some View {
         // During a film nothing lies on the picture: the words are sung from there.
         Stage(buttonsShown: filming == nil, covered: choosingMusic) { plan, _ in
-            // The picture goes on below its edge, out of focus, as in the studio.
-            if plan.over { CameraBackdrop(glimpse: camera.behind, sample: sample).frame(width: plan.screen.width, height: plan.screen.height).clipped() }
+            // Below its edge the picture goes on as its own reflection, live, for the glass that lies there.
+            if plan.over {
+                Color.black.frame(width: plan.screen.width, height: plan.screen.height)
+                if let session = camera.previewSession {
+                    CameraPreview(session: session, reflected: true).placed(plan.picture)
+                } else if let still = sample ?? camera.frozen {
+                    Color.clear.overlay { Image(decorative: still, scale: 1).resizable().scaledToFill() }
+                        .frame(width: plan.picture.width, height: plan.picture.height).clipped()
+                        .scaleEffect(y: -1)
+                        .offset(x: plan.picture.minX, y: plan.picture.maxY)
+                }
+            }
             Group {
-                if case .unavailable(let message) = camera.phase { unavailable(message) } else { viewfinder(zooms: !plan.over) }
+                if case .unavailable(let message) = camera.phase { unavailable(message) } else { viewfinder(over: plan.over) }
             }
             .frame(width: plan.picture.width, height: plan.picture.height).clipped()
             .environment(\.stageTop, plan.over ? plan.header.maxY : 0)
@@ -331,19 +341,17 @@ struct CameraView: View {
             } else {
                 if plan.over {
                     StageShade()
-                    // No edge is seen where the sharp picture ends.
-                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.4), location: 0.55), .init(color: .black.opacity(0.6), location: 1)],
-                                   startPoint: .top, endPoint: .bottom)
-                        .frame(width: plan.screen.width, height: 230).offset(y: plan.screen.height - 230)
+                    // The shutter stands on it as a whole, never across the edge of the picture.
+                    Color.clear.liquidGlass(UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26, style: .continuous), tint: .black.opacity(0.22))
+                        .placed(CGRect(x: 0, y: plan.picture.maxY, width: plan.screen.width, height: plan.screen.height - plan.picture.maxY))
                         .allowsHitTesting(false)
+                    zoomRow.opacity(filming == nil && !choosingMusic ? 1 : 0)
+                        .placed(CGRect(x: 0, y: plan.picture.maxY - 46, width: plan.panel.width, height: 36))
                 }
                 heading.padding(.horizontal, 14).placed(plan.header)
-                VStack(spacing: 14) {
-                    if plan.over { zoomRow.opacity(filming == nil ? 1 : 0) }
-                    dock
-                }
-                    .padding(.horizontal, 14).padding(.bottom, plan.over ? Rail.low + 4 : 0)
-                    .placed(CGRect(origin: plan.panel.origin, size: CGSize(width: plan.row || plan.over ? plan.panel.width : plan.picture.width, height: plan.panel.height)), alignment: plan.over ? .bottom : .center)
+                dock.padding(.horizontal, 14)
+                    .placed(plan.over ? CGRect(x: 0, y: plan.picture.maxY, width: plan.panel.width, height: plan.screen.height - plan.picture.maxY)
+                        : CGRect(origin: plan.panel.origin, size: CGSize(width: plan.row ? plan.panel.width : plan.picture.width, height: plan.panel.height)))
                     // Its white would shine through the glass of the music.
                     .opacity(choosingMusic ? 0 : 1)
                     .animation(.easeOut(duration: 0.2), value: choosingMusic)
@@ -435,10 +443,13 @@ struct CameraView: View {
         }
     }
 
-    private func viewfinder(zooms: Bool) -> some View {
+    /// `over`: the live picture lies below it already, together with its reflection.
+    private func viewfinder(over: Bool) -> some View {
         ZStack {
-            Color.surface
-            if let session = camera.previewSession {
+            if over, camera.previewSession != nil { Color.clear } else { Color.surface }
+            if over, camera.previewSession != nil {
+                EmptyView()
+            } else if let session = camera.previewSession {
                 // Live picture straight from the capture session: smooth, no per-frame SwiftUI work. The layer fills the
                 // frame from the middle, as the photo is cut.
                 CameraPreview(session: session)
@@ -496,7 +507,7 @@ struct CameraView: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if zooms, filming == nil { zoomRow.padding(.bottom, 12) }
+            if !over, filming == nil { zoomRow.padding(.bottom, 12) }
         }
         .contentShape(Rectangle())
         .onTapGesture { wordsChosen = false }
@@ -670,9 +681,13 @@ struct CameraView: View {
 /// Draws the capture session with the system preview layer, filling the screen.
 private struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
+    /// Once more below its bottom edge, upside down. The system draws both from the same frame.
+    var reflected = false
 
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()
+        view.isUserInteractionEnabled = false
+        view.copies.instanceCount = reflected ? 2 : 1
         view.attach(session)
         return view
     }
@@ -683,12 +698,27 @@ private struct CameraPreview: UIViewRepresentable {
 }
 
 private final class PreviewView: UIView {
-    override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
-    var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+    override class var layerClass: AnyClass { CAReplicatorLayer.self }
+    var copies: CAReplicatorLayer { layer as! CAReplicatorLayer }
+    let previewLayer = AVCaptureVideoPreviewLayer()
     private var coordinator: AVCaptureDevice.RotationCoordinator?
     private var observation: NSKeyValueObservation?
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        previewLayer.frame = bounds
+        // About the middle of the layer: turned over, and moved down by its height.
+        copies.instanceTransform = CATransform3DScale(CATransform3DMakeTranslation(0, bounds.height, 0), 1, -1, 1)
+        CATransaction.commit()
+    }
+
     func attach(_ session: AVCaptureSession) {
+        if previewLayer.superlayer == nil {
+            previewLayer.masksToBounds = true
+            layer.addSublayer(previewLayer)
+        }
         previewLayer.session = session
         previewLayer.videoGravity = .resizeAspectFill
         observation = nil
@@ -706,27 +736,6 @@ private final class PreviewView: UIView {
     private func apply(_ angle: CGFloat) {
         guard let connection = previewLayer.connection, connection.isVideoRotationAngleSupported(angle) else { return }
         connection.videoRotationAngle = angle
-    }
-}
-
-/// What lies around the picture of the camera: the same, far out of focus. It changes slowly, so nothing flickers.
-private struct CameraBackdrop: View {
-    @ObservedObject var glimpse: Glimpse
-    let sample: CGImage?
-
-    var body: some View {
-        ZStack {
-            Color.black
-            if let picture = sample ?? glimpse.picture {
-                Color.clear.overlay { Image(decorative: picture, scale: 1).resizable().scaledToFill() }
-                    .blur(radius: 26, opaque: true)
-                    .id(ObjectIdentifier(picture))
-                    .transition(.opacity)
-            }
-        }
-        .animation(.linear(duration: 0.7), value: (sample ?? glimpse.picture).map { ObjectIdentifier($0) })
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
 
@@ -751,10 +760,10 @@ private struct ShutterFace: View {
                 .rotationEffect(.degrees(-90))
             RoundedRectangle(cornerRadius: stops ? 7 : 32, style: .continuous)
                 .fill(films || holding ? Color.brand : .white).opacity(enabled || holding ? 1 : 0.35)
-                .frame(width: stops ? 28 : 66, height: stops ? 28 : 66)
+                .frame(width: stops ? 26 : 62, height: stops ? 26 : 62)
                 .scaleEffect(holding ? 0.62 : pressed ? 0.88 : 1)
         }
-        .frame(width: 80, height: 80)
+        .frame(width: 76, height: 76)
         .scaleEffect(filming || holding ? 1.12 : 1)
         .animation(.easeOut(duration: 0.12), value: pressed)
         .animation(.snappy(duration: 0.25), value: stops)

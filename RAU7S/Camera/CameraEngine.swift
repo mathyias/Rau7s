@@ -13,13 +13,6 @@ enum CameraPhase {
     case review(CapturedShot)
 }
 
-/// What the camera sees, small and now and then, for whatever lies around its picture. Apart from the camera, so that a
-/// new one does not draw the whole page anew.
-@MainActor
-final class Glimpse: ObservableObject {
-    @Published fileprivate(set) var picture: CGImage?
-}
-
 @MainActor
 final class CameraController: ObservableObject {
     @Published private(set) var phase: CameraPhase = .starting
@@ -32,8 +25,7 @@ final class CameraController: ObservableObject {
     @Published private(set) var zoom: CGFloat = 1
     /// The last thing the camera saw, small, for as long as it rests.
     @Published private(set) var frozen: CGImage?
-    private var glimpse: CGImage? { didSet { behind.picture = glimpse } }
-    let behind = Glimpse()
+    private var glimpse: CGImage?
     /// Films instead of photos. The microphone belongs to the session only then.
     @Published private(set) var takesFilms = false
     /// A film without the microphone has no sound; the person is told before the film, not after it.
