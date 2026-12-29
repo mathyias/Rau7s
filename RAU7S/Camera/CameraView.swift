@@ -52,6 +52,15 @@ struct CameraView: View {
     @State private var musicError: String?
     /// The words of the song are being looked for.
     @State private var seeking = false
+    /// The frame of the words of the song is taken hold of.
+    @State private var wordsChosen = false
+    /// The shutter held down takes a film for as long as it is held.
+    @GestureState private var finger: CGFloat?
+    @State private var fingerDown = false
+    @State private var holding = false
+    @State private var hold: Task<Void, Never>?
+    /// Told once, until somebody has done it.
+    @AppStorage("heldShutter") private var hasHeld = false
     @ObservedObject private var drafts = Drafts.shared
     @State private var showingDrafts = false
     /// The one that is open again.
@@ -193,7 +202,10 @@ struct CameraView: View {
             found.words = finding
             music = found
         }
-        .sheet(isPresented: $choosingMusic, onDismiss: { camera.hear(music == nil); if finding { camera.resume() } }) {
+        .sheet(isPresented: $choosingMusic, onDismiss: {
+            camera.hear(music == nil)
+            if finding { camera.resume(); wordsChosen = music?.words == true }
+        }) {
             SongSheet(music: $music, film: camera.takesFilms, making: $makingSound).environmentObject(store)
         }
         #if DEBUG
@@ -237,22 +249,10 @@ struct CameraView: View {
         }
         .accessibilityLabel("Samowyzwalacz")
         .accessibilityValue(timer == 0 ? LocalizedStringKey("Wył.") : LocalizedStringKey("\(timer) s"))
-        Button { camera.restart(flip: true) } label: { StageIcon(symbol: "arrow.triangle.2.circlepath") }
-            .accessibilityLabel("Zmień obiektyw")
-            .disabled(!resting)
         if !drafts.list.isEmpty {
             Button { stopCounting(); showingDrafts = true } label: { StageIcon(symbol: "folder", dot: true) }
                 .accessibilityLabel("Kopie robocze")
                 .disabled(!resting)
-        }
-        if fetching != nil {
-            RaulsLoader(size: 26).frame(width: 44, height: 44)
-        } else {
-            PhotosPicker(selection: $pickerItem, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current) {
-                StageIcon(symbol: "photo.on.rectangle.angled")
-            }
-            .accessibilityLabel("Wybierz z galerii")
-            .disabled(!resting)
         }
         Button { dismiss() } label: { StageIcon(symbol: "xmark") }
             .accessibilityLabel("Zamknij aparat")
@@ -319,7 +319,7 @@ struct CameraView: View {
                 VStack(spacing: 0) {
                     heading.padding(.top, 18)
                     Spacer(minLength: 12)
-                    shutter
+                    dock
                     Spacer(minLength: 12)
                     // As much as the heading takes, so the shutter is in the middle.
                     Color.clear.frame(height: StagePlan.line)
@@ -329,7 +329,8 @@ struct CameraView: View {
             } else {
                 if plan.over { StageShade() }
                 heading.padding(.horizontal, 14).placed(plan.header)
-                shutter.placed(CGRect(origin: plan.panel.origin, size: CGSize(width: plan.row ? plan.panel.width : plan.picture.width, height: plan.panel.height)))
+                dock.padding(.horizontal, 14).padding(.bottom, plan.over ? Rail.low : 0)
+                    .placed(CGRect(origin: plan.panel.origin, size: CGSize(width: plan.row || plan.over ? plan.panel.width : plan.picture.width, height: plan.panel.height)), alignment: plan.over ? .bottom : .center)
                     // Its white would shine through the glass of the music.
                     .opacity(choosingMusic ? 0 : 1)
                     .animation(.easeOut(duration: 0.2), value: choosingMusic)
@@ -453,11 +454,14 @@ struct CameraView: View {
         .overlay {
             // Shown where they will run, and dragged there; during the film they are sung along.
             if let music = music?.fitting(film: camera.takesFilms), music.words {
-                SongWords(music: music, owner: SongPicker.owner, place: resting ? $music : nil, room: music.place == .free ? nil : camera.room)
+                SongWords(music: music, owner: SongPicker.owner, place: resting ? $music : nil, chosen: $wordsChosen, room: music.place == .free ? nil : camera.room)
             }
         }
         .overlay(alignment: .topLeading) {
             StageNotes {
+                if resting, !hasHeld, !camera.takesFilms, music == nil {
+                    StageNote(text: Text("Przytrzymaj spust, żeby nagrać film"), symbol: "hand.tap.fill")
+                }
                 if resting, camera.silent, music == nil {
                     StageNote(text: Text("Bez mikrofonu film będzie niemy"), symbol: "mic.slash.fill")
                 }
@@ -484,9 +488,17 @@ struct CameraView: View {
             #endif
         }
         .contentShape(Rectangle())
+        .onTapGesture { wordsChosen = false }
         .gesture(
             MagnifyGesture()
                 .onChanged { value in
+                    // Two fingers belong to the words while their frame is seen, otherwise to the camera.
+                    if wordsChosen, resting, let music {
+                        let start = pinchStart ?? CGFloat(music.grown)
+                        pinchStart = start
+                        self.music?.resize(to: Double(start * value.magnification))
+                        return
+                    }
                     let start = pinchStart ?? camera.zoom
                     pinchStart = start
                     camera.zoom(to: start * value.magnification)
@@ -512,15 +524,98 @@ struct CameraView: View {
         .allowsHitTesting(false)
     }
 
+    /// The shutter between the gallery and the other side of the phone, as on every camera, on one piece of glass.
+    private var dock: some View {
+        HStack(spacing: 0) {
+            Group {
+                if fetching != nil { RaulsLoader(size: 26).frame(width: 52, height: 52) }
+                else {
+                    PhotosPicker(selection: $pickerItem, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current) { side("photo.on.rectangle.angled") }
+                        .accessibilityLabel("Wybierz z galerii")
+                }
+            }
+            .opacity(filming == nil ? 1 : 0)
+            // Not the shutter: a finger that holds it must not be let go of.
+            .disabled(!resting)
+            Spacer(minLength: 0)
+            shutter
+            Spacer(minLength: 0)
+            Button { camera.restart(flip: true) } label: { side("arrow.triangle.2.circlepath") }
+                .accessibilityLabel("Zmień obiektyw")
+                .opacity(filming == nil ? 1 : 0)
+                .disabled(!resting)
+        }
+        .buttonStyle(RailPress())
+        .padding(.horizontal, 20)
+        .frame(maxWidth: 420).frame(height: 96)
+        .background { Color.clear.liquidGlass(Capsule()).opacity(filming == nil ? 1 : 0) }
+        .animation(.easeOut(duration: 0.2), value: filming == nil)
+    }
+
+    private func side(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.system(size: 21, weight: .semibold)).foregroundStyle(.white)
+            .frame(width: 52, height: 52).background(.white.opacity(0.12), in: Circle()).contentShape(Circle())
+    }
+
     private var shutter: some View {
-        Button(action: press) { Color.clear }
-            .buttonStyle(ShutterStyle(enabled: canShoot || isCapturing || filming != nil, counting: countdown != nil,
-                                      recorded: recorded, films: camera.takesFilms, filming: filming == .film))
+        let usable = canShoot || isCapturing || filming != nil
+        return ShutterFace(pressed: finger != nil, enabled: usable, counting: countdown != nil, recorded: recorded,
+                           films: camera.takesFilms, filming: filming == .film, holding: holding)
+            .contentShape(Circle())
+            .gesture(DragGesture(minimumDistance: 0).updating($finger) { value, state, _ in state = value.translation.height })
+            .onChange(of: finger) { before, now in
+                if before == nil, now != nil { press(down: true) }
+                if before != nil, now == nil { press(down: false) }
+                // Pushed up while a film is taken, the camera comes closer.
+                if let now, holding, filming == .film { camera.zoom(to: 1 + max(0, -now - 24) / 70) }
+            }
+            .accessibilityElement()
+            .accessibilityAddTraits(.isButton)
             .accessibilityLabel(shutterLabel)
-            .disabled(!canShoot && filming != .film)
+            .accessibilityAction { if canShoot || filming == .film { press() } }
             .sensoryFeedback(.impact(weight: .medium), trigger: isCapturing) { _, capturing in capturing }
             .sensoryFeedback(.impact(weight: .medium), trigger: filming)
             .sensoryFeedback(.impact(weight: .light), trigger: countdown) { _, now in now != nil }
+    }
+
+    /// A tap is a photo, or begins and ends a film. Held, it takes a film until the finger goes, whatever was chosen above.
+    private func press(down: Bool) {
+        fingerDown = down
+        if down {
+            guard resting, canShoot else { return }
+            hold?.cancel()
+            hold = Task {
+                try? await Task.sleep(for: .milliseconds(320))
+                guard !Task.isCancelled, fingerDown else { return }
+                holding = true
+                hasHeld = true
+                wordsChosen = false
+                camera.take(films: true)
+                // The camera needs a moment to make itself ready for a film.
+                for _ in 0..<60 where !canShoot {
+                    try? await Task.sleep(for: .milliseconds(80))
+                    if Task.isCancelled { return }
+                }
+                guard fingerDown, canShoot else { holding = false; return }
+                camera.shoot()
+            }
+            return
+        }
+        guard holding else {
+            hold?.cancel()
+            if canShoot || filming == .film || counting != nil { press() }
+            return
+        }
+        holding = false
+        hold?.cancel()
+        hold = Task {
+            // Let go at the very beginning: the film ends as soon as there is something in it.
+            for _ in 0..<12 where filming != .film { try? await Task.sleep(for: .milliseconds(80)) }
+            guard filming == .film else { return }
+            let left = 0.7 - Date().timeIntervalSince(filmStart)
+            if left > 0 { try? await Task.sleep(for: .seconds(left)) }
+            if filming == .film { camera.shoot() }
+        }
     }
 
     private var shutterLabel: LocalizedStringKey {
@@ -604,32 +699,36 @@ private final class PreviewView: UIView {
     }
 }
 
-/// A ring with a circle inside, which gives a little under the finger. While the moment after the shutter is recorded, the
-/// ring fills up, so it is clear that the phone should stay where it is for a breath longer.
-private struct ShutterStyle: ButtonStyle {
+/// A thin ring with a circle inside, which gives a little under the finger. While a film is taken the ring opens and
+/// fills up with the time, and the circle is the square of a stop.
+private struct ShutterFace: View {
+    let pressed: Bool
     let enabled: Bool
     let counting: Bool
     let recorded: CGFloat
-    var films = false
-    var filming = false
+    let films: Bool
+    let filming: Bool
+    let holding: Bool
 
-    func makeBody(configuration: Configuration) -> some View {
+    var body: some View {
+        let stops = counting || filming && !holding
         ZStack {
-            Circle()
-                .strokeBorder(.white.opacity(recorded > 0 ? 0.3 : enabled ? 0.95 : 0.4), lineWidth: 4)
-            Circle().inset(by: 2)
-                .trim(from: 0, to: recorded)
-                .stroke(Color.brand, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+            Circle().fill(.black.opacity(0.22))
+            Circle().strokeBorder(.white.opacity(recorded > 0 ? 0.3 : enabled ? 1 : 0.4), lineWidth: 3)
+            Circle().inset(by: 1.5).trim(from: 0, to: recorded)
+                .stroke(Color.brand, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-            RoundedRectangle(cornerRadius: counting || filming ? 8 : 33, style: .circular)
-                .fill((films ? Color.brand : Color.white).opacity(enabled ? 1 : 0.3))
-                .padding(counting || filming ? 26 : 9)
-                .scaleEffect(configuration.isPressed || recorded > 0 ? 0.88 : 1)
+            RoundedRectangle(cornerRadius: stops ? 7 : 32, style: .continuous)
+                .fill(films || holding ? Color.brand : .white).opacity(enabled || holding ? 1 : 0.35)
+                .frame(width: stops ? 28 : 64, height: stops ? 28 : 64)
+                .scaleEffect(holding ? 0.62 : pressed ? 0.88 : 1)
         }
-        .frame(width: 84, height: 84)
-        .contentShape(Rectangle())
-        .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-        .animation(.snappy, value: counting)
-        .animation(.snappy, value: filming)
+        .frame(width: 76, height: 76)
+        .scaleEffect(filming || holding ? 1.12 : 1)
+        .animation(.easeOut(duration: 0.12), value: pressed)
+        .animation(.snappy(duration: 0.25), value: stops)
+        .animation(.snappy(duration: 0.25), value: holding)
+        .animation(.snappy(duration: 0.25), value: filming)
+        .animation(.easeOut(duration: 0.2), value: films)
     }
 }

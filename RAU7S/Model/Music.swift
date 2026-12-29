@@ -466,54 +466,81 @@ struct SongWords: View {
     let owner: String
     /// Given where the words can still be moved. Their first line then stands there also while nothing plays.
     var place: Binding<PostMusic?>?
+    /// The frame they stand in is seen, with its corner to pull and what can be changed about them.
+    var chosen: Binding<Bool> = .constant(false)
     /// The person before the camera, while it runs.
     var room: WordRoom?
     /// The film itself shows them already. Here they are only taken hold of, and seen while they are moved.
     var inFilm = false
     @ObservedObject private var player = MusicPlayer.shared
+    @Environment(\.stageTop) private var top
     @State private var origin: CGPoint?
+    @State private var grip: (scale: Double, far: CGFloat)?
+    @GestureState private var held = false
 
     var body: some View {
         GeometryReader { proxy in
             let lines = music.lines
-            let size = 25 * min(1.5, proxy.size.width / 340)
             let playing = player.owner == owner
             if playing || place != nil, !lines.isEmpty {
-                TimelineView(.periodic(from: .now, by: playing ? 0.1 : room == nil ? 60 : 0.8)) { _ in
-                    let time = playing ? player.time : nil
-                    let index = time.map { now in lines.lastIndex { $0.at <= now + 0.05 } } ?? lines.firstIndex { $0.at >= music.start && !$0.text.isEmpty }
-                    let line = index.flatMap { lines[$0].text.isEmpty ? nil : lines[$0] }
-                    let spot = line.map { self.spot($0, sung: playing) }
-                    ZStack {
+                ZStack {
+                    TimelineView(.periodic(from: .now, by: playing ? 0.1 : room == nil ? 60 : 0.8)) { _ in
+                        let time = playing ? player.time : nil
+                        let index = current(lines)
+                        let line = index.flatMap { lines[$0].text.isEmpty ? nil : lines[$0] }
                         ZStack {
-                            if let index, let line, let spot {
-                                WordLook(line: line, next: lines.indices.contains(index + 1) ? lines[index + 1].at : nil, time: time,
-                                         style: music.place == .behind ? music.style.behind : music.style, font: music.font,
-                                         size: size * spot.scale, width: proxy.size.width * spot.width)
-                                    .frame(width: proxy.size.width * spot.width)
+                            if let index, let line {
+                                let spot = self.spot(line, sung: playing)
+                                look(line, next: lines.indices.contains(index + 1) ? lines[index + 1].at : nil, time, spot, proxy.size)
                                     .position(x: proxy.size.width * spot.x, y: proxy.size.height * spot.y)
                                     .id(index)
-                                    .transition(.asymmetric(insertion: .scale(scale: 0.88, anchor: UnitPoint(x: spot.x, y: spot.y)).combined(with: .opacity),
+                                    .transition(.asymmetric(insertion: music.style.comesByWords ? .opacity
+                                                                : .scale(scale: 0.88, anchor: UnitPoint(x: spot.x, y: spot.y)).combined(with: .opacity),
                                                             removal: .opacity))
+                                    .animation(.snappy(duration: 0.35), value: playing || origin != nil ? nil : spot)
                             }
                         }
                         .animation(.snappy(duration: 0.22), value: index)
-                        .animation(.snappy(duration: 0.35), value: playing || origin != nil ? nil : spot)
                         .opacity(inFilm && origin == nil ? 0 : 1)
-                        .allowsHitTesting(false)
                         .behind(music.place == .behind ? room : nil)
-                        if place != nil, let spot { handle(spot, proxy.size, size) }
+                    }
+                    // Another pace is another clock: the old one would go on waiting for its next minute.
+                    .id(playing)
+                    .allowsHitTesting(false)
+                    // Apart from the words: those come and go with the voice, and a finger would lose them each time.
+                    if place != nil {
+                        TimelineView(.periodic(from: .now, by: 0.25)) { _ in handles(area(lines, proxy.size, playing), proxy.size) }
                     }
                 }
-                // Another pace is another clock: the old one would go on waiting for its next minute.
-                .id(playing)
             }
         }
         .coordinateSpace(name: "words")
         .dynamicTypeSize(.large)
         .accessibilityHidden(true)
         .allowsHitTesting(place != nil)
+        .onChange(of: held) { _, now in if !now { origin = nil; grip = nil } }
     }
+
+    private func current(_ lines: [SongLine]) -> Int? {
+        guard player.owner == owner else { return lines.firstIndex { $0.at >= music.start && !$0.text.isEmpty } }
+        let now = player.time
+        return lines.lastIndex { $0.at <= now + 0.05 }
+    }
+
+    /// Put by hand, they stand in a frame and are as large as fits into it; elsewhere their size is that of the place.
+    @ViewBuilder private func look(_ line: SongLine, next: Double?, _ time: Double?, _ spot: WordSpot, _ frame: CGSize) -> some View {
+        if music.place == .free {
+            let box = CGSize(width: frame.width * music.box.width, height: frame.height * music.box.height)
+            WordLook(line: line, next: next, time: time, style: music.style, font: music.font, size: box.width * 0.14, width: box.width, height: box.height)
+                .frame(width: box.width, height: box.height)
+        } else {
+            WordLook(line: line, next: next, time: time, style: music.place == .behind ? music.style.behind : music.style, font: music.font,
+                     size: Self.usual(frame) * spot.scale, width: frame.width * spot.width)
+                .frame(width: frame.width * spot.width)
+        }
+    }
+
+    private static func usual(_ frame: CGSize) -> CGFloat { 25 * min(1.5, frame.width / 340) }
 
     private func spot(_ line: SongLine, sung: Bool) -> WordSpot {
         switch music.place {
@@ -523,31 +550,106 @@ struct SongWords: View {
             if let spot = music.spot(at: line.at - music.start) { return spot }
         case .free: break
         }
-        return WordSpot(at: 0, x: music.x, y: music.y, scale: music.grown, width: min(0.92, WordPlacer.wide * max(1, music.grown)))
+        return WordSpot(at: 0, x: music.x, y: music.y, scale: 1, width: WordPlacer.wide)
     }
 
-    /// What the finger takes hold of. Words that are moved by hand stay where they are put.
-    private func handle(_ spot: WordSpot, _ frame: CGSize, _ size: CGFloat) -> some View {
-        Color.clear
-            .frame(width: frame.width * spot.width, height: size * 3 * spot.scale)
-            .contentShape(Rectangle())
-            .position(x: frame.width * spot.x, y: frame.height * spot.y)
-            // Other letters, as with a clock or a date.
-            .onTapGesture { place?.wrappedValue?.changeLetters() }
-            .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .named("words"))
-                .onChanged { value in
-                    let from = origin ?? CGPoint(x: spot.x, y: spot.y)
-                    origin = from
-                    var x = min(0.75, max(0.25, from.x + value.translation.width / frame.width))
-                    // It rests in the middle.
-                    if abs(x - 0.5) < 0.03 { x = 0.5 }
-                    guard let place, var moved = place.wrappedValue else { return }
-                    if moved.place == .avoid { moved.place = .free }
-                    moved.x = x
-                    moved.y = min(0.92, max(0.08, from.y + value.translation.height / frame.height))
-                    place.wrappedValue = moved
+    /// What the finger takes hold of. It is there also while nothing is sung.
+    private func area(_ lines: [SongLine], _ frame: CGSize, _ playing: Bool) -> CGRect {
+        var center = CGPoint(x: music.x, y: music.y), size = music.box
+        if music.place != .free {
+            let line = current(lines).map { lines[$0] }.flatMap { $0.text.isEmpty ? nil : $0 } ?? lines.first { !$0.text.isEmpty }
+            if let line {
+                let spot = self.spot(line, sung: playing)
+                center = CGPoint(x: spot.x, y: spot.y)
+                size = CGSize(width: min(1, spot.width), height: Self.usual(frame) * 3 * spot.scale / frame.height)
+            }
+        }
+        return CGRect(x: (center.x - size.width / 2) * frame.width, y: (center.y - size.height / 2) * frame.height,
+                      width: size.width * frame.width, height: size.height * frame.height)
+    }
+
+    private func handles(_ area: CGRect, _ frame: CGSize) -> some View {
+        let on = chosen.wrappedValue
+        let above = area.minY - 28 > top + 20
+        return ZStack {
+            Color.clear.contentShape(Rectangle())
+                .overlay {
+                    if on {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(.white.opacity(0.85), style: StrokeStyle(lineWidth: 1.4, dash: [6, 5]))
+                            .shadow(color: .black.opacity(0.4), radius: 2)
+                    }
                 }
-                .onEnded { _ in origin = nil })
+                .frame(width: area.width, height: area.height)
+                .onTapGesture { chosen.wrappedValue.toggle() }
+                .gesture(move(area, frame))
+                .position(x: area.midX, y: area.midY)
+            if on {
+                corner(area).position(x: max(22, area.minX), y: min(frame.height - 22, area.maxY))
+                choices.position(x: min(frame.width - 130, max(130, area.midX)), y: above ? area.minY - 28 : min(frame.height - 24, area.maxY + 28))
+            }
+        }
+    }
+
+    /// Words that are moved by hand stay where they are put.
+    private func move(_ area: CGRect, _ frame: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 3, coordinateSpace: .named("words"))
+            .updating($held) { _, state, _ in state = true }
+            .onChanged { value in
+                let from = origin ?? CGPoint(x: area.midX / frame.width, y: area.midY / frame.height)
+                origin = from
+                var x = min(0.9, max(0.1, from.x + value.translation.width / frame.width))
+                // It rests in the middle.
+                if abs(x - 0.5) < 0.025 { x = 0.5 }
+                guard let place, var moved = place.wrappedValue else { return }
+                if moved.place == .avoid { moved.place = .free }
+                moved.x = x
+                moved.y = min(0.95, max(0.05, from.y + value.translation.height / frame.height))
+                place.wrappedValue = moved
+                chosen.wrappedValue = true
+            }
+            .onEnded { _ in origin = nil }
+    }
+
+    /// One finger is enough: pulled away from the middle the frame grows.
+    private func corner(_ area: CGRect) -> some View {
+        Image(systemName: "arrow.down.left.and.arrow.up.right").font(.system(size: 12, weight: .heavy)).foregroundStyle(.black)
+            .frame(width: 28, height: 28).background(.white, in: Circle()).shadow(color: .black.opacity(0.35), radius: 3)
+            .frame(width: 48, height: 48).contentShape(Circle())
+            .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .named("words"))
+                .updating($held) { _, state, _ in state = true }
+                .onChanged { value in
+                    func far(_ point: CGPoint) -> CGFloat { hypot(point.x - area.midX, point.y - area.midY) }
+                    let from = grip ?? (music.grown, max(24, far(value.startLocation)))
+                    grip = from
+                    place?.wrappedValue?.resize(to: from.scale * far(value.location) / from.far)
+                }
+                .onEnded { _ in grip = nil })
+    }
+
+    /// The letters, the way the words come in, and a way to be without them.
+    private var choices: some View {
+        HStack(spacing: 0) {
+            Button { place?.wrappedValue?.changeLetters() } label: {
+                Text(verbatim: "Aa").font(music.lettering == .bold ? .display(15) : music.lettering.font(16)).frame(width: 52, height: 40).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Krój liter")
+            Rectangle().fill(.white.opacity(0.25)).frame(width: 1, height: 18)
+            Button { place?.wrappedValue?.style = music.style.following } label: {
+                Label { Text(music.style.title).contentTransition(.opacity) } icon: { Image(systemName: "sparkles") }
+                    .font(.footnote.weight(.semibold)).lineLimit(1).frame(width: 138, height: 40).contentShape(Rectangle())
+            }
+            Rectangle().fill(.white.opacity(0.25)).frame(width: 1, height: 18)
+            Button { chosen.wrappedValue = false; place?.wrappedValue?.words = false } label: {
+                Image(systemName: "trash").font(.footnote.weight(.semibold)).frame(width: 48, height: 40).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Bez tekstu")
+        }
+        .foregroundStyle(.white)
+        .buttonStyle(.plain)
+        .liquidGlass(Capsule())
+        .sensoryFeedback(.selection, trigger: music.style)
+        .sensoryFeedback(.selection, trigger: music.font)
     }
 }
 
@@ -563,6 +665,18 @@ extension PostMusic {
         var spot = WordPlacer.behind(line.text, style, x: x, y: y)
         spot.scale *= grown
         return spot
+    }
+
+    /// The frame of words that were put by hand, as parts of the picture.
+    var box: CGSize {
+        let width = min(1, 0.66 * grown)
+        return CGSize(width: width, height: width * 0.7 * 0.8)
+    }
+
+    mutating func resize(to scale: Double) {
+        // Words made larger or smaller by hand stay where they are.
+        if place == .avoid { place = .free }
+        size = min(place == .free ? 1.5 : Self.sizes.upperBound, max(Self.sizes.lowerBound, scale))
     }
 
     var lettering: Lettering {
@@ -591,7 +705,27 @@ private extension View {
 
 extension WordStyle {
     /// Behind somebody the words do not light up one after another.
-    var behind: WordStyle { self == .karaoke ? .line : self }
+    var behind: WordStyle { comesByWords || self == .karaoke ? .line : self }
+
+    /// The line does not come as a whole.
+    var comesByWords: Bool { [.typed, .rise, .single].contains(self) }
+
+    var following: WordStyle {
+        let all = Self.offered
+        return all[((all.firstIndex(of: self) ?? 0) + 1) % all.count]
+    }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .beat: "Do nuty"
+        case .line: "Wersy"
+        case .karaoke: "Karaoke"
+        case .plate: "Pasek"
+        case .typed: "Litera po literze"
+        case .rise: "Słowo po słowie"
+        case .single: "Jedno słowo"
+        }
+    }
 }
 
 /// One line of a song in the chosen style.
@@ -604,6 +738,8 @@ struct WordLook: View {
     let size: CGFloat
     /// How wide it may be.
     let width: CGFloat
+    /// How high, where the words stand in a frame. They grow smaller until all of them fit.
+    var height: CGFloat?
 
     /// One kind of letters for all the words of a song: only their size changes.
     private func written(_ size: CGFloat) -> Font {
@@ -620,7 +756,7 @@ struct WordLook: View {
         let sung = time.map { line.sung(at: $0, next: next) * letters } ?? letters
         let main = sung >= Double(part.before.count) * 0.7, last = sung >= Double(part.before.count + part.key.count) * 0.8
         // The size of the letters is a part of the width of the picture; `size` is that of an ordinary line.
-        let large = min(size * 2.58, width * 0.98 / (CGFloat(max(1, part.key.count)) * 0.86))
+        let large = min(height.map { $0 * 0.46 } ?? size * 2.58, width * 0.98 / (CGFloat(max(1, part.key.count)) * 0.86))
         let row = size * 1.05
         func small(_ text: String, shown: Bool) -> some View {
             Text(verbatim: text).font(written(size * 0.86))
@@ -641,29 +777,69 @@ struct WordLook: View {
             .animation(.snappy(duration: 0.14), value: [main, last])
     }
 
+    /// The size at which no word has to be broken in two.
+    private var fitting: CGFloat {
+        guard height != nil, let longest = line.text.split(separator: " ").map(\.count).max() else { return size }
+        return min(size, width / (CGFloat(longest) * 0.8))
+    }
+
+    private var done: Double { time.map { line.sung(at: $0, next: next) } ?? 1 }
+
+    /// Only the word that is sung, as large as it fits.
+    private var single: some View {
+        let words = line.text.split(separator: " ").map(String.init)
+        var at = words.indices.max { words[$0].count < words[$1].count } ?? 0
+        if time != nil {
+            var before = 0
+            for (index, word) in words.enumerated() where Double(before) <= done * Double(line.text.count) { at = index; before += word.count + 1 }
+        }
+        let word = words.indices.contains(at) ? words[at] : ""
+        let large = min(height.map { $0 * 0.6 } ?? size * 2.4, width * 0.98 / (CGFloat(max(2, word.count)) * 0.84))
+        return ZStack {
+            Text(verbatim: word).font(written(large)).lineLimit(1).minimumScaleFactor(0.3)
+                .id(at).transition(.asymmetric(insertion: .scale(scale: 0.6).combined(with: .opacity), removal: .identity))
+        }
+        .animation(.snappy(duration: 0.16), value: at)
+        .foregroundStyle(.white).shadow(color: .black.opacity(0.7), radius: size / 5, y: 1)
+    }
+
+    private func plain(_ text: Text) -> some View {
+        text.font(written(fitting)).minimumScaleFactor(height == nil ? 1 : 0.35)
+            .shadow(color: .black.opacity(0.7), radius: size / 5, y: 1).multilineTextAlignment(.center)
+    }
+
     var body: some View {
         switch style {
         case .beat: beat
-        case .line:
-            Text(verbatim: line.text).font(written(size)).foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.7), radius: size / 5, y: 1).multilineTextAlignment(.center)
-        case .karaoke:
-            Text(Self.sung(line.text, time.map { line.sung(at: $0, next: next) } ?? 1)).font(written(size))
-                .shadow(color: .black.opacity(0.7), radius: size / 5, y: 1).multilineTextAlignment(.center)
+        case .single: single
+        case .line: plain(Text(verbatim: line.text)).foregroundStyle(.white)
+        case .karaoke: plain(Text(Self.sung(line.text, done)))
+        case .rise: plain(Text(Self.sung(line.text, done, waiting: 0)))
+        case .typed: plain(Text(Self.typed(line.text, done)))
         case .plate:
-            Text(verbatim: line.text).font(written(size * 0.82)).foregroundStyle(.white).multilineTextAlignment(.center)
+            Text(verbatim: line.text).font(written(fitting * 0.82)).minimumScaleFactor(height == nil ? 1 : 0.35).foregroundStyle(.white).multilineTextAlignment(.center)
                 .padding(.horizontal, size * 0.56).padding(.vertical, size * 0.32)
                 .background(Color.brand, in: RoundedRectangle(cornerRadius: size * 0.48, style: .continuous))
         }
     }
 
-    /// Word after word lights up.
-    private static func sung(_ text: String, _ part: Double) -> AttributedString {
+    /// The letters that are not there yet keep their place, so that nothing moves.
+    private static func typed(_ text: String, _ part: Double) -> AttributedString {
+        let there = Int((part * Double(text.count)).rounded(.up))
+        var result = AttributedString(String(text.prefix(there)))
+        result.foregroundColor = .white
+        var rest = AttributedString(String(text.dropFirst(there)))
+        rest.foregroundColor = .clear
+        return result + rest
+    }
+
+    /// Word after word lights up; `waiting` is how much of the later ones is seen.
+    private static func sung(_ text: String, _ part: Double, waiting: Double = 0.4) -> AttributedString {
         var result = AttributedString()
         var before = 0
         for (index, word) in text.split(separator: " ").enumerated() {
             var piece = AttributedString((index == 0 ? "" : " ") + word)
-            piece.foregroundColor = .white.opacity(Double(before) < part * Double(max(1, text.count)) ? 1 : 0.4)
+            piece.foregroundColor = .white.opacity(Double(before) < part * Double(max(1, text.count)) ? 1 : waiting)
             before += word.count + 1
             result += piece
         }

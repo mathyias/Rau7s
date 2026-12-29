@@ -176,9 +176,11 @@ enum WordStyle: Int, Codable, CaseIterable, Sendable {
     case line, karaoke, plate
     /// A few words at a time, large and small, which come and go with the voice.
     case beat
+    /// Letter after letter, word after word, and one large word at a time.
+    case typed, rise, single
 
     /// As they are offered.
-    static let offered: [WordStyle] = [.beat, .line, .karaoke, .plate]
+    static let offered: [WordStyle] = [.beat, .line, .rise, .single, .typed, .karaoke, .plate]
 }
 
 /// A song of Apple's catalogue: its open preview, half a minute long, and the words of the fragment.

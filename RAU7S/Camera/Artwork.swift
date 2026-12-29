@@ -90,12 +90,13 @@ struct Sticker: Identifiable, Equatable {
 
         /// How many ways each of them can look; a tap on a chosen one goes to the next.
         static let looks = 3
+        static let placeLooks = 6
 
         var restyled: Content? {
             switch self {
             case .date(let day, let look): .date(day, (look + 1) % Self.looks)
             case .time(let time, let look): .time(time, (look + 1) % Self.looks)
-            case .place(let name, let look): .place(name, (look + 1) % Self.looks)
+            case .place(let name, let look): .place(name, (look + 1) % Self.placeLooks)
             case .text, .emoji, .logo, .moving: nil
             }
         }
@@ -290,6 +291,39 @@ private struct PlaceFace: View {
                 Text(verbatim: words.uppercased()).font(.display(s * 0.075)).multilineTextAlignment(.center).foregroundStyle(.white)
             }
             .shadow(color: .black.opacity(0.4), radius: s * 0.01, y: s * 0.004)
+            .fixedSize()
+        case 3:
+            HStack(spacing: s * 0.016) {
+                Image(systemName: "location.fill").font(.system(size: s * 0.045, weight: .heavy))
+                Text(verbatim: words.uppercased()).font(.display(s * 0.052)).multilineTextAlignment(.leading)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, s * 0.036).padding(.vertical, s * 0.022)
+            .background(Color.brand, in: Capsule())
+            .fixedSize()
+        case 4:
+            // A stamp in a passport.
+            VStack(spacing: s * 0.006) {
+                Text(verbatim: words.uppercased()).font(.system(size: s * 0.052, weight: .heavy, design: .monospaced)).multilineTextAlignment(.center)
+                HStack(spacing: s * 0.012) {
+                    Rectangle().frame(width: s * 0.06, height: s * 0.005)
+                    Image(systemName: "airplane").font(.system(size: s * 0.036, weight: .bold))
+                    Rectangle().frame(width: s * 0.06, height: s * 0.005)
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, s * 0.036).padding(.vertical, s * 0.024)
+            .overlay { RoundedRectangle(cornerRadius: s * 0.022, style: .continuous).strokeBorder(.white, lineWidth: s * 0.007) }
+            .padding(s * 0.012)
+            .overlay { RoundedRectangle(cornerRadius: s * 0.032, style: .continuous).strokeBorder(.white.opacity(0.7), lineWidth: s * 0.003) }
+            .shadow(color: .black.opacity(0.4), radius: s * 0.008, y: s * 0.003)
+            .fixedSize()
+        case 5:
+            HStack(alignment: .firstTextBaseline, spacing: s * 0.014) {
+                Image(systemName: "mappin").font(.system(size: s * 0.07, weight: .heavy)).foregroundStyle(Color.brand)
+                Text(verbatim: words).font(.custom("Noteworthy-Bold", fixedSize: s * 0.085)).multilineTextAlignment(.leading).foregroundStyle(.white)
+            }
+            .shadow(color: .black.opacity(0.45), radius: s * 0.01, y: s * 0.004)
             .fixedSize()
         default:
             HStack(spacing: s * 0.015) {

@@ -63,7 +63,7 @@ service cloud.firestore {
     // Where on the picture the words run and how they look.
     function validWords(m) {
       return (!('x' in m) || (m.x is number && m.x >= 0 && m.x <= 1)) && (!('y' in m) || (m.y is number && m.y >= 0 && m.y <= 1))
-        && (!('style' in m) || (m.style is int && m.style >= 0 && m.style <= 3))
+        && (!('style' in m) || (m.style is int && m.style >= 0 && m.style <= 6))
         && (!('font' in m) || (m.font is int && m.font >= 0 && m.font <= 9))
         && (!('size' in m) || (m.size is number && m.size >= 0.5 && m.size <= 2.2))
         // A place for every line, so that none lies on the person: a row of numbers for each.
