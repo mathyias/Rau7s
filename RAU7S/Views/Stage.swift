@@ -124,6 +124,7 @@ struct StageIcon: View {
 
 /// The way on (next, publish), as wide as its place.
 struct StageButton: View {
+    @Environment(\.scenePhase) private var scene
     let title: LocalizedStringKey
     var busy = false
     /// It lies on a picture.
@@ -131,7 +132,8 @@ struct StageButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        // It lies where the swipe that leaves the app begins: that swipe must not press it.
+        Button { if scene == .active { action() } } label: {
             ZStack {
                 if busy { RaulsLoader(size: 24) } else { Text(title).font(.display(15)).lineLimit(1).minimumScaleFactor(0.7) }
             }

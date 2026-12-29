@@ -102,6 +102,8 @@ struct PhotoEditor: View {
     @State private var tuning = false
     @State private var caption = ""
     @State private var writing = false
+    /// The caption as it was when its page was opened.
+    @State private var captionBefore = ""
     /// The place on the post itself; one on the picture is a sticker.
     @State private var place: String?
     @State private var findingPlace = false
@@ -166,7 +168,11 @@ struct PhotoEditor: View {
             if !Task.isCancelled { withAnimation(.easeOut(duration: 0.3)) { named = nil } }
         }
         // The app can be closed at any moment after this, and then nobody is asked.
-        .onChange(of: scene) { _, now in if now != .active { keep() } }
+        .onChange(of: scene) { _, now in
+            // Nothing has been written there: the picture is what one comes back to.
+            if now == .background, writing, !findingPlace, caption == captionBefore { writing = false }
+            if now != .active { keep() }
+        }
         .task(id: note) {
             guard !untouched else { return }
             try? await Task.sleep(for: .seconds(1.5))
@@ -856,6 +862,7 @@ struct PhotoEditor: View {
         guard !saving, rendering == nil else { return }
         selected = nil
         if narrow { tool = nil }
+        captionBefore = caption
         withAnimation(.easeOut(duration: 0.18)) { writing = true }
     }
 
