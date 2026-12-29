@@ -63,6 +63,7 @@ shoot() { # device, prefix, screen, language, wait
     { echo "no launch: $2-$3-$4"; return 0; }
   sleep "$5"
   [[ "$3" != ad ]] || sleep 8 # the feed has to come first, then it moves on to the advertisement
+  [[ "$3" != phonecopy ]] || sleep 20 # a whole film has to be made
   [[ "$3" != dropvisit ]] || sleep 6 # the Drop closes first, then the profile opens
   [[ "$3" != film-studio* && "$3" != camera-film-* ]] || sleep 14 # the sample film has to be made first
   local name="$2-$3-$4"

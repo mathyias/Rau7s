@@ -120,6 +120,46 @@
           }
         }
       }
+    },
+    "NSPhotoLibraryAddUsageDescription": {
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trendy zapisuje w Zdjęciach posty i Dropy, które sam wybierzesz."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trendy saves the posts and Drops you choose to Photos."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trendy speichert die Beiträge und Drops, die du auswählst, in Fotos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trendy enregistre dans Photos les posts et les Drops que tu choisis."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trendy guarda en Fotos las publicaciones y los Drops que elijas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trendy salva in Foto i post e i Drop che scegli."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

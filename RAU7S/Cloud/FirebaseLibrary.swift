@@ -525,6 +525,8 @@ final class FirebaseLibrary {
             for (place, post) in timeline.enumerated() where result.count < 7 || result[post.author] != nil {
                 var drop = post
                 drop.published = Date().addingTimeInterval(-3600 * Double(place * 2 % 23) - 600)
+                // Begun anew it has to have its song and the words of it again.
+                if ScreenTour.screen == "dropagain", let song = SongBook.all.first(where: { !$0.lines.isEmpty }) { drop.music = PostMusic(song); drop.film = nil }
                 result[post.author, default: []].append(drop)
             }
             return result.mapValues { Array($0.prefix(3)) }

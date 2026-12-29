@@ -160,6 +160,10 @@ struct FilmRecipe: Sendable {
     var effect: EffectStage?
     /// Rich enough to be worked on again.
     var master = false
+    /// The words of the song over the picture, for a copy that leaves the app; in the app they are drawn there.
+    var sung: SongFrames?
+    /// Whose it is, in the lower corner; made for a picture 1080 wide.
+    var mark: CGImage?
 }
 
 struct RenderedFilm: Sendable {
@@ -235,7 +239,7 @@ enum FilmRenderer {
         writer.startSession(atSourceTime: .zero)
         let context = CIContext(options: [.cacheIntermediates: false])
         let pool = FramePool(recipe.master ? .master : .film)
-        let overlay = recipe.overlay.map { CIImage(cgImage: $0) }
+        let overlay = recipe.overlay.map { CIImage(cgImage: $0) }, mark = recipe.mark.map { CIImage(cgImage: $0) }
         var count = 0, watching = true, listening = sound != nil
         do {
             // Turn by turn: a writer that gets only pictures for a while stops asking for them until the sound catches up.
@@ -246,13 +250,14 @@ enum FilmRenderer {
                 if watching, video.isReadyForMoreMediaData {
                     idle = false
                     if let sample = frames.copyNextSampleBuffer() {
+                        let words = await recipe.sung?.picture(at: CMSampleBufferGetPresentationTimeStamp(sample).seconds)
                         try autoreleasepool {
                             guard let pixels = CMSampleBufferGetImageBuffer(sample) else { return }
                             let time = CMSampleBufferGetPresentationTimeStamp(sample)
                             let taken = CIImage(cvPixelBuffer: pixels)
                             let source = recipe.effect?.apply(to: taken, at: time.seconds) ?? taken
                             var image = recipe.adjustments.apply(to: source, frame: count)
-                            if let words = recipe.words { image = words.apply(to: image, source: source, at: time.seconds) }
+                            if let behind = recipe.words { image = behind.apply(to: image, source: source, at: time.seconds) }
                             let extent = image.extent
                             if let overlay {
                                 image = overlay.transformed(by: CGAffineTransform(scaleX: extent.width / overlay.extent.width,
@@ -260,6 +265,15 @@ enum FilmRenderer {
                                     .composited(over: image)
                             }
                             for sprite in recipe.sprites { image = sprite.lay(over: image, at: time.seconds) }
+                            if let words {
+                                image = words.transformed(by: CGAffineTransform(scaleX: extent.width / words.extent.width,
+                                                                               y: extent.height / words.extent.height))
+                                    .composited(over: image)
+                            }
+                            if let mark {
+                                image = mark.transformed(by: CGAffineTransform(scaleX: extent.width / 1080, y: extent.width / 1080))
+                                    .composited(over: image)
+                            }
                             guard let frame = pool.draw(image, crop: extent, with: context),
                                   adaptor.append(frame, withPresentationTime: time) else {
                                 throw writer.error ?? LibraryError.incomplete

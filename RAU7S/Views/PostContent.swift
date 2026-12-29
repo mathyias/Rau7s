@@ -34,7 +34,6 @@ struct PostPage: View {
     @State private var chosen: String?
     /// The post whose conversation this page listens to.
     @State private var listening: String?
-    @State private var shareImage: (url: URL, image: CGImage)?
     @State private var editing = false
     @State private var deleting = false
     @State private var reporting = false
@@ -101,7 +100,6 @@ struct PostPage: View {
         }
         .onChange(of: post.id) { _, id in
             MusicPlayer.shared.stop()
-            shareImage = nil
             focus.choose(id, on: root)
         }
         // The conversation is listened to as soon as the feed is still. Every listener that answers makes the whole
@@ -132,7 +130,6 @@ struct PostPage: View {
             if let listening { store.hideComments(listening) }
             listening = nil
             MusicPlayer.shared.stop(for: post.id)
-            shareImage = nil
         }
         .sensoryFeedback(.selection, trigger: chosen) { old, _ in old != nil }
         .fullScreenCover(isPresented: $editing) {
@@ -179,9 +176,7 @@ struct PostPage: View {
     }
 
     @ViewBuilder private func picture(_ item: Post) -> some View {
-        let photo = Photo(url: store.photo(item), preview: store.preview(item), onReady: { url, bitmap in
-            if item.id == post.id { shareImage = (url, bitmap) }
-        })
+        let photo = Photo(url: store.photo(item), preview: store.preview(item))
         .overlay {
             if let film = item.film, let url = store.filmFile(item) {
                 FilmPlayer(post: item, film: film, url: url, key: focus.key + item.id)
@@ -489,12 +484,8 @@ struct PostPage: View {
             // The link opens the post in the app. Of what is for friends only, others pass nothing on.
             if !post.friendsOnly || mine {
                 Choice("Udostępnij", "square.and.arrow.up") { ShareSheet.show(AppLink.post(post.id).url) }
-                if let film = store.filmFile(post) {
-                    Choice("Wyślij film", "film") {
-                        Task { do { try await ShareSheet.film(film) } catch { store.problem = error.localizedDescription } }
-                    }
-                } else if let shareImage {
-                    Choice("Wyślij zdjęcie", "photo") { ShareSheet.show(UIImage(cgImage: shareImage.image)) }
+                Choice(post.film != nil ? "Wyślij film" : "Wyślij zdjęcie", post.film != nil ? "film" : "photo") {
+                    PhoneSaver.shared.send { try await PhoneCopy.of(post, store) }
                 }
             }
             if let song, song.online, let page = URL(string: song.link) {
@@ -504,6 +495,7 @@ struct PostPage: View {
                 Choice("Użyj tego dźwięku", "music.note") { store.use(music) }
             }
             if mine {
+                Choice("Zapisz na telefon", "square.and.arrow.down") { PhoneSaver.shared.keep { try await PhoneCopy.of(post, store) } }
                 Choice("Edytuj opis", "pencil") { editing = true }
                 Choice(post.closed ? "Włącz komentarze" : "Wyłącz komentarze", post.closed ? "text.bubble" : "bubble.left.and.exclamationmark.bubble.right") {
                     store.close(post, !post.closed)

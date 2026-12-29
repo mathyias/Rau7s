@@ -148,7 +148,7 @@ struct StageButton: View {
     }
 }
 
-private struct OnPicture: ViewModifier {
+struct OnPicture: ViewModifier {
     let on: Bool
     func body(content: Content) -> some View { if on { content.liquidGlass(Tile()) } else { content } }
 }

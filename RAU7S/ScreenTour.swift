@@ -135,11 +135,12 @@ struct TourPage: View {
         case "credits": NavigationStack { SongCredits() }
         case "crop": AvatarCropView(image: Self.drawing) { _ in }
         case "island": islands
+        case "phonecopy": CopyPage()
         default: EmptyView()
         }
     }
 
-    static func covers(_ name: String?) -> Bool { ["settings", "privacy", "privacymenu", "friendlist", "notifications", "pushsettings", "pushmenu", "account", "security", "nick", "plus", "plus-have", "verify", "verify-form", "verify-mine", "verify-have", "appearance", "editprofile", "credits", "crop", "island"].contains(name) }
+    static func covers(_ name: String?) -> Bool { ["settings", "privacy", "privacymenu", "friendlist", "notifications", "pushsettings", "pushmenu", "account", "security", "nick", "plus", "plus-have", "verify", "verify-form", "verify-mine", "verify-have", "appearance", "editprofile", "credits", "crop", "island", "phonecopy"].contains(name) }
 
     /// What the lock screen and the Dynamic Island show of a post and of a Drop on their way.
     private var islands: some View {
@@ -164,10 +165,40 @@ struct TourPage: View {
     }
 
     /// Something to crop.
-    private static let drawing = UIGraphicsImageRenderer(size: CGSize(width: 900, height: 1200)).image { context in
+    fileprivate static let drawing = UIGraphicsImageRenderer(size: CGSize(width: 900, height: 1200)).image { context in
         for row in 0..<8 {
             UIColor(hue: CGFloat(row) / 8, saturation: 0.5, brightness: 0.7, alpha: 1).setFill()
             context.fill(CGRect(x: 0, y: row * 150, width: 900, height: 150))
+        }
+    }
+
+    /// A copy for the phone, made the whole way, and what is in the file: one moment of it and how long it is heard.
+    private struct CopyPage: View {
+        @EnvironmentObject private var store: SocialStore
+        @State private var frame: UIImage?
+        @State private var words = "…"
+
+        var body: some View {
+            VStack {
+                if let frame { Image(uiImage: frame).resizable().scaledToFit() }
+                Text(verbatim: words).font(.footnote)
+            }
+            .task {
+                do {
+                    guard let song = SongBook.all.first(where: { !$0.lines.isEmpty }), let data = TourPage.drawing.jpegData(compressionQuality: 0.9) else { return }
+                    var music = PostMusic(song)
+                    music.span = 6
+                    music.style = .beat
+                    let began = Date()
+                    let made = try await PhoneCopy(ground: .photo(data), music: music, nick: store.nick(store.viewer)).make { _ in }
+                    let took = Date().timeIntervalSince(began), asset = AVURLAsset(url: made.file)
+                    let heard = try await asset.loadTracks(withMediaType: .audio).first?.load(.timeRange).duration.seconds ?? 0
+                    let seen = try await asset.loadTracks(withMediaType: .video).first?.load(.timeRange).duration.seconds ?? 0
+                    let generator = AVAssetImageGenerator(asset: asset)
+                    frame = UIImage(cgImage: try await generator.image(at: CMTime(seconds: 3.2, preferredTimescale: 600)).image)
+                    words = String(format: "film %.2f s, song %.2f s, made in %.1f s", seen, heard, took)
+                } catch { words = "failed: \(error)" }
+            }
         }
     }
 

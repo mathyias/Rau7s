@@ -157,6 +157,7 @@ struct PhotoEditor: View {
         }
         .foregroundStyle(.white)
         .tint(.white)
+        .savesToPhone()
         .preferredColorScheme(.dark)
         .disabled(saving)
         .interactiveDismissDisabled()
@@ -292,7 +293,11 @@ struct PhotoEditor: View {
             title.padding(.horizontal, 16)
             Rectangle().fill(Color.hairline).frame(height: 1)
             panel(tool ?? .look, wide: true).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipped()
-            StageButton(title: "Dalej", busy: saving || rendering != nil, action: describe).padding(.horizontal, 16)
+            HStack(spacing: 10) {
+                phoneButton(glass: false)
+                StageButton(title: "Dalej", busy: saving || rendering != nil, action: describe)
+            }
+            .padding(.horizontal, 16)
         }
         .padding(.vertical, 18)
     }
@@ -352,13 +357,29 @@ struct PhotoEditor: View {
     /// Folded: under the picture is only the way on. What is written about it comes after the picture is done.
     @ViewBuilder private func below(_ plan: StagePlan) -> some View {
         if composing == nil {
-            StageButton(title: "Dalej", busy: saving || rendering != nil, glass: plan.over, action: describe)
+            HStack(spacing: 10) {
+                phoneButton(glass: plan.over)
+                StageButton(title: "Dalej", busy: saving || rendering != nil, glass: plan.over, action: describe)
+            }
             .padding(.horizontal, 14)
             .frame(height: plan.panel.height)
             // It would shine through the glass of the window.
             .opacity(windowOpen ? 0 : 1)
             .animation(.easeOut(duration: 0.2), value: windowOpen)
         }
+    }
+
+    private func phoneButton(glass: Bool) -> some View {
+        Button { keepOnPhone(.shared) } label: {
+            Image(systemName: "square.and.arrow.down").font(.system(size: 19, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 48, height: 48)
+                .background { if !glass { Circle().fill(Color.ink.opacity(0.12)) } }
+                .modifier(OnPicture(on: glass))
+                .contentShape(Circle())
+        }
+        .buttonStyle(RailPress())
+        .disabled(saving || rendering != nil)
+        .accessibilityLabel("Zapisz na telefon")
     }
 
     private func open(_ item: StudioTool) {
@@ -873,6 +894,42 @@ struct PhotoEditor: View {
         if answers { save() } else { placing = true }
     }
 
+    /// The picture and, when something in it moves, the film, with everything that was put on them.
+    private func assemble() async throws -> (main: Data, song: PostMusic?, film: FilmRecipe?) {
+        let photo = picture, film = self.film
+        let overlay = art.rendered(over: photo)
+        let main = try await PhotoProcessor.shared.encode(photo, settings: adjustments, overlay: overlay)
+        let sprites = await MovingSprite.make(art), still = sprites.isEmpty ? overlay : art.still.rendered(over: photo)
+        if !spotsKey.isEmpty, music?.spots.isEmpty != false { await findSpots() }
+        var song = music
+        let words = behind ? music.flatMap { WordsBehind($0, finest: true) } : nil
+        if behind { song?.words = false }
+        // A photo on which something moves goes out as a short film, as long as its song.
+        var standing: FilmRecipe?
+        if film == nil, !sprites.isEmpty {
+            let base = try await PhotoProcessor.shared.encode(photo, settings: adjustments, overlay: still)
+            guard let ground = UIImage(data: base)?.cgImage else { throw LibraryError.incomplete }
+            standing = FilmRecipe(film: try await StillFilm.make(ground, length: song?.span ?? 6), adjustments: PhotoAdjustments(),
+                                  overlay: nil, keepsSound: false, sprites: sprites)
+        }
+        return (main, song, film.map {
+            FilmRecipe(film: $0, adjustments: adjustments, overlay: still, keepsSound: keepsSound && music == nil, words: words, sprites: sprites)
+        } ?? standing)
+    }
+
+    /// The post as it is now, into the photos of the phone.
+    private func keepOnPhone(_ saver: PhoneSaver) {
+        guard !saving, rendering == nil, !saver.busy else { return }
+        selected = nil
+        wordsChosen = false
+        if narrow { tool = nil }
+        saver.keep {
+            let done = try await assemble()
+            return PhoneCopy(ground: done.film.map { .film($0) } ?? .photo(done.main), music: done.song, nick: PhoneCopy.nick(store, author: store.viewer),
+                             spare: done.film.flatMap { $0.film.url == film?.url ? nil : [$0.film.url] } ?? [])
+        }
+    }
+
     private func save(as drop: DropAudience? = nil) {
         guard !saving else { return }
         writing = false
@@ -882,29 +939,11 @@ struct PhotoEditor: View {
         MusicPlayer.shared.stop(for: SongPicker.owner)
         Task {
             do {
-                let photo = picture, film = self.film
-                let overlay = art.rendered(over: photo)
-                let main = try await PhotoProcessor.shared.encode(photo, settings: adjustments, overlay: overlay)
-                let sprites = await MovingSprite.make(art), still = sprites.isEmpty ? overlay : art.still.rendered(over: photo)
-                if !spotsKey.isEmpty, music?.spots.isEmpty != false { await findSpots() }
-                var song = music
-                let words = behind ? music.flatMap { WordsBehind($0, finest: true) } : nil
-                if behind { song?.words = false }
-                // A photo on which something moves goes out as a short film, as long as its song.
-                var standing: FilmRecipe?
-                if film == nil, !sprites.isEmpty {
-                    let base = try await PhotoProcessor.shared.encode(photo, settings: adjustments, overlay: still)
-                    guard let ground = UIImage(data: base)?.cgImage else { throw LibraryError.incomplete }
-                    standing = FilmRecipe(film: try await StillFilm.make(ground, length: song?.span ?? 6), adjustments: PhotoAdjustments(),
-                                          overlay: nil, keepsSound: false, sprites: sprites)
-                }
+                let done = try await assemble()
                 gone = true
                 if made?.film != nil { shot.film?.discard() }
-                publish(NewPhoto(main: main, caption: caption.trimmingCharacters(in: .whitespacesAndNewlines), music: song, place: place,
-                                 film: film.map {
-                                     FilmRecipe(film: $0, adjustments: adjustments, overlay: still,
-                                                keepsSound: keepsSound && music == nil, words: words, sprites: sprites)
-                                 } ?? standing, drop: drop, draft: draftID))
+                publish(NewPhoto(main: done.main, caption: caption.trimmingCharacters(in: .whitespacesAndNewlines), music: done.song, place: place,
+                                 film: done.film, drop: drop, draft: draftID))
             } catch {
                 saving = false
                 self.error = error.localizedDescription
@@ -983,6 +1022,7 @@ struct PhotoEditor: View {
                 push(-0.45)
                 named = neighbour(-1)
             }
+        case "studio-saving": PhoneSaver.shared.pose(.working(0.42))
         case "studio-songs", "studio-sounds": tool = .music; music = nil
         // The island grows while the window is open: it has to go lower by itself.
         case "studio-squeeze":

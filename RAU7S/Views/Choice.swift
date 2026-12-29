@@ -244,11 +244,4 @@ enum ShareSheet {
         }
         top.present(sheet, animated: true)
     }
-
-    static func film(_ url: URL) async throws {
-        let data = try await MediaLoader.data(url)
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Trendy-\(UUID().uuidString).mp4")
-        try data.write(to: file)
-        show(file) { try? FileManager.default.removeItem(at: file) }
-    }
 }

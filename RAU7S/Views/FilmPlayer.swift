@@ -112,6 +112,9 @@ struct FilmPlayer: View {
     let url: URL
     /// The post on the page it is on, as FilmStage calls it.
     let key: String
+    /// For whom its song plays, see PhotoSong.
+    var owner: String?
+    private var listener: String { owner ?? post.id }
 
     @ObservedObject private var stage = FilmStage.shared
     @Environment(\.scenePhase) private var scene
@@ -155,7 +158,7 @@ struct FilmPlayer: View {
         // Also a song that lies on the film begins or stops there and then.
         .onChange(of: stage.loud) { _, loud in
             guard active else { return }
-            if !loud { MusicPlayer.shared.stop(for: post.id) }
+            if !loud { MusicPlayer.shared.stop(for: listener) }
             begin()
         }
         .onChange(of: stage.held) { _, held in
@@ -197,8 +200,8 @@ struct FilmPlayer: View {
         if !stage.held { loop.player.play() }
         // A song belongs to the film as its sound does, so it is heard together with the others.
         if stage.loud, let music = post.music, let song = SongBook.song(music) {
-            MusicPlayer.shared.lie(on: loop.player, for: post.id)
-            MusicPlayer.shared.play(song, from: music.start, for: post.id, span: music.span)
+            MusicPlayer.shared.lie(on: loop.player, for: listener)
+            MusicPlayer.shared.play(song, from: music.start, for: listener, span: music.span)
         }
     }
 }

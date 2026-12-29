@@ -20,6 +20,7 @@ enum Rail {
 private struct RailColumnKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
 private struct RailBaseKey: EnvironmentKey { static let defaultValue = 0 }
 private struct OnRailKey: EnvironmentKey { static let defaultValue = false }
+private struct RailShadeKey: EnvironmentKey { static let defaultValue = false }
 
 extension EnvironmentValues {
     /// How wide the column of the clock is; zero on an iPhone without it.
@@ -31,6 +32,11 @@ extension EnvironmentValues {
     fileprivate var railBase: Int {
         get { self[RailBaseKey.self] }
         set { self[RailBaseKey.self] = newValue }
+    }
+    /// The buttons lie on a picture: a dark ground under the signs keeps them seen on a bright one.
+    var railShade: Bool {
+        get { self[RailShadeKey.self] }
+        set { self[RailShadeKey.self] = newValue }
     }
     fileprivate var onRail: Bool {
         get { self[OnRailKey.self] }
@@ -75,11 +81,13 @@ private struct RailSpot<Tiles: View>: ViewModifier {
 
 struct RailTileStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.railShade) private var shade
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 19, weight: .semibold)).lineLimit(1)
             .frame(width: Rail.side, height: Rail.side)
+            .background { if shade { Tile().fill(.black.opacity(0.5)) } }
             .liquidGlass(Tile())
             .contentShape(Tile())
             .opacity(enabled ? 1 : 0.4)

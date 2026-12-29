@@ -125,6 +125,7 @@ private struct SignedInView: View {
 
     var body: some View {
         content
+            .savesToPhone()
             .id(store.viewer)
             .environmentObject(store)
     }

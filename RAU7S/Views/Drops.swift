@@ -211,6 +211,7 @@ struct DropViewer: View {
     @Environment(\.scenePhase) private var scene
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var stage = FilmStage.shared
+    @ObservedObject private var saver = PhoneSaver.shared
     @StateObject private var clock = DropClock()
     @State private var turn = 0
     @State private var place = 0
@@ -247,7 +248,7 @@ struct DropViewer: View {
     private var mine: Bool { person == store.viewer }
     private var bare: Bool { held && lasting }
     private var paused: Bool { held || waiting }
-    private var waiting: Bool { typing || sending || listing || asking || reporting || scene != .active }
+    private var waiting: Bool { typing || sending || listing || asking || reporting || saver.busy || scene != .active }
 
     var body: some View {
         NavigationStack {
@@ -278,7 +279,9 @@ struct DropViewer: View {
             .toolbarBackground(.hidden, for: .navigationBar)
             .rail { if let drop { tools(drop) } }
             .backTile()
+            .environment(\.railShade, true)
         }
+        .savesToPhone()
         .environment(\.colorScheme, .dark)
         .onAppear {
             open = true
@@ -288,7 +291,15 @@ struct DropViewer: View {
             #if DEBUG
             if ScreenTour.screen == "drophold" { held = true }
             // Begun anew it has to run again: the picture shows the bar on its way.
-            if ScreenTour.screen == "dropagain" { Task { try? await Task.sleep(for: .seconds(2)); back() } }
+            if ScreenTour.screen == "dropagain" {
+                stage.loud = true
+                Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    pull = 1
+                    withAnimation(.snappy) { pull = 0 }
+                    back()
+                }
+            }
             if ScreenTour.screen == "dropvisit", let person = queue.people.first { Task { try? await Task.sleep(for: .seconds(2)); visit(person) } }
             #endif
         }
@@ -327,18 +338,18 @@ struct DropViewer: View {
     // MARK: The picture
 
     private func card(_ drop: Post, _ person: Person, _ plan: DropPlan) -> some View {
-        let round = visit
+        let round = visit, key = showing(drop)
         return Color.black
             .overlay {
                 Photo(url: store.photo(drop), preview: store.preview(drop), onReady: { _, _ in pictured.insert(drop.id) })
                     .overlay {
                         if let film = drop.film, let url = store.filmFile(drop) {
-                            FilmPlayer(post: drop, film: film, url: url, key: "drop/" + drop.id)
+                            FilmPlayer(post: drop, film: film, url: url, key: key, owner: key)
                         } else if let music = drop.music {
-                            PhotoSong(post: drop, music: music, key: "drop/" + drop.id)
+                            PhotoSong(post: drop, music: music, key: key, owner: key)
                         }
                     }
-                    .overlay { if let music = drop.music, music.words { SongWords(music: music, owner: drop.id) } }
+                    .overlay { if let music = drop.music, music.words { SongWords(music: music, owner: key) } }
                     .id(round)
             }
             // Held, only the picture is there.
@@ -498,6 +509,7 @@ struct DropViewer: View {
                         store.keepAsPost(drop)
                         dismiss()
                     }
+                    Choice("Zapisz na telefon", "square.and.arrow.down") { saver.keep { try await PhoneCopy.of(drop, store) } }
                     Choice("Usuń Drop", "trash", .destructive) {
                         Task { if await store.removeDrop(drop) { leave(drop) } }
                     }
@@ -532,11 +544,12 @@ struct DropViewer: View {
         start()
     }
 
+    /// One showing of a Drop. The same one anew is another: what is left of the showing before cannot touch its sound.
+    private func showing(_ drop: Post) -> String { "drop/\(drop.id)#\(visit)" }
+
     private func start() {
         clock.part = 0
-        // The same Drop anew has the same song: it may only begin once the one before is gone, or that would stop it.
         MusicPlayer.shared.stop()
-        stage.show(nil)
         // The film of the visit before is of no use any more, even if it is the same one.
         stage.plays(nil, as: nil)
         visit += 1
@@ -565,12 +578,7 @@ struct DropViewer: View {
 
     private func arrive() {
         guard let drop else { return }
-        let round = visit
-        Task {
-            try? await Task.sleep(for: .milliseconds(40))
-            // It may have been closed meanwhile.
-            if round == visit, open { stage.show("drop/" + drop.id) }
-        }
+        if open { stage.show(showing(drop)) }
         store.sawDrop(drop)
         // The song is brought ahead, so that it is heard at once when the sound is turned on.
         if let music = drop.music, let song = SongBook.song(music) { Task { try? await MusicPlayer.fetch(song) } }
@@ -598,7 +606,7 @@ struct DropViewer: View {
         #else
         let length = usual
         #endif
-        let key = "drop/" + drop.id
+        let key = showing(drop)
         var before = Date(), waited = 0.0, reached = 0.0
         for await _ in Frames.beats() {
             guard !Task.isCancelled else { return }

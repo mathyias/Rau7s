@@ -158,6 +158,7 @@ struct PlusPage: View {
             }
             PointList {
                 PointRow(sign: "rectangle.slash", title: "Feed bez reklam", words: "Działa od razu po zakupie.")
+                PointRow(sign: "square.and.arrow.down", title: "Zapis bez znaku", words: "Twoje posty i Dropy zapiszesz na telefonie bez znaku Trendy.")
                 PointRow(sign: "checkmark.square", title: "Znaczek weryfikacji", words: "Poprosisz o niego w ustawieniach. Najpierw sprawdzamy, czy konto jest Twoje. Jeśli odmówimy, reszta Trendy+ działa dalej.")
             }
         }
