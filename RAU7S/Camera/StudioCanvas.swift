@@ -17,8 +17,9 @@ struct StudioCanvas<Moving: View, Words: View>: View {
     let slidEnd: (CGFloat) -> Void
     /// The film, when it is one: it lies over its first picture, under everything that is put on it.
     @ViewBuilder let moving: Moving
-    /// Where the words of the song stand and how large they are, for two fingers to take hold of them.
-    let sung: (center: CGPoint, scale: Double)?
+    /// The frame of the words of the song, in parts of the picture, and how large they are, for two fingers to take hold of.
+    let sung: (area: CGRect, scale: Double)?
+    @Binding var wordsChosen: Bool
     let resize: (Double) -> Void
     /// The words themselves, over everything.
     @ViewBuilder let words: Words
@@ -29,7 +30,11 @@ struct StudioCanvas<Moving: View, Words: View>: View {
     @State private var dragStart = CGPoint.zero
     @State private var overBin = false
     @State private var pinchStart: CGFloat?
-    @State private var turnStart: Angle?
+    /// The angle there was when the fingers really began to turn, and how far they had turned by then.
+    @State private var turnStart: (angle: Angle, from: Angle)?
+    /// Until the last finger is gone. A gesture that the system breaks off has no end of its own.
+    @GestureState private var shaping = false
+    @GestureState private var pulling = false
     private enum Held { case sticker(UUID), words }
     /// What two fingers have taken hold of.
     @State private var held: Held?
@@ -46,8 +51,9 @@ struct StudioCanvas<Moving: View, Words: View>: View {
             ZStack {
                 Image(decorative: image, scale: 1).resizable()
                     .contentShape(Rectangle())
-                    .onTapGesture { selected = nil }
+                    .onTapGesture { selected = nil; wordsChosen = false }
                     .gesture(DragGesture(minimumDistance: 14)
+                        .updating($pulling) { _, state, _ in state = true }
                         .onChanged { value in
                             guard editable, held == nil, sliding || abs(value.translation.width) > abs(value.translation.height) * 1.3 else { return }
                             sliding = true
@@ -75,6 +81,18 @@ struct StudioCanvas<Moving: View, Words: View>: View {
             .simultaneousGesture(shape(size), including: editable && pen == nil ? .all : .subviews)
         }
         .onChange(of: drawing || dragging != nil) { _, now in busy = now }
+        .onChange(of: selected) { _, now in if now != nil { wordsChosen = false } }
+        .onChange(of: wordsChosen) { _, now in if now { selected = nil } }
+        .onChange(of: shaping) { _, now in if !now { release() } }
+        .onChange(of: pulling) { _, now in
+            guard !now else { return }
+            // After the end of the gesture, if it had one.
+            Task { @MainActor in
+                guard !pulling else { return }
+                dragging = nil; overBin = false; drawing = false
+                if sliding { sliding = false; slidEnd(0) }
+            }
+        }
         .aspectRatio(CGFloat(image.width) / CGFloat(image.height), contentMode: .fit)
         .sensoryFeedback(.impact(weight: .medium), trigger: overBin) { _, over in over }
         .accessibilityElement(children: .contain)
@@ -103,6 +121,7 @@ struct StudioCanvas<Moving: View, Words: View>: View {
             }
             .gesture(
                 DragGesture(minimumDistance: 3, coordinateSpace: .named("studio"))
+                    .updating($pulling) { _, state, _ in state = true }
                     .onChanged { value in
                         if dragging != sticker.id {
                             dragging = sticker.id
@@ -148,26 +167,37 @@ struct StudioCanvas<Moving: View, Words: View>: View {
             .allowsHitTesting(false)
     }
 
-    /// Two fingers turn and resize whatever is closest to them; far from everything, the chosen one.
+    /// Two fingers turn and resize what lies under them; where nothing does, or the chosen one does too, the chosen one.
     private func take(at place: CGPoint, _ size: CGSize) -> Held? {
         func far(_ center: CGPoint) -> CGFloat { hypot(center.x * size.width - place.x, center.y * size.height - place.y) }
-        var best: (held: Held, far: CGFloat)?
-        for sticker in art.stickers where far(sticker.center) < best?.far ?? .infinity { best = (.sticker(sticker.id), far(sticker.center)) }
-        if let sung, far(sung.center) < best?.far ?? .infinity { best = (.words, far(sung.center)) }
-        if let best, best.far < size.width * 0.28 { return best.held }
-        if let selected, art.stickers.contains(where: { $0.id == selected }) { return .sticker(selected) }
-        return best?.held
+        let under = art.stickers.filter { far($0.center) < max(48, size.width * 0.22 * $0.scale) }
+        let words = sung.map { $0.area.insetBy(dx: -0.04, dy: -0.04).contains(CGPoint(x: place.x / size.width, y: place.y / size.height)) } ?? false
+        if wordsChosen, sung != nil, words || under.isEmpty { return .words }
+        if let selected, art.stickers.contains(where: { $0.id == selected }), under.contains(where: { $0.id == selected }) || under.isEmpty && !words {
+            return .sticker(selected)
+        }
+        let near = (under.isEmpty && !words ? art.stickers : under).min { far($0.center) < far($1.center) }
+        let middle = sung.map { far(CGPoint(x: $0.area.midX, y: $0.area.midY)) } ?? .infinity
+        guard let near else { return sung == nil ? nil : .words }
+        if words, middle < far(near.center) { return .words }
+        if under.isEmpty, !words, middle < far(near.center) { return .words }
+        return under.isEmpty && words ? .words : .sticker(near.id)
     }
 
     private func shape(_ size: CGSize) -> some Gesture {
         SimultaneousGesture(MagnifyGesture(), RotateGesture())
+            .updating($shaping) { _, state, _ in state = true }
             .onChanged { value in
                 if held == nil {
                     guard let place = value.first?.startLocation ?? value.second?.startLocation else { return }
                     held = take(at: place, size)
                     // The first finger had begun to push the filter: it goes back.
                     if sliding { sliding = false; slidEnd(0) }
-                    if case .sticker(let id) = held { selected = id }
+                    switch held {
+                    case .sticker(let id): selected = id
+                    case .words: wordsChosen = true
+                    case nil: break
+                    }
                 }
                 if case .words = held, let sung, let pinch = value.first {
                     let start = pinchStart ?? sung.scale
@@ -180,17 +210,25 @@ struct StudioCanvas<Moving: View, Words: View>: View {
                     pinchStart = start
                     change(id) { $0.scale = min(4, max(0.35, start * pinch.magnification)) }
                 }
-                if let turn = value.second {
-                    let start = turnStart ?? sticker.angle
-                    turnStart = start
-                    change(id) { $0.angle = start + turn.rotation }
+                if let turn = value.second?.rotation {
+                    // Two fingers never stand quite still: it turns only once they mean it, and rests when it is straight.
+                    if turnStart == nil, abs(turn.degrees) > 12 { turnStart = (sticker.angle, turn) }
+                    if let start = turnStart {
+                        var angle = (start.angle + turn - start.from).degrees
+                        let straight = (angle / 90).rounded() * 90
+                        if abs(angle - straight) < 5 { angle = straight }
+                        change(id) { $0.angle = .degrees(angle) }
+                    }
                 }
             }
-            .onEnded { _ in pinchStart = nil; turnStart = nil; held = nil }
+            .onEnded { _ in release() }
     }
+
+    private func release() { pinchStart = nil; turnStart = nil; held = nil }
 
     private func draw(_ pen: (brush: Brush, ink: Int, width: CGFloat), size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .named("studio"))
+            .updating($pulling) { _, state, _ in state = true }
             .onChanged { value in
                 let point = CGPoint(x: value.location.x / size.width, y: value.location.y / size.height)
                 guard drawing, !art.strokes.isEmpty else {

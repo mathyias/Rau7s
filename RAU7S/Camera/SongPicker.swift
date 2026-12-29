@@ -398,7 +398,7 @@ struct SongPicker: View {
         ScrollView(.horizontal) { HStack(spacing: 6) {
             chip(Text("Bez tekstu"), !music.words) { self.music?.words = false }
             ForEach(WordStyle.offered, id: \.self) { style in
-                chip(Text(Self.name(style)), music.words && music.style == style) {
+                chip(Text(style.title), music.words && music.style == style) {
                     self.music?.words = true
                     self.music?.style = style
                     WordStyle.last = style
@@ -407,15 +407,6 @@ struct SongPicker: View {
         } }
         .scrollIndicators(.hidden)
         .lineLimit(1)
-    }
-
-    private static func name(_ style: WordStyle) -> LocalizedStringKey {
-        switch style {
-        case .beat: "Do nuty"
-        case .line: "Wersy"
-        case .karaoke: "Karaoke"
-        case .plate: "Pasek"
-        }
     }
 
     @ViewBuilder private func words(_ song: Song, _ music: PostMusic) -> some View {
@@ -813,8 +804,8 @@ extension WordStyle {
 extension WordPlace {
     /// As it was chosen the last time.
     static var last: WordPlace {
-        get { (UserDefaults.standard.object(forKey: "wordPlace") as? Int).flatMap(WordPlace.init(rawValue:)) ?? .avoid }
-        set { UserDefaults.standard.set(newValue.rawValue, forKey: "wordPlace") }
+        get { (UserDefaults.standard.object(forKey: "wordStands") as? Int).flatMap(WordPlace.init(rawValue:)) ?? .free }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "wordStands") }
     }
 }
 

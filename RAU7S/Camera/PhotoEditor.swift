@@ -96,6 +96,8 @@ struct PhotoEditor: View {
     @State private var composing: Sticker?
     /// The hour and the day that can be put on the picture.
     private let opened = Date()
+    /// The frame of the words of the song is taken hold of.
+    @State private var wordsChosen = false
     /// The sliders instead of the looks.
     @State private var tuning = false
     @State private var caption = ""
@@ -176,7 +178,11 @@ struct PhotoEditor: View {
             if wanted { try? await Task.sleep(for: .milliseconds(120)) }
             if !Task.isCancelled { windowOpen = wanted }
         }
-        .sheet(isPresented: $windowOpen, onDismiss: { if narrow { tool = nil } }) {
+        .sheet(isPresented: $windowOpen, onDismiss: {
+            // The words of a song that has just been chosen can be put right at once.
+            if inWindow == .music, music?.words == true { wordsChosen = true }
+            if narrow { tool = nil }
+        }) {
             window.environmentObject(store)
         }
         .onChange(of: tool, initial: true) { _, now in
@@ -246,7 +252,7 @@ struct PhotoEditor: View {
             name
             Spacer(minLength: 0)
             if let music, let song = SongBook.song(music) {
-                Button { selected = nil; writing = false; tool = .music } label: {
+                Button { selected = nil; wordsChosen = false; writing = false; tool = .music } label: {
                     HStack(spacing: 7) {
                         SongCover(song: song, size: 24)
                         HStack(spacing: 6) {
@@ -351,6 +357,7 @@ struct PhotoEditor: View {
 
     private func open(_ item: StudioTool) {
         selected = nil
+        wordsChosen = false
         if item == .text {
             composing = Sticker(content: .text("", .bold, ink: 0, plate: false))
             return
@@ -454,14 +461,14 @@ struct PhotoEditor: View {
                 }
                 .allowsHitTesting(false)
             }
-        }, sung: music.flatMap { $0.words && rendering == nil ? (CGPoint(x: $0.x, y: $0.y), $0.grown) : nil }, resize: { size in
-            // Words made larger or smaller by hand stay where they are.
-            if music?.place == .avoid { music?.place = .free }
-            music?.size = min(PostMusic.sizes.upperBound, max(PostMusic.sizes.lowerBound, size))
-        }, words: {
+        }, sung: music.flatMap { music in
+            guard music.words, rendering == nil else { return nil }
+            let box = music.place == .free ? music.box : CGSize(width: 0.9, height: 0.3)
+            return (CGRect(x: music.x - box.width / 2, y: music.y - box.height / 2, width: box.width, height: box.height), music.grown)
+        }, wordsChosen: $wordsChosen, resize: { music?.resize(to: $0) }, words: {
             // Dragged to where they should run; not while something is drawn or a sticker is moved.
             if let music, music.words, rendering == nil {
-                SongWords(music: music, owner: SongPicker.owner, place: $music, inFilm: behind)
+                SongWords(music: music, owner: SongPicker.owner, place: $music, chosen: $wordsChosen, inFilm: behind)
                     .allowsHitTesting(!busy && tool != .draw)
             }
         }) { sticker in
@@ -934,6 +941,21 @@ struct PhotoEditor: View {
             music = SongBook.all.first.map { PostMusic($0) }
             music?.words = false
         case "studio-look": tool = .look
+        case "studio-look-b":
+            adjustments.look = FilmLook.allCases[4]
+            tool = .look
+        case "studio-frame", "studio-frame-b", "studio-frame-c":
+            music = SongBook.all.first.map { PostMusic($0) }
+            music?.style = screen.hasSuffix("b") ? .single : screen.hasSuffix("c") ? .rise : .line
+            if screen.hasSuffix("b") { music?.resize(to: 0.7); music?.y = 0.4 }
+            if screen.hasSuffix("c") { music?.resize(to: 1.4) }
+            Task { try? await Task.sleep(for: .seconds(1)); wordsChosen = true }
+        case "studio-places":
+            art.strokes = []
+            music = nil
+            art.stickers = (0..<Sticker.Content.placeLooks).map {
+                Sticker(content: .place("Rynek Główny", $0), center: CGPoint(x: 0.4, y: 0.16 + Double($0) * 0.14))
+            }
         case "studio-letters", "studio-letters-b":
             art = Artwork()
             music = SongBook.all.first.map { PostMusic($0) }
@@ -1035,6 +1057,8 @@ private struct StickerShelf: View {
     let opened: Date
     let add: (Sticker.Content) -> Void
     @State private var markingPlace = false
+    /// How the place that is looked for will look.
+    @State private var placeLook = 0
     /// The moving ones stand still while a finger scrolls: twenty of them at once made it stutter.
     @State private var settled = false
     @State private var scrolled = false
@@ -1052,9 +1076,20 @@ private struct StickerShelf: View {
         ScrollView {
             // Only the rows on the screen move.
             LazyVStack(spacing: 12) {
-                HStack(spacing: 8) {
-                    Button { markingPlace = true } label: { wideMark { Label("Miejsce", systemImage: "mappin.and.ellipse") } }
-                    Button { add(.logo) } label: { wideMark { Wordmark().frame(width: 60, height: 15) } }
+                // Where it was, already as it will look; the place itself is chosen after that.
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Miejsce").font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.65)).accessibilityAddTraits(.isHeader)
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 8) {
+                            ForEach(0..<Sticker.Content.placeLooks, id: \.self) { look in
+                                face(.place(String(localized: "Miejsce"), look), "Miejsce") { placeLook = look; markingPlace = true }
+                            }
+                            face(.logo, "Trendy")
+                        }
+                        .padding(.horizontal, 14)
+                    }
+                    .scrollIndicators(.hidden)
+                    .padding(.horizontal, -14)
                 }
                 ForEach(MovingSticker.Theme.allCases) { movingRow($0) }
                 // As they will look on the picture.
@@ -1086,7 +1121,7 @@ private struct StickerShelf: View {
             try? await Task.sleep(for: .milliseconds(450))
             settled = true
         }
-        .sheet(isPresented: $markingPlace) { PlacePicker(chosen: nil) { if let name = $0 { add(.place(name, 0)) } } }
+        .sheet(isPresented: $markingPlace) { PlacePicker(chosen: nil) { if let name = $0 { add(.place(name, placeLook)) } } }
     }
 
     /// The moving ones of one theme, moving already here.
@@ -1113,15 +1148,8 @@ private struct StickerShelf: View {
         }
     }
 
-    private func wideMark(@ViewBuilder label: () -> some View) -> some View {
-        label()
-            .font(.footnote.weight(.semibold)).lineLimit(1)
-            .frame(maxWidth: .infinity).frame(height: 40)
-            .background(.white.opacity(0.12), in: Tile()).contentShape(Tile())
-    }
-
-    private func face(_ content: Sticker.Content, _ name: LocalizedStringKey) -> some View {
-        Button { add(content) } label: {
+    private func face(_ content: Sticker.Content, _ name: LocalizedStringKey, action: (() -> Void)? = nil) -> some View {
+        Button { if let action { action() } else { add(content) } } label: {
             StickerFace(sticker: Sticker(content: content), unit: 215)
                 .padding(.horizontal, 12)
                 .frame(minWidth: 84).frame(height: 78)
@@ -1150,6 +1178,8 @@ private struct Wheel<Item: Hashable, Face: View>: View {
     let choose: (Item) -> Void
     let face: (Item) -> Face
     @State private var at: Int?
+    /// The row stands at the chosen one. Before that it stands at its beginning, which nobody has chosen.
+    @State private var ready = false
     private static var side: CGFloat { 62 }
 
     init(items: [Item], selected: Item, wait: Duration, title: @escaping (Item) -> LocalizedStringKey, choose: @escaping (Item) -> Void,
@@ -1160,12 +1190,11 @@ private struct Wheel<Item: Hashable, Face: View>: View {
         self.title = title
         self.choose = choose
         self.face = face
-        _at = State(initialValue: items.firstIndex(of: selected))
     }
 
     var body: some View {
         VStack(spacing: 8) {
-            Text(title(at.flatMap { items.indices.contains($0) ? items[$0] : nil } ?? selected))
+            Text(title(ready ? at.flatMap { items.indices.contains($0) ? items[$0] : nil } ?? selected : selected))
                 .font(.subheadline.weight(.semibold)).lineLimit(1).contentTransition(.opacity)
             GeometryReader { proxy in
                 ScrollView(.horizontal) {
@@ -1175,6 +1204,7 @@ private struct Wheel<Item: Hashable, Face: View>: View {
                                 face(items[index]).frame(width: Self.side, height: Self.side).clipShape(Circle())
                                     .scaleEffect(at == index ? 1 : 0.86)
                                     .contentShape(Circle())
+                                    .shrinksAtEnds()
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(Text(title(items[index])))
@@ -1189,17 +1219,26 @@ private struct Wheel<Item: Hashable, Face: View>: View {
                 .contentMargins(.horizontal, max(0, (proxy.size.width - Self.side) / 2), for: .scrollContent)
                 .scrollTargetBehavior(.viewAligned)
                 .scrollPosition(id: $at, anchor: .center)
+                .modifier(ShrinkingRow())
                 .overlay { Circle().strokeBorder(.white, lineWidth: 3).frame(width: 74, height: 74).allowsHitTesting(false) }
             }
             .frame(height: 78)
         }
-        .sensoryFeedback(.selection, trigger: at)
+        .sensoryFeedback(.selection, trigger: at) { _, _ in ready }
+        .task {
+            // The row knows how wide it is only once its window stands.
+            for pause in [60, 260] {
+                try? await Task.sleep(for: .milliseconds(pause))
+                at = items.firstIndex(of: selected)
+            }
+            ready = true
+        }
         .onChange(of: selected) { _, now in
             guard let index = items.firstIndex(of: now), index != at else { return }
             withAnimation(.snappy(duration: 0.3)) { at = index }
         }
         .task(id: at) {
-            guard let at, items.indices.contains(at), items[at] != selected else { return }
+            guard ready, let at, items.indices.contains(at), items[at] != selected else { return }
             try? await Task.sleep(for: wait)
             if !Task.isCancelled { choose(items[at]) }
         }
