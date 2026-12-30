@@ -272,7 +272,7 @@ struct SoundMaker: View {
                     .accessibilityLabel("Początek fragmentu")
                 }
             }
-            TextField("Nazwa dźwięku", text: $name)
+            TextField("Nazwa dźwięku", text: $name, prompt: Text("Nazwa dźwięku").foregroundStyle(Color.textHint))
                 .font(.body.weight(.semibold))
                 .submitLabel(.done)
                 .padding(.horizontal, 16).frame(height: 52)

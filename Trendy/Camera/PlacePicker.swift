@@ -134,7 +134,7 @@ struct PlacePicker: View {
             }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.white.opacity(0.76))
-                TextField("Miasto, lokal, adres…", text: $words).autocorrectionDisabled().submitLabel(.search)
+                TextField("Miasto, lokal, adres…", text: $words, prompt: Text("Miasto, lokal, adres…").foregroundStyle(.white.opacity(0.7))).autocorrectionDisabled().submitLabel(.search)
                 if !words.isEmpty {
                     Button { words = "" } label: { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.plain).foregroundStyle(.white.opacity(0.6)).accessibilityLabel("Wyczyść wyszukiwanie")

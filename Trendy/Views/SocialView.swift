@@ -909,7 +909,7 @@ struct ProfileEditor: View {
                 HStack(alignment: .top, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
                         caption("Nazwa wyświetlana")
-                        TextField("Imię i nazwisko", text: $name)
+                        TextField("Imię i nazwisko", text: $name, prompt: Text("Imię i nazwisko").foregroundStyle(Color.textHint))
                             .font(.heading(20))
                             .textInputAutocapitalization(.words)
                             .frame(minHeight: 40)
@@ -929,7 +929,7 @@ struct ProfileEditor: View {
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(bio.count > 160 ? Color.red : Color.textSecondary)
                     }
-                    TextField("Napisz coś o sobie. Oznacz znajomych przez @.", text: $bio, axis: .vertical)
+                    TextField("Napisz coś o sobie. Oznacz znajomych przez @.", text: $bio, prompt: Text("Napisz coś o sobie. Oznacz znajomych przez @.").foregroundStyle(Color.textHint), axis: .vertical)
                         .font(.body).lineSpacing(2)
                         .lineLimit(3...8)
                     MentionSuggestions(text: $bio).padding(.horizontal, -14)

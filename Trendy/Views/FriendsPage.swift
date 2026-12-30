@@ -24,7 +24,7 @@ struct FriendsPage: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Color.textSecondary)
-                    TextField("Szukaj znajomych", text: $search)
+                    TextField("Szukaj znajomych", text: $search, prompt: Text("Szukaj znajomych").foregroundStyle(Color.textHint))
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                 }
                 .font(.subheadline)

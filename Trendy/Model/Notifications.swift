@@ -139,7 +139,7 @@ struct NotificationsView: View {
                     ForEach(incoming, id: \.self) { person in pending(person, incoming: true) }
                     ForEach(sent, id: \.self) { person in pending(person, incoming: false) }
                 } header: {
-                    Text("Oczekujące na potwierdzenie").font(.footnote.weight(.semibold)).textCase(nil)
+                    Text("Oczekujące na potwierdzenie").font(.footnote.weight(.semibold)).foregroundStyle(Color.textSecondary).textCase(nil)
                 }
             }
             ForEach(groups, id: \.day) { group in
@@ -155,7 +155,7 @@ struct NotificationsView: View {
                         for index in offsets { store.notifications.remove(group.items[index].id) }
                     }
                 } header: {
-                    Text(dayTitle(group.day)).font(.footnote.weight(.semibold)).textCase(nil)
+                    Text(dayTitle(group.day)).font(.footnote.weight(.semibold)).foregroundStyle(Color.textSecondary).textCase(nil)
                 }
             }
             if store.notifications.more {

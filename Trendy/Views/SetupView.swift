@@ -88,7 +88,7 @@ struct SetupView: View {
             } fields: {
                 VStack(alignment: .leading, spacing: 20) {
                     AccountField(title: "Nazwa wyświetlana", active: focus == .name) {
-                        TextField("Imię lub pseudonim", text: $name)
+                        TextField("Imię lub pseudonim", text: $name, prompt: Text("Imię lub pseudonim").foregroundStyle(Color.textHint))
                             .textContentType(.name).textInputAutocapitalization(.words)
                             .focused($focus, equals: .name).submitLabel(.next).onSubmit { focus = .nick }
                     }
@@ -98,7 +98,7 @@ struct SetupView: View {
                             TextField("nick", text: Binding(get: { handle }, set: { new in
                                 if new != handle { ownNick = true }
                                 handle = String(new.lowercased().filter { !$0.isWhitespace && $0 != "@" }.prefix(30))
-                            }))
+                            }), prompt: Text("nick").foregroundStyle(Color.textHint))
                             .textInputAutocapitalization(.never).keyboardType(.asciiCapable).autocorrectionDisabled()
                             .focused($focus, equals: .nick).submitLabel(.done)
                             sign
@@ -142,7 +142,7 @@ struct SetupView: View {
                         }
                     }
                     AccountField(title: "O mnie", active: focus == .bio) {
-                        TextField("Kilka słów o Tobie", text: $bio, axis: .vertical).lineLimit(1...4)
+                        TextField("Kilka słów o Tobie", text: $bio, prompt: Text("Kilka słów o Tobie").foregroundStyle(Color.textHint), axis: .vertical).lineLimit(1...4)
                             .focused($focus, equals: .bio)
                             .onChange(of: bio) { if bio.count > 160 { bio = String(bio.prefix(160)) } }
                     }

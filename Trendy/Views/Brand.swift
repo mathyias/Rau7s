@@ -416,6 +416,8 @@ extension Color {
     /// Text and line tiers that follow the appearance: white on graphite, black on the light canvas.
     static let textPrimary = adaptive(dark: UIColor(white: 1, alpha: 0.97), light: UIColor(white: 0, alpha: 0.93))
     static let textSecondary = adaptive(dark: UIColor(white: 1, alpha: 0.70), light: UIColor(white: 0, alpha: 0.65))
+    /// What an empty field asks for: quieter than what is typed, still easy to read.
+    static let textHint = adaptive(dark: UIColor(white: 1, alpha: 0.60), light: UIColor(white: 0, alpha: 0.56))
     static let hairline = adaptive(dark: UIColor(white: 1, alpha: 0.13), light: UIColor(white: 0, alpha: 0.12))
     /// Pure ink for selected states and thin overlays: white in dark, black in light.
     static let ink = adaptive(dark: .white, light: .black)
@@ -945,7 +947,7 @@ struct SearchField: View {
             } else {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.textSecondary)
             }
-            TextField(prompt, text: $text)
+            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Color.textHint))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)

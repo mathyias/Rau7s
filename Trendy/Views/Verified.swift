@@ -137,7 +137,7 @@ struct VerificationPage: View {
                         NavigationLink { PlusPage().backTile() } label: { Label("Zobacz Trendy+", systemImage: "plus").font(.body.weight(.semibold)) }
                     }
                 } footer: {
-                    Text("Znaczek jest częścią Trendy+. Po zakupie wrócisz tutaj i poprosisz o sprawdzenie konta.")
+                    Text("Znaczek jest częścią Trendy+. Po zakupie wrócisz tutaj i poprosisz o sprawdzenie konta.").foregroundStyle(Color.textSecondary)
                 }
                 .listRowBackground(Color.surface)
             }
@@ -145,9 +145,9 @@ struct VerificationPage: View {
                 Section {
                     Text(verbatim: note)
                 } header: {
-                    Text("Dlaczego nie tym razem")
+                    Text("Dlaczego nie tym razem").foregroundStyle(Color.textSecondary)
                 } footer: {
-                    if let waiting { Text("Poprosisz znowu od \(waiting.formatted(date: .long, time: .omitted)).") }
+                    if let waiting { Text("Poprosisz znowu od \(waiting.formatted(date: .long, time: .omitted)).").foregroundStyle(Color.textSecondary) }
                 }
                 .listRowBackground(Color.surface)
             }
@@ -175,7 +175,7 @@ struct VerificationPage: View {
     }
 
     @ViewBuilder private func questions(_ state: AccountServer.Verification) -> some View {
-        Section("Kim jesteś") {
+        Section(header: Text("Kim jesteś").foregroundStyle(Color.textSecondary)) {
             Picker("Kim jesteś", selection: $kind) {
                 Text("Osoba").tag("person")
                 Text("Twórca").tag("creator")
@@ -186,14 +186,14 @@ struct VerificationPage: View {
         .listRowBackground(Color.clear)
         .disabled(sending)
         Section {
-            TextField("Link", text: $link, prompt: Text("Twoja strona lub profil w innej apce"))
+            TextField("Link", text: $link, prompt: Text("Twoja strona lub profil w innej apce").foregroundStyle(Color.textHint))
                 .keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-            TextField("Drugi link", text: $second, prompt: Text("Drugie miejsce, np. artykuł lub kanał"))
+            TextField("Drugi link", text: $second, prompt: Text("Drugie miejsce, np. artykuł lub kanał").foregroundStyle(Color.textHint))
                 .keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-            TextField("O Tobie", text: $about, prompt: Text("Kim jesteś i skąd ludzie Cię znają"), axis: .vertical).lineLimit(2...6)
+            TextField("O Tobie", text: $about, prompt: Text("Kim jesteś i skąd ludzie Cię znają").foregroundStyle(Color.textHint), axis: .vertical).lineLimit(2...6)
                 .onChange(of: about) { _, value in if value.count > 500 { about = String(value.prefix(500)) } }
         } footer: {
-            Text("Podaj dwa różne miejsca poza Trendy, które mówią o Tobie.")
+            Text("Podaj dwa różne miejsca poza Trendy, które mówią o Tobie.").foregroundStyle(Color.textSecondary)
         }
         .listRowBackground(Color.surface)
         .disabled(sending)
@@ -210,7 +210,7 @@ struct VerificationPage: View {
             }
             .accessibilityLabel("Skopiuj kod \(state.proof)")
         } footer: {
-            Text("Wstaw ten kod na jednej z tych stron, np. w opisie profilu. Tak sprawdzimy, że należy do Ciebie. Po naszej odpowiedzi możesz go usunąć.")
+            Text("Wstaw ten kod na jednej z tych stron, np. w opisie profilu. Tak sprawdzimy, że należy do Ciebie. Po naszej odpowiedzi możesz go usunąć.").foregroundStyle(Color.textSecondary)
         }
         .listRowBackground(Color.surface)
         if kind != "brand" {
@@ -230,7 +230,7 @@ struct VerificationPage: View {
                 }
                 .disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
             } footer: {
-                Text("Napisz kod na kartce i trzymaj ją przy twarzy. Zdjęcie zobaczy tylko nasz zespół i skasujemy je po decyzji. O dokument tożsamości nigdy nie prosimy.")
+                Text("Napisz kod na kartce i trzymaj ją przy twarzy. Zdjęcie zobaczy tylko nasz zespół i skasujemy je po decyzji. O dokument tożsamości nigdy nie prosimy.").foregroundStyle(Color.textSecondary)
             }
             .listRowBackground(Color.surface)
             .disabled(sending)
@@ -250,9 +250,9 @@ struct VerificationPage: View {
                 .accessibilityElement(children: .combine)
             }
         } header: {
-            Text("Zanim poprosisz")
+            Text("Zanim poprosisz").foregroundStyle(Color.textSecondary)
         } footer: {
-            Text("Gdy wszystko będzie gotowe, pokaże się tu formularz.")
+            Text("Gdy wszystko będzie gotowe, pokaże się tu formularz.").foregroundStyle(Color.textSecondary)
         }
         .listRowBackground(Color.surface)
     }

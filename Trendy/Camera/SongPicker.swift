@@ -59,7 +59,8 @@ struct SongPicker: View {
         VStack(spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.white.opacity(0.76))
-                TextField(online ? LocalizedStringKey("Tytuł lub wykonawca") : LocalizedStringKey("Tytuł, wykonawca albo słowa"), text: $query)
+                TextField(online ? LocalizedStringKey("Tytuł lub wykonawca") : LocalizedStringKey("Tytuł, wykonawca albo słowa"), text: $query,
+                          prompt: Text(online ? LocalizedStringKey("Tytuł lub wykonawca") : LocalizedStringKey("Tytuł, wykonawca albo słowa")).foregroundStyle(.white.opacity(0.7)))
                     .autocorrectionDisabled()
                     .submitLabel(.search)
                 if music != nil {

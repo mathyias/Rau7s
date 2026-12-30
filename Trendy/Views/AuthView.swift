@@ -290,7 +290,7 @@ struct AuthView: View {
         } fields: {
             VStack(alignment: .leading, spacing: 20) {
                 AccountField(title: "E-mail", active: focus == .email) {
-                    TextField("ty@example.com", text: $email)
+                    TextField("ty@example.com", text: $email, prompt: Text("ty@example.com").foregroundStyle(Color.textHint))
                         .textContentType(mode == .signIn ? .username : .emailAddress)
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
@@ -303,8 +303,8 @@ struct AuthView: View {
                     AccountField(title: "Hasło", active: focus == .password) {
                         HStack {
                             Group {
-                                if visible { TextField("Co najmniej 6 znaków", text: $password) }
-                                else { SecureField("Co najmniej 6 znaków", text: $password) }
+                                if visible { TextField("Co najmniej 6 znaków", text: $password, prompt: Text("Co najmniej 6 znaków").foregroundStyle(Color.textHint)) }
+                                else { SecureField("Co najmniej 6 znaków", text: $password, prompt: Text("Co najmniej 6 znaków").foregroundStyle(Color.textHint)) }
                             }
                             .textContentType(mode == .register ? .newPassword : .password)
                             .textInputAutocapitalization(.never)
