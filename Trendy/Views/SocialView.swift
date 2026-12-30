@@ -343,6 +343,8 @@ private struct RelationshipControls: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var removing = false
     let person: Person
+    /// On a profile the buttons share the whole width.
+    var stretched = false
 
     var body: some View {
         Group {
@@ -354,19 +356,19 @@ private struct RelationshipControls: View {
                     .frame(minHeight: 44)
             case .stranger:
                 Button("Zaproś") { store.setRelation(.sent, to: person) }
-                    .buttonStyle(PrimaryButton())
+                    .buttonStyle(PrimaryButton(stretched: stretched))
                     .accessibilityLabel("Zaproś do znajomych")
             case .sent:
                 Button("Wysłano") { store.setRelation(.stranger, to: person) }
-                    .buttonStyle(SoftButton())
+                    .buttonStyle(SoftButton(stretched: stretched))
                     .accessibilityLabel("Cofnij zaproszenie")
             case .incoming:
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout(spacing: 8))
                 layout {
                     Button("Akceptuj") { store.setRelation(.friend, to: person) }
-                        .buttonStyle(PrimaryButton())
+                        .buttonStyle(PrimaryButton(stretched: stretched))
                     Button("Odrzuć") { store.setRelation(.stranger, to: person) }
-                        .buttonStyle(SoftButton())
+                        .buttonStyle(SoftButton(stretched: stretched))
                 }
             case .friend:
                 friendMenu
@@ -383,7 +385,7 @@ private struct RelationshipControls: View {
             }
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 16)
-                .frame(minHeight: 44)
+                .frame(maxWidth: stretched ? .infinity : nil, minHeight: 44)
                 .foregroundStyle(Color.primary)
                 .background(Color.ink.opacity(0.12), in: Tile())
         }
@@ -574,32 +576,31 @@ struct ProfileView: View {
         let closed = store.isClosed(person)
         return VStack(alignment: .leading, spacing: 14) {
             if wide {
-                portrait(leading, size: 112)
-                about(wide: true)
+                HStack(alignment: .bottom, spacing: 12) {
+                    portrait(leading, size: 112)
+                    Spacer(minLength: 0)
+                    if isOwn { shareButton }
+                }
+                names(wide: true)
             } else {
-                HStack(alignment: .top, spacing: 16) {
-                    about(wide: false)
+                HStack(alignment: .center, spacing: 16) {
+                    names(wide: false)
                     portrait(leading, size: 92)
                 }
             }
+            about
             HStack(alignment: .center, spacing: 12) {
                 if !closed || friends != nil {
                     // Along one line, or below one another where it is narrow.
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 18) { counts(authored, started, friends, closed) }.fixedSize()
-                        VStack(alignment: .leading, spacing: 9) { counts(authored, started, friends, closed) }
+                        HStack(spacing: 11) { counts(authored, started, friends, closed) }.fixedSize()
+                        VStack(alignment: .leading, spacing: 4) { counts(authored, started, friends, closed) }
                     }
                 }
-                if isOwn {
+                if isOwn, !wide {
                     Spacer(minLength: 0)
-                    Button { shareProfile() } label: {
-                        Image(systemName: "square.and.arrow.up").font(.system(size: 16, weight: .semibold)).offset(y: -1)
-                            .foregroundStyle(Color.textPrimary)
-                            .frame(width: 40, height: 40).background(Color.ink.opacity(0.1), in: Circle())
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(RailPress())
-                    .accessibilityLabel("Udostępnij profil")
+                    shareButton
                 }
             }
             if !mutual.isEmpty {
@@ -620,7 +621,7 @@ struct ProfileView: View {
             }
             if !isOwn {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { otherActions }.fixedSize(horizontal: true, vertical: false)
+                    HStack(spacing: 10) { otherActions }
                     VStack(alignment: .leading, spacing: 10) { otherActions }
                 }
             }
@@ -628,9 +629,19 @@ struct ProfileView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func about(wide: Bool) -> some View {
-        let bio = store.bio(person)
-        return VStack(alignment: .leading, spacing: 3) {
+    private var shareButton: some View {
+        Button { shareProfile() } label: {
+            Image(systemName: "square.and.arrow.up").font(.system(size: 16, weight: .semibold)).offset(y: -1)
+                .foregroundStyle(Color.textPrimary)
+                .frame(width: 40, height: 40).background(Color.ink.opacity(0.1), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(RailPress())
+        .accessibilityLabel("Udostępnij profil")
+    }
+
+    private func names(wide: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
             PersonText(person: person, name: true).font(.heading(wide ? 22 : 20)).lineLimit(2).minimumScaleFactor(0.7)
             HStack(spacing: 5) {
                 Text(store.nick(person))
@@ -639,19 +650,25 @@ struct ProfileView: View {
                 }
             }
             .font(.subheadline).foregroundStyle(Color.textSecondary).lineLimit(1)
-            if !bio.isEmpty {
-                MentionText(bio).font(.subheadline).lineSpacing(2).foregroundStyle(Color.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 5)
-            } else if isOwn {
-                NavigationLink { editor } label: {
-                    Text("Dodaj opis profilu").font(.subheadline).foregroundStyle(Color.textSecondary)
-                        .frame(minHeight: 30).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// What people say about themselves, across the whole width under the name and the picture.
+    @ViewBuilder private var about: some View {
+        let bio = store.bio(person).trimmingCharacters(in: .whitespacesAndNewlines)
+        if !bio.isEmpty {
+            MentionText(bio).font(.subheadline).lineSpacing(2).foregroundStyle(Color.textPrimary)
+                .lineLimit(8)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else if isOwn {
+            NavigationLink { editor } label: {
+                Text("Dodaj opis profilu").font(.subheadline).foregroundStyle(Color.textSecondary)
+                    .frame(minHeight: 30).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     /// The picture, and on it how many trends the person leads.
@@ -679,11 +696,12 @@ struct ProfileView: View {
     /// The counts of a closed account would all say nothing; who its friends are may still be shown.
     @ViewBuilder private func counts(_ authored: [Post], _ started: Int, _ friends: [Person]?, _ closed: Bool) -> some View {
         if !closed {
-            metric("Posty", max(total, authored.count))
-            metric("Trendy", started)
+            let posts = max(total, authored.count)
+            metric(String(localized: "Liczba postów \(posts)"), posts)
+            metric(String(localized: "Liczba trendów \(started)"), started)
         }
         if let friends {
-            NavigationLink(value: Route.friends(person)) { metric("Znajomi", friends.count).contentShape(Rectangle()) }
+            NavigationLink(value: Route.friends(person)) { metric(String(localized: "Liczba znajomych \(friends.count)"), friends.count).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
         }
     }
@@ -693,12 +711,12 @@ struct ProfileView: View {
     }
 
     @ViewBuilder private var otherActions: some View {
-        RelationshipControls(person: person)
+        RelationshipControls(person: person, stretched: true)
         if store.canMessage(person) || store.messaging.thread(with: person) != nil {
             NavigationLink(value: Route.chat(person)) {
                 Label("Napisz", systemImage: "bubble.left")
             }
-            .buttonStyle(SoftButton())
+            .buttonStyle(SoftButton(stretched: true))
         }
     }
 
@@ -707,10 +725,11 @@ struct ProfileView: View {
             .padding(.horizontal, 16)
     }
 
+    /// The label comes in the form its number asks for: 1 post, 2 posty, 5 postów.
     private func metric(_ label: String, _ count: Int) -> some View {
         HStack(spacing: 5) {
             Text(count, format: .number.notation(.compactName)).fontWeight(.bold).monospacedDigit().foregroundStyle(Color.textPrimary)
-            Text(LocalizedStringKey(label)).foregroundStyle(Color.textSecondary)
+            Text(verbatim: label).foregroundStyle(Color.textSecondary)
         }
         .font(.subheadline).lineLimit(1)
         .frame(minHeight: 30)
@@ -925,13 +944,14 @@ struct ProfileEditor: View {
                     HStack {
                         caption("O mnie")
                         Spacer()
-                        Text("\(bio.count) / 160")
+                        Text(verbatim: "\(Bio.size(bio)) / \(Bio.most)")
                             .font(.caption.monospacedDigit())
-                            .foregroundStyle(bio.count > 160 ? Color.red : Color.textSecondary)
+                            .foregroundStyle(Bio.size(bio) >= Bio.most ? Color.brand : Color.textSecondary)
                     }
                     TextField("Napisz coś o sobie. Oznacz znajomych przez @.", text: $bio, prompt: Text("Napisz coś o sobie. Oznacz znajomych przez @.").foregroundStyle(Color.textHint), axis: .vertical)
                         .font(.body).lineSpacing(2)
                         .lineLimit(3...8)
+                        .onChange(of: bio) { _, now in let fits = Bio.fitted(now); if fits != now { bio = fits } }
                     MentionSuggestions(text: $bio).padding(.horizontal, -14)
                 }
                 .padding(.vertical, 18)

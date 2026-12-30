@@ -625,12 +625,14 @@ struct GlassGroup<Content: View>: View {
 }
 
 struct PrimaryButton: ButtonStyle {
+    /// Takes the whole room it is given.
+    var stretched = false
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 18)
-            .frame(minHeight: 44)
+            .frame(maxWidth: stretched ? .infinity : nil, minHeight: 44)
             .foregroundStyle(.white)
             .background(Color.brand.opacity(configuration.isPressed ? 0.75 : 1), in: Tile())
             .opacity(enabled ? 1 : 0.42)
@@ -639,12 +641,13 @@ struct PrimaryButton: ButtonStyle {
 
 /// Secondary action: a quiet block next to the primary one.
 struct SoftButton: ButtonStyle {
+    var stretched = false
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 18)
-            .frame(minHeight: 44)
+            .frame(maxWidth: stretched ? .infinity : nil, minHeight: 44)
             .foregroundStyle(Color.primary)
             .background(Color.ink.opacity(configuration.isPressed ? 0.2 : 0.12), in: Tile())
             .opacity(enabled ? 1 : 0.42)

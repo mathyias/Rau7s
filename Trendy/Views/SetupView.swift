@@ -144,7 +144,12 @@ struct SetupView: View {
                     AccountField(title: "O mnie", active: focus == .bio) {
                         TextField("Kilka słów o Tobie", text: $bio, prompt: Text("Kilka słów o Tobie").foregroundStyle(Color.textHint), axis: .vertical).lineLimit(1...4)
                             .focused($focus, equals: .bio)
-                            .onChange(of: bio) { if bio.count > 160 { bio = String(bio.prefix(160)) } }
+                            .onChange(of: bio) { _, now in let fits = Bio.fitted(now); if fits != now { bio = fits } }
+                    }
+                    if Bio.size(bio) >= Bio.near {
+                        Text(verbatim: "\(Bio.size(bio)) / \(Bio.most)").font(.caption.monospacedDigit())
+                            .foregroundStyle(Bio.size(bio) >= Bio.most ? Color.brand : Color.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                 }
                 .disabled(working)

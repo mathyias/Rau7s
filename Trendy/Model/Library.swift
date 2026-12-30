@@ -421,3 +421,23 @@ struct Library {
         relationships[link.reversed] = relation == .sent ? .incoming : (relation == .incoming ? .sent : relation)
     }
 }
+
+/// What somebody says about themselves: a short text of a few lines.
+enum Bio {
+    static let most = 160
+    /// From here on it is worth saying how much is left.
+    static let near = 130
+    static let lines = 4
+
+    /// Counted as the server counts, or more strictly: an emoji can take several places.
+    static func size(_ text: String) -> Int { text.utf16.count }
+
+    /// The text as it may be kept. Lines over the limit are joined to the last one, so nothing typed is lost to a break.
+    static func fitted(_ text: String) -> String {
+        var parts = text.components(separatedBy: "\n")
+        if parts.count > lines { parts = Array(parts.prefix(lines - 1)) + [parts.dropFirst(lines - 1).joined(separator: " ")] }
+        var result = parts.joined(separator: "\n")
+        while size(result) > most { result.removeLast() }
+        return result
+    }
+}
