@@ -39010,25 +39010,25 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "post"
+                  "value": "%lld|post"
                 }
               },
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "posty"
+                  "value": "%lld|posty"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "postów"
+                  "value": "%lld|postów"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "posta"
+                  "value": "%lld|posta"
                 }
               }
             }
@@ -39040,13 +39040,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "post"
+                  "value": "%lld|post"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "posts"
+                  "value": "%lld|posts"
                 }
               }
             }
@@ -39058,13 +39058,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Beitrag"
+                  "value": "%lld|Beitrag"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Beiträge"
+                  "value": "%lld|Beiträge"
                 }
               }
             }
@@ -39076,13 +39076,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "post"
+                  "value": "%lld|post"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "posts"
+                  "value": "%lld|posts"
                 }
               }
             }
@@ -39094,13 +39094,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "publicación"
+                  "value": "%lld|publicación"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "publicaciones"
+                  "value": "%lld|publicaciones"
                 }
               }
             }
@@ -39112,13 +39112,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "post"
+                  "value": "%lld|post"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "post"
+                  "value": "%lld|post"
                 }
               }
             }
@@ -39135,25 +39135,25 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "trend"
+                  "value": "%lld|trend"
                 }
               },
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "trendy"
+                  "value": "%lld|trendy"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "trendów"
+                  "value": "%lld|trendów"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "trendu"
+                  "value": "%lld|trendu"
                 }
               }
             }
@@ -39165,13 +39165,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "trend"
+                  "value": "%lld|trend"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "trends"
+                  "value": "%lld|trends"
                 }
               }
             }
@@ -39183,13 +39183,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Trend"
+                  "value": "%lld|Trend"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Trends"
+                  "value": "%lld|Trends"
                 }
               }
             }
@@ -39201,13 +39201,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "tendance"
+                  "value": "%lld|tendance"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "tendances"
+                  "value": "%lld|tendances"
                 }
               }
             }
@@ -39219,13 +39219,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "tendencia"
+                  "value": "%lld|tendencia"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "tendencias"
+                  "value": "%lld|tendencias"
                 }
               }
             }
@@ -39237,13 +39237,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "trend"
+                  "value": "%lld|trend"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "trend"
+                  "value": "%lld|trend"
                 }
               }
             }
@@ -39260,25 +39260,25 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "znajomy"
+                  "value": "%lld|znajomy"
                 }
               },
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "znajomych"
+                  "value": "%lld|znajomych"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "znajomych"
+                  "value": "%lld|znajomych"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "znajomego"
+                  "value": "%lld|znajomego"
                 }
               }
             }
@@ -39290,13 +39290,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "friend"
+                  "value": "%lld|friend"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "friends"
+                  "value": "%lld|friends"
                 }
               }
             }
@@ -39308,13 +39308,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Freund"
+                  "value": "%lld|Freund"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Freunde"
+                  "value": "%lld|Freunde"
                 }
               }
             }
@@ -39326,13 +39326,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "ami"
+                  "value": "%lld|ami"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "amis"
+                  "value": "%lld|amis"
                 }
               }
             }
@@ -39344,13 +39344,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "amigo"
+                  "value": "%lld|amigo"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "amigos"
+                  "value": "%lld|amigos"
                 }
               }
             }
@@ -39362,13 +39362,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "amico"
+                  "value": "%lld|amico"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "amici"
+                  "value": "%lld|amici"
                 }
               }
             }

@@ -725,11 +725,12 @@ struct ProfileView: View {
             .padding(.horizontal, 16)
     }
 
-    /// The label comes in the form its number asks for: 1 post, 2 posty, 5 postów.
+    /// The label comes in the form its number asks for: 1 post, 2 posty, 5 postów. A plural in the catalogue has to hold
+    /// the number itself, so it stands before a bar and only the word after it is shown.
     private func metric(_ label: String, _ count: Int) -> some View {
         HStack(spacing: 5) {
             Text(count, format: .number.notation(.compactName)).fontWeight(.bold).monospacedDigit().foregroundStyle(Color.textPrimary)
-            Text(verbatim: label).foregroundStyle(Color.textSecondary)
+            Text(verbatim: label.components(separatedBy: "|").last ?? label).foregroundStyle(Color.textSecondary)
         }
         .font(.subheadline).lineLimit(1)
         .frame(minHeight: 30)
