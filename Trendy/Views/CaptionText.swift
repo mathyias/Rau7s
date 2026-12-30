@@ -12,44 +12,49 @@ struct CaptionText: View {
     let text: String
     let lines: Int
     var linked = true
-    /// What lies under it, so that the word at its end can cover the letters there.
-    var ground = Color.canvas
+    /// The colour of the word at its end.
+    var quiet = Color.textSecondary
     @Binding var cut: Bool
     /// How high all of it is.
     @Binding var whole: CGFloat
     let open: () -> Void
     @State private var short: CGFloat = 0
+    /// A few words fit in any case and need no measuring.
+    private var long: Bool { text.count > 40 || text.contains("\n") }
+    private var more: Text { Text(verbatim: "… ") + Text("więcej").fontWeight(.semibold) }
 
     var body: some View {
         MentionText(text, linked: linked).lineLimit(lines).multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { short = $0; compare() }
             .background(alignment: .top) {
-                // A few words fit in any case and need no measuring.
-                if text.count > 40 || text.contains("\n") {
+                if long {
                     MentionText(text, linked: false).multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                         .hidden().accessibilityHidden(true)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { whole = $0; compare() }
                 }
             }
-            .overlay(alignment: .bottomTrailing) {
-                if cut {
-                    Button(action: open) {
+            // The letters make room for the word at the end, whatever lies under them.
+            .mask {
+                Rectangle().overlay(alignment: .bottomTrailing) {
+                    if cut {
                         HStack(spacing: 0) {
-                            LinearGradient(colors: [ground.opacity(0), ground], startPoint: .leading, endPoint: .trailing).frame(width: 18)
-                            (Text(verbatim: "… ") + Text("więcej").fontWeight(.semibold)).padding(.leading, 2).background(ground)
+                            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: 18)
+                            more.padding(.leading, 2).hidden().background(.black)
                         }
-                        .foregroundStyle(Color.textSecondary)
-                        .fixedSize()
+                        .fixedSize().blendMode(.destinationOut)
                     }
-                    .buttonStyle(.plain)
                 }
+                .compositingGroup()
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if cut { Button(action: open) { more.foregroundStyle(quiet).fixedSize() }.buttonStyle(.plain) }
             }
             .contentShape(Rectangle())
             // While all of it is seen, a tap belongs to what it stands in.
             .gesture(TapGesture().onEnded { open() }, including: cut ? .all : .subviews)
-            .onChange(of: text) { whole = 0; cut = false }
+            .onChange(of: text, initial: true) { if !long { whole = 0; cut = false } }
     }
 
     private func compare() {

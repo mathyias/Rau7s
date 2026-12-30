@@ -43,7 +43,6 @@ struct PostPage: View {
     @State private var cut = false
     @State private var reading = false
     @State private var whole: CGFloat = 0
-    @State private var short: CGFloat = 0
 
     private var post: Post { posts.first { $0.id == chosen } ?? posts[0] }
     private var root: String { store.library.root(of: posts[0].id) }
@@ -66,8 +65,6 @@ struct PostPage: View {
         return post.caption
         #endif
     }
-    /// An opened caption takes at most half of the page, and pushes the picture up by what it needs.
-    private var lift: CGFloat { reading ? max(0, WholeCaption.height(whole, room: size.height * 0.5) - short) : 0 }
     private var mine: Bool { post.author == store.viewer }
     private var liked: Bool { post.liked(by: store.viewer) }
     private var saved: Bool { post.saved(by: store.viewer) }
@@ -78,12 +75,11 @@ struct PostPage: View {
     /// Only a trend has a ladder to show beside the picture. The picture of an ordinary post has the whole width.
     private var media: CGSize {
         let width = max(120, size.width - (trend ? spine : 0))
-        // Four to five, as the pictures are taken; the words under it always keep their room.
-        return CGSize(width: width, height: max(160, min(width * 1.25, size.height - (trend ? 120 : 112))))
+        // Four to five, as the pictures are taken; what stands under it always keeps its room.
+        return CGSize(width: width, height: max(160, min(width * 1.25, size.height - names - (beside ? 6 : 62))))
     }
-
-    /// There is room under the words for the running comments, so they leave the picture alone.
-    private var under: Bool { trend && !beside && size.height - media.height > 180 }
+    /// How high the lines about the author are, under the picture.
+    private var names: CGFloat { trend ? 68 : 54 }
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -91,16 +87,13 @@ struct PostPage: View {
                 stage
                     .frame(width: media.width, height: media.height)
                     .overlay(alignment: .top) { sounds }
-                    .overlay(alignment: .bottomLeading) { talk }
+                    .overlay(alignment: .bottomLeading) { said }
                     .clipped()
                     .modifier(InView { focus.see(root, $0) })
-                if !trend { row }
-                words.frame(width: media.width, alignment: .topLeading)
-                    .layoutPriority(1)
-                if under { foot }
+                if trend { about.frame(width: media.width, alignment: .topLeading).layoutPriority(1) } else { row }
+                if !beside { foot }
                 Spacer(minLength: 0)
             }
-            .padding(.top, -lift)
             if trend { side.frame(width: spine, height: size.height) }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -225,6 +218,7 @@ struct PostPage: View {
 
     /// A tap on the picture turns the sound of the post on or off: that of the film, or the song of a photo.
     private func sound(_ item: Post) {
+        if reading { read(false); return }
         let stage = FilmStage.shared, player = MusicPlayer.shared
         if item.film != nil { stage.loud.toggle(); return }
         guard let music = item.music, let song = SongBook.song(music) else { return }
@@ -250,22 +244,36 @@ struct PostPage: View {
         .environment(\.colorScheme, .dark)
     }
 
-    /// The comments that run over the lower part of the picture while it is watched, the most liked first.
-    private var talk: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if !beside, !under {
-                NavigationLink(value: Route.comments(post.id)) {
-                    CommentStream(comments: post.previewSource, key: focus.key + post.id)
+    /// What the author wrote, on the lower part of the picture. A long caption opens there.
+    @ViewBuilder private var said: some View {
+        if !caption.isEmpty {
+            Group {
+                if reading {
+                    WholeCaption(text: caption, whole: whole, room: media.height * 0.6) { read(false) }
+                        .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 2)
+                        .background(.black.opacity(0.82), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .padding(8)
+                } else {
+                    // In a trend a swipe that starts on the words still goes to the next contender.
+                    CaptionText(text: caption, lines: beside ? 3 : 2, linked: !trend, quiet: .white.opacity(0.85),
+                                cut: $cut, whole: $whole) { read(true) }
+                        .shadow(color: .black.opacity(0.6), radius: 3, y: 1)
+                        .padding(.horizontal, 14).padding(.top, 44).padding(.bottom, 12)
+                        .background {
+                            LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
+                        }
+                        // With nothing to tap in it, it leaves the tap to the picture.
+                        .allowsHitTesting(cut || !trend && (caption.contains("@") || !Tags.tags(in: caption).isEmpty))
                 }
-                .accessibilityLabel("Komentarze, \(post.commentsCount)")
             }
+            .font(.subheadline).foregroundStyle(.white)
+            .environment(\.colorScheme, .dark)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
-        .padding(.horizontal, 12).padding(.bottom, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .environment(\.colorScheme, .dark)
     }
 
-    /// The same comments under the words, on the folded screen; an invitation while there are none.
+    /// The most liked comments under the post, one after another; an invitation while there are none. Unfolded, the whole
+    /// conversation stands beside.
     private var foot: some View {
         NavigationLink(value: Route.comments(post.id)) {
             Group {
@@ -273,7 +281,7 @@ struct PostPage: View {
                     Text(post.closed ? "Komentarze są wyłączone" : "Dodaj komentarz…").font(.footnote).foregroundStyle(Color.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 } else {
-                    CommentStream(comments: post.previewSource, key: focus.key + post.id, over: false)
+                    CommentStream(comments: post.previewSource, key: focus.key + post.id, roomy: size.height - media.height - names > 104)
                 }
             }
             .padding(.leading, 14).padding(.trailing, 6).padding(.top, 8)
@@ -317,32 +325,16 @@ struct PostPage: View {
         .dynamicTypeSize(...DynamicTypeSize.large)
     }
 
-    // MARK: The words
+    // MARK: Under the picture of a trend
 
-    private var words: some View {
+    /// Of a trend: who posted this one, and how the trend stands.
+    private var about: some View {
         VStack(alignment: .leading, spacing: 5) {
-            if !caption.isEmpty {
-                Group {
-                    if reading {
-                        WholeCaption(text: caption, whole: whole, room: size.height * 0.5) { read(false) }
-                    } else {
-                        // Short, a tap on it leads to the comments; cut, it opens the rest.
-                        let text = CaptionText(text: caption, lines: size.height - media.height > 150 ? 3 : 2, linked: beside,
-                                               cut: $cut, whole: $whole) { read(true) }
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { short = $0 }
-                        if beside || cut { text } else { NavigationLink(value: Route.comments(post.id)) { text } }
-                    }
-                }
-                // As under a Drop.
-                .font(.subheadline).foregroundStyle(Color.textPrimary)
-            }
-            if trend {
-                credit
-                standings
-            }
+            credit
+            standings
         }
-        .padding(.leading, 14).padding(.trailing, 6).padding(.top, trend ? 11 : 4)
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(.leading, 14).padding(.trailing, 6).padding(.top, 11)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     private func read(_ on: Bool) { withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { reading = on } }
@@ -353,7 +345,7 @@ struct PostPage: View {
             NavigationLink(value: Route.profile(post.author)) {
                 HStack(spacing: 6) {
                     Avatar(person: post.author, size: 20)
-                    PersonText(person: post.author).font(caption.isEmpty ? .display(17) : .footnote.weight(.bold))
+                    PersonText(person: post.author).font(.footnote.weight(.bold))
                         .foregroundStyle(Color.textPrimary)
                 }
                 .frame(minHeight: 24).contentShape(Rectangle())
@@ -584,16 +576,16 @@ struct InviteTile: View {
     }
 }
 
-/// Comments that rise one after another over the lower part of the picture, like under a live stream: the most liked
-/// first, at most three at a time, and only on the page that is being watched.
+/// Comments that rise one after another, like under a live stream: the most liked first, a few at a time, and only on
+/// the page that is being watched.
 struct CommentStream: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var stage = FilmStage.shared
     let comments: [Comment]
     let key: String
-    /// Over the picture, white on a shade; otherwise on the page, in its own colours and two at a time.
-    var over = true
+    /// Room for three at a time instead of two.
+    var roomy = false
     @State private var shown: [Comment] = []
 
     private struct Run: Equatable {
@@ -618,7 +610,7 @@ struct CommentStream: View {
 
     var body: some View {
         let order = order
-        let most = over ? 3 : 2
+        let most = roomy ? 3 : 2
         // The first ones are there from the start; nobody waits for them to come one by one.
         let rows = shown.isEmpty ? Array(order.prefix(most)) : shown
         VStack(alignment: .leading, spacing: 7) {
@@ -626,7 +618,7 @@ struct CommentStream: View {
                 HStack(spacing: 7) {
                     Avatar(person: item.author, size: 22)
                     (who(item.author) + Text(Mentions.attributed(item.text, linked: false) { store.person(handle: $0) != nil }))
-                        .font(.footnote).lineLimit(2).multilineTextAlignment(.leading)
+                        .font(.footnote).lineLimit(1).multilineTextAlignment(.leading)
                     if item.likeCount > 0 {
                         Label("\(item.likeCount)", systemImage: "heart.fill").labelStyle(.titleAndIcon)
                             .font(.caption2.weight(.semibold)).opacity(0.8)
@@ -635,17 +627,8 @@ struct CommentStream: View {
                 .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
             }
         }
-        .foregroundStyle(over ? Color.white : Color.textPrimary)
-        .shadow(color: .black.opacity(over ? 0.7 : 0), radius: 3, y: 1)
+        .foregroundStyle(Color.textPrimary)
         .frame(maxWidth: .infinity, minHeight: 1, alignment: .leading)
-        .padding(.top, over ? 44 : 0)
-        .background {
-            // The words stay readable on any picture.
-            if over, !rows.isEmpty {
-                LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
-                    .padding(.horizontal, -12).padding(.bottom, -12)
-            }
-        }
         .contentShape(Rectangle())
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .task(id: Run(on: stage.current == key, ids: order.map(\.id))) {

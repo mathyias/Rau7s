@@ -281,7 +281,7 @@ struct DropViewer: View {
                                             .padding(.horizontal, -6)
                                     } else {
                                         // Folded, two lines would touch the picture.
-                                        CaptionText(text: caption, lines: plan.over ? 1 : 2, linked: false, ground: .black, cut: $cut, whole: $whole) { read(true) }
+                                        CaptionText(text: caption, lines: plan.over ? 1 : 2, linked: false, cut: $cut, whole: $whole) { read(true) }
                                     }
                                 }
                                 .font(.subheadline).foregroundStyle(.white).padding(.horizontal, 6)
