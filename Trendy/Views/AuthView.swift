@@ -180,7 +180,7 @@ struct AuthView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Wordmark().frame(width: 168, height: 42).foregroundStyle(Color.textPrimary)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(verbatim: "Who’s\nTrendy?").font(.heading(28)).minimumScaleFactor(0.6)
+                    Text(verbatim: "Who’s Trendy?").font(.heading(28)).minimumScaleFactor(0.6)
                         .accessibilityAddTraits(.isHeader)
                     Text("Wrzuć zdjęcie albo film. Ktoś odpowie swoim. Najlepszy prowadzi.")
                         .font(.body).foregroundStyle(Color.textSecondary)
