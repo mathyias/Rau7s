@@ -210,7 +210,7 @@ struct TourPage: View {
     private struct EditorPage: View {
         @EnvironmentObject private var store: SocialStore
         var body: some View {
-            ProfileEditor(name: store.name(store.viewer), bio: store.bio(store.viewer), avatarPostID: store.avatarPostID(store.viewer))
+            ProfileEditor(name: store.name(store.viewer), bio: Bio.fitted(String(repeating: "Zdjęcia, góry i dobra kawa. ", count: 8)), avatarPostID: store.avatarPostID(store.viewer))
         }
     }
 }

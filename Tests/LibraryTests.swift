@@ -116,6 +116,10 @@ struct LibraryTests {
         check(profile.handleUnlocks(now: now) == nil)
         profile.invites = "nobody"
         check(!profile.acceptsInvites)
+        check(Bio.fitted("Hej\nTu ja") == "Hej\nTu ja")
+        check(Bio.fitted(String(repeating: "a", count: 200)).count == Bio.most)
+        check(Bio.fitted("1\n2\n3\n4\n5\n6") == "1\n2\n3\n4 5 6")
+        check(Bio.size(Bio.fitted(String(repeating: "👩‍👩‍👧", count: 40))) <= Bio.most)
     }
 
     private static func blocking() {
