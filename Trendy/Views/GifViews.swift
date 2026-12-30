@@ -157,7 +157,7 @@ struct GifPicker: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.textSecondary)
                 // KLIPY asks for exactly these words, in every language.
-                TextField(text: $words) { Text(verbatim: "Search KLIPY") }
+                TextField(text: $words, prompt: Text(verbatim: "Search KLIPY").foregroundStyle(Color.textHint)) { Text(verbatim: "Search KLIPY") }
                     .autocorrectionDisabled().submitLabel(.search)
                 if !words.isEmpty {
                     Button { words = "" } label: { Image(systemName: "xmark.circle.fill") }

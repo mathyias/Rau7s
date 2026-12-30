@@ -690,7 +690,7 @@ struct ChatView: View {
             case .input:
                 HStack(alignment: .bottom, spacing: 10) {
                     HStack(alignment: .bottom, spacing: 0) {
-                        TextField("Napisz wiadomość", text: $draft, axis: .vertical)
+                        TextField("Napisz wiadomość", text: $draft, prompt: Text("Napisz wiadomość").foregroundStyle(Color.textHint), axis: .vertical)
                             .lineLimit(1...5)
                             .padding(.horizontal, 14).padding(.vertical, 10)
                         // Not in a request: what a stranger sends first is words.

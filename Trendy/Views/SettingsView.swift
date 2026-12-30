@@ -208,7 +208,7 @@ struct AccountSettings: View {
                 Button("Usuń konto", role: .destructive) { deleting = true }
                     .disabled(deletingNow)
             } footer: {
-                Text("Usunięcie konta kasuje Twoje zdjęcia i filmy, komentarze, znajomych i wiadomości. Tego nie można cofnąć.")
+                Text("Usunięcie konta kasuje Twoje zdjęcia i filmy, komentarze, znajomych i wiadomości. Tego nie można cofnąć.").foregroundStyle(Color.textSecondary)
             }
             .listRowBackground(Color.surface)
         }
@@ -246,12 +246,12 @@ private struct EmailEditor: View {
     var body: some View {
         List {
             Section {
-                TextField("Nowy e-mail", text: $email)
+                TextField("Nowy e-mail", text: $email, prompt: Text("Nowy e-mail").foregroundStyle(Color.textHint))
                     .keyboardType(.emailAddress).textContentType(.emailAddress)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
-                SecureField("Obecne hasło", text: $password).textContentType(.password)
+                SecureField("Obecne hasło", text: $password, prompt: Text("Obecne hasło").foregroundStyle(Color.textHint)).textContentType(.password)
             } footer: {
-                Text("Teraz: \(current). Wyślemy link na nowy adres. Zmieni się, gdy go otworzysz.")
+                Text("Teraz: \(current). Wyślemy link na nowy adres. Zmieni się, gdy go otworzysz.").foregroundStyle(Color.textSecondary)
             }
             .listRowBackground(Color.surface)
             .disabled(saving)
@@ -314,9 +314,9 @@ struct SecuritySettings: View {
                     }
                 }
                 .disabled(adding)
-            } header: { Text("Klucz dostępu") } footer: {
+            } header: { Text("Klucz dostępu").foregroundStyle(Color.textSecondary) } footer: {
                 Text(Biometry.name.map { LocalizedStringKey("\($0) zamiast hasła. Klucza nie da się podejrzeć ani wyłudzić, a na Twoich urządzeniach Apple jest od razu.") }
-                     ?? LocalizedStringKey("Logujesz się bez hasła. Klucza nie da się podejrzeć ani wyłudzić, a na Twoich urządzeniach Apple jest od razu."))
+                     ?? LocalizedStringKey("Logujesz się bez hasła. Klucza nie da się podejrzeć ani wyłudzić, a na Twoich urządzeniach Apple jest od razu.")).foregroundStyle(Color.textSecondary)
             }
             .listRowBackground(Color.surface)
             if AppSession.hasPassword {
@@ -334,8 +334,8 @@ struct SecuritySettings: View {
             if let code, code.on, let sign = MailSign(code.code) {
                 Section {
                     sign.padding(.vertical, 10)
-                } header: { Text("Twój znak") } footer: {
-                    Text("Te same kreski i kropki są w każdym mailu od nas na Twoje konto. Jeśli są inne albo ich nie ma, ktoś się podszywa: niczego nie klikaj. Znak zmienia tylko wsparcie, na Twoją prośbę.")
+                } header: { Text("Twój znak").foregroundStyle(Color.textSecondary) } footer: {
+                    Text("Te same kreski i kropki są w każdym mailu od nas na Twoje konto. Jeśli są inne albo ich nie ma, ktoś się podszywa: niczego nie klikaj. Znak zmienia tylko wsparcie, na Twoją prośbę.").foregroundStyle(Color.textSecondary)
                 }
                 .listRowBackground(Color.surface)
             }
@@ -345,8 +345,8 @@ struct SecuritySettings: View {
                         SettingsRow(icon: "iphone", title: "\([login.model, login.system].filter { !$0.isEmpty }.joined(separator: ", "))",
                                     detail: "\([login.place, login.date.formatted(date: .abbreviated, time: .shortened)].compactMap { $0 }.joined(separator: " · "))")
                     }
-                } header: { Text("Gdzie używasz konta") } footer: {
-                    Text("O nowym urządzeniu od razu dajemy Ci znać. Kraj jest przybliżony, bo wynika z sieci.")
+                } header: { Text("Gdzie używasz konta").foregroundStyle(Color.textSecondary) } footer: {
+                    Text("O nowym urządzeniu od razu dajemy Ci znać. Kraj jest przybliżony, bo wynika z sieci.").foregroundStyle(Color.textSecondary)
                 }
                 .listRowBackground(Color.surface)
             }
@@ -358,7 +358,7 @@ struct SecuritySettings: View {
                     }
                 }
                 .disabled(leavingNow)
-            } footer: { Text("Zrób to, gdy zgubisz telefon albo ktoś mógł poznać Twoje hasło. Tutaj zostaniesz zalogowany.") }
+            } footer: { Text("Zrób to, gdy zgubisz telefon albo ktoś mógł poznać Twoje hasło. Tutaj zostaniesz zalogowany.").foregroundStyle(Color.textSecondary) }
             .listRowBackground(Color.surface)
         }
         .settingsPage("Bezpieczeństwo")
@@ -454,7 +454,7 @@ struct NickEditor: View {
     var body: some View {
         List {
             Section {
-                TextField("Nick", text: $nick)
+                TextField("Nick", text: $nick, prompt: Text("Nick").foregroundStyle(Color.textHint))
                     .font(.body)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
@@ -469,7 +469,7 @@ struct NickEditor: View {
                         Label("Następna zmiana od \(unlock.formatted(date: .long, time: .omitted)).", systemImage: "lock")
                     }
                     Text("Po nicku ludzie Cię znajdują i oznaczają. Zmienisz go raz na 30 dni. Użyj do 30 znaków: liter a–z, cyfr, kropek i podkreśleń.")
-                }
+                }.foregroundStyle(Color.textSecondary)
             }
             .listRowBackground(Color.surface)
         }
@@ -518,7 +518,7 @@ struct AppearanceSettings: View {
                 }
                 .padding(.vertical, 6)
             } footer: {
-                Text("Automatyczny zmienia wygląd razem z iPhone'em.")
+                Text("Automatyczny zmienia wygląd razem z iPhone'em.").foregroundStyle(Color.textSecondary)
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
@@ -527,7 +527,7 @@ struct AppearanceSettings: View {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                 }
             } footer: {
-                Text("Trendy zawsze używa języka ustawionego w iPhonie.")
+                Text("Trendy zawsze używa języka ustawionego w iPhonie.").foregroundStyle(Color.textSecondary)
             }
             .listRowBackground(Color.surface)
         }
@@ -624,8 +624,8 @@ struct PrivacySettings: View {
                         isPresented: $opening) {
                     Choice("Wyłącz") { setPrivate(false) }
                 }
-            } header: { Text("Twoje konto") } footer: {
-                Text("Na koncie prywatnym inni widzą tylko zdjęcie profilowe, nazwę, nick i opis. Komentarze zostawione pod publicznymi postami dalej widzą wszyscy.")
+            } header: { Text("Twoje konto").foregroundStyle(Color.textSecondary) } footer: {
+                Text("Na koncie prywatnym inni widzą tylko zdjęcie profilowe, nazwę, nick i opis. Komentarze zostawione pod publicznymi postami dalej widzą wszyscy.").foregroundStyle(Color.textSecondary)
             }
             .listRowBackground(Color.surface)
             Section {
@@ -650,7 +650,7 @@ struct PrivacySettings: View {
                 }
                 .foregroundStyle(Color.textPrimary)
                 .disabled(saving)
-            } header: { Text("Kontakt") }
+            } header: { Text("Kontakt").foregroundStyle(Color.textSecondary) }
             .listRowBackground(Color.surface)
             Section {
                 NavigationLink {
@@ -659,7 +659,7 @@ struct PrivacySettings: View {
                     SettingsRow(icon: "nosign", title: "Zablokowani",
                                 value: store.blockedPeople.isEmpty ? nil : "\(store.blockedPeople.count)")
                 }
-            } header: { Text("Blokowanie") }
+            } header: { Text("Blokowanie").foregroundStyle(Color.textSecondary) }
             .listRowBackground(Color.surface)
             Section {
                 if store.isPrivate {
@@ -668,15 +668,15 @@ struct PrivacySettings: View {
                     SettingsRow(icon: "globe", title: "Posty i trendy", detail: "Widzą je wszyscy. Każdy może je trendować.")
                 }
                 SettingsRow(icon: "bookmark", title: "Zapisane posty", detail: "Widzisz je tylko Ty.")
-            } header: { Text("Kto co widzi") }
+            } header: { Text("Kto co widzi").foregroundStyle(Color.textSecondary) }
             .listRowBackground(Color.surface)
             Section {
                 Toggle(isOn: Binding(get: { store.suited }, set: { store.setSuited($0) })) {
                     SettingsRow(icon: "sparkles", title: "Dopasuj do mnie")
                 }
                 .tint(Color.brand)
-            } header: { Text("Dla Ciebie") } footer: {
-                Text("Feed układa się według tego, co oglądasz najdłużej, lubisz, komentujesz i wyszukujesz. Czasem pokaże też kogoś z dalszego miejsca w trendzie. Ta historia zostaje na tym telefonie. Po wyłączeniu znika, a posty idą od najnowszych.")
+            } header: { Text("Dla Ciebie").foregroundStyle(Color.textSecondary) } footer: {
+                Text("Feed układa się według tego, co oglądasz najdłużej, lubisz, komentujesz i wyszukujesz. Czasem pokaże też kogoś z dalszego miejsca w trendzie. Ta historia zostaje na tym telefonie. Po wyłączeniu znika, a posty idą od najnowszych.").foregroundStyle(Color.textSecondary)
             }
             .listRowBackground(Color.surface)
         }
@@ -737,23 +737,23 @@ struct NotificationSettings: View {
                     kind(.comments, "text.bubble", "Komentarze")
                     kind(.replies, "arrowshape.turn.up.left", "Odpowiedzi na komentarze")
                     kind(.mentions, "at", "Oznaczenia")
-                } header: { Text("Posty i trendy") }
+                } header: { Text("Posty i trendy").foregroundStyle(Color.textSecondary) }
                 Section {
                     kind(.friendposts, "photo", "Nowe posty znajomych")
                     kind(.invites, "person.badge.plus", "Zaproszenia do znajomych")
                     kind(.accepted, "person.2", "Przyjęte zaproszenia")
-                } header: { Text("Znajomi") }
+                } header: { Text("Znajomi").foregroundStyle(Color.textSecondary) }
                 Section {
                     kind(.messages, "bubble.left", "Nowe wiadomości")
                     kind(.requests, "tray", "Prośby o rozmowę")
-                } header: { Text("Wiadomości") }
+                } header: { Text("Wiadomości").foregroundStyle(Color.textSecondary) }
                 Section {
                     toggle("person.crop.circle.badge.checkmark", "Tylko od znajomych", detail: "Polubienia, komentarze i oznaczenia",
                            on: choices.values.friendsOnly) { value in choices.change { $0.friendsOnly = value } }
                     toggle("eye", "Pokazuj treść", detail: "Tekst wiadomości i komentarzy na zablokowanym ekranie",
                            on: choices.values.preview) { value in choices.change { $0.preview = value } }
                     toggle("speaker.wave.2", "Dźwięk", on: choices.values.sound) { value in choices.change { $0.sound = value } }
-                } header: { Text("Jak przychodzą") }
+                } header: { Text("Jak przychodzą").foregroundStyle(Color.textSecondary) }
                 rest
             }
             .listRowBackground(Color.surface)
@@ -766,7 +766,7 @@ struct NotificationSettings: View {
                 }
                 .foregroundStyle(Color.textPrimary)
             } footer: {
-                Text("To, co wyłączysz, nadal znajdziesz na liście powiadomień w profilu.")
+                Text("To, co wyłączysz, nadal znajdziesz na liście powiadomień w profilu.").foregroundStyle(Color.textSecondary)
             }
             .listRowBackground(Color.surface)
         }
@@ -826,8 +826,8 @@ struct NotificationSettings: View {
                 hours("Od", "moon.zzz", now: choices.values.from, [20, 21, 22, 23, 0, 1]) { value in choices.change { $0.from = value } }
                 hours("Do", "sun.max", now: choices.values.to, [5, 6, 7, 8, 9, 10]) { value in choices.change { $0.to = value } }
             }
-        } header: { Text("Cisza nocna") } footer: {
-            Text("W tych godzinach nic nie przychodzi. Rano wszystko czeka na liście w aplikacji.")
+        } header: { Text("Cisza nocna").foregroundStyle(Color.textSecondary) } footer: {
+            Text("W tych godzinach nic nie przychodzi. Rano wszystko czeka na liście w aplikacji.").foregroundStyle(Color.textSecondary)
         }
     }
 
@@ -928,7 +928,7 @@ private struct HelpCenter: View {
     var body: some View {
         List {
             ForEach(Array(sections.enumerated()), id: \.offset) { _, group in
-                Section(group.0) {
+                Section(header: Text(group.0).foregroundStyle(Color.textSecondary)) {
                     ForEach(group.1) { question in
                         DisclosureGroup {
                             Text(question.answer)
@@ -949,7 +949,7 @@ private struct HelpCenter: View {
                     SettingsRow(icon: "envelope.fill", title: "Napisz do wsparcia", value: nil)
                 }
             } footer: {
-                Text("Nie znalazłeś odpowiedzi? Zespół odpowie na Twój e-mail.")
+                Text("Nie znalazłeś odpowiedzi? Zespół odpowie na Twój e-mail.").foregroundStyle(Color.textSecondary)
             }
             .listRowBackground(Color.surface)
         }
@@ -985,19 +985,19 @@ private struct SupportForm: View {
                 }
                 .listRowBackground(Color.surface)
             } else {
-                Section("Temat") {
-                    TextField("Czego dotyczy sprawa?", text: $subject)
+                Section(header: Text("Temat").foregroundStyle(Color.textSecondary)) {
+                    TextField("Czego dotyczy sprawa?", text: $subject, prompt: Text("Czego dotyczy sprawa?").foregroundStyle(Color.textHint))
                         .onChange(of: subject) { _, value in if value.count > 100 { subject = String(value.prefix(100)) } }
                 }
                 .listRowBackground(Color.surface)
                 Section {
-                    TextField("Opisz problem", text: $message, axis: .vertical)
+                    TextField("Opisz problem", text: $message, prompt: Text("Opisz problem").foregroundStyle(Color.textHint), axis: .vertical)
                         .lineLimit(5...12)
                         .onChange(of: message) { _, value in if value.count > 2000 { message = String(value.prefix(2000)) } }
                 } header: {
-                    Text("Wiadomość")
+                    Text("Wiadomość").foregroundStyle(Color.textSecondary)
                 } footer: {
-                    Text("\(message.count)/2000. Odpowiemy e-mailem na adres przypisany do Twojego konta.")
+                    Text("\(message.count)/2000. Odpowiemy e-mailem na adres przypisany do Twojego konta.").foregroundStyle(Color.textSecondary)
                 }
                 .listRowBackground(Color.surface)
                 Section {
@@ -1042,13 +1042,13 @@ private struct AboutView: View {
             }
             .listRowBackground(Color.surface)
             // What the licence of the songs asks for: who made them, the licence, and what was changed.
-            Section("Muzyka") {
+            Section(header: Text("Muzyka").foregroundStyle(Color.textSecondary)) {
                 Text("Utwory na wolnych licencjach Creative Commons. W postach gra 15-sekundowy fragment, z wyrównaną głośnością.")
                     .font(.subheadline).foregroundStyle(Color.textSecondary)
                 NavigationLink("Autorzy i licencje") { SongCredits() }
             }
             .listRowBackground(Color.surface)
-            Section("Zasady społeczności") {
+            Section(header: Text("Zasady społeczności").foregroundStyle(Color.textSecondary)) {
                 Text("Szanuj innych: bez nękania, nienawiści i spamu. Publikuj tylko zdjęcia, do których masz prawo. Nie oznaczaj osób, które sobie tego nie życzą. Posty łamiące zasady usuwamy, a konta po powtarzających się naruszeniach blokujemy.")
                     .font(.subheadline).foregroundStyle(Color.textSecondary)
                 Link("Regulamin", destination: URL(string: "https://whostrendy.com/terms.html")!)
@@ -1117,27 +1117,27 @@ struct SongCredits: View {
                             }
                         }
                     }
-                } header: { Text(verbatim: artist) }
+                } header: { Text(verbatim: artist).foregroundStyle(Color.textSecondary) }
             }
             .listRowBackground(Color.surface)
             Section {
                 Link(destination: URL(string: "https://music.apple.com")!) { Text(verbatim: "Apple Music") }
                 Link(destination: URL(string: "https://lrclib.net")!) { Text(verbatim: "LRCLIB") }
             } header: {
-                Text("Muzyka z internetu")
+                Text("Muzyka z internetu").foregroundStyle(Color.textSecondary)
             } footer: {
-                Text("Fragmenty utworów udostępnia iTunes, a teksty z czasami biblioteka LRCLIB. Utwory i teksty należą do ich autorów. Link do całego utworu znajdziesz w menu posta. Serwisy te widzą adres IP urządzenia i to, czego szukasz.")
+                Text("Fragmenty utworów udostępnia iTunes, a teksty z czasami biblioteka LRCLIB. Utwory i teksty należą do ich autorów. Link do całego utworu znajdziesz w menu posta. Serwisy te widzą adres IP urządzenia i to, czego szukasz.").foregroundStyle(Color.textSecondary)
             }
             .listRowBackground(Color.surface)
             Section {
                 Link(destination: URL(string: "https://klipy.com")!) { Text(verbatim: "KLIPY") }
             } header: {
-                Text(verbatim: "GIF")
+                Text(verbatim: "GIF").foregroundStyle(Color.textSecondary)
             } footer: {
-                Text(verbatim: "Powered by KLIPY")
+                Text(verbatim: "Powered by KLIPY").foregroundStyle(Color.textSecondary)
             }
             .listRowBackground(Color.surface)
-            Section("Licencje") {
+            Section(header: Text("Licencje").foregroundStyle(Color.textSecondary)) {
                 ForEach(Self.licenses.keys.sorted(), id: \.self) { name in
                     if let page = URL(string: Self.licenses[name] ?? "") { Link(destination: page) { Text(verbatim: name) } }
                 }

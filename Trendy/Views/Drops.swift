@@ -486,7 +486,7 @@ struct DropViewer: View {
                 }, close: { listing = false }).optionSheet(.dark) }
         } else if store.canMessage(person) || store.messaging.thread(with: person) != nil {
             HStack(spacing: 8) {
-                TextField("Odpowiedz…", text: $answer, axis: .vertical).lineLimit(1...3).focused($typing)
+                TextField("Odpowiedz…", text: $answer, prompt: Text("Odpowiedz…").foregroundStyle(Color.textHint), axis: .vertical).lineLimit(1...3).focused($typing)
                     .padding(.leading, 16).padding(.vertical, 11)
                 if sent {
                     Image(systemName: "checkmark").font(.subheadline.weight(.semibold)).foregroundStyle(Color.brand)
