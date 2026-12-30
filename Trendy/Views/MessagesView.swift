@@ -127,7 +127,7 @@ struct MessagesView: View {
                     }
                     .softHeader {
                         VStack(spacing: 0) {
-                            Text("Wiadomości").font(.title3.weight(.semibold))
+                            Text("Wiadomości").font(.heading(17))
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.leading, 20).padding(.top, 14)
                                 .accessibilityAddTraits(.isHeader)
@@ -393,9 +393,9 @@ private struct ThreadRow: View {
                     .foregroundStyle(unread ? Color.ink : Color.textSecondary)
                     .lineLimit(1)
                 if thread.status == "request" && thread.starter == store.viewer {
-                    Text("Czeka na akceptację").font(.caption2).foregroundStyle(.secondary)
+                    Text("Czeka na akceptację").font(.caption).foregroundStyle(Color.textSecondary)
                 } else if thread.status == "declined" {
-                    Text("Odrzucona").font(.caption2).foregroundStyle(.secondary)
+                    Text("Odrzucona").font(.caption).foregroundStyle(Color.textSecondary)
                 }
             }
             if unread {
@@ -438,12 +438,12 @@ struct NewMessageView: View {
         HStack(spacing: 12) {
             Avatar(person: person, size: 44)
             VStack(alignment: .leading, spacing: 2) {
-                PersonText(person: person, name: true).font(.subheadline.weight(.semibold))
-                Text(store.nick(person)).font(.footnote).foregroundStyle(.secondary)
+                PersonText(person: person, name: true).font(.subheadline.weight(.bold))
+                Text(store.nick(person)).font(.footnote).foregroundStyle(Color.textSecondary)
             }
             Spacer()
             if store.relation(to: person) != .friend {
-                Text("Prośba").font(.caption).foregroundStyle(.secondary)
+                Text("Prośba").font(.caption).foregroundStyle(Color.textSecondary)
             }
         }
     }
@@ -552,7 +552,7 @@ struct ChatView: View {
                     if thread == nil || (items.isEmpty && thread.map { messaging.messages[$0.id] != nil } == true) {
                         Text(friend ? LocalizedStringKey("Zacznij rozmowę.") : thread?.status == "open" ? LocalizedStringKey("Zacznij rozmowę.") : LocalizedStringKey("Ta osoba nie jest Twoim znajomym. Wiadomość trafi do jej próśb i zobaczy ją dopiero po akceptacji."))
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                             .multilineTextAlignment(.center)
                             .padding(.vertical, 24)
                     }
@@ -571,7 +571,7 @@ struct ChatView: View {
                         VStack(spacing: 0) {
                             // The time stands above the first message and after every longer pause.
                             if let time = item.created, pause(previous, item) {
-                                Text(groupTime(time)).font(.caption2.weight(.medium))
+                                Text(groupTime(time)).font(.caption.weight(.medium))
                                     .foregroundStyle(Color.textSecondary)
                                     .padding(.top, previous == nil ? 4 : 18).padding(.bottom, 8)
                             }
@@ -673,7 +673,7 @@ struct ChatView: View {
         HStack(spacing: 12) {
             Avatar(person: person, size: 36)
             VStack(alignment: .leading, spacing: 0) {
-                PersonText(person: person, name: true).font(.subheadline.weight(.semibold)).lineLimit(1)
+                PersonText(person: person, name: true).font(.subheadline.weight(.bold)).lineLimit(1)
                 Text(store.nick(person)).font(.caption).foregroundStyle(Color.textSecondary).lineLimit(1)
             }
             Spacer()
@@ -712,7 +712,7 @@ struct ChatView: View {
                 }
             case .incoming:
                 Text("\(store.name(person)) chce do Ciebie napisać. Odpowiedź będzie możliwa po akceptacji.")
-                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .font(.footnote).foregroundStyle(Color.textSecondary).multilineTextAlignment(.center)
                 HStack(spacing: 10) {
                     Button("Akceptuj") { respond(true) }.buttonStyle(PrimaryButton())
                     Button("Odrzuć") { respond(false) }.buttonStyle(SoftButton())
@@ -730,7 +730,7 @@ struct ChatView: View {
     }
 
     private func note(_ text: LocalizedStringKey) -> some View {
-        Text(text).font(.footnote).foregroundStyle(.secondary)
+        Text(text).font(.footnote).foregroundStyle(Color.textSecondary)
             .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 40)
     }
 

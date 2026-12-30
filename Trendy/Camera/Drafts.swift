@@ -122,7 +122,7 @@ struct DraftList: View {
                 }
                 .padding(.horizontal, 16)
                 Text(drafts.list.isEmpty ? "Nie masz teraz żadnych kopii." : "Kopie są tylko na tym telefonie.")
-                    .font(.caption).foregroundStyle(.white.opacity(0.55)).padding(.vertical, 12)
+                    .font(.caption).foregroundStyle(.white.opacity(0.76)).padding(.vertical, 12)
             }
             .scrollIndicators(.hidden)
         }

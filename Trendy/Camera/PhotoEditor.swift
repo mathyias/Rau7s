@@ -264,7 +264,7 @@ struct PhotoEditor: View {
                         SongCover(song: song, size: 24)
                         HStack(spacing: 6) {
                             Text(verbatim: song.title).fontWeight(.semibold).layoutPriority(1)
-                            Text(verbatim: song.artist).foregroundStyle(.white.opacity(0.6))
+                            Text(verbatim: song.artist).foregroundStyle(.white.opacity(0.76))
                         }
                         .font(.footnote).lineLimit(1)
                     }
@@ -1126,7 +1126,7 @@ private struct StickerShelf: View {
             LazyVStack(spacing: 12) {
                 // Where it was, already as it will look; the place itself is chosen after that.
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Miejsce").font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.65)).accessibilityAddTraits(.isHeader)
+                    Text("Miejsce").font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.76)).accessibilityAddTraits(.isHeader)
                     ScrollView(.horizontal) {
                         HStack(spacing: 8) {
                             ForEach(0..<Sticker.Content.placeLooks, id: \.self) { look in
@@ -1175,7 +1175,7 @@ private struct StickerShelf: View {
     /// The moving ones of one theme, moving already here.
     private func movingRow(_ theme: MovingSticker.Theme) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(theme.title).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.65)).accessibilityAddTraits(.isHeader)
+            Text(theme.title).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.76)).accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 8) {
                     ForEach(Self.rows[theme] ?? []) { sticker in

@@ -45,7 +45,7 @@ struct PostDetail: View {
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                PersonText(person: post.author).font(.subheadline.weight(.semibold))
+                PersonText(person: post.author).font(.subheadline.weight(.bold))
                 if !post.caption.isEmpty {
                     OpeningCaption(text: post.caption, lines: 3).font(.subheadline)
                         .foregroundStyle(Color.textSecondary)

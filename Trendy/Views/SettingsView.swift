@@ -1070,8 +1070,8 @@ struct BlockedView: View {
             HStack(spacing: 12) {
                 Avatar(person: person, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    PersonText(person: person, name: true).font(.subheadline.weight(.semibold))
-                    Text(store.nick(person)).font(.footnote).foregroundStyle(.secondary)
+                    PersonText(person: person, name: true).font(.subheadline.weight(.bold))
+                    Text(store.nick(person)).font(.footnote).foregroundStyle(Color.textSecondary)
                 }
                 Spacer()
                 Button("Odblokuj") {

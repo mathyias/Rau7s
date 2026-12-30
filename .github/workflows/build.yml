@@ -62,7 +62,7 @@ jobs:
         # machine only. They never fail the build, and leave the machine encrypted (tools/screens.sh).
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[pictures')
         continue-on-error: true
-        timeout-minutes: 30
+        timeout-minutes: 35
         env:
           TOUR_EMAIL: ${{ secrets.UITEST_EMAIL }}
           TOUR_PASSWORD: ${{ secrets.UITEST_PASSWORD }}
@@ -71,5 +71,8 @@ jobs:
           only="$(sed -nE 's/.*\[pictures: ([a-z -]+)\].*/\1/p' <<< "$MESSAGE" | head -1)"
           # [pictures: plain feed ...] takes them on an ordinary iPhone instead of the Duo.
           if [[ "$only" == "plain "* ]]; then export TOUR_PHONE=plain; only="${only#plain }"; fi
-          if [[ -n "$only" ]]; then export TOUR_SCREENS="$only" TOUR_LIGHT="${only%% *}"; fi
+          # [pictures: light feed ...] takes every one of them in the light look too, not only the first.
+          light="${only%% *}"
+          if [[ "$only" == "light "* ]]; then only="${only#light }"; light="$only"; fi
+          if [[ -n "$only" ]]; then export TOUR_SCREENS="$only" TOUR_LIGHT="$light"; fi
           ./tools/screens.sh
