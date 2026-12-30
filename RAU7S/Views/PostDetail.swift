@@ -47,7 +47,7 @@ struct PostDetail: View {
             VStack(alignment: .leading, spacing: 3) {
                 PersonText(person: post.author).font(.subheadline.weight(.semibold))
                 if !post.caption.isEmpty {
-                    MentionText(post.caption).font(.subheadline).lineLimit(6)
+                    OpeningCaption(text: post.caption, lines: 3).font(.subheadline)
                         .foregroundStyle(Color.textSecondary)
                 }
                 if let place = post.place { PlaceText(place).font(.caption).foregroundStyle(Color.textSecondary) }
@@ -57,7 +57,7 @@ struct PostDetail: View {
         .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 0.5) }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 }
 

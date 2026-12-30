@@ -39,6 +39,11 @@ struct PostPage: View {
     @State private var reporting = false
     @State private var pinch: CGFloat = 1
     @State private var pan: CGSize = .zero
+    /// The caption is longer than its lines, is opened, and is as high as this.
+    @State private var cut = false
+    @State private var reading = false
+    @State private var whole: CGFloat = 0
+    @State private var short: CGFloat = 0
 
     private var post: Post { posts.first { $0.id == chosen } ?? posts[0] }
     private var root: String { store.library.root(of: posts[0].id) }
@@ -54,6 +59,15 @@ struct PostPage: View {
         #endif
         return focus.current != root
     }
+    private var caption: String {
+        #if DEBUG
+        return ScreenTour.caption(post.caption)
+        #else
+        return post.caption
+        #endif
+    }
+    /// An opened caption takes at most half of the page, and pushes the picture up by what it needs.
+    private var lift: CGFloat { reading ? max(0, WholeCaption.height(whole, room: size.height * 0.5) - short) : 0 }
     private var mine: Bool { post.author == store.viewer }
     private var liked: Bool { post.liked(by: store.viewer) }
     private var saved: Bool { post.saved(by: store.viewer) }
@@ -86,6 +100,7 @@ struct PostPage: View {
                 if under { foot }
                 Spacer(minLength: 0)
             }
+            .padding(.top, -lift)
             if trend { side.frame(width: spine, height: size.height) }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -98,7 +113,10 @@ struct PostPage: View {
             }
             focus.choose(post.id, on: root)
         }
+        .onChange(of: size) { reading = false }
+        .onChange(of: focus.current) { _, now in if reading, now != root { reading = false } }
         .onChange(of: post.id) { _, id in
+            reading = false
             MusicPlayer.shared.stop()
             focus.choose(id, on: root)
         }
@@ -146,6 +164,9 @@ struct PostPage: View {
             Choice("Usuń post", nil, .destructive) { store.remove(post.id) }
         }
         #if DEBUG
+        .task {
+            if ScreenTour.screen == "caption-long-open" { try? await Task.sleep(for: .seconds(2)); read(true) }
+        }
         .task {
             guard let screen = ScreenTour.screen, ["report", "ask"].contains(screen), !ScreenTour.posed else { return }
             ScreenTour.posed = true
@@ -300,14 +321,20 @@ struct PostPage: View {
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 5) {
-            if !post.caption.isEmpty {
-                let text = MentionText(post.caption, linked: beside)
-                    .font(.display(size.height - media.height > 150 ? 21 : 17))
-                    .foregroundStyle(Color.textPrimary)
-                    .lineLimit(under ? 3 : size.height - media.height > 150 ? 4 : 2)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if beside { text } else { NavigationLink(value: Route.comments(post.id)) { text } }
+            if !caption.isEmpty {
+                Group {
+                    if reading {
+                        WholeCaption(text: caption, whole: whole, room: size.height * 0.5) { read(false) }
+                    } else {
+                        // Short, a tap on it leads to the comments; cut, it opens the rest.
+                        let text = CaptionText(text: caption, lines: size.height - media.height > 150 ? 3 : 2, linked: beside,
+                                               cut: $cut, whole: $whole) { read(true) }
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { short = $0 }
+                        if beside || cut { text } else { NavigationLink(value: Route.comments(post.id)) { text } }
+                    }
+                }
+                // As under a Drop.
+                .font(.subheadline).foregroundStyle(Color.textPrimary)
             }
             if trend {
                 credit
@@ -318,13 +345,15 @@ struct PostPage: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
+    private func read(_ on: Bool) { withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { reading = on } }
+
     /// Who posted it.
     private var credit: some View {
         HStack(spacing: 6) {
             NavigationLink(value: Route.profile(post.author)) {
                 HStack(spacing: 6) {
                     Avatar(person: post.author, size: 20)
-                    PersonText(person: post.author).font(post.caption.isEmpty ? .display(17) : .footnote.weight(.bold))
+                    PersonText(person: post.author).font(caption.isEmpty ? .display(17) : .footnote.weight(.bold))
                         .foregroundStyle(Color.textPrimary)
                 }
                 .frame(minHeight: 24).contentShape(Rectangle())

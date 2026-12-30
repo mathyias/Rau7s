@@ -248,7 +248,7 @@ struct CaptionWriter: View {
                         if let place { PlaceText(place).font(.caption) }
                     }
                     .foregroundStyle(Color.textSecondary).lineLimit(1)
-                    TagField(placeholder: "Dodaj opis…", text: $caption, focused: $focused, maxLines: 7)
+                    TagField(placeholder: "Dodaj opis…", text: $caption, focused: $focused, maxLines: 7).modifier(CaptionLimit(text: $caption))
                 }
                 Image(decorative: picture, scale: 1).resizable().scaledToFill().frame(width: 64, height: 80)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)).accessibilityHidden(true)

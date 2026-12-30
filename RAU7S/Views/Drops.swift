@@ -233,6 +233,10 @@ struct DropViewer: View {
     @Environment(\.railColumn) private var column
     @State private var answer = ""
     @FocusState private var typing: Bool
+    /// Its caption: longer than its lines, opened, and as high as this. An opened one stops the Drop.
+    @State private var cut = false
+    @State private var reading = false
+    @State private var whole: CGFloat = 0
     @State private var sending = false
     @State private var sent = false
     @State private var seers: [Person] = []
@@ -245,30 +249,46 @@ struct DropViewer: View {
     private var person: Person? { queue.people.indices.contains(turn) ? queue.people[turn] : nil }
     private var drop: Post? { drops.indices.contains(place) ? drops[place] : nil }
     private var ready: Bool { drop.map { pictured.contains($0.id) } ?? false }
+    private var caption: String {
+        #if DEBUG
+        return ScreenTour.caption(drop?.caption ?? "")
+        #else
+        return drop?.caption ?? ""
+        #endif
+    }
+    private func read(_ on: Bool) { withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { reading = on } }
     private var mine: Bool { person == store.viewer }
     private var bare: Bool { held && lasting }
     private var paused: Bool { held || waiting }
-    private var waiting: Bool { typing || sending || listing || asking || reporting || saver.busy || scene != .active }
+    private var waiting: Bool { typing || reading || sending || listing || asking || reporting || saver.busy || scene != .active }
 
     var body: some View {
         NavigationStack {
             GeometryReader { proxy in
                 let edge = proxy.safeAreaInsets.trailing
-                let plan = DropPlan(proxy, column: column > 0 ? column : edge >= 40 ? edge : 0, captioned: drop?.caption.isEmpty == false)
+                let plan = DropPlan(proxy, column: column > 0 ? column : edge >= 40 ? edge : 0, captioned: !caption.isEmpty)
                 ZStack(alignment: .topLeading) {
                     if let drop, let person {
                         card(drop, person, plan).placed(plan.picture)
                         VStack(alignment: .leading, spacing: 6) {
                             // Under the picture and in quiet letters: over it, it ran into the words of the song.
-                            if !drop.caption.isEmpty, !(plan.over && typing) {
-                                MentionText(drop.caption, linked: false).font(.subheadline).foregroundStyle(.white).lineLimit(2)
-                                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
-                                    .shadow(color: .black.opacity(plan.over ? 0.6 : 0), radius: 4)
-                                    .allowsHitTesting(false)
+                            if !caption.isEmpty, !(plan.over && typing) {
+                                Group {
+                                    if reading {
+                                        WholeCaption(text: caption, whole: whole, room: plan.picture.height * 0.6) { read(false) }
+                                            .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 2)
+                                            .background(.black.opacity(0.82), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                                            .padding(.horizontal, -6)
+                                    } else {
+                                        // Folded, two lines would touch the picture.
+                                        CaptionText(text: caption, lines: plan.over ? 1 : 2, linked: false, ground: .black, cut: $cut, whole: $whole) { read(true) }
+                                    }
+                                }
+                                .font(.subheadline).foregroundStyle(.white).padding(.horizontal, 6)
                             }
                             foot(drop, person)
                         }
-                        .placed(plan.foot, alignment: plan.over ? .bottom : .top)
+                        .placed(plan.foot, alignment: plan.over || reading ? .bottom : .top)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -289,11 +309,14 @@ struct DropViewer: View {
             stage.enterDrops()
             begin(from: 0)
             #if DEBUG
+            if ScreenTour.screen == "drop-caption-long-open" { Task { try? await Task.sleep(for: .seconds(3)); read(true) } }
             if ScreenTour.screen == "drophold" { held = true }
             // Begun anew it has to run again: the picture shows the bar on its way.
             if ScreenTour.screen == "dropagain" {
                 stage.loud = true
                 Task {
+                    // Only once it plays.
+                    for _ in 0..<60 where MusicPlayer.shared.owner == nil || !ready { try? await Task.sleep(for: .milliseconds(200)) }
                     try? await Task.sleep(for: .seconds(2))
                     pull = 1
                     withAnimation(.snappy) { pull = 0 }
@@ -313,6 +336,7 @@ struct DropViewer: View {
         }
         // What lies under a cover may not hear of a link before the cover is gone, so the Drop closes by itself.
         .onReceive(PushCenter.shared.$link) { if $0 != nil { dismiss() } }
+        .onChange(of: column) { reading = false }
         .onChange(of: visit) { _, _ in arrive() }
         // The system can take a touch away without its end. The Drop would then wait for ever, bare and without sound.
         .onChange(of: touching) { _, on in
@@ -420,7 +444,7 @@ struct DropViewer: View {
             .updating($touching) { _, on, _ in on = true }
             .onChanged { value in
                 if touched == nil { touched = Date() }
-                if typing { return }
+                if typing || reading { return }
                 if !held { still(true) }
                 if value.translation.height > 12 { pull = value.translation.height * 0.6 }
             }
@@ -429,6 +453,7 @@ struct DropViewer: View {
                 touched = nil
                 still(false)
                 if typing { typing = false; return }
+                if reading { read(false); return }
                 if value.translation.height > 110 { dismiss(); return }
                 withAnimation(reduceMotion ? nil : .snappy) { pull = 0 }
                 guard short, abs(value.translation.width) < 14, abs(value.translation.height) < 14 else {
@@ -549,6 +574,7 @@ struct DropViewer: View {
 
     private func start() {
         clock.part = 0
+        reading = false
         MusicPlayer.shared.stop()
         // The film of the visit before is of no use any more, even if it is the same one.
         stage.plays(nil, as: nil)

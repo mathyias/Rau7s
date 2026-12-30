@@ -23,7 +23,7 @@ struct EditCaptionView: View {
                 HStack(alignment: .bottom, spacing: 8) {
                     MentionButton(text: $text).padding(.bottom, 4)
                     TagButton(text: $text).padding(.bottom, 4)
-                    TagField(placeholder: "Dodaj opis…", text: $text, focused: $writing, maxLines: 8)
+                    TagField(placeholder: "Dodaj opis…", text: $text, focused: $writing, maxLines: 8).modifier(CaptionLimit(text: $text))
                         .padding(.horizontal, 14).padding(.vertical, 2)
                         .liquidGlass(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 }
