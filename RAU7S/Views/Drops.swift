@@ -314,6 +314,8 @@ struct DropViewer: View {
             if ScreenTour.screen == "dropagain" {
                 stage.loud = true
                 Task {
+                    // Only once it plays.
+                    for _ in 0..<60 where MusicPlayer.shared.owner == nil || !ready { try? await Task.sleep(for: .milliseconds(200)) }
                     try? await Task.sleep(for: .seconds(2))
                     pull = 1
                     withAnimation(.snappy) { pull = 0 }
