@@ -14,6 +14,8 @@ struct CaptionText: View {
     var linked = true
     /// The colour of the word at its end.
     var quiet = Color.textSecondary
+    /// No wider than its words.
+    var hugs = false
     @Binding var cut: Bool
     /// How high all of it is.
     @Binding var whole: CGFloat
@@ -25,7 +27,7 @@ struct CaptionText: View {
 
     var body: some View {
         MentionText(text, linked: linked).lineLimit(lines).multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: hugs ? nil : .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { short = $0; compare() }
             .background(alignment: .top) {
                 if long {
@@ -33,6 +35,8 @@ struct CaptionText: View {
                         .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                         .hidden().accessibilityHidden(true)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { whole = $0; compare() }
+                        // A hair wider than the words, so that a rounded width breaks no line anew.
+                        .padding(.horizontal, -1)
                 }
             }
             // The letters make room for the word at the end, whatever lies under them.

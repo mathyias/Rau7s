@@ -244,29 +244,28 @@ struct PostPage: View {
         .environment(\.colorScheme, .dark)
     }
 
-    /// What the author wrote, on the lower part of the picture. A long caption opens there.
+    /// What the author wrote, on a piece of glass on the lower part of the picture, as large as the words. A long caption
+    /// opens there.
     @ViewBuilder private var said: some View {
         if !caption.isEmpty {
+            let plate = RoundedRectangle(cornerRadius: 17, style: .continuous)
             Group {
                 if reading {
                     WholeCaption(text: caption, whole: whole, room: media.height * 0.6) { read(false) }
-                        .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 2)
-                        .background(.black.opacity(0.82), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .padding(8)
+                        .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 2)
+                        .clipShape(plate).liquidGlass(plate, tint: .black.opacity(0.55))
                 } else {
                     // In a trend a swipe that starts on the words still goes to the next contender.
                     CaptionText(text: caption, lines: beside ? 3 : 2, linked: !trend, quiet: .white.opacity(0.85),
-                                cut: $cut, whole: $whole) { read(true) }
-                        .shadow(color: .black.opacity(0.6), radius: 3, y: 1)
-                        .padding(.horizontal, 14).padding(.top, 44).padding(.bottom, 12)
-                        .background {
-                            LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
-                        }
+                                hugs: true, cut: $cut, whole: $whole) { read(true) }
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .liquidGlass(plate, tint: .black.opacity(0.3))
                         // With nothing to tap in it, it leaves the tap to the picture.
                         .allowsHitTesting(cut || !trend && (caption.contains("@") || !Tags.tags(in: caption).isEmpty))
                 }
             }
             .font(.subheadline).foregroundStyle(.white)
+            .padding(8)
             .environment(\.colorScheme, .dark)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
