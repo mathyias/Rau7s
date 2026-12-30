@@ -1,4 +1,4 @@
-// RAU7S Cloud Functions (2nd gen). They turn activity into notification documents under
+// Trendy Cloud Functions (2nd gen). They turn activity into notification documents under
 // users/{uid}/notifications, which the app lists, and send a push message to every device
 // stored under users/{uid}/devices (none until the app registers for push).
 const { initializeApp } = require('firebase-admin/app');

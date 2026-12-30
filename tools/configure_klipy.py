@@ -10,7 +10,7 @@ if not key:
 elif not re.fullmatch(r"[A-Za-z0-9_-]{8,200}", key):
     print("::warning::KLIPY_KEY does not look like a key; the app is built without GIFs.")
 else:
-    path = Path("RAU7S/Info.plist")
+    path = Path("Trendy/Info.plist")
     info = plistlib.loads(path.read_bytes())
     info["KlipyKey"] = key
     path.write_bytes(plistlib.dumps(info))

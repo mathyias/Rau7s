@@ -3,12 +3,12 @@
 set -euo pipefail
 ls -d /Applications/Xcode*.app
 # Xcode 27.3 on the hosted image hangs the UI tests (its simulator runtimes are 27.0 and 27.2),
-# so pin the minor line. Override with RAU7S_XCODE=27.3 to try another one.
-DEVELOPER_DIR="$(RAU7S_XCODE="${RAU7S_XCODE:-27.2}" python3 - <<'PY'
+# so pin the minor line. Override with TRENDY_XCODE=27.3 to try another one.
+DEVELOPER_DIR="$(TRENDY_XCODE="${TRENDY_XCODE:-27.2}" python3 - <<'PY'
 from pathlib import Path
 import os
 import re
-line = tuple(map(int, os.environ["RAU7S_XCODE"].split(".")))
+line = tuple(map(int, os.environ["TRENDY_XCODE"].split(".")))
 choices = {}
 for path in Path('/Applications').glob('Xcode_27*.app'):
     match = re.fullmatch(r'Xcode_(27(?:[.]\d+){0,2})[.]app', path.name)
@@ -17,7 +17,7 @@ for path in Path('/Applications').glob('Xcode_27*.app'):
         if version[:len(line)] == line:
             choices[version] = path / 'Contents/Developer'
 if not choices:
-    raise SystemExit(f"No stable Xcode {os.environ['RAU7S_XCODE']} installed")
+    raise SystemExit(f"No stable Xcode {os.environ['TRENDY_XCODE']} installed")
 print(choices[max(choices)])
 PY
 )"

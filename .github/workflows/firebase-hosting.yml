@@ -2,7 +2,7 @@ name: Firebase hosting
 
 # Publishes web/ (the whostrendy.com site and the /admin back office). The service account needs the role
 # "Firebase Hosting Admin". On a push to main this only reports a failure in the run summary so a missing
-# role never turns main red; a manual run fails loudly. See FIREBASE_SETUP.md.
+# role never turns main red; a manual run fails loudly.
 on:
   push:
     branches: [main]
@@ -46,7 +46,7 @@ jobs:
           # The admin page reads its web config from /__/firebase/init.json, which exists once the project
           # has a web app. Create one if there is none (best effort: it can also be added in the console).
           if ! firebase apps:list WEB --project "${FIREBASE_PROJECT_ID}" --non-interactive 2>/dev/null | grep -q "WEB"; then
-            firebase apps:create WEB "RAULS Web" --project "${FIREBASE_PROJECT_ID}" --non-interactive \
+            firebase apps:create WEB "TRENDY Web" --project "${FIREBASE_PROJECT_ID}" --non-interactive \
               || echo "Could not create a web app; add one in the Firebase console (Project settings > Add app > Web)." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           if firebase deploy --only hosting --project "${FIREBASE_PROJECT_ID}" --non-interactive; then

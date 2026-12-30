@@ -9,7 +9,7 @@ import { deleteObject, getBytes, ref, uploadBytes } from 'firebase/storage';
 
 setLogLevel('silent'); // Expected permission denials would otherwise look like test failures.
 const env = await initializeTestEnvironment({
-  projectId: 'demo-rau7s',
+  projectId: 'demo-trendy',
   firestore: { host: '127.0.0.1', port: 8180 },
   storage: { host: '127.0.0.1', port: 9199 },
 });

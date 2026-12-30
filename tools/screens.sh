@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pictures of the real app, one per screen, taken in the simulator with the test account. The debug build opens each
-# screen by itself (RAU7S/ScreenTour.swift), so no UI-test target is needed.
+# screen by itself (Trendy/ScreenTour.swift), so no UI-test target is needed.
 # The logs of a public repository are public and the pictures show people's photos and messages, so they only ever
 # leave the machine encrypted: AES for the pictures, and the AES key for the holder of the private half of TOUR_KEY
 # (a base64 public key in PEM; by default tools/pictures-public-key.txt). Log lines: KEY <base64>, IMG <name> <iv> <base64 part>.
@@ -8,8 +8,8 @@
 # TOUR_PHONE=plain on an ordinary iPhone, upright.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ ! -f RAU7S/GoogleService-Info.plist || -z "${TOUR_EMAIL:-}" || -z "${TOUR_PASSWORD:-}" ]]; then
-  echo "Skipping: needs RAU7S/GoogleService-Info.plist and TOUR_EMAIL / TOUR_PASSWORD."
+if [[ ! -f Trendy/GoogleService-Info.plist || -z "${TOUR_EMAIL:-}" || -z "${TOUR_PASSWORD:-}" ]]; then
+  echo "Skipping: needs Trendy/GoogleService-Info.plist and TOUR_EMAIL / TOUR_PASSWORD."
   exit 0
 fi
 secret=$(openssl rand -hex 32)
@@ -44,11 +44,11 @@ print(rows[0]["udid"] if rows else "")' "$1" "${TOUR_PHONE:-duo}"
 }
 xcodegen generate
 step build
-limit 900 xcodebuild -project RAU7S.xcodeproj -scheme RAU7S -configuration Debug \
+limit 900 xcodebuild -project Trendy.xcodeproj -scheme Trendy -configuration Debug \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath "$PWD/build" \
   ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO build | grep -E "error:|BUILD" || true
-app="build/Build/Products/Debug-iphonesimulator/RAU7S.app"
-test -x "$app/RAU7S"
+app="build/Build/Products/Debug-iphonesimulator/Trendy.app"
+test -x "$app/Trendy"
 step built
 languages="${TOUR_LANGUAGES:-pl}"
 display="" # the screen of the Duo that is lit: 1 outside, 3 inside
@@ -82,7 +82,7 @@ shoot() { # device, prefix, screen, language, wait
   fi
   # A busy machine sometimes gives no picture in time: once more, and what the app was doing meanwhile.
   if ! capture "$1" "$temp/$name.png" "$display"; then
-    step "$name: again; $(ps -Ao %cpu,comm | grep -E 'RAU7S\.app/RAU7S$' | awk '{print "the app uses " $1 "% cpu"}' | head -1)"
+    step "$name: again; $(ps -Ao %cpu,comm | grep -E 'Trendy\.app/Trendy$' | awk '{print "the app uses " $1 "% cpu"}' | head -1)"
     sleep 5
     capture "$1" "$temp/$name.png" "$display" || rm -f "$temp/$name.png"
   fi
