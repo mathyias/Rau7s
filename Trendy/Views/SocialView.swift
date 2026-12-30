@@ -11,8 +11,8 @@ private struct IdentityRow: View {
         HStack(spacing: 12) {
             Avatar(person: person, size: 46)
             VStack(alignment: .leading, spacing: 2) {
-                PersonText(person: person, name: true).font(.subheadline.weight(.semibold))
-                Text(store.nick(person)).font(.footnote).foregroundStyle(.secondary)
+                PersonText(person: person, name: true).font(.subheadline.weight(.bold))
+                Text(store.nick(person)).font(.footnote).foregroundStyle(Color.textSecondary)
             }
             .multilineTextAlignment(.leading)
         }
@@ -350,7 +350,7 @@ private struct RelationshipControls: View {
             case .stranger where !store.acceptsInvites(person):
                 Text("Zaproszenia wyłączone")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .frame(minHeight: 44)
             case .stranger:
                 Button("Zaproś") { store.setRelation(.sent, to: person) }

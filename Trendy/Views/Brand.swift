@@ -29,8 +29,8 @@ struct TrendMark: View {
 }
 
 extension Font {
-    /// Titles, names and numbers: the plain letters of the system, half bold, never larger than they have to be.
-    static func heading(_ size: CGFloat) -> Font { .system(size: size, weight: .semibold) }
+    /// Titles, names and numbers: the plain letters of the system, bold, never larger than they have to be.
+    static func heading(_ size: CGFloat) -> Font { .system(size: size, weight: size < 16 ? .semibold : .bold) }
     /// Wide and heavy: only for words that somebody puts on a picture.
     static func display(_ size: CGFloat) -> Font { .system(size: size, weight: .heavy).width(.expanded) }
 }
@@ -345,7 +345,7 @@ extension Photo {
                 Image(decorative: bitmap, scale: 1).resizable().aspectRatio(contentMode: fill ? .fill : .fit)
             } else if failed {
                 Image(systemName: "photo.badge.exclamationmark")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .accessibilityLabel("Nie udało się odczytać zdjęcia")
             }
         }
@@ -408,11 +408,14 @@ extension Color {
     /// else is black, white and the greys between them, so the colour on the screen comes from the pictures.
     static let brand = adaptive(dark: UIColor(red: 0.95, green: 0.27, blue: 0.08, alpha: 1),
                                 light: UIColor(red: 0.88, green: 0.21, blue: 0.03, alpha: 1))
+    /// The accent for words on a picture, light enough to be read there.
+    static let brandOnPicture = Color(red: 1, green: 0.55, blue: 0.36)
     /// A tagged person stands out in green, apart from a tag of ours, which is in the accent colour.
-    static let mention = Color(red: 0.25, green: 0.78, blue: 0.55)
+    static let mention = adaptive(dark: UIColor(red: 0.30, green: 0.82, blue: 0.58, alpha: 1),
+                                  light: UIColor(red: 0.04, green: 0.49, blue: 0.31, alpha: 1))
     /// Text and line tiers that follow the appearance: white on graphite, black on the light canvas.
-    static let textPrimary = adaptive(dark: UIColor(white: 1, alpha: 0.94), light: UIColor(white: 0, alpha: 0.90))
-    static let textSecondary = adaptive(dark: UIColor(white: 1, alpha: 0.62), light: UIColor(white: 0, alpha: 0.58))
+    static let textPrimary = adaptive(dark: UIColor(white: 1, alpha: 0.97), light: UIColor(white: 0, alpha: 0.93))
+    static let textSecondary = adaptive(dark: UIColor(white: 1, alpha: 0.70), light: UIColor(white: 0, alpha: 0.65))
     static let hairline = adaptive(dark: UIColor(white: 1, alpha: 0.13), light: UIColor(white: 0, alpha: 0.12))
     /// Pure ink for selected states and thin overlays: white in dark, black in light.
     static let ink = adaptive(dark: .white, light: .black)
@@ -452,8 +455,8 @@ struct GlassTabs<Value: Hashable>: View {
                                 .background(Color.brand, in: Capsule())
                         }
                     }
-                    .font(.heading(stretched ? 15 : 17)).minimumScaleFactor(0.7)
-                    .foregroundStyle(on ? Color.textPrimary : Color.textSecondary.opacity(0.75))
+                    .font(.system(size: stretched ? 15 : 17, weight: on ? .bold : .medium)).minimumScaleFactor(0.7)
+                    .foregroundStyle(on ? Color.textPrimary : Color.textSecondary)
                     .frame(maxWidth: stretched ? .infinity : nil, minHeight: 40)
                     .overlay(alignment: .bottom) {
                         if on, stretched {

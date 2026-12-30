@@ -133,7 +133,7 @@ struct PlacePicker: View {
                 }
             }
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.white.opacity(0.6))
+                Image(systemName: "magnifyingglass").foregroundStyle(.white.opacity(0.76))
                 TextField("Miasto, lokal, adres…", text: $words).autocorrectionDisabled().submitLabel(.search)
                 if !words.isEmpty {
                     Button { words = "" } label: { Image(systemName: "xmark.circle.fill") }
@@ -148,7 +148,7 @@ struct PlacePicker: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if typed.isEmpty { nearby } else { results }
                     Text("Na poście będzie tylko nazwa, którą wybierzesz. Nie zapisujemy, gdzie jesteś.")
-                        .font(.caption).foregroundStyle(.white.opacity(0.55)).padding(.vertical, 12)
+                        .font(.caption).foregroundStyle(.white.opacity(0.76)).padding(.vertical, 12)
                 }
                 .padding(.horizontal, 16)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -204,7 +204,7 @@ struct PlacePicker: View {
                     .frame(width: 38, height: 38).background(.white.opacity(0.12), in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: place.name).font(.subheadline.weight(.semibold))
-                    if !place.detail.isEmpty { Text(verbatim: place.detail).font(.caption).foregroundStyle(.white.opacity(0.6)) }
+                    if !place.detail.isEmpty { Text(verbatim: place.detail).font(.caption).foregroundStyle(.white.opacity(0.76)) }
                 }
                 .lineLimit(1)
                 Spacer(minLength: 0)

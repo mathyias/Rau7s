@@ -37,7 +37,7 @@ struct DiscussionPanel<Top: View>: View {
                 VStack(alignment: .leading, spacing: 0) {
                     top()
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("Komentarze").font(.headline)
+                        Text("Komentarze").font(.heading(17))
                         Text(post.commentsCount, format: .number)
                             .font(.subheadline.monospacedDigit()).foregroundStyle(Color.textSecondary)
                         Spacer(minLength: 0)
@@ -105,7 +105,7 @@ struct DiscussionPanel<Top: View>: View {
             .accessibilityLabel("Profil \(store.name(item.author))")
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    PersonText(person: item.author).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    PersonText(person: item.author).font(.subheadline.weight(.bold)).lineLimit(1)
                     if let created = item.created {
                         AgeText(date: created, short: true)
                             .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
@@ -201,7 +201,7 @@ struct DiscussionPanel<Top: View>: View {
                         else {
                             Image(systemName: "arrow.up.circle.fill")
                                 .font(.system(size: 28))
-                                .foregroundStyle(empty ? Color.textSecondary.opacity(0.5) : Color.brand)
+                                .foregroundStyle(empty ? Color.textSecondary : Color.brand)
                         }
                     }
                     .frame(width: 34, height: 34)
@@ -278,7 +278,7 @@ struct CommentLikeButton: View {
                     .contentTransition(.symbolEffect(.replace))
                 if !compact || comment.likeCount > 0 {
                     Text(comment.likeCount, format: .number.notation(.compactName))
-                        .font(.caption2.monospacedDigit())
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(Color.textSecondary)
                         .opacity(comment.likeCount > 0 ? 1 : 0)
                 }

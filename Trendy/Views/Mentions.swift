@@ -23,7 +23,7 @@ enum Mentions {
     }
 
     /// The text with every known @handle shown as its name in green and tappable (the link is opened by FeedView).
-    static func attributed(_ text: String, linked: Bool = true, known: (String) -> Bool) -> AttributedString {
+    static func attributed(_ text: String, linked: Bool = true, bright: Bool = false, known: (String) -> Bool) -> AttributedString {
         var result = AttributedString()
         var cursor = text.startIndex
         let matches = pattern?.matches(in: text, range: NSRange(text.startIndex..., in: text)) ?? []
@@ -38,7 +38,7 @@ enum Mentions {
                 // A tag of ours: only the word shows (the mark is invisible), in the accent colour, opening the search.
                 if let tag = Tags.tags(in: String(text[range])).first {
                     piece = AttributedString(name)
-                    piece.foregroundColor = Color.brand
+                    piece.foregroundColor = bright ? Color.brandOnPicture : Color.brand
                     piece.inlinePresentationIntent = .stronglyEmphasized
                     if linked { piece.link = Tags.url(for: tag) }
                 }
@@ -68,9 +68,22 @@ private extension String {
     }
 }
 
+private struct OverPicture: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Words that stand on a picture: their tags take a lighter shade of the accent.
+    var overPicture: Bool {
+        get { self[OverPicture.self] }
+        set { self[OverPicture.self] = newValue }
+    }
+}
+
 /// Plain text in which tagged people stand out.
 struct MentionText: View {
     @EnvironmentObject private var store: SocialStore
+    @Environment(\.overPicture) private var overPicture
     let text: String
     /// False inside something that is tapped as a whole (a preview): the words keep their colour but are no links.
     let linked: Bool
@@ -81,7 +94,7 @@ struct MentionText: View {
     }
 
     var body: some View {
-        Text(Mentions.attributed(text, linked: linked) { store.person(handle: $0) != nil })
+        Text(Mentions.attributed(text, linked: linked, bright: overPicture) { store.person(handle: $0) != nil })
     }
 }
 

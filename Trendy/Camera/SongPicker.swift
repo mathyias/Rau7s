@@ -58,7 +58,7 @@ struct SongPicker: View {
     private var list: some View {
         VStack(spacing: 10) {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.white.opacity(0.6))
+                Image(systemName: "magnifyingglass").foregroundStyle(.white.opacity(0.76))
                 TextField(online ? LocalizedStringKey("Tytuł lub wykonawca") : LocalizedStringKey("Tytuł, wykonawca albo słowa"), text: $query)
                     .autocorrectionDisabled()
                     .submitLabel(.search)
@@ -251,7 +251,7 @@ struct SongPicker: View {
             LazyVStack(spacing: 2) {
                 ForEach(list) { row($0) }
                 if list.isEmpty {
-                    Text("Brak takiej piosenki").font(.subheadline).foregroundStyle(.white.opacity(0.6)).padding(.top, 20)
+                    Text("Brak takiej piosenki").font(.subheadline).foregroundStyle(.white.opacity(0.76)).padding(.top, 20)
                 }
             }
             .padding(.horizontal, 12)
@@ -304,16 +304,16 @@ struct SongPicker: View {
                                 Text(verbatim: song.artist)
                             }
                         }
-                        .font(.caption).foregroundStyle(.white.opacity(0.6))
+                        .font(.caption).foregroundStyle(.white.opacity(0.76))
                     }
                     .lineLimit(1)
                     Spacer(minLength: 8)
                     if !song.lines.isEmpty {
-                        Image(systemName: "quote.bubble").font(.caption).foregroundStyle(.white.opacity(0.6))
+                        Image(systemName: "quote.bubble").font(.caption).foregroundStyle(.white.opacity(0.76))
                             .accessibilityLabel("Z tekstem")
                     }
                     if !online, source != .people, kind == nil {
-                        Text(Self.mood(song.mood)).font(.caption).foregroundStyle(.white.opacity(0.6))
+                        Text(Self.mood(song.mood)).font(.caption).foregroundStyle(.white.opacity(0.76))
                     }
                     Image(systemName: music?.song == song.id ? "checkmark.circle.fill" : "plus.circle").font(.title3)
                 }
@@ -345,7 +345,7 @@ struct SongPicker: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: song.title).font(.subheadline.weight(.semibold))
                     HStack(spacing: 6) {
-                        Text(verbatim: song.artist).foregroundStyle(.white.opacity(0.6))
+                        Text(verbatim: song.artist).foregroundStyle(.white.opacity(0.76))
                         if song.owner == nil { Text(verbatim: "\(Int(music.span.rounded())) s").fontWeight(.bold).monospacedDigit().layoutPriority(1) }
                     }
                     .font(.caption)
@@ -365,7 +365,7 @@ struct SongPicker: View {
             // One thing at a time: while the words are put right, the song cannot be changed.
             .opacity(tuning == nil ? 1 : 0.5).disabled(tuning != nil)
             if song.owner != nil {
-                Text("Cały dźwięk gra w kółko pod Twoim postem.").font(.caption).foregroundStyle(.white.opacity(0.7))
+                Text("Cały dźwięk gra w kółko pod Twoim postem.").font(.caption).foregroundStyle(.white.opacity(0.76))
                 Spacer(minLength: 0)
             } else {
                 if let tuning {
@@ -420,7 +420,7 @@ struct SongPicker: View {
             }
             .font(.footnote).foregroundStyle(.white.opacity(0.7)).buttonStyle(.plain)
         } else if song.preview != nil ? lyrics?.isEmpty == true : song.lines.isEmpty {
-            Text("Przesuń ramkę albo jej brzegi. Ta piosenka nie ma tekstu.").font(.caption).foregroundStyle(.white.opacity(0.7))
+            Text("Przesuń ramkę albo jej brzegi. Ta piosenka nie ma tekstu.").font(.caption).foregroundStyle(.white.opacity(0.76))
         } else {
             stage(song, music)
             // Close to the words it is about, and on the folded screen seen without scrolling.
@@ -458,7 +458,7 @@ struct SongPicker: View {
             let current = sung.lastIndex { $0.at <= now }
             VStack(spacing: 4) {
                 if sung.isEmpty {
-                    Text("W tym fragmencie nie ma słów.").font(.footnote).foregroundStyle(.white.opacity(0.7))
+                    Text("W tym fragmencie nie ma słów.").font(.footnote).foregroundStyle(.white.opacity(0.76))
                 } else {
                     Text(verbatim: current.map { sung[$0].text } ?? "♪").font(.heading(16))
                         .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
@@ -472,7 +472,7 @@ struct SongPicker: View {
     }
 
     private func beside(_ text: String?) -> some View {
-        Text(verbatim: text ?? " ").font(.footnote).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
+        Text(verbatim: text ?? " ").font(.footnote).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
     }
 
     private func playButton(_ song: Song, _ music: PostMusic, size: CGFloat) -> some View {

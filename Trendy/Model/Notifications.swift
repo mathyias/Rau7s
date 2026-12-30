@@ -184,9 +184,9 @@ struct NotificationsView: View {
                 HStack(spacing: 12) {
                     Avatar(person: person, size: 44)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(store.name(person)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        Text(store.name(person)).font(.subheadline.weight(.bold)).lineLimit(1)
                         Text(incoming ? LocalizedStringKey("Chce być Twoim znajomym") : LocalizedStringKey("Czeka na potwierdzenie"))
-                            .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                            .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
                     }
                 }
             }
@@ -289,13 +289,13 @@ struct NotificationsView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title(item)).font(.subheadline.weight(item.read ? .regular : .semibold))
                 if let words = ours(item)?.words {
-                    Text(verbatim: words).font(.footnote).foregroundStyle(.secondary)
+                    Text(verbatim: words).font(.footnote).foregroundStyle(Color.textSecondary)
                 } else if !item.text.isEmpty {
-                    Text(item.text).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                    Text(item.text).font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(2)
                 }
                 if let created = item.created {
                     Text(created.formatted(.relative(presentation: .named)))
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Color.textSecondary)
                 }
             }
             Spacer(minLength: 0)

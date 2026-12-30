@@ -244,25 +244,26 @@ struct PostPage: View {
         .environment(\.colorScheme, .dark)
     }
 
-    /// What the author wrote, on a sheet of glass that comes out a little at the foot of the picture. A long caption opens there.
+    /// What the author wrote, on the soft foot of the picture. A long caption opens there.
     @ViewBuilder private var said: some View {
         if !caption.isEmpty {
             Group {
                 if reading {
                     WholeCaption(text: caption, whole: whole, room: media.height * 0.6) { read(false) }
                         .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 2)
-                        .clipped().modifier(Rising(tint: 0.55))
+                        .clipped().modifier(SoftFoot(shade: 0.6))
                 } else {
                     // In a trend a swipe that starts on the words still goes to the next contender.
                     CaptionText(text: caption, lines: beside ? 3 : 2, linked: !trend, quiet: .white.opacity(0.85),
                                 cut: $cut, whole: $whole) { read(true) }
-                        .padding(.horizontal, 14).padding(.vertical, 9)
-                        .modifier(Rising(tint: 0.25))
+                        .padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 11)
+                        .modifier(SoftFoot(shade: 0.45))
                         // With nothing to tap in it, it leaves the tap to the picture.
                         .allowsHitTesting(cut || !trend && (caption.contains("@") || !Tags.tags(in: caption).isEmpty))
                 }
             }
-            .font(.subheadline).foregroundStyle(.white)
+            .font(.subheadline.weight(.medium)).foregroundStyle(.white)
+            .environment(\.overPicture, true)
             .environment(\.colorScheme, .dark)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
@@ -298,7 +299,7 @@ struct PostPage: View {
                 HStack(spacing: 9) {
                     Avatar(person: post.author, size: 36)
                     VStack(alignment: .leading, spacing: 0) {
-                        PersonText(person: post.author).font(.subheadline.weight(.semibold)).foregroundStyle(Color.textPrimary)
+                        PersonText(person: post.author).font(.subheadline.weight(.bold)).foregroundStyle(Color.textPrimary)
                         HStack(spacing: 4) {
                             if let published = post.published { AgeText(date: published, short: true) }
                             if post.friendsOnly { Image(systemName: "lock.fill").imageScale(.small).accessibilityLabel("Tylko dla znajomych") }
@@ -341,7 +342,7 @@ struct PostPage: View {
             NavigationLink(value: Route.profile(post.author)) {
                 HStack(spacing: 6) {
                     Avatar(person: post.author, size: 20)
-                    PersonText(person: post.author).font(.footnote.weight(.semibold))
+                    PersonText(person: post.author).font(.footnote.weight(.bold))
                         .foregroundStyle(Color.textPrimary)
                 }
                 .frame(minHeight: 24).contentShape(Rectangle())
@@ -572,15 +573,28 @@ struct InviteTile: View {
     }
 }
 
-/// Glass as wide as the picture that comes out from under its lower edge.
-struct Rising: ViewModifier {
-    let tint: Double
+/// The foot of a picture turns soft and a little darker under words, without an edge anywhere: the blur begins at
+/// nothing above them and is full where they stand.
+struct SoftFoot: ViewModifier {
+    /// How dark it is at the very bottom.
+    let shade: Double
+    private static let rise: CGFloat = 44
 
     func body(content: Content) -> some View {
         content.frame(maxWidth: .infinity, alignment: .leading).background {
-            // Its sides and its foot lie outside the picture, so that only the upper edge is seen.
-            Color.clear.liquidGlass(UnevenRoundedRectangle(topLeadingRadius: 18, topTrailingRadius: 18, style: .continuous), tint: .black.opacity(tint))
-                .padding(.horizontal, -3).padding(.bottom, -6)
+            GeometryReader { place in
+                // Where the words begin, as a part of the whole.
+                let start = Self.rise / max(place.size.height, 1)
+                ZStack {
+                    Rectangle().fill(.ultraThinMaterial)
+                        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.35), location: start * 0.55),
+                                                     .init(color: .black, location: min(start * 1.15, 1))], startPoint: .top, endPoint: .bottom))
+                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(shade * 0.6), location: start),
+                                           .init(color: .black.opacity(shade), location: 1)], startPoint: .top, endPoint: .bottom)
+                }
+            }
+            .padding(.top, -Self.rise)
+            .allowsHitTesting(false)
         }
     }
 }
@@ -612,7 +626,7 @@ struct CommentStream: View {
 
     /// The nick that a line begins with, and the sign of a checked account.
     private func who(_ person: Person) -> Text {
-        let nick = Text(verbatim: store.nick(person)).fontWeight(.semibold)
+        let nick = Text(verbatim: store.nick(person)).bold()
         guard store.verified(person) != nil else { return nick + Text(verbatim: "  ") }
         return nick + Text(verbatim: " ") + Text(Image(systemName: "checkmark.square.fill")).foregroundStyle(Color.brand) + Text(verbatim: "  ")
     }
@@ -630,7 +644,7 @@ struct CommentStream: View {
                         .font(.footnote).lineLimit(1).multilineTextAlignment(.leading)
                     if item.likeCount > 0 {
                         Label("\(item.likeCount)", systemImage: "heart.fill").labelStyle(.titleAndIcon)
-                            .font(.caption2.weight(.semibold)).opacity(0.8)
+                            .font(.caption.weight(.medium)).foregroundStyle(Color.textSecondary)
                     }
                 }
                 .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
