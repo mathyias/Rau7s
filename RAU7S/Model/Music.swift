@@ -441,9 +441,13 @@ struct PhotoSong: View {
     let music: PostMusic
     /// The post on the page it is on, as FilmStage calls it.
     let key: String
+    /// For whom it plays: the post, or one showing of it. A picture that leaves the screen says so late, and may then
+    /// stop only its own song and not that of the next showing.
+    var owner: String?
     @ObservedObject private var stage = FilmStage.shared
     @Environment(\.scenePhase) private var scene
     @State private var visible = false
+    private var listener: String { owner ?? post.id }
 
     private var heard: Bool { stage.loud && visible && !stage.covered && scene == .active && stage.current == key }
 
@@ -452,10 +456,10 @@ struct PhotoSong: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .onAppear { visible = true }
-            .onDisappear { visible = false; MusicPlayer.shared.stop(for: post.id) }
+            .onDisappear { visible = false; MusicPlayer.shared.stop(for: listener) }
             .onChange(of: heard, initial: true) { _, on in
-                if !on { MusicPlayer.shared.stop(for: post.id) }
-                else if let song = SongBook.song(music) { MusicPlayer.shared.play(song, from: music.start, for: post.id, span: music.span) }
+                if !on { MusicPlayer.shared.stop(for: listener) }
+                else if let song = SongBook.song(music) { MusicPlayer.shared.play(song, from: music.start, for: listener, span: music.span) }
             }
     }
 }
@@ -472,6 +476,8 @@ struct SongWords: View {
     var room: WordRoom?
     /// The film itself shows them already. Here they are only taken hold of, and seen while they are moved.
     var inFilm = false
+    /// Drawn for one moment of the song, for a film that leaves the app.
+    var now: Double?
     @ObservedObject private var player = MusicPlayer.shared
     @Environment(\.stageTop) private var top
     @State private var origin: CGPoint?
@@ -481,37 +487,17 @@ struct SongWords: View {
     var body: some View {
         GeometryReader { proxy in
             let lines = music.lines
-            let playing = player.owner == owner
+            let playing = plays
             // Put by hand, the words fill their frame page after page.
             let pages = music.place == .free && music.style.fills ? SongPage.pages(music.wholeLines) : nil
-            if playing || place != nil, !lines.isEmpty {
+            if let now {
+                still(lines, pages, now, true, proxy.size)
+            } else if playing || place != nil, !lines.isEmpty {
                 ZStack {
                     TimelineView(.periodic(from: .now, by: playing ? (pages == nil ? 0.1 : 0.05) : room == nil ? 60 : 0.8)) { _ in
                         let time = playing ? player.time : nil
-                        let page = pages.flatMap { self.page($0) }
-                        let index = current(lines)
-                        let line = index.flatMap { lines[$0].text.isEmpty ? nil : lines[$0] }
-                        ZStack {
-                            if pages != nil {
-                                if let page {
-                                    PageLook(page: page, time: time, style: music.style, font: music.font,
-                                             box: CGSize(width: proxy.size.width * music.box.width, height: proxy.size.height * music.box.height))
-                                        .position(x: proxy.size.width * music.x, y: proxy.size.height * music.y)
-                                        .id(page.at)
-                                        .transition(.asymmetric(insertion: .identity, removal: .opacity))
-                                }
-                            } else if let index, let line {
-                                let spot = self.spot(line, sung: playing)
-                                look(line, next: lines.indices.contains(index + 1) ? lines[index + 1].at : nil, time, spot, proxy.size)
-                                    .position(x: proxy.size.width * spot.x, y: proxy.size.height * spot.y)
-                                    .id(index)
-                                    .transition(.asymmetric(insertion: music.style.comesByWords ? .opacity
-                                                                : .scale(scale: 0.88, anchor: UnitPoint(x: spot.x, y: spot.y)).combined(with: .opacity),
-                                                            removal: .opacity))
-                                    .animation(.snappy(duration: 0.35), value: playing || origin != nil ? nil : spot)
-                            }
-                        }
-                        .animation(.snappy(duration: 0.22), value: pages == nil ? index : page.map { Int($0.at * 100) })
+                        still(lines, pages, time, playing, proxy.size)
+                        .animation(.snappy(duration: 0.22), value: pages == nil ? current(lines) : pages.flatMap { self.page($0) }.map { Int($0.at * 100) })
                         .opacity(inFilm && origin == nil ? 0 : 1)
                         .behind(music.place == .behind ? room : nil)
                     }
@@ -532,15 +518,44 @@ struct SongWords: View {
         .onChange(of: held) { _, now in if !now { origin = nil; grip = nil } }
     }
 
+    /// The words of this moment, each where it stands.
+    @ViewBuilder private func still(_ lines: [SongLine], _ pages: [SongPage]?, _ time: Double?, _ playing: Bool, _ frame: CGSize) -> some View {
+        let page = pages.flatMap { self.page($0) }
+        let index = current(lines)
+        let line = index.flatMap { lines[$0].text.isEmpty ? nil : lines[$0] }
+        ZStack {
+            if pages != nil {
+                if let page {
+                    PageLook(page: page, time: time, style: music.style, font: music.font,
+                             box: CGSize(width: frame.width * music.box.width, height: frame.height * music.box.height))
+                        .position(x: frame.width * music.x, y: frame.height * music.y)
+                        .id(page.at)
+                        .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                }
+            } else if let index, let line {
+                let spot = self.spot(line, sung: playing)
+                look(line, next: lines.indices.contains(index + 1) ? lines[index + 1].at : nil, time, spot, frame)
+                    .position(x: frame.width * spot.x, y: frame.height * spot.y)
+                    .id(index)
+                    .transition(.asymmetric(insertion: music.style.comesByWords ? .opacity
+                                                : .scale(scale: 0.88, anchor: UnitPoint(x: spot.x, y: spot.y)).combined(with: .opacity),
+                                            removal: .opacity))
+                    .animation(.snappy(duration: 0.35), value: playing || origin != nil ? nil : spot)
+            }
+        }
+    }
+
+    private var plays: Bool { now != nil || player.owner == owner }
+
     private func current(_ lines: [SongLine]) -> Int? {
-        guard player.owner == owner else { return lines.firstIndex { $0.at >= music.start && !$0.text.isEmpty } }
-        let now = player.time
+        guard plays else { return lines.firstIndex { $0.at >= music.start && !$0.text.isEmpty } }
+        let now = now ?? player.time
         return lines.lastIndex { $0.at <= now + 0.05 }
     }
 
     private func page(_ pages: [SongPage]) -> SongPage? {
-        guard player.owner == owner else { return pages.first { $0.until > music.start } ?? pages.first }
-        let now = player.time + 0.05
+        guard plays else { return pages.first { $0.until > music.start } ?? pages.first }
+        let now = (now ?? player.time) + 0.05
         return pages.last { $0.at <= now }.flatMap { $0.until > now ? $0 : nil }
     }
 
