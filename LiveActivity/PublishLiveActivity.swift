@@ -3,7 +3,7 @@ import SwiftUI
 import WidgetKit
 
 @main
-struct RaulsLiveActivityBundle: WidgetBundle {
+struct TrendyLiveActivityBundle: WidgetBundle {
     var body: some Widget { PublishLiveActivity() }
 }
 

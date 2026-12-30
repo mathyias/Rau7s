@@ -11,7 +11,6 @@ on:
       - firestore.rules
       - firestore.indexes.json
       - storage.rules
-      - FIREBASE_SETUP.md
       - Tests/Firebase/**
       - .github/workflows/firebase-*.yml
       - .github/workflows/testflight.yml
@@ -22,7 +21,7 @@ permissions:
 
 # Serialize build number allocation, upload and processing.
 concurrency:
-  group: rau7s-testflight
+  group: trendy-testflight
   cancel-in-progress: false
 
 jobs:
@@ -63,7 +62,7 @@ jobs:
           GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
         run: |
           python3 tools/configure_firebase.py
-          plutil -lint RAU7S/GoogleService-Info.plist
+          plutil -lint Trendy/GoogleService-Info.plist
 
       - name: Add the KLIPY key for GIFs
         env:
@@ -75,8 +74,8 @@ jobs:
           set -euo pipefail
           command -v xcodegen >/dev/null || brew install xcodegen
           xcodegen generate
-          test -s RAU7S.xcodeproj/xcshareddata/xcschemes/RAU7S.xcscheme
-          xcodebuild -resolvePackageDependencies -project RAU7S.xcodeproj -scheme RAU7S
+          test -s Trendy.xcodeproj/xcshareddata/xcschemes/Trendy.xcscheme
+          xcodebuild -resolvePackageDependencies -project Trendy.xcodeproj -scheme Trendy
 
       - run: ./tools/test.sh
 

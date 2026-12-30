@@ -5,7 +5,6 @@ on:
     branches: [main]
     paths:
       - firebase.json
-      - FIREBASE_SETUP.md
       - firestore.rules
       - firestore.indexes.json
       - storage.rules
@@ -32,8 +31,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Verify copyable Firebase Console rules
-        run: python3 Tests/Firebase/check_docs.py
       - run: ./Tests/Firebase/run.sh
 
   # Publishes the rules that just passed the emulator tests. It needs the service account key and the

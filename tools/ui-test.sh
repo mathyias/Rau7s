@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # The tests sign in to the real Firebase project with a dedicated test account.
-if [[ ! -f RAU7S/GoogleService-Info.plist || -z "${TEST_RUNNER_UITEST_EMAIL:-}" || -z "${TEST_RUNNER_UITEST_PASSWORD:-}" ]]; then
-  echo "Skipping UI tests: they need RAU7S/GoogleService-Info.plist and TEST_RUNNER_UITEST_EMAIL / TEST_RUNNER_UITEST_PASSWORD."
+if [[ ! -f Trendy/GoogleService-Info.plist || -z "${TEST_RUNNER_UITEST_EMAIL:-}" || -z "${TEST_RUNNER_UITEST_PASSWORD:-}" ]]; then
+  echo "Skipping UI tests: they need Trendy/GoogleService-Info.plist and TEST_RUNNER_UITEST_EMAIL / TEST_RUNNER_UITEST_PASSWORD."
   exit 0
 fi
 choose_device() {
@@ -31,7 +31,7 @@ xcodegen generate --spec project-ui.yml
 # A clean build directory: the UI-test build reusing the simulator build above hung on CI,
 # while a fresh build passed (Xcode 27.2).
 rm -rf build
-xcodebuild test -project RAU7S.xcodeproj -scheme RAU7SUI \
+xcodebuild test -project Trendy.xcodeproj -scheme TrendyUI \
   -destination "platform=iOS Simulator,id=$device" -destination "platform=iOS Simulator,id=$tablet" \
   -maximum-concurrent-test-simulator-destinations 1 -parallel-testing-enabled NO \
   -resultBundlePath "$PWD/build/Feed-$(date +%s).xcresult" -derivedDataPath "$PWD/build"

@@ -1,23 +1,23 @@
 include:
   - project.yml
 targets:
-  RAU7SUITests:
+  TrendyUITests:
     type: bundle.ui-testing
     platform: iOS
     sources: [UITests]
     dependencies:
-      - target: RAU7S
+      - target: Trendy
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: pl.rauls.uitests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: RAU7S
+        TEST_TARGET_NAME: Trendy
 schemes:
-  RAU7SUI:
+  TrendyUI:
     build:
       targets:
-        RAU7S: all
-        RAU7SUITests: [test]
+        Trendy: all
+        TrendyUITests: [test]
     test:
       config: Debug
-      targets: [RAU7SUITests]
+      targets: [TrendyUITests]

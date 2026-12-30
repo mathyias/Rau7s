@@ -234,7 +234,7 @@ service cloud.firestore {
       }
 
       // An invitation creates two directed edges in one batch. Only its recipient
-      // can convert both into a friendship. A friendship always unlocks RAULS frames.
+      // can convert both into a friendship. A friendship always unlocks TRENDY frames.
       match /edges/{other} {
         function participant() {
           return self(uid) || self(other);

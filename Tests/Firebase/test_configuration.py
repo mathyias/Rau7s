@@ -15,8 +15,8 @@ class ConfigurationTests(unittest.TestCase):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
         self.root = Path(work.name)
-        (self.root / "RAU7S").mkdir()
-        self.target = self.root / "RAU7S" / "GoogleService-Info.plist"
+        (self.root / "Trendy").mkdir()
+        self.target = self.root / "Trendy" / "GoogleService-Info.plist"
         self.fields = dict(BUNDLE_ID="pl.rauls", PROJECT_ID="demo-unit",
                            GOOGLE_APP_ID="1:123:ios:demo", GCM_SENDER_ID="123",
                            API_KEY="test-marker-$&'\\", STORAGE_BUCKET="demo.invalid")

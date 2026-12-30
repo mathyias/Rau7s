@@ -3,11 +3,11 @@ import Foundation
 @main
 struct SongTests {
     static func main() throws {
-        let data = try Data(contentsOf: URL(fileURLWithPath: "RAU7S/Music/songs.json"))
+        let data = try Data(contentsOf: URL(fileURLWithPath: "Trendy/Music/songs.json"))
         let songs = try JSONDecoder().decode([Song].self, from: data)
         precondition(songs.count >= 80 && Set(songs.map(\.id)).count == songs.count)
         for song in songs {
-            precondition(FileManager.default.fileExists(atPath: "RAU7S/Music/\(song.id).m4a"), song.id)
+            precondition(FileManager.default.fileExists(atPath: "Trendy/Music/\(song.id).m4a"), song.id)
             precondition(song.id.allSatisfy { $0.isASCII && ($0.isLowercase || $0.isNumber) } && song.id.count <= 40)
             precondition(song.clamped(song.start) == song.start && (song.lines.isEmpty || !song.lines(from: song.start).isEmpty), song.id)
             precondition(Song.kinds.contains(song.mood) && ["CC BY 4.0", "CC BY 3.0", "CC0"].contains(song.license), song.id)

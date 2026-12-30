@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def configure():
-    target = Path("RAU7S/GoogleService-Info.plist")
+    target = Path("Trendy/GoogleService-Info.plist")
     if target.exists() or target.is_symlink():
         raise SystemExit("Unexpected GoogleService-Info.plist in checkout. Use a repository secret.")
     raw = os.environ.pop("GOOGLE_SERVICE_INFO_PLIST", "").encode("utf-8")

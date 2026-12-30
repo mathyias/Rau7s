@@ -1,4 +1,4 @@
-name: RAU7S
+name: Trendy
 options:
   deploymentTarget:
     iOS: "17.0"
@@ -13,7 +13,7 @@ packages:
     url: https://github.com/firebase/firebase-ios-sdk.git
     exactVersion: "13.3.0"
 targets:
-  RAU7S:
+  Trendy:
     type: application
     platform: iOS
     dependencies:
@@ -27,13 +27,13 @@ targets:
         product: FirebaseStorage
       - package: Firebase
         product: FirebaseMessaging
-      - target: RAU7SLive
+      - target: TrendyLive
     sources:
       # XcodeGen discovers the Firebase plist here only if installed before generation.
-      - path: RAU7S
+      - path: Trendy
         excludes:
           - Info.plist
-          - RAU7S.entitlements
+          - Trendy.entitlements
       - path: Shared
     settings:
       base:
@@ -50,23 +50,23 @@ targets:
         "SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*27.8*]": "$(inherited) DUO_SDK"
         "SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*27.9*]": "$(inherited) DUO_SDK"
         OTHER_LDFLAGS: "$(inherited) -ObjC"
-        INFOPLIST_FILE: RAU7S/Info.plist
+        INFOPLIST_FILE: Trendy/Info.plist
         # Push needs the entitlement and a profile that carries it. The TestFlight script blanks this
         # only if the profile in use has no push (see tools/testflight.py).
-        RAU7S_ENTITLEMENTS: RAU7S/RAU7S.entitlements
-        CODE_SIGN_ENTITLEMENTS: $(RAU7S_ENTITLEMENTS)
+        TRENDY_ENTITLEMENTS: Trendy/Trendy.entitlements
+        CODE_SIGN_ENTITLEMENTS: $(TRENDY_ENTITLEMENTS)
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        RAU7S_SIGN_STYLE: Automatic
-        RAU7S_SIGN_IDENTITY: Apple Development
-        CODE_SIGN_STYLE: $(RAU7S_SIGN_STYLE)
-        "CODE_SIGN_IDENTITY[sdk=iphoneos*]": $(RAU7S_SIGN_IDENTITY)
-        DEVELOPMENT_TEAM: $(RAU7S_TEAM)
-        PROVISIONING_PROFILE_SPECIFIER: $(RAU7S_PROFILE)
+        TRENDY_SIGN_STYLE: Automatic
+        TRENDY_SIGN_IDENTITY: Apple Development
+        CODE_SIGN_STYLE: $(TRENDY_SIGN_STYLE)
+        "CODE_SIGN_IDENTITY[sdk=iphoneos*]": $(TRENDY_SIGN_IDENTITY)
+        DEVELOPMENT_TEAM: $(TRENDY_TEAM)
+        PROVISIONING_PROFILE_SPECIFIER: $(TRENDY_PROFILE)
   # The Live Activity (lock screen and Dynamic Island) for a photo being published.
-  RAU7SLive:
+  TrendyLive:
     type: app-extension
     platform: iOS
     sources:
@@ -81,17 +81,17 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "1,2"
         SKIP_INSTALL: YES
-        RAU7S_SIGN_STYLE: Automatic
-        RAU7S_SIGN_IDENTITY: Apple Development
-        CODE_SIGN_STYLE: $(RAU7S_SIGN_STYLE)
-        "CODE_SIGN_IDENTITY[sdk=iphoneos*]": $(RAU7S_SIGN_IDENTITY)
-        DEVELOPMENT_TEAM: $(RAU7S_TEAM)
-        PROVISIONING_PROFILE_SPECIFIER: $(RAU7S_LIVE_PROFILE)
+        TRENDY_SIGN_STYLE: Automatic
+        TRENDY_SIGN_IDENTITY: Apple Development
+        CODE_SIGN_STYLE: $(TRENDY_SIGN_STYLE)
+        "CODE_SIGN_IDENTITY[sdk=iphoneos*]": $(TRENDY_SIGN_IDENTITY)
+        DEVELOPMENT_TEAM: $(TRENDY_TEAM)
+        PROVISIONING_PROFILE_SPECIFIER: $(TRENDY_LIVE_PROFILE)
 schemes:
-  RAU7S:
+  Trendy:
     build:
       targets:
-        RAU7S: all
+        Trendy: all
     run:
       config: Debug
     management:

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-CATALOG = Path(__file__).resolve().parents[1] / "RAU7S" / "Assets.xcassets"
+CATALOG = Path(__file__).resolve().parents[1] / "Trendy" / "Assets.xcassets"
 SIGNAL = "#F2400F"
 PAPER = "#FFFFFF"
 

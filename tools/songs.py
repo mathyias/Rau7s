@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetches the songs a post can carry and writes them to RAU7S/Music.
+"""Fetches the songs a post can carry and writes them to Trendy/Music.
 
 Only music its authors give to everyone, for any use: Creative Commons Attribution or CC0. The licence of every song is
 read from its page before anything is taken; the first kind asks for the name, the licence and a note of changes, and
@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 SITE = 'https://www.joshwoodward.com'
-OUT = pathlib.Path(__file__).resolve().parent.parent / 'RAU7S' / 'Music'
+OUT = pathlib.Path(__file__).resolve().parent.parent / 'Trendy' / 'Music'
 # Page on his site -> how it feels, as the app groups them.
 SONGS = {
     'CrazyGlue': 'happy', 'Swansong': 'happy', 'GoodbyeToSpring': 'happy', 'Cherubs': 'happy', 'WakeUp': 'happy',

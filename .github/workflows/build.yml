@@ -46,7 +46,7 @@ jobs:
           set -euo pipefail
           if [[ -n "${GOOGLE_SERVICE_INFO_PLIST}" ]]; then
             python3 tools/configure_firebase.py
-            plutil -lint RAU7S/GoogleService-Info.plist
+            plutil -lint Trendy/GoogleService-Info.plist
           else
             echo "GOOGLE_SERVICE_INFO_PLIST not available; building without Firebase client file." | tee -a "$GITHUB_STEP_SUMMARY"
           fi

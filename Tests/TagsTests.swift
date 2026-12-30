@@ -24,7 +24,7 @@ struct TagsTests {
         precondition(Tags.insertingMarker(into: "ala ") == "ala " + m)
         precondition(Tags.insertingMarker(into: "ala") == "ala " + m)
         precondition(Tags.insertingMarker(into: "ala " + m) == "ala " + m)
-        precondition(Tags.url(for: "wakacje")?.absoluteString == "rauls://t/wakacje")
+        precondition(Tags.url(for: "wakacje")?.absoluteString == "trendy-text://t/wakacje")
         precondition(Tags.url(for: "łódź")?.lastPathComponent == "łódź")
         precondition(Tags.activeWord(in: "ala \(m)Wak") == "wak")
         precondition(Tags.activeWord(in: "ala \(m)wak ") == nil)

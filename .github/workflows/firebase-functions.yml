@@ -1,7 +1,7 @@
 name: Firebase functions
 
 # Cloud Functions need the Blaze plan and extra roles on the service account (Cloud Functions Admin,
-# Service Account User, Artifact Registry Writer). See FIREBASE_SETUP.md. On a push to main this only
+# Service Account User, Artifact Registry Writer). On a push to main this only
 # reports a failed deployment in the run summary, so a missing plan or role never turns main red;
 # a manual run fails loudly.
 on:

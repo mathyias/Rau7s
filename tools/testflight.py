@@ -1,4 +1,4 @@
-"""Publish RAU7S on a disposable GitHub-hosted macOS runner. Uses only stdlib + system tools.
+"""Publish Trendy on a disposable GitHub-hosted macOS runner. Uses only stdlib + system tools.
 
 Without arguments it builds, signs and uploads. Apple then checks the build for 10 to 25 minutes, and there are few
 Macs with Xcode 27, so none waits for that: `testflight.py confirm` does it on a Linux machine, in a job of its own."""
@@ -23,7 +23,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 
-PROJECT = ["xcodebuild", "-project", "RAU7S.xcodeproj", "-scheme", "RAU7S",
+PROJECT = ["xcodebuild", "-project", "Trendy.xcodeproj", "-scheme", "Trendy",
            "-configuration", "Release", "-destination", "generic/platform=iOS"]
 
 
@@ -181,7 +181,7 @@ def find_certificate_id(api, certificate):
 
 
 DOMAINS = "com.apple.developer.associated-domains"
-APP_ENTITLEMENTS = Path(__file__).resolve().parents[1] / "RAU7S" / "RAU7S.entitlements"
+APP_ENTITLEMENTS = Path(__file__).resolve().parents[1] / "Trendy" / "Trendy.entitlements"
 OPTIONAL_ENTITLEMENTS = ("aps-environment", "com.apple.developer.applesignin", DOMAINS)
 
 
@@ -236,7 +236,7 @@ def profile_bytes(api, bundle_id, certificate, owned, use_fixed=True):
     certificate_id = find_certificate_id(api, certificate)
     profile = api.request("POST", "profiles", data={
         "type": "profiles",
-        "attributes": {"name": "RAU7S CI " + secrets.token_hex(8), "profileType": "IOS_APP_STORE"},
+        "attributes": {"name": "Trendy CI " + secrets.token_hex(8), "profileType": "IOS_APP_STORE"},
         "relationships": {
             "bundleId": {"data": {"type": "bundleIds", "id": bundle_id}},
             "certificates": {"data": [{"type": "certificates", "id": certificate_id}]}
@@ -276,15 +276,15 @@ def install_profile(work, raw, certificate, bundle_id, stack, main=True):
 
 
 def export_ipa(work, bundle_id, build, team, profile_name, fingerprint, granted, live_id, live_profile):
-    archive = work / "RAU7S.xcarchive"
-    entitlements = work / "RAU7S.entitlements"
+    archive = work / "Trendy.xcarchive"
+    entitlements = work / "Trendy.entitlements"
     entitlements.write_bytes(plistlib.dumps(granted))
     # Only the app target maps these to Xcode signing settings. Swift package resource
     # bundles must not inherit the app's provisioning profile or distribution identity.
     run(*PROJECT, "-archivePath", archive, "archive", f"CURRENT_PROJECT_VERSION={build}",
-        f"RAU7S_TEAM={team}", "RAU7S_SIGN_STYLE=Manual", "RAU7S_SIGN_IDENTITY=Apple Distribution",
-        f"RAU7S_PROFILE={profile_name}", f"RAU7S_LIVE_PROFILE={live_profile}",
-        f"RAU7S_ENTITLEMENTS={entitlements if granted else ''}", "COMPILER_INDEX_STORE_ENABLE=NO", capture=False)
+        f"TRENDY_TEAM={team}", "TRENDY_SIGN_STYLE=Manual", "TRENDY_SIGN_IDENTITY=Apple Distribution",
+        f"TRENDY_PROFILE={profile_name}", f"TRENDY_LIVE_PROFILE={live_profile}",
+        f"TRENDY_ENTITLEMENTS={entitlements if granted else ''}", "COMPILER_INDEX_STORE_ENABLE=NO", capture=False)
     options = work / "ExportOptions.plist"
     options.write_bytes(plistlib.dumps({
         "method": "app-store-connect", "teamID": team, "destination": "export",
@@ -297,15 +297,15 @@ def export_ipa(work, bundle_id, build, team, profile_name, fingerprint, granted,
         "-exportOptionsPlist", options, capture=False)
     ipa, = output.glob("*.ipa")
     with zipfile.ZipFile(ipa) as package:
-        info = plistlib.loads(package.read("Payload/RAU7S.app/Info.plist"))
-        source = Path("RAU7S/GoogleService-Info.plist")
-        resource = "Payload/RAU7S.app/GoogleService-Info.plist"
+        info = plistlib.loads(package.read("Payload/Trendy.app/Info.plist"))
+        source = Path("Trendy/GoogleService-Info.plist")
+        resource = "Payload/Trendy.app/GoogleService-Info.plist"
         if not source.is_file() or package.namelist().count(resource) != 1:
             raise RuntimeError("TestFlight requires one GoogleService-Info.plist in the app bundle")
         if plistlib.loads(package.read(resource)) != plistlib.loads(source.read_bytes()):
             raise RuntimeError("Unexpected Firebase configuration in the exported IPA")
         print("Firebase configuration verified in IPA")
-        if not any(n.startswith("Payload/RAU7S.app/PlugIns/") and n.endswith("Info.plist") for n in package.namelist()):
+        if not any(n.startswith("Payload/Trendy.app/PlugIns/") and n.endswith("Info.plist") for n in package.namelist()):
             raise RuntimeError("The Live Activity extension is missing from the exported IPA")
         print("Exported IPA SDK:", info.get("DTSDKName", "unknown"))
         if info.get("DTSDKName") != "iphoneos" + run("xcrun", "--sdk", "iphoneos", "--show-sdk-version").decode().strip():
@@ -318,13 +318,13 @@ def export_ipa(work, bundle_id, build, team, profile_name, fingerprint, granted,
 def publish(work):
     api = Connect(work)
     targets = json.loads(run(*PROJECT, "-showBuildSettings", "-json"))
-    settings = next(t["buildSettings"] for t in targets if t["target"] == "RAU7S")
+    settings = next(t["buildSettings"] for t in targets if t["target"] == "Trendy")
     bundle = settings["PRODUCT_BUNDLE_IDENTIFIER"]
     app_id = api.lookup("apps", "bundleId", bundle)
     bundle_id = api.lookup("bundleIds", "identifier", bundle)
     enable_capabilities(api, bundle_id)
     live = bundle + ".live"
-    live_bundle_id = ensure_bundle_id(api, live, "RAU7S Live Activity")
+    live_bundle_id = ensure_bundle_id(api, live, "Trendy Live Activity")
     number = next_build(api.builds(app_id, limit=200))
     print(f"Preparing {bundle} build {number}")
     p12, p12_password, certificate = load_identity(work)
