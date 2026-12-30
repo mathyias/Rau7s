@@ -281,7 +281,7 @@ struct PostPage: View {
                     Text(post.closed ? "Komentarze są wyłączone" : "Dodaj komentarz…").font(.footnote).foregroundStyle(Color.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 } else {
-                    CommentStream(comments: post.previewSource, key: focus.key + post.id, roomy: size.height - media.height - names > 128)
+                    CommentStream(comments: post.previewSource, key: focus.key + post.id, roomy: size.height - media.height - names > 104)
                 }
             }
             .padding(.leading, 14).padding(.trailing, 6).padding(.top, 8)
@@ -584,7 +584,7 @@ struct CommentStream: View {
     @ObservedObject private var stage = FilmStage.shared
     let comments: [Comment]
     let key: String
-    /// Three at a time, on two lines if need be; otherwise two short ones.
+    /// Room for three at a time instead of two.
     var roomy = false
     @State private var shown: [Comment] = []
 
@@ -618,7 +618,7 @@ struct CommentStream: View {
                 HStack(spacing: 7) {
                     Avatar(person: item.author, size: 22)
                     (who(item.author) + Text(Mentions.attributed(item.text, linked: false) { store.person(handle: $0) != nil }))
-                        .font(.footnote).lineLimit(roomy ? 2 : 1).multilineTextAlignment(.leading)
+                        .font(.footnote).lineLimit(1).multilineTextAlignment(.leading)
                     if item.likeCount > 0 {
                         Label("\(item.likeCount)", systemImage: "heart.fill").labelStyle(.titleAndIcon)
                             .font(.caption2.weight(.semibold)).opacity(0.8)
