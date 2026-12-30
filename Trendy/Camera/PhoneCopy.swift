@@ -291,7 +291,7 @@ private struct PhoneSaverCover: ViewModifier {
                                     Circle().stroke(.white.opacity(0.2), lineWidth: 5)
                                     Circle().trim(from: 0, to: part).stroke(Color.brand, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                                         .rotationEffect(.degrees(-90))
-                                    Text(part, format: .percent.precision(.fractionLength(0))).font(.display(17)).monospacedDigit()
+                                    Text(part, format: .percent.precision(.fractionLength(0))).font(.heading(17)).monospacedDigit()
                                 }
                                 .frame(width: 84, height: 84)
                                 .animation(.linear(duration: 0.2), value: part)

@@ -111,7 +111,7 @@ struct AdPage: View {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Reklama").font(.caption.weight(.semibold)).foregroundStyle(Color.textSecondary)
-                        Text(verbatim: ad.title).font(.display(17)).foregroundStyle(Color.textPrimary).lineLimit(1)
+                        Text(verbatim: ad.title).font(.heading(17)).foregroundStyle(Color.textPrimary).lineLimit(1)
                         if !ad.text.isEmpty {
                             Text(verbatim: ad.text).font(.subheadline).foregroundStyle(Color.textSecondary).lineLimit(3)
                         }

@@ -127,7 +127,7 @@ struct MessagesView: View {
                     }
                     .softHeader {
                         VStack(spacing: 0) {
-                            Text("Wiadomości").font(.title3.weight(.bold))
+                            Text("Wiadomości").font(.title3.weight(.semibold))
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.leading, 20).padding(.top, 14)
                                 .accessibilityAddTraits(.isHeader)
@@ -318,7 +318,7 @@ private struct SwipeTile: View {
 
     var body: some View {
         Button(action: run) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .bold))
+            Image(systemName: symbol).font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(destructive ? Color.white : Color.textPrimary)
                 .frame(width: Self.side, height: Self.side)
                 .background(destructive ? Color(red: 0.86, green: 0.18, blue: 0.22) : Color.ink.opacity(0.14), in: Tile())

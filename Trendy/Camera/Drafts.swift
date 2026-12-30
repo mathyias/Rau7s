@@ -163,7 +163,7 @@ private struct DraftTile: View {
         .accessibilityValue(Text(draft.saved, format: .dateTime.day().month().hour().minute()))
         .overlay(alignment: .topTrailing) {
             Button(action: remove) {
-                Image(systemName: "xmark").font(.caption2.weight(.bold)).frame(width: 26, height: 26)
+                Image(systemName: "xmark").font(.caption2.weight(.semibold)).frame(width: 26, height: 26)
                     .background(.black.opacity(0.55), in: Circle()).frame(width: 40, height: 40).contentShape(Rectangle())
             }
             .buttonStyle(.plain)

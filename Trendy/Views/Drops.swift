@@ -119,12 +119,12 @@ private struct AddTile: View {
                     if upload.failure != nil { Image(systemName: "exclamationmark").foregroundStyle(Color.brand) }
                     else if upload.finished { Image(systemName: "checkmark").foregroundStyle(Color.brand) }
                     else {
-                        Text(verbatim: "\(Int(upload.progress * 100))").font(.system(size: 16, weight: .heavy).monospacedDigit())
+                        Text(verbatim: "\(Int(upload.progress * 100))").font(.system(size: 16, weight: .semibold).monospacedDigit())
                             .contentTransition(.numericText(value: upload.progress))
                     }
                 } else { Image(systemName: "plus") }
             }
-            .font(.system(size: 19, weight: .bold)).foregroundStyle(Color.textPrimary)
+            .font(.system(size: 19, weight: .semibold)).foregroundStyle(Color.textPrimary)
             .frame(width: size, height: size)
             .background(Color.ink.opacity(0.1), in: Circle())
             .overlay {
@@ -401,7 +401,7 @@ struct DropViewer: View {
                     HStack(spacing: 8) {
                         Avatar(person: person, size: 32)
                         VStack(alignment: .leading, spacing: 0) {
-                            PersonText(person: person).font(.subheadline.weight(.bold))
+                            PersonText(person: person).font(.subheadline.weight(.semibold))
                             HStack(spacing: 4) {
                                 if let published = drop.published { AgeText(date: published, short: true) }
                                 if drop.friendsOnly { Image(systemName: "person.2.fill").imageScale(.small).accessibilityLabel("Tylko dla znajomych") }
@@ -489,11 +489,11 @@ struct DropViewer: View {
                 TextField("Odpowiedz…", text: $answer, axis: .vertical).lineLimit(1...3).focused($typing)
                     .padding(.leading, 16).padding(.vertical, 11)
                 if sent {
-                    Image(systemName: "checkmark").font(.subheadline.weight(.bold)).foregroundStyle(Color.brand)
+                    Image(systemName: "checkmark").font(.subheadline.weight(.semibold)).foregroundStyle(Color.brand)
                         .frame(width: 44, height: 44).accessibilityLabel("Wysłano")
                 } else {
                     Button { send(drop) } label: {
-                        Group { if sending { TrendyLoader(size: 22) } else { Image(systemName: "arrow.up").font(.subheadline.weight(.bold)) } }
+                        Group { if sending { TrendyLoader(size: 22) } else { Image(systemName: "arrow.up").font(.subheadline.weight(.semibold)) } }
                             .frame(width: 34, height: 34)
                             .background(blank ? Color.white.opacity(0.14) : Color.brand, in: Circle())
                             .frame(width: 44, height: 44).contentShape(Rectangle())

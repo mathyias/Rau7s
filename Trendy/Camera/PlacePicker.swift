@@ -200,7 +200,7 @@ struct PlacePicker: View {
     private func row(_ place: FoundPlace, symbol: String = "mappin") -> some View {
         Button { pick(place.name) } label: {
             HStack(spacing: 12) {
-                Image(systemName: symbol).font(.subheadline.weight(.bold))
+                Image(systemName: symbol).font(.subheadline.weight(.semibold))
                     .frame(width: 38, height: 38).background(.white.opacity(0.12), in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: place.name).font(.subheadline.weight(.semibold))
@@ -239,12 +239,12 @@ struct CaptionWriter: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Opis").font(.display(18)).frame(minHeight: StagePlan.line).accessibilityAddTraits(.isHeader)
+            Text("Opis").font(.heading(17)).frame(minHeight: StagePlan.line).accessibilityAddTraits(.isHeader)
             HStack(alignment: .top, spacing: 12) {
                 Avatar(person: store.viewer, size: 40)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 6) {
-                        Text(store.nick(store.viewer)).font(.footnote.weight(.bold)).layoutPriority(1)
+                        Text(store.nick(store.viewer)).font(.footnote.weight(.semibold)).layoutPriority(1)
                         if let place { PlaceText(place).font(.caption) }
                     }
                     .foregroundStyle(Color.textSecondary).lineLimit(1)
@@ -258,14 +258,14 @@ struct CaptionWriter: View {
             TagSuggestions(text: $caption).padding(.horizontal, -14)
             HStack(spacing: 8) {
                 Button(action: close) {
-                    Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold)).frame(width: 36, height: 36)
+                    Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold)).frame(width: 36, height: 36)
                         .liquidGlass(Tile(), interactive: true).contentShape(Tile())
                 }
                 .buttonStyle(.plain).accessibilityLabel("Wstecz")
                 MentionButton(text: $caption)
                 TagButton(text: $caption)
                 Button { picking = true } label: {
-                    Image(systemName: "mappin").font(.system(size: 17, weight: .bold))
+                    Image(systemName: "mappin").font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(place == nil ? Color.brand : .white)
                         .frame(width: 36, height: 36)
                         .liquidGlass(Tile(), tint: place == nil ? nil : Color.brand, interactive: true)
@@ -274,7 +274,7 @@ struct CaptionWriter: View {
                 .buttonStyle(.plain).accessibilityLabel("Dodaj miejsce").accessibilityValue(place ?? "")
                 Spacer(minLength: 0)
                 Button { close(); next() } label: {
-                    Text(title).font(.display(14)).lineLimit(1).fixedSize().padding(.horizontal, 20).frame(height: 40)
+                    Text(title).font(.heading(15)).lineLimit(1).fixedSize().padding(.horizontal, 20).frame(height: 40)
                         .background(Color.brand, in: Tile()).contentShape(Tile())
                 }
                 .buttonStyle(.plain)

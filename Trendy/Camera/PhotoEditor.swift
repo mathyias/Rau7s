@@ -284,7 +284,7 @@ struct PhotoEditor: View {
 
     private var name: some View {
         // What it will be is asked at the end, unless that is known already.
-        Text(store.dropping ? "Nowy Drop" : answers ? "Nowy post" : "Podgląd").font(.display(18)).lineLimit(1).fixedSize().frame(minHeight: StagePlan.line).accessibilityAddTraits(.isHeader)
+        Text(store.dropping ? "Nowy Drop" : answers ? "Nowy post" : "Podgląd").font(.heading(17)).lineLimit(1).fixedSize().frame(minHeight: StagePlan.line).accessibilityAddTraits(.isHeader)
     }
 
     /// Unfolded: the caption, the open tool and the way out, one under another beside the picture.
@@ -399,7 +399,7 @@ struct PhotoEditor: View {
             ForEach([false, true], id: \.self) { hand in
                 Button { withAnimation(.snappy(duration: 0.2)) { tuning = hand } } label: {
                     Text(hand ? LocalizedStringKey("Dopracuj") : LocalizedStringKey("Filtry"))
-                        .font(.footnote.weight(.bold)).lineLimit(1)
+                        .font(.footnote.weight(.semibold)).lineLimit(1)
                         .foregroundStyle(tuning == hand ? .black : .white)
                         .padding(.horizontal, 14).frame(height: 34)
                         .background(.white.opacity(tuning == hand ? 1 : 0.12), in: Tile())
@@ -533,7 +533,7 @@ struct PhotoEditor: View {
         }
         .overlay {
             if let named {
-                Text(LocalizedStringKey(named.rawValue)).font(.display(28)).shadow(color: .black.opacity(0.55), radius: 10)
+                Text(LocalizedStringKey(named.rawValue)).font(.heading(22)).shadow(color: .black.opacity(0.55), radius: 10)
                     .allowsHitTesting(false).transition(.opacity)
             }
         }
@@ -555,7 +555,7 @@ struct PhotoEditor: View {
                     Circle().stroke(.white.opacity(0.2), lineWidth: 5)
                     Circle().trim(from: 0, to: part).stroke(Color.brand, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                    Text(part, format: .percent.precision(.fractionLength(0))).font(.display(19)).monospacedDigit()
+                    Text(part, format: .percent.precision(.fractionLength(0))).font(.heading(17)).monospacedDigit()
                         .contentTransition(.numericText())
                 }
                 .frame(width: 92, height: 92)

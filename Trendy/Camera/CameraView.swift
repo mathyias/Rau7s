@@ -404,7 +404,7 @@ struct CameraView: View {
                 Text(verbatim: Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond)))
                     .monospacedDigit()
             }
-            .font(.display(18))
+            .font(.heading(17))
         }
     }
 
@@ -423,7 +423,7 @@ struct CameraView: View {
                 let on = Int(camera.zoom) == step || (step == 3 && camera.zoom >= 3)
                 Button { withAnimation(.snappy) { camera.zoom(to: CGFloat(step)) } } label: {
                     Text(verbatim: on ? "\(Double(camera.zoom).formatted(.number.precision(.fractionLength(0...1))))×" : "\(step)")
-                        .font(.system(size: on ? 13 : 12, weight: .bold, design: .rounded)).monospacedDigit()
+                        .font(.system(size: on ? 13 : 12, weight: .semibold, design: .rounded)).monospacedDigit()
                         .frame(width: on ? 36 : 28, height: on ? 36 : 28)
                         .background(.black.opacity(on ? 0.5 : 0.35), in: Circle())
                         .frame(width: 40, height: 40)
@@ -481,7 +481,7 @@ struct CameraView: View {
             if showsGrid { grid }
             if let countdown {
                 Text(countdown, format: .number)
-                    .font(.display(120)).monospacedDigit()
+                    .font(.heading(88)).monospacedDigit()
                     .contentTransition(.numericText(countsDown: true))
                     .shadow(color: .black.opacity(0.5), radius: 12)
             }

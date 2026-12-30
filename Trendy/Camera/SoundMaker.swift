@@ -199,8 +199,8 @@ struct SoundMaker: View {
 
     private func source(_ symbol: String, _ title: Text, lit: Bool = false) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 15, weight: .bold)).frame(width: 22)
-            title.font(.display(13)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).frame(width: 22)
+            title.font(.heading(13)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
             Spacer(minLength: 0)
         }
         .foregroundStyle(lit ? .white : Color.textPrimary)

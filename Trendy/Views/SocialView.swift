@@ -149,13 +149,13 @@ struct FriendsView: View {
         let trends = topTrends
         if !trends.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Na topie").font(.display(26)).accessibilityAddTraits(.isHeader).padding(.bottom, 4)
+                Text("Na topie").font(.heading(20)).accessibilityAddTraits(.isHeader).padding(.bottom, 4)
                 ForEach(Array(trends.enumerated()), id: \.element.id) { index, root in
                     let trend = store.trend(of: root.id)
                     let leader = trend.first ?? root
                     NavigationLink(value: Route.post(leader.id)) {
                         HStack(spacing: 14) {
-                            Text(index + 1, format: .number).font(.display(36)).monospacedDigit()
+                            Text(index + 1, format: .number).font(.heading(22)).monospacedDigit()
                                 .foregroundStyle(index == 0 ? Color.brand : Color.textPrimary)
                                 .frame(width: 34, alignment: .leading)
                             Photo(url: store.preview(leader), maxSide: 240)
@@ -331,7 +331,7 @@ private struct SectionTitle: View {
     let title: String
 
     var body: some View {
-        Text(LocalizedStringKey(title)).font(.display(19))
+        Text(LocalizedStringKey(title)).font(.heading(17))
             .accessibilityAddTraits(.isHeader)
             // Closer to what it names than to what stands above it.
             .padding(.bottom, -14)
@@ -379,7 +379,7 @@ private struct RelationshipControls: View {
         Button { removing = true } label: {
             HStack(spacing: 6) {
                 Text("Znajomi")
-                Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.textSecondary)
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.textSecondary)
             }
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 16)
@@ -456,7 +456,7 @@ struct ProfileView: View {
                     Image(systemName: "bell").overlay(alignment: .topTrailing) {
                         let count = store.notifications.unreadCount
                         if count > 0 {
-                            Text(min(count, 99), format: .number).font(.system(size: 11, weight: .heavy)).monospacedDigit()
+                            Text(min(count, 99), format: .number).font(.system(size: 11, weight: .semibold)).monospacedDigit()
                                 .foregroundStyle(.white).fixedSize()
                                 .padding(.horizontal, 5).frame(minWidth: 17, minHeight: 17)
                                 .background(Color.brand, in: Tile())
@@ -631,7 +631,7 @@ struct ProfileView: View {
     private func about(wide: Bool) -> some View {
         let bio = store.bio(person)
         return VStack(alignment: .leading, spacing: 3) {
-            PersonText(person: person, name: true).font(.display(wide ? 26 : 24)).lineLimit(2).minimumScaleFactor(0.7)
+            PersonText(person: person, name: true).font(.heading(wide ? 22 : 20)).lineLimit(2).minimumScaleFactor(0.7)
             HStack(spacing: 5) {
                 Text(store.nick(person))
                 if store.hasPrivateAccount(person) {
@@ -660,8 +660,8 @@ struct ProfileView: View {
             .overlay(alignment: .bottom) {
                 if leading > 0 {
                     HStack(spacing: 4) {
-                        Image(systemName: "trophy.fill").font(.system(size: 10, weight: .bold))
-                        Text(leading, format: .number.notation(.compactName)).font(.system(size: 13, weight: .heavy)).monospacedDigit()
+                        Image(systemName: "trophy.fill").font(.system(size: 10, weight: .semibold))
+                        Text(leading, format: .number.notation(.compactName)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
                     }
                     .foregroundStyle(.white)
                     .padding(.horizontal, 9).frame(height: 24)
@@ -910,7 +910,7 @@ struct ProfileEditor: View {
                     VStack(alignment: .leading, spacing: 4) {
                         caption("Nazwa wyświetlana")
                         TextField("Imię i nazwisko", text: $name)
-                            .font(.display(26))
+                            .font(.heading(20))
                             .textInputAutocapitalization(.words)
                             .frame(minHeight: 40)
                             .disabled(store.verified(store.viewer) == "yes")
@@ -994,7 +994,7 @@ struct ProfileEditor: View {
                 .overlay { if loadingPicture { TrendyLoader(size: 46, ink: .white, glass: true) } }
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: "camera.fill")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 34, height: 34)
                         .background(Color.brand, in: Tile())
@@ -1084,7 +1084,7 @@ private struct PlaceMark: View {
 
     var body: some View {
         if trend.count > 1, let index = trend.firstIndex(where: { $0.id == id }) {
-            Text(index + 1, format: .number).font(.display(13)).monospacedDigit()
+            Text(index + 1, format: .number).font(.heading(12)).monospacedDigit()
                 .foregroundStyle(.white)
                 .padding(.horizontal, 4)
                 .frame(minWidth: 24, minHeight: 24)

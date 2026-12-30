@@ -8,7 +8,7 @@ private struct SettingsTile: View {
 
     var body: some View {
         Image(systemName: icon)
-            .font(.system(size: 15, weight: .bold))
+            .font(.system(size: 15, weight: .semibold))
             .foregroundStyle(Color.textPrimary)
             .frame(width: 34, height: 34)
             .background(Color.ink.opacity(0.08), in: Tile())
@@ -138,7 +138,7 @@ struct SettingsView: View {
                 TwoSegments(leftWidth: min(340, proxy.size.width * 0.32)) {
                     VStack(spacing: 10) {
                         Avatar(person: store.viewer, size: 96)
-                        PersonText(person: store.viewer, name: true).font(.display(20)).multilineTextAlignment(.center)
+                        PersonText(person: store.viewer, name: true).font(.heading(20)).multilineTextAlignment(.center)
                         Text(store.nick(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary)
                     }
                     .frame(maxWidth: .infinity)
@@ -155,7 +155,7 @@ struct SettingsView: View {
                         HStack(spacing: 14) {
                             Avatar(person: store.viewer, size: 56)
                             VStack(alignment: .leading, spacing: 2) {
-                                PersonText(person: store.viewer, name: true).font(.display(18)).lineLimit(1).minimumScaleFactor(0.7)
+                                PersonText(person: store.viewer, name: true).font(.heading(17)).lineLimit(1).minimumScaleFactor(0.7)
                                 Text(store.nick(store.viewer)).font(.subheadline).foregroundStyle(Color.textSecondary)
                             }
                         }
@@ -455,7 +455,7 @@ struct NickEditor: View {
         List {
             Section {
                 TextField("Nick", text: $nick)
-                    .font(.title3.weight(.semibold))
+                    .font(.body)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .submitLabel(.done)
@@ -551,7 +551,7 @@ struct AppearanceSettings: View {
                 .frame(height: 96)
                 .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.ink.opacity(0.18), lineWidth: 1) }
-                Text(item.title).font(.footnote.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(item.title).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.6)
                     .foregroundStyle(Color.textPrimary)
                 Image(systemName: on ? "checkmark.square.fill" : "square").font(.title3)
                     .foregroundStyle(on ? Color.brand : Color.textSecondary)
