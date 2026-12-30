@@ -64,6 +64,7 @@ shoot() { # device, prefix, screen, language, wait
   sleep "$5"
   [[ "$3" != ad ]] || sleep 8 # the feed has to come first, then it moves on to the advertisement
   [[ "$3" != phonecopy ]] || sleep 20 # a whole film has to be made
+  [[ "$3" != *caption-long-open ]] || sleep 8 # it opens by itself after a while
   [[ "$3" != dropagain ]] || sleep 12 # the picture has to come, then the Drop begins anew
   [[ "$3" != dropvisit ]] || sleep 6 # the Drop closes first, then the profile opens
   [[ "$3" != film-studio* && "$3" != camera-film-* ]] || sleep 14 # the sample film has to be made first
