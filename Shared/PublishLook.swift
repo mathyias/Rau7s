@@ -49,7 +49,7 @@ struct PublishPicture: View {
             Image(uiImage: image).resizable().scaledToFill()
         } else {
             PublishLook.accent.overlay {
-                Image(systemName: "photo.fill").font(.system(size: size * 0.32, weight: .bold)).foregroundStyle(.white)
+                Image(systemName: "photo.fill").font(.system(size: size * 0.32, weight: .semibold)).foregroundStyle(.white)
             }
         }
     }
@@ -64,10 +64,10 @@ struct PublishMark: View {
         switch state.phase {
         case .uploading:
             Text(state.progress, format: .percent.precision(.fractionLength(0)))
-                .font(.system(size: size, weight: .heavy).monospacedDigit()).foregroundStyle(.white)
+                .font(.system(size: size, weight: .semibold).monospacedDigit()).foregroundStyle(.white)
                 .lineLimit(1).fixedSize()
-        case .done: Image(systemName: "checkmark").font(.system(size: size, weight: .heavy)).foregroundStyle(PublishLook.accent)
-        case .failed: Image(systemName: "exclamationmark").font(.system(size: size, weight: .heavy)).foregroundStyle(PublishLook.accent)
+        case .done: Image(systemName: "checkmark").font(.system(size: size, weight: .semibold)).foregroundStyle(PublishLook.accent)
+        case .failed: Image(systemName: "exclamationmark").font(.system(size: size, weight: .semibold)).foregroundStyle(PublishLook.accent)
         }
     }
 }
@@ -78,7 +78,7 @@ struct PublishWords: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(PublishLook.title(item, state)).font(.system(size: 17, weight: .heavy)).fontWidth(.expanded).foregroundStyle(.white)
+            Text(PublishLook.title(item, state)).font(.system(size: 17, weight: .semibold)).fontWidth(.expanded).foregroundStyle(.white)
             Text(PublishLook.line(item, state)).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.62))
         }
         .lineLimit(1).minimumScaleFactor(0.75)

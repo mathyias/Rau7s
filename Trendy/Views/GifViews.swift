@@ -114,7 +114,7 @@ struct GifButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(verbatim: "GIF").font(.system(size: 11, weight: .heavy))
+            Text(verbatim: "GIF").font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Color.textSecondary)
                 .frame(width: 32, height: 22)
                 .overlay { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color.textSecondary, lineWidth: 1.5) }

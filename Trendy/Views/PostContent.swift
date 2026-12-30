@@ -244,28 +244,25 @@ struct PostPage: View {
         .environment(\.colorScheme, .dark)
     }
 
-    /// What the author wrote, on a piece of glass on the lower part of the picture, as large as the words. A long caption
-    /// opens there.
+    /// What the author wrote, on a sheet of glass that comes out a little at the foot of the picture. A long caption opens there.
     @ViewBuilder private var said: some View {
         if !caption.isEmpty {
-            let plate = RoundedRectangle(cornerRadius: 17, style: .continuous)
             Group {
                 if reading {
                     WholeCaption(text: caption, whole: whole, room: media.height * 0.6) { read(false) }
-                        .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 2)
-                        .clipShape(plate).liquidGlass(plate, tint: .black.opacity(0.55))
+                        .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 2)
+                        .clipped().modifier(Rising(tint: 0.55))
                 } else {
                     // In a trend a swipe that starts on the words still goes to the next contender.
                     CaptionText(text: caption, lines: beside ? 3 : 2, linked: !trend, quiet: .white.opacity(0.85),
-                                hugs: true, cut: $cut, whole: $whole) { read(true) }
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .liquidGlass(plate, tint: .black.opacity(0.3))
+                                cut: $cut, whole: $whole) { read(true) }
+                        .padding(.horizontal, 14).padding(.vertical, 9)
+                        .modifier(Rising(tint: 0.25))
                         // With nothing to tap in it, it leaves the tap to the picture.
                         .allowsHitTesting(cut || !trend && (caption.contains("@") || !Tags.tags(in: caption).isEmpty))
                 }
             }
             .font(.subheadline).foregroundStyle(.white)
-            .padding(8)
             .environment(\.colorScheme, .dark)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
@@ -301,7 +298,7 @@ struct PostPage: View {
                 HStack(spacing: 9) {
                     Avatar(person: post.author, size: 36)
                     VStack(alignment: .leading, spacing: 0) {
-                        PersonText(person: post.author).font(.subheadline.weight(.bold)).foregroundStyle(Color.textPrimary)
+                        PersonText(person: post.author).font(.subheadline.weight(.semibold)).foregroundStyle(Color.textPrimary)
                         HStack(spacing: 4) {
                             if let published = post.published { AgeText(date: published, short: true) }
                             if post.friendsOnly { Image(systemName: "lock.fill").imageScale(.small).accessibilityLabel("Tylko dla znajomych") }
@@ -344,7 +341,7 @@ struct PostPage: View {
             NavigationLink(value: Route.profile(post.author)) {
                 HStack(spacing: 6) {
                     Avatar(person: post.author, size: 20)
-                    PersonText(person: post.author).font(.footnote.weight(.bold))
+                    PersonText(person: post.author).font(.footnote.weight(.semibold))
                         .foregroundStyle(Color.textPrimary)
                 }
                 .frame(minHeight: 24).contentShape(Rectangle())
@@ -363,7 +360,7 @@ struct PostPage: View {
             // Why it is not the leader that stands here.
             let suggested = store.opening(root) == post.id && post.id != posts[0].id
             if suggested {
-                Label("Dla Ciebie", systemImage: "sparkles").font(.caption2.weight(.bold)).labelStyle(.titleAndIcon)
+                Label("Dla Ciebie", systemImage: "sparkles").font(.caption2.weight(.semibold)).labelStyle(.titleAndIcon)
                     .foregroundStyle(Color.textPrimary).padding(.horizontal, 8).padding(.vertical, 3)
                     .background(Color.ink.opacity(0.12), in: Tile())
             }
@@ -377,7 +374,7 @@ struct PostPage: View {
 
     private func sign(_ text: LocalizedStringKey, filled: Bool, to id: String) -> some View {
         Button { withAnimation(reduceMotion ? nil : .snappy) { chosen = id } } label: {
-            Text(text).font(.caption2.weight(.bold)).lineLimit(1).truncationMode(.tail)
+            Text(text).font(.caption2.weight(.semibold)).lineLimit(1).truncationMode(.tail)
                 .foregroundStyle(filled ? .white : Color.textPrimary)
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(filled ? Color.brand : Color.ink.opacity(0.12), in: Tile())
@@ -400,8 +397,8 @@ struct PostPage: View {
 
     /// The place of the post that is looked at, large, and out of how many.
     private var standing: some View {
-        VStack(spacing: -2) {
-            Text(rank, format: .number).font(.display(40)).monospacedDigit()
+        VStack(spacing: 0) {
+            Text(rank, format: .number).font(.heading(24)).monospacedDigit()
                 .foregroundStyle(rank == 1 ? Color.brand : Color.textPrimary)
                 .contentTransition(.numericText())
                 .lineLimit(1).minimumScaleFactor(0.5)
@@ -486,7 +483,7 @@ struct PostPage: View {
                 .frame(height: 27)
             // No zero: a number appears with the first one.
             if trend || count > 0 { Text(count, format: .number.notation(.compactName))
-                .font(.caption.weight(.bold)).monospacedDigit().lineLimit(1)
+                .font(.caption.weight(.semibold)).monospacedDigit().lineLimit(1)
                 .foregroundStyle(Color.textPrimary)
                 .contentTransition(.numericText()).animation(.snappy, value: count)
                 .fixedSize()
@@ -560,7 +557,7 @@ struct InviteTile: View {
                 store.setRelation(relation == .stranger ? .sent : relation == .incoming ? .friend : .stranger, to: person)
             } label: {
                 Image(systemName: relation == .sent ? "checkmark" : "person.fill.badge.plus")
-                    .font(.system(size: size * 0.46, weight: .bold))
+                    .font(.system(size: size * 0.46, weight: .semibold))
                     .foregroundStyle(relation == .sent ? Color.textSecondary : Color.brand)
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: size, height: size)
@@ -571,6 +568,19 @@ struct InviteTile: View {
             .buttonStyle(RailPress())
             .accessibilityLabel(relation == .sent ? LocalizedStringKey("Cofnij zaproszenie")
                                 : relation == .incoming ? LocalizedStringKey("Akceptuj") : LocalizedStringKey("Zaproś do znajomych"))
+        }
+    }
+}
+
+/// Glass as wide as the picture that comes out from under its lower edge.
+struct Rising: ViewModifier {
+    let tint: Double
+
+    func body(content: Content) -> some View {
+        content.frame(maxWidth: .infinity, alignment: .leading).background {
+            // Its sides and its foot lie outside the picture, so that only the upper edge is seen.
+            Color.clear.liquidGlass(UnevenRoundedRectangle(topLeadingRadius: 18, topTrailingRadius: 18, style: .continuous), tint: .black.opacity(tint))
+                .padding(.horizontal, -3).padding(.bottom, -6)
         }
     }
 }
@@ -602,7 +612,7 @@ struct CommentStream: View {
 
     /// The nick that a line begins with, and the sign of a checked account.
     private func who(_ person: Person) -> Text {
-        let nick = Text(verbatim: store.nick(person)).bold()
+        let nick = Text(verbatim: store.nick(person)).fontWeight(.semibold)
         guard store.verified(person) != nil else { return nick + Text(verbatim: "  ") }
         return nick + Text(verbatim: " ") + Text(Image(systemName: "checkmark.square.fill")).foregroundStyle(Color.brand) + Text(verbatim: "  ")
     }

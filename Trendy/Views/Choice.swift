@@ -135,7 +135,7 @@ private struct ChoiceSheet: View {
         VStack(alignment: .leading, spacing: 18) {
             if let title {
                 VStack(alignment: .leading, spacing: 6) {
-                    title.font(.display(17)).accessibilityAddTraits(.isHeader)
+                    title.font(.heading(17)).accessibilityAddTraits(.isHeader)
                     if let message { message.font(.footnote).foregroundStyle(Color.textSecondary) }
                 }
                 .multilineTextAlignment(.leading)

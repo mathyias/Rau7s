@@ -14,8 +14,6 @@ struct CaptionText: View {
     var linked = true
     /// The colour of the word at its end.
     var quiet = Color.textSecondary
-    /// No wider than its words.
-    var hugs = false
     @Binding var cut: Bool
     /// How high all of it is.
     @Binding var whole: CGFloat
@@ -27,7 +25,7 @@ struct CaptionText: View {
 
     var body: some View {
         MentionText(text, linked: linked).lineLimit(lines).multilineTextAlignment(.leading)
-            .frame(maxWidth: hugs ? nil : .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { short = $0; compare() }
             .background(alignment: .top) {
                 if long {

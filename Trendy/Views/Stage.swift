@@ -108,8 +108,8 @@ struct StageIcon: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            Image(systemName: symbol).font(.system(size: word == nil ? 20 : 16, weight: .bold)).frame(height: 20)
-            if let word { Text(word).font(.system(size: 9, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6) }
+            Image(systemName: symbol).font(.system(size: word == nil ? 20 : 16, weight: .semibold)).frame(height: 20)
+            if let word { Text(word).font(.system(size: 9, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6) }
         }
         .foregroundStyle(on ? Color.white : Color.textPrimary)
         .frame(width: 44, height: 44)
@@ -135,7 +135,7 @@ struct StageButton: View {
         // It lies where the swipe that leaves the app begins: that swipe must not press it.
         Button { if scene == .active { action() } } label: {
             ZStack {
-                if busy { TrendyLoader(size: 24) } else { Text(title).font(.display(15)).lineLimit(1).minimumScaleFactor(0.7) }
+                if busy { TrendyLoader(size: 24) } else { Text(title).font(.heading(16)).lineLimit(1).minimumScaleFactor(0.7) }
             }
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity).frame(height: 48)

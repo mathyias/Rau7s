@@ -110,7 +110,7 @@ struct RailLabel: View {
 
     var body: some View {
         if onRail {
-            Image(systemName: symbol).font(.system(size: 20, weight: .bold))
+            Image(systemName: symbol).font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: Rail.side, height: Rail.side)
                 .signGlass()

@@ -262,7 +262,7 @@ struct GalleryFrame: View {
     }
 
     private var title: some View {
-        Text("Ustaw kadr").font(.display(18)).lineLimit(1).frame(minHeight: StagePlan.line).accessibilityAddTraits(.isHeader)
+        Text("Ustaw kadr").font(.heading(17)).lineLimit(1).frame(minHeight: StagePlan.line).accessibilityAddTraits(.isHeader)
     }
 
     private var long: Bool {

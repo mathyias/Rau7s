@@ -93,7 +93,7 @@ struct VerificationPage: View {
                     Image(systemName: "checkmark.square.fill").symbolRenderingMode(.palette)
                         .foregroundStyle(.white, Color.brand).imageScale(.small).accessibilityHidden(true)
                 }
-                .font(.display(28)).lineLimit(1).minimumScaleFactor(0.6)
+                .font(.heading(22)).lineLimit(1).minimumScaleFactor(0.6)
                 Text(badge == "official" ? "To oficjalne konto Trendy." : "Twoje konto jest zweryfikowane.")
                     .font(.subheadline).foregroundStyle(Color.textSecondary).multilineTextAlignment(.center)
             }
@@ -120,7 +120,7 @@ struct VerificationPage: View {
                             .foregroundStyle(.white, Color.textSecondary.opacity(0.45))
                             .imageScale(.small).accessibilityHidden(true)
                     }
-                    .font(.display(22)).lineLimit(1).minimumScaleFactor(0.7)
+                    .font(.heading(20)).lineLimit(1).minimumScaleFactor(0.7)
                     if let words { Text(words).font(.subheadline).foregroundStyle(Color.textSecondary).multilineTextAlignment(.center) }
                 }
                 .frame(maxWidth: .infinity)

@@ -133,7 +133,7 @@ struct SetupView: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel(picture == nil ? LocalizedStringKey("Dodaj zdjęcie") : LocalizedStringKey("Zmień zdjęcie"))
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(verbatim: title).font(.display(20)).lineLimit(2)
+                            Text(verbatim: title).font(.heading(17)).lineLimit(2)
                             Text(verbatim: "@" + handle).font(.subheadline).foregroundStyle(Color.textSecondary).lineLimit(1)
                             if picture != nil {
                                 Button("Usuń zdjęcie") { picture = nil; data = nil }
@@ -222,7 +222,7 @@ struct SetupView: View {
 
     private func news(_ symbol: String, _ text: LocalizedStringKey, brand: Bool = false) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .bold)).foregroundStyle(brand ? Color.white : Color.textPrimary)
+            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(brand ? Color.white : Color.textPrimary)
                 .frame(width: 44, height: 44).background(brand ? Color.brand : Color.canvas, in: Tile())
             Text(text).font(.subheadline.weight(.semibold))
             Spacer(minLength: 0)
@@ -353,10 +353,10 @@ struct TrendGuide: View {
 
     private func row(_ number: Int, _ title: LocalizedStringKey, _ text: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 16) {
-            Text(verbatim: "\(number)").font(.display(20)).foregroundStyle(number == 3 ? Color.white : Color.textPrimary)
+            Text(verbatim: "\(number)").font(.heading(17)).foregroundStyle(number == 3 ? Color.white : Color.textPrimary)
                 .frame(width: 46, height: 46).background(number == 3 ? Color.brand : Color.surface, in: Tile())
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.display(18))
+                Text(title).font(.heading(17))
                 Text(text).font(.subheadline).foregroundStyle(Color.textSecondary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -365,7 +365,7 @@ struct TrendGuide: View {
 
     private func hint(_ symbol: String, _ text: LocalizedStringKey) -> some View {
         HStack(spacing: 16) {
-            Image(systemName: symbol).font(.system(size: 16, weight: .bold)).frame(width: 46)
+            Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).frame(width: 46)
             Text(text).font(.subheadline).fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(Color.textSecondary)

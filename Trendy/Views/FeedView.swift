@@ -119,7 +119,7 @@ private struct SideMenu: View {
                         .matchedGeometryEffect(id: "place", in: place)
                 }
                 if let symbol {
-                    Image(systemName: symbol).font(.system(size: 20, weight: .bold))
+                    Image(systemName: symbol).font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(on ? Color.white : Color.textPrimary)
                 } else {
                     Avatar(person: store.viewer, size: on ? 40 : 32)
@@ -128,7 +128,7 @@ private struct SideMenu: View {
             .frame(width: 44, height: 44)
             .overlay(alignment: .topTrailing) {
                 if count > 0 {
-                    Text(min(count, 99), format: .number).font(.system(size: 11, weight: .heavy)).monospacedDigit()
+                    Text(min(count, 99), format: .number).font(.system(size: 11, weight: .semibold)).monospacedDigit()
                         .foregroundStyle(on ? Color.brand : .white)
                         .padding(.horizontal, 5).frame(minWidth: 17, minHeight: 17)
                         .background(on ? Color.white : Color.brand, in: Tile())
@@ -738,17 +738,14 @@ private struct Timeline: View {
     }
 
     /// Which feed it is, and the list to change it. One button, so that the rest of the line belongs to the Drops.
-    private func feedPicker(wide: Bool) -> some View {
+    private func feedPicker() -> some View {
         ChoiceMenu(pose: "feedmenu") {
             Choice("Dla Ciebie", "sparkles", friendsOnly ? .plain : .chosen) { friendsOnly = false }
             Choice("Znajomi", "person.2.fill", friendsOnly ? .chosen : .plain) { friendsOnly = true }
         } label: {
-            // Set like the captions of the posts, in two short lines beside the round pictures.
             HStack(alignment: .lastTextBaseline, spacing: 4) {
-                Text(verbatim: (friendsOnly ? String(localized: "Znajomi") : String(localized: "Dla Ciebie"))
-                    .replacingOccurrences(of: " ", with: wide ? " " : "\n"))
-                    .font(.display(wide ? 18 : 16)).lineSpacing(-2).lineLimit(2).multilineTextAlignment(.leading).fixedSize()
-                Image(systemName: "chevron.down").font(.system(size: 11, weight: .heavy)).foregroundStyle(Color.brand)
+                Text(friendsOnly ? "Znajomi" : "Dla Ciebie").font(.heading(17)).lineLimit(1).fixedSize()
+                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.brand)
             }
             .foregroundStyle(Color.textPrimary)
             .frame(height: DropRow.size).padding(.trailing, 8)
@@ -762,7 +759,7 @@ private struct Timeline: View {
     /// their room.
     private func header(side: Bool, wide: Bool, topInset: CGFloat) -> some View {
         HStack(spacing: 6) {
-            feedPicker(wide: wide)
+            feedPicker()
             DropRow(quiet: notice != nil)
                 .overlay(alignment: .trailing) { HeaderIsland(notice: notice) }
         }
@@ -925,7 +922,7 @@ private struct FirstCapture: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             TrendMark(height: 64).foregroundStyle(Color.brand)
-            Text("Tu zaczynają się trendy").font(.display(30))
+            Text("Tu zaczynają się trendy").font(.heading(22))
             Text("Wrzuć zdjęcie albo film. Gdy ktoś odpowie swoim, z posta zrobi się trend.")
                 .foregroundStyle(Color.textSecondary)
             Button { store.openCamera() } label: { Label("Otwórz aparat", systemImage: "camera.fill") }

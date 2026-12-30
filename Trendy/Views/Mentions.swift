@@ -175,7 +175,7 @@ struct MentionButton: View {
             }
         } label: {
             Image(systemName: "at")
-                .font(.system(size: 17, weight: .bold))
+                .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(lit ? Color.white : Color.brand)
                 .frame(width: 36, height: 36)
                 .liquidGlass(Tile(), tint: lit ? Color.brand : nil, interactive: true)
@@ -244,7 +244,7 @@ struct TagHeader: View {
         HStack(spacing: 12) {
             TagMark(height: 30).foregroundStyle(Color.brand).frame(width: 46, height: 46)
             VStack(alignment: .leading, spacing: 2) {
-                Text(tag).font(.display(24)).lineLimit(1)
+                Text(tag).font(.heading(20)).lineLimit(1)
                 if let count, count > 0 {
                     Text("Użyć: \(shortCount(count))").font(.subheadline).foregroundStyle(Color.textSecondary)
                 }

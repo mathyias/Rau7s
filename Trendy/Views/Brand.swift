@@ -29,7 +29,9 @@ struct TrendMark: View {
 }
 
 extension Font {
-    /// The voice of the app: wide and heavy, for names, numbers and what a post says.
+    /// Titles, names and numbers: the plain letters of the system, half bold, never larger than they have to be.
+    static func heading(_ size: CGFloat) -> Font { .system(size: size, weight: .semibold) }
+    /// Wide and heavy: only for words that somebody puts on a picture.
     static func display(_ size: CGFloat) -> Font { .system(size: size, weight: .heavy).width(.expanded) }
 }
 
@@ -445,17 +447,17 @@ struct GlassTabs<Value: Hashable>: View {
                     HStack(spacing: 5) {
                         Text(LocalizedStringKey(item.title)).lineLimit(1)
                         if item.badge > 0 {
-                            Text("\(item.badge)").font(.caption2.weight(.bold).monospacedDigit()).foregroundStyle(.white)
+                            Text("\(item.badge)").font(.caption2.weight(.semibold).monospacedDigit()).foregroundStyle(.white)
                                 .padding(.horizontal, 6).padding(.vertical, 1)
                                 .background(Color.brand, in: Capsule())
                         }
                     }
-                    .font(.display(stretched ? 14 : 18)).minimumScaleFactor(0.7)
+                    .font(.heading(stretched ? 15 : 17)).minimumScaleFactor(0.7)
                     .foregroundStyle(on ? Color.textPrimary : Color.textSecondary.opacity(0.75))
                     .frame(maxWidth: stretched ? .infinity : nil, minHeight: 40)
                     .overlay(alignment: .bottom) {
                         if on, stretched {
-                            Rectangle().fill(Color.brand).frame(height: 3).matchedGeometryEffect(id: "plate", in: plate)
+                            Rectangle().fill(Color.brand).frame(height: 2).matchedGeometryEffect(id: "plate", in: plate)
                         }
                     }
                     .contentShape(Rectangle())
@@ -848,7 +850,7 @@ struct PageTitle<Words: View>: ToolbarContent {
     private var blank: some View { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
 
     private var label: some View {
-        words.font(.display(20)).lineLimit(1).foregroundStyle(Color.textPrimary)
+        words.font(.heading(17)).lineLimit(1).foregroundStyle(Color.textPrimary)
             .fixedSize()
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .accessibilityAddTraits(.isHeader)

@@ -91,11 +91,11 @@ struct SheetHead<Middle: View>: View {
 
     var body: some View {
         HStack {
-            title.font(.display(17)).lineLimit(1).minimumScaleFactor(0.8).accessibilityAddTraits(.isHeader)
+            title.font(.heading(17)).lineLimit(1).minimumScaleFactor(0.8).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 12)
             middle().padding(.trailing, 6)
             Button(action: close) {
-                Image(systemName: symbol).font(.subheadline.weight(.bold))
+                Image(systemName: symbol).font(.subheadline.weight(.semibold))
                     .foregroundStyle(symbol == "checkmark" ? Color.white : Color.textPrimary)
                     .frame(width: 46, height: 36)
                     .background(symbol == "checkmark" ? Color.brand : Color.ink.opacity(0.12), in: Tile())

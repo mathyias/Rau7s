@@ -175,7 +175,7 @@ struct SongPicker: View {
             LazyVStack(spacing: 2) {
                 Button { player.stop(for: Self.owner); making = true } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: "plus").font(.subheadline.weight(.bold)).frame(width: 40, height: 40)
+                        Image(systemName: "plus").font(.subheadline.weight(.semibold)).frame(width: 40, height: 40)
                             .background(Color.brand, in: Tile())
                         Text("Dodaj własny dźwięk").font(.subheadline.weight(.semibold))
                         Spacer(minLength: 0)
@@ -460,7 +460,7 @@ struct SongPicker: View {
                 if sung.isEmpty {
                     Text("W tym fragmencie nie ma słów.").font(.footnote).foregroundStyle(.white.opacity(0.7))
                 } else {
-                    Text(verbatim: current.map { sung[$0].text } ?? "♪").font(.display(16))
+                    Text(verbatim: current.map { sung[$0].text } ?? "♪").font(.heading(16))
                         .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
                         .frame(maxWidth: .infinity, minHeight: 46)
                     beside(sung.indices.contains((current ?? -1) + 1) ? sung[(current ?? -1) + 1].text : nil)
@@ -480,7 +480,7 @@ struct SongPicker: View {
         return Button {
             if playing { pause() } else { player.play(song, from: music.start, for: Self.owner, span: music.span, at: paused) }
         } label: {
-            Image(systemName: playing ? "pause.fill" : "play.fill").font(.system(size: size * 0.38, weight: .bold))
+            Image(systemName: playing ? "pause.fill" : "play.fill").font(.system(size: size * 0.38, weight: .semibold))
                 .frame(width: size, height: size).background(.white.opacity(0.16), in: Circle()).contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -525,7 +525,7 @@ struct SongPicker: View {
                     tuning = .choose
                 } label: {
                     let playing = player.owner == Self.owner
-                    Image(systemName: playing ? "pause.fill" : "play.fill").font(.system(size: 34, weight: .bold))
+                    Image(systemName: playing ? "pause.fill" : "play.fill").font(.system(size: 34, weight: .semibold))
                         .frame(width: 104, height: 104).background(Color.brand, in: Circle()).contentShape(Circle())
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 18)
@@ -569,7 +569,7 @@ struct SongPicker: View {
         return Group {
             if abs(steps) < 0.05 { Text("bez zmian") } else if steps > 0 { Text("\(far) s wcześniej") } else { Text("\(far) s później") }
         }
-        .font(.footnote.weight(.bold).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7)
+        .font(.footnote.weight(.semibold).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7)
         .foregroundStyle(abs(steps) < 0.05 ? .white.opacity(0.55) : Color.brand)
         .contentTransition(.numericText())
     }
@@ -911,7 +911,7 @@ struct PlaceSwitch: View {
                     music?.words = true
                     WordPlace.last = place
                 } label: {
-                    Text(Self.name(place)).font(.caption.weight(.bold)).lineLimit(1).foregroundStyle(chosen == place ? .black : .white)
+                    Text(Self.name(place)).font(.caption.weight(.semibold)).lineLimit(1).foregroundStyle(chosen == place ? .black : .white)
                         .padding(.horizontal, 10).frame(height: 30)
                         .background(chosen == place ? .white : .clear, in: Tile())
                         .contentShape(Rectangle())
@@ -942,7 +942,7 @@ struct TickLabel: View {
 
     var body: some View {
         Label { text } icon: { Image(systemName: on ? "checkmark.square.fill" : "square") }
-            .font(.caption.weight(.bold)).lineLimit(1).foregroundStyle(.white)
+            .font(.caption.weight(.semibold)).lineLimit(1).foregroundStyle(.white)
             .padding(.horizontal, 11).frame(height: 32)
             .background(on ? Color.brand : .black.opacity(0.5), in: Tile())
             .overlay { Tile().strokeBorder(.white.opacity(on ? 0 : 0.3), lineWidth: 0.8) }

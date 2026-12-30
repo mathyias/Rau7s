@@ -68,7 +68,7 @@ struct AccountTitle: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.display(30)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+            Text(title).font(.heading(22)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             if let text { Text(text).font(.body).foregroundStyle(Color.textSecondary).fixedSize(horizontal: false, vertical: true) }
         }
         .foregroundStyle(Color.textPrimary)
@@ -118,7 +118,7 @@ struct AccountField<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(active ? Color.textPrimary : Color.textSecondary)
-            content.font(.title3.weight(.semibold)).textFieldStyle(.plain).frame(minHeight: 44)
+            content.font(.body).textFieldStyle(.plain).frame(minHeight: 44)
             Rectangle().fill(active ? Color.brand : Color.hairline).frame(height: active ? 2 : 1).frame(height: 2)
         }
         .animation(.easeOut(duration: 0.15), value: active)
@@ -180,10 +180,10 @@ struct AuthView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Wordmark().frame(width: 168, height: 42).foregroundStyle(Color.textPrimary)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(verbatim: "Who’s\nTrendy?").font(.display(40)).lineSpacing(-4).minimumScaleFactor(0.6)
+                    Text(verbatim: "Who’s Trendy?").font(.heading(28)).minimumScaleFactor(0.6)
                         .accessibilityAddTraits(.isHeader)
                     Text("Wrzuć zdjęcie albo film. Ktoś odpowie swoim. Najlepszy prowadzi.")
-                        .font(.title3).foregroundStyle(Color.textSecondary)
+                        .font(.body).foregroundStyle(Color.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 TrendSteps()
@@ -402,7 +402,7 @@ struct TrendSteps: View {
             ForEach([3, 2, 1], id: \.self) { place in
                 let height = [72.0, 54.0, 36.0][place - 1]
                 VStack {
-                    Text(verbatim: "\(place)").font(.display(place == 1 ? 24 : 18))
+                    Text(verbatim: "\(place)").font(.heading(place == 1 ? 18 : 15))
                         .foregroundStyle(place == 1 ? Color.white : Color.textPrimary)
                         .padding(.top, 6)
                     Spacer(minLength: 0)
