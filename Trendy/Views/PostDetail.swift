@@ -77,7 +77,7 @@ struct PostCardPage: View {
             .scrollTargetLayout()
         }
         .scrollIndicators(.hidden)
-        .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
+        .scrollTargetBehavior(OnePage())
         .modifier(FeedTracking(focus: focus))
         .clipped()
         .frame(width: size.width, height: size.height)

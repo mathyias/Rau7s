@@ -695,7 +695,7 @@ private struct Timeline: View {
                         }
                         .scrollIndicators(.hidden)
                         // One page at a time: a post is always whole on the screen.
-                        .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
+                        .scrollTargetBehavior(OnePage())
                         .modifier(FeedTracking(focus: focus, bar: focus.bar) { refresh() })
                         .clipped()
                         .overlay(alignment: .topLeading) { BarOnTheWay(bar: focus.bar) { feedPicker() }.padding(.top, topInset < 8 ? 10 : 0) }
