@@ -77,7 +77,7 @@ struct PostCardPage: View {
             .background { ScrollFinder(focus: focus) }
         }
         .scrollIndicators(.hidden)
-        .modifier(SoftEdge())
+        .modifier(SoftTop())
         .modifier(FeedTracking(focus: focus))
         .frame(width: size.width, height: size.height)
     }

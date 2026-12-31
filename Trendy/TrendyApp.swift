@@ -89,6 +89,7 @@ struct TrendyApp: App {
                 await ScreenTour.signIn(session)
                 if ScreenTour.screen == "closing" { session.leaving = true }
                 if ScreenTour.screen == "opening" { session.entering = true }
+                await ScreenTour.move()
             }
             #endif
             .task {

@@ -367,29 +367,25 @@ struct BarOnTheWay: View {
 
     var body: some View {
         let middle = bar.middle, light = scheme == .light
-        #if DEBUG
-        let own = ScreenTour.screen?.hasSuffix("-own") == true && !light
-        #else
-        let own = false
-        #endif
         let start = bar.header - 62 + bar.pulled + (refreshing ? 62 : 0)
         ZStack(alignment: .top) {
             // On the way through the feed only the very edge is a little soft. Under the name it is more: in the dark look
-            // the blur alone, without any shade, because a shade is seen coming and going.
-            EdgeBlur(near: middle, deep: middle && bar.shown && own, still: reduceMotion)
-                .frame(height: EdgeBlur.height).ignoresSafeArea(edges: .top)
+            // the blur alone, without any shade, because a shade is seen coming and going. Over the whole width, under
+            // the column of the menu too, or it would be cut off where the picture ends.
+            EdgeBlur(near: middle, deep: middle && bar.shown, still: reduceMotion)
+                .frame(height: EdgeBlur.height).ignoresSafeArea(.container, edges: [.top, .trailing])
                 .allowsHitTesting(false).accessibilityHidden(true)
             if light {
                 // Dark letters could not be read on a dark picture. It stays in its place and only fades.
                 LinearGradient(stops: [.init(color: .canvas.opacity(0.72), location: 0), .init(color: .canvas.opacity(0.58), location: 0.4),
                                        .init(color: .canvas.opacity(0.2), location: 0.75), .init(color: .canvas.opacity(0), location: 1)],
                                startPoint: .top, endPoint: .bottom)
-                    .frame(height: 104).ignoresSafeArea(edges: .top).opacity(middle && bar.shown ? 1 : 0)
+                    .frame(height: 104).ignoresSafeArea(.container, edges: [.top, .trailing]).opacity(middle && bar.shown ? 1 : 0)
                     .animation(.easeInOut(duration: 0.35), value: middle && bar.shown)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
-            NameOnTheEdge(focus: focus, name: name, label: label, open: open, middle: middle, moves: !reduceMotion,
-                          soft: !own && bar.shown && middle, shadow: !light && middle, tap: tap)
+            NameOnTheEdge(name: name, label: label, open: open, middle: middle, moves: !reduceMotion,
+                          shadow: !light && middle, tap: tap)
                 .frame(height: 50)
                 .offset(y: middle ? 0 : start)
                 .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.18), value: middle)
@@ -413,12 +409,12 @@ private struct EdgeBlur: UIViewRepresentable {
 
     func makeUIView(context: Context) -> Pane { Pane() }
     func updateUIView(_ pane: Pane, context: Context) {
-        pane.near.go(near ? 0.09 : 0, still: still)
+        pane.near.go(near ? 0.12 : 0, still: still)
         pane.deep.go(deep ? 0.3 : 0, still: still)
     }
 
     @MainActor final class Pane: UIView {
-        let near = Blur(height: 30), deep = Blur(height: EdgeBlur.height)
+        let near = Blur(height: 28), deep = Blur(height: EdgeBlur.height)
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -562,24 +558,33 @@ struct LeavesInTurn: ViewModifier {
     }
 }
 
-/// The edge of a list under what stands on it: soft, never a strip with a line. Said to SwiftUI, which otherwise puts its
-/// own choice back on the list whenever it draws it.
-struct SoftEdge: ViewModifier {
+/// The same soft edge for a page without a title at its top, as soon as something has gone under it.
+struct SoftTop: ViewModifier {
+    @State private var moved = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) { content.scrollEdgeEffectStyle(.soft, for: .top) } else { content }
+        if #available(iOS 18.0, *) {
+            content
+                .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 12 } action: { _, new in moved = new }
+                .overlay(alignment: .top) {
+                    EdgeBlur(near: moved, deep: false, still: reduceMotion)
+                        .frame(height: EdgeBlur.height).ignoresSafeArea(.container, edges: [.top, .trailing])
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+        } else {
+            content
+        }
     }
 }
 
-/// The name as a control of the system on the edge of the list. From iOS 26 on the system itself softens the pictures
-/// that go under it.
+/// The name as a control of the system on the edge of the list.
 struct NameOnTheEdge: UIViewRepresentable {
-    let focus: FeedFocus
     let name: String
     let label: String
     let open: Bool
     let middle: Bool
     let moves: Bool
-    let soft: Bool
     /// A little of it close around the letters, for a bright picture.
     let shadow: Bool
     let tap: () -> Void
@@ -587,7 +592,6 @@ struct NameOnTheEdge: UIViewRepresentable {
     func makeUIView(context: Context) -> Strip { Strip() }
 
     func updateUIView(_ strip: Strip, context: Context) {
-        strip.soften(soft ? focus.view : nil)
         strip.shadow = shadow
         strip.tap = tap
         strip.say(name, label, open: open)
@@ -599,7 +603,6 @@ struct NameOnTheEdge: UIViewRepresentable {
         fileprivate var shadow = false { didSet { button.layer.shadowOpacity = shadow ? 0.5 : 0 } }
         private var middle = false
         private let button = UIButton(type: .system)
-        private var edge: UIInteraction?
         private var said = ""
 
         override init(frame: CGRect) {
@@ -609,20 +612,9 @@ struct NameOnTheEdge: UIViewRepresentable {
             button.layer.shadowRadius = 4
             button.layer.shadowOffset = .zero
             addSubview(button)
-            if #available(iOS 26.0, *) {
-                let edge = UIScrollEdgeElementContainerInteraction()
-                edge.edge = .top
-                addInteraction(edge)
-                self.edge = edge
-            }
         }
 
         required init?(coder: NSCoder) { nil }
-
-        func soften(_ list: UIScrollView?) {
-            guard #available(iOS 26.0, *), let edge = edge as? UIScrollEdgeElementContainerInteraction, edge.scrollView !== list else { return }
-            edge.scrollView = list
-        }
 
         func say(_ name: String, _ label: String, open: Bool) {
             guard said != "\(name) \(label) \(open)" else { return }

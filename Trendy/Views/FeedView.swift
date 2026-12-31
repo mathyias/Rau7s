@@ -644,7 +644,7 @@ private struct Timeline: View {
             choosing(true)
         }
         .task {
-            guard let screen = ScreenTour.screen, ["feedway", "feeddown", "feedup", "feedupmenu", "feedway-own", "feedup-own"].contains(screen) else { return }
+            guard let screen = ScreenTour.screen, ["feedway", "feeddown", "feedup", "feedupmenu"].contains(screen) else { return }
             for _ in 0..<60 where store.loading || !met { try? await Task.sleep(for: .milliseconds(250)) }
             try? await Task.sleep(for: .seconds(2))
             guard let view = focus.view else { return }
@@ -653,7 +653,7 @@ private struct Timeline: View {
                 view.setContentOffset(CGPoint(x: 0, y: view.contentOffset.y + way), animated: true)
                 try? await Task.sleep(for: .seconds(1))
             }
-            if screen.hasPrefix("feedway") { await glide(focus.bar.header * 0.55); return }
+            if screen == "feedway" { await glide(focus.bar.header * 0.55); return }
             await glide(view.bounds.height * 1.6)
             if screen != "feeddown" { await glide(-90) }
             focus.settle()
@@ -698,7 +698,6 @@ private struct Timeline: View {
                             .background { ScrollFinder(focus: focus) }
                         }
                         .scrollIndicators(.hidden)
-                        .modifier(SoftEdge())
                         .modifier(FeedTracking(focus: focus, bar: focus.bar) { refresh() })
                         .overlay(alignment: .top) {
                             BarOnTheWay(bar: focus.bar, focus: focus, name: friendsOnly ? String(localized: "Znajomi") : String(localized: "Dla Ciebie"),
