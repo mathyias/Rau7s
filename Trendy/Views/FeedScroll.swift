@@ -175,7 +175,7 @@ struct ScrollReport: View {
                         last = now
                     }
                     let trend = focus.current.map { store.trend(of: $0).count } ?? 0
-                    let line = String(format: "%.2f trend %d turns ", now, trend)
+                    let line = String(format: "%.2f trend %d open %@ turns ", now, trend, focus.active == focus.current ? "first" : "further")
                         + turns.suffix(8).map { String(format: "%.2f", $0) }.joined(separator: " ")
                     if line != text { text = line }
                 }

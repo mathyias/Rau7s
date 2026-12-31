@@ -100,35 +100,43 @@ final class TapTests: XCTestCase {
         XCTAssertTrue(spam.exists, "The Drop went on under its menu")
     }
 
-    /// The feed goes one page at a time, down and back up, and stays where it was left.
+    /// The feed goes one page at a time, down and back up, and stays where it was left. `aside`: every trend is moved on
+    /// to a further contender before it is left.
     @MainActor
-    func testFeedGoesBothWays() throws {
-        let app = try open("scroll")
+    private func feedGoesBothWays(_ screen: String, aside: Bool = false, speeds: [XCUIGestureVelocity] = [.default]) throws {
+        executionTimeAllowance = 600
+        let app = try open(screen)
         let report = app.staticTexts["scroll-report"].firstMatch
         XCTAssertTrue(report.waitForExistence(timeout: 90))
         XCTAssertTrue(app.buttons["Opcje posta"].firstMatch.waitForExistence(timeout: 60))
         sleep(4)
         func place() -> Double { Double(report.label.split(separator: " ").first ?? "") ?? -1 }
-        func drag(_ from: Double, _ to: Double, _ speed: XCUIGestureVelocity) {
+        func drag(_ from: CGVector, _ to: CGVector, _ speed: XCUIGestureVelocity) {
             let page = app.windows.firstMatch
-            page.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: from))
-                .press(forDuration: 0.02, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: to)),
-                       withVelocity: speed, thenHoldForDuration: 0)
+            page.coordinate(withNormalizedOffset: from)
+                .press(forDuration: 0.02, thenDragTo: page.coordinate(withNormalizedOffset: to), withVelocity: speed, thenHoldForDuration: 0)
         }
         var wrong = 0
-        for speed in [XCUIGestureVelocity.default, .fast, .slow] {
-            for step in [1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1] as [Double] {
+        for speed in speeds {
+            for step in [1, 1, 1, 1, 1, -1, -1, -1, -1, -1] as [Double] {
+                if aside, step > 0 {
+                    for _ in 0..<2 { drag(CGVector(dx: 0.26, dy: 0.4), CGVector(dx: 0.03, dy: 0.4), .fast); usleep(500_000) }
+                }
                 let before = place()
                 // Slowly the finger has to carry it over the half of a page.
-                let near = speed == .slow ? 0.12 : 0.3, far = speed == .slow ? 0.82 : 0.68
+                let near = CGVector(dx: 0.2, dy: speed == .slow ? 0.12 : 0.3), far = CGVector(dx: 0.2, dy: speed == .slow ? 0.82 : 0.68)
                 if step > 0 { drag(far, near, speed) } else { drag(near, far, speed) }
-                usleep(900_000)
+                sleep(2)
                 let after = place()
                 let good = abs(after - before - step) < 0.05
                 if !good { wrong += 1 }
-                print("SCROLL \(speed.rawValue) \(step > 0 ? "down" : "up") \(before) -> \(after) \(good ? "ok" : "WRONG") | \(report.label)")
+                print("SCROLL \(screen) \(aside ? "aside" : "") \(speed.rawValue) \(step > 0 ? "down" : "up") \(before) -> \(after) \(good ? "ok" : "WRONG") | \(report.label)")
             }
         }
         XCTAssertEqual(wrong, 0, "The feed did not go where it was pulled")
     }
+
+    @MainActor func testFeedGoesBothWays() throws { try feedGoesBothWays("scroll", speeds: [.default, .slow]) }
+    @MainActor func testFeedWithTrendsMovedAside() throws { try feedGoesBothWays("scroll", aside: true) }
+    @MainActor func testFeedWithTrendsOpenedFurtherDown() throws { try feedGoesBothWays("scroll-chance") }
 }

@@ -79,7 +79,7 @@ final class SocialStore: ObservableObject {
         }
         if let screen = ScreenTour.screen, screen != "feed" {
             // Trends first: they are what a scroll stumbles over.
-            if screen == "scroll" { return feedPosts.sorted { min($0.trendCount ?? 0, 9) > min($1.trendCount ?? 0, 9) }.map(\.id) }
+            if screen.hasPrefix("scroll") { return feedPosts.sorted { min($0.trendCount ?? 0, 9) > min($1.trendCount ?? 0, 9) }.map(\.id) }
             return feedPosts.map(\.id)
         }
         #endif
@@ -91,6 +91,12 @@ final class SocialStore: ObservableObject {
     private var openings: [String: String?] = [:]
     private var anchors: [String: (id: String, place: Int)] = [:]
     private static let shortTrend = 11
+    private static var often: Double {
+        #if DEBUG
+        if ScreenTour.screen == "scroll-chance" { return 1 }
+        #endif
+        return 0.4
+    }
 
     /// The post a trend opens with, if it is not the leader.
     func opening(_ root: String) -> String? { openings[root] ?? nil }
@@ -99,12 +105,12 @@ final class SocialStore: ObservableObject {
         if let known = openings[root] { return known }
         guard suited, let first = library.post(root), let count = first.trendCount, count >= 4 else { return nil }
         #if DEBUG
-        if ScreenTour.screen != nil, ScreenTour.screen != "chance" { return nil }
+        if ScreenTour.screen != nil, ScreenTour.screen != "chance", ScreenTour.screen != "scroll-chance" { return nil }
         #endif
         openings[root] = .some(nil)
         // Whoever has seen the leader already gets somebody else; the others in two trends of five.
         let leader = first.trendLeader ?? root
-        guard taste.seen[leader] != nil || Double.random(in: 0...1) < 0.4 else { return nil }
+        guard taste.seen[leader] != nil || Double.random(in: 0...1) < Self.often else { return nil }
         if count <= Self.shortTrend { await cloud.climb(root, past: 1) } else { await cloud.sample(root) }
         // Of all that is loaded of it now, the new ones included.
         guard let pick = taste.chance(among: trend(of: root).filter { $0.id != leader }, for: viewer) else { return nil }
