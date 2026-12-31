@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The comments of one post with their composer. It is the page of the discussion on a phone, and the panel to the
-/// right of the photo on the unfolded Duo, where the conversation is read next to the picture without leaving it.
-struct DiscussionPanel<Top: View>: View {
+/// The comments of one post with their composer: a window over the post, or the panel to the right of the photo on the
+/// unfolded screen, where the conversation is read next to the picture without leaving it.
+struct DiscussionPanel: View {
     @EnvironmentObject private var store: SocialStore
     @State private var draft = ""
     @State private var sending = false
@@ -14,20 +14,24 @@ struct DiscussionPanel<Top: View>: View {
     @State private var picking = false
     @Environment(\.colorScheme) private var scheme
     let post: Post
-    let jumpToComments: Bool
     /// Changing this value puts the cursor in the comment field (the speech bubble on the photo does it).
-    let focusTick: Int
-    private let top: () -> Top
-
-    init(post: Post, jumpToComments: Bool = false, focusTick: Int = 0, @ViewBuilder top: @escaping () -> Top) {
-        self.post = post
-        self.jumpToComments = jumpToComments
-        self.focusTick = focusTick
-        self.top = top
-    }
+    var focusTick = 0
+    /// In a window: the way out of it, beside the title.
+    var close: (() -> Void)?
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
-        conversation
+        VStack(spacing: 0) {
+            if let close {
+                SheetHead(title: Text("Komentarze") + Text(verbatim: "  ") + Text(post.commentsCount, format: .number)
+                            .font(.subheadline.monospacedDigit()).foregroundStyle(Color.textSecondary),
+                          symbol: "xmark", label: "Zamknij", close: close) {
+                    if post.commentsCount > 1 { CommentOrderChips(raw: $orderRaw) }
+                }
+                .padding(.bottom, 4)
+            }
+            conversation
+        }
             .onChange(of: focusTick) { _, _ in writing = !post.closed }
     }
 
@@ -35,16 +39,16 @@ struct DiscussionPanel<Top: View>: View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    top()
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("Komentarze").font(.heading(17))
-                        Text(post.commentsCount, format: .number)
-                            .font(.subheadline.monospacedDigit()).foregroundStyle(Color.textSecondary)
-                        Spacer(minLength: 0)
-                        if post.commentsCount > 1 { CommentOrderChips(raw: $orderRaw) }
+                    if close == nil {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text("Komentarze").font(.heading(17))
+                            Text(post.commentsCount, format: .number)
+                                .font(.subheadline.monospacedDigit()).foregroundStyle(Color.textSecondary)
+                            Spacer(minLength: 0)
+                            if post.commentsCount > 1 { CommentOrderChips(raw: $orderRaw) }
+                        }
+                        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
                     }
-                    .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
-                    .id("thread")
                     // Until the thread has come, the comments the card already showed stand in for it.
                     let roots = post.commentsLoaded ? post.topLevelComments : post.previewSource
                     if roots.isEmpty && post.commentsCount == 0 && !post.closed {
@@ -84,9 +88,6 @@ struct DiscussionPanel<Top: View>: View {
                         .frame(maxWidth: .infinity, minHeight: 52)
                 } else { composer }
             }
-            .onAppear {
-                if jumpToComments { reader.scrollTo("thread", anchor: .top) }
-            }
             .onChange(of: post.comments.count) { old, new in
                 // Only to a comment just written here. The thread arriving, or somebody else writing, moves nothing.
                 guard new > old, justSent, let mine = post.comments.last(where: { $0.author == store.viewer }) else { return }
@@ -99,7 +100,8 @@ struct DiscussionPanel<Top: View>: View {
     /// A row like the ones of the system apps: picture, name and age on one line, the text under it, a quiet "reply".
     private func comment(_ item: Comment, on post: Post, root: Comment? = nil) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            NavigationLink(value: Route.profile(item.author)) {
+            // Through a link: there is no page to go on from inside a window.
+            Button { if let page = store.link(to: item.author) { openURL(page) } } label: {
                 Avatar(person: item.author, size: root == nil ? 34 : 28)
             }
             .accessibilityLabel("Profil \(store.name(item.author))")
@@ -226,6 +228,73 @@ struct DiscussionPanel<Top: View>: View {
             defer { sending = false; justSent = false }
             if await store.comment(Gif.word, gif: gif, on: post.id, parent: replyTarget?.id) { replyTarget = nil }
         }
+    }
+}
+
+/// The conversation in a window over its post, so that nobody has to leave the post to read or write.
+struct CommentsWindow: View {
+    @EnvironmentObject private var store: SocialStore
+    @ObservedObject private var clock = ClockColumn.shared
+    @Environment(\.colorScheme) private var scheme
+    let id: String
+    /// Somebody tapped the invitation to write: the cursor is in the field at once.
+    let writes: Bool
+    let close: () -> Void
+    @State private var tick = 0
+
+    var body: some View {
+        Group {
+            if let post = store.library.post(id) { DiscussionPanel(post: post, focusTick: tick, close: close) } else { Color.clear }
+        }
+        .foregroundStyle(Color.textPrimary)
+        .tint(Color.brand)
+        .presentationDetents([OptionSheet.tall])
+        .optionSheet(scheme)
+        .task {
+            guard writes else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            if !Task.isCancelled { tick += 1 }
+        }
+    }
+}
+
+/// Lets the window of the comments come up over a post, and takes whoever taps a name in it to that page.
+struct CommentsOver: ViewModifier {
+    let post: Post
+    /// The conversation stands beside the post, so no window is needed.
+    let beside: Bool
+    /// The page was opened for its comments.
+    let talks: Bool
+    @Binding var open: Bool
+    @Environment(\.openURL) private var openURL
+    @State private var talked = false
+    /// What was tapped in the window. It opens once the window is gone.
+    @State private var going: URL?
+
+    func body(content: Content) -> some View {
+        content
+            .task {
+                guard talks, !talked, !beside else { return }
+                talked = true
+                // The page slides in first.
+                try? await Task.sleep(for: .milliseconds(450))
+                open = true
+            }
+            .onChange(of: beside) { _, now in if now { open = false } }
+            .sheet(isPresented: $open, onDismiss: leave) {
+                CommentsWindow(id: post.id, writes: post.commentsCount == 0 && !post.closed && !talks) { open = false }
+                    .environment(\.openURL, OpenURLAction { url in
+                        going = url
+                        open = false
+                        return .handled
+                    })
+            }
+    }
+
+    private func leave() {
+        guard let page = going else { return }
+        going = nil
+        openURL(page)
     }
 }
 

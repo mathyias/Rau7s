@@ -231,7 +231,7 @@ struct PhotoEditor: View {
                 clear(forgets: false)
                 quit()
             }
-            Choice("Wyjdź", nil, .destructive) { clear(); quit() }
+            Choice("Wyjdź", "rectangle.portrait.and.arrow.right", .destructive) { clear(); quit() }
         }
         .choice(store.dropping ? "Kto zobaczy Dropa?" : "Gdzie to wrzucić?",
                 message: "Post zostaje na Twoim profilu. Drop znika po 24 godzinach.", isPresented: $placing) {

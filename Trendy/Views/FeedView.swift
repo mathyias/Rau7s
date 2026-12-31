@@ -491,7 +491,7 @@ struct FeedView: View {
             switch route {
             case .profile(let person): ProfileView(person: person)
             case .post(let id): PostCardPage(id: id)
-            case .comments(let id): PostDetail(id: id)
+            case .comments(let id): PostCardPage(id: id, talks: true)
             case .tag(let name): TagPage(tag: name)
             case .chat(let person): ChatView(person: person)
             case .newMessage: NewMessageView()
@@ -862,6 +862,8 @@ struct PostPages: View {
     var chances = false
     /// The contender the first page opens with.
     var first: String?
+    /// The first page opens with the window of its comments.
+    var talks = false
     var onTalk: (() -> Void)?
 
     var body: some View {
@@ -881,7 +883,8 @@ struct PostPages: View {
         let trend = store.trend(of: root.id)
         return PostPage(posts: trend.isEmpty ? [root] : trend, size: size, focus: focus, beside: beside, zoom: zoom,
                         chances: chances,
-                        first: root.id == posts.first?.id ? first : nil, onTalk: beside ? onTalk : nil)
+                        first: root.id == posts.first?.id ? first : nil, onTalk: beside ? onTalk : nil,
+                        talks: talks && root.id == posts.first?.id)
             .equatable()
             .environment(\.feedMotion, focus.motion)
             .id(root.id)
@@ -897,7 +900,7 @@ struct ConversationPane: View {
     var body: some View {
         ZStack {
             if let id = focus.active, let post = store.library.post(id) {
-                DiscussionPanel(post: post, focusTick: writes) { EmptyView() }
+                DiscussionPanel(post: post, focusTick: writes)
                     .id(id)
                     .transition(.opacity)
                     .task {

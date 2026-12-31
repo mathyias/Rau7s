@@ -1,66 +1,5 @@
 import SwiftUI
 
-/// The conversation about one post. Unfolded, the post stands beside it.
-struct PostDetail: View {
-    @EnvironmentObject private var store: SocialStore
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
-    /// The post whose comments this page has asked for.
-    @State private var listening: String?
-    let id: String
-
-    var body: some View {
-        Group {
-            if let post = store.library.post(id) {
-                GeometryReader { proxy in
-                    if proxy.size.width >= 630, !typeSize.isAccessibilitySize {
-                        PostCardPage(id: id)
-                    } else {
-                        DiscussionPanel(post: post, jumpToComments: true) { summary(post) }
-                            .centeredTitle("Komentarze")
-                    }
-                }
-            } else {
-                Fetching(id: id) { dismiss() }
-            }
-        }
-        .background(Color.canvas.ignoresSafeArea())
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
-        // The page listens to the comments itself: a post in the feed lets go of them when it leaves the screen, and
-        // a comment that is added or deleted here has to show at once, not after the page is opened again.
-        .onAppear { listening = id; store.showComments(id) }
-        .onDisappear {
-            if let listening { store.hideComments(listening) }
-            listening = nil
-        }
-    }
-
-    /// The post in one line: the conversation is the point, the picture only reminds what it is about.
-    private func summary(_ post: Post) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            Photo(url: store.preview(post), maxSide: 240)
-                .frame(width: 44, height: 55)
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                PersonText(person: post.author).font(.subheadline.weight(.bold))
-                if !post.caption.isEmpty {
-                    OpeningCaption(text: post.caption, lines: 3).font(.subheadline)
-                        .foregroundStyle(Color.textSecondary)
-                }
-                if let place = post.place { PlaceText(place).font(.caption).foregroundStyle(Color.textSecondary) }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 0.5) }
-        .accessibilityElement(children: .contain)
-    }
-}
-
 /// A post that is not among those already here is fetched when its page is opened. If there is none, the page closes.
 private struct Fetching: View {
     @EnvironmentObject private var store: SocialStore
@@ -83,6 +22,8 @@ struct PostCardPage: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     let id: String
+    /// Opened for its comments, as from a notification.
+    var talks = false
     @State private var focus = FeedFocus()
     /// Counted up to put the cursor in the comment field beside the post.
     @State private var writes = 0
@@ -131,7 +72,7 @@ struct PostCardPage: View {
     private func pages(_ posts: [Post], size: CGSize, wide: Bool) -> some View {
         ScrollView {
             LazyVStack(spacing: 0) {
-                PostPages(posts: posts, focus: focus, size: size, beside: wide, zoom: true, first: id) { writes += 1 }
+                PostPages(posts: posts, focus: focus, size: size, beside: wide, zoom: true, first: id, talks: talks) { writes += 1 }
             }
             .scrollTargetLayout()
         }
