@@ -648,7 +648,9 @@ private struct Timeline: View {
             try? await Task.sleep(for: .seconds(2))
             guard let view = focus.view else { return }
             let inset = view.adjustedContentInset
-            view.contentOffset.y = (view.bounds.height - inset.top - inset.bottom) * 2 - inset.top
+            // Gliding, as under a finger: the pages of a list that is simply put somewhere else are not told of changes.
+            view.setContentOffset(CGPoint(x: 0, y: (view.bounds.height - inset.top - inset.bottom) * 2 - inset.top), animated: true)
+            try? await Task.sleep(for: .seconds(1))
             focus.settle()
             focus.bar.pose(screen == "feedup")
         }

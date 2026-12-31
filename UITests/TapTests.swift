@@ -140,6 +140,38 @@ final class TapTests: XCTestCase {
         XCTAssertEqual(wrong, 0, "The feed did not go where it was pulled")
     }
 
+    /// On the way back up the name of the feed comes over the pictures, and the song of the post makes room for it.
+    @MainActor
+    func testNameOfTheFeedComesBack() throws {
+        let app = try open("scroll")
+        XCTAssertTrue(app.staticTexts["scroll-report"].firstMatch.waitForExistence(timeout: 90))
+        XCTAssertTrue(app.buttons["Opcje posta"].firstMatch.waitForExistence(timeout: 60))
+        sleep(4)
+        let page = app.windows.firstMatch, name = app.buttons["Feed: Dla Ciebie"]
+        func pull(_ from: Double, _ to: Double) {
+            page.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: from))
+                .press(forDuration: 0.02, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: to)), withVelocity: .default, thenHoldForDuration: 0)
+            sleep(2)
+        }
+        func shown() -> CGRect? {
+            name.allElementsBoundByIndex.map(\.frame).first { !$0.isEmpty && $0.minY >= -4 && $0.maxY < page.frame.midY }
+        }
+        for _ in 0..<5 { pull(0.68, 0.3) }
+        XCTAssertNil(shown(), "The name stands over the pictures on the way down")
+        var songs = 0
+        for _ in 0..<4 {
+            pull(0.3, 0.68)
+            guard let place = shown() else { XCTFail("The name has not come back"); continue }
+            for chip in app.buttons.matching(NSPredicate(format: "label IN %@", ["Odtwórz muzykę", "Zatrzymaj muzykę"])).allElementsBoundByIndex.map(\.frame)
+            where !chip.isEmpty && chip.minY >= 0 && chip.maxY < page.frame.midY {
+                songs += 1
+                print("SCROLL name \(place) song \(chip)")
+                XCTAssertFalse(chip.intersects(place.insetBy(dx: 0, dy: 4)), "The name lies on the song")
+            }
+        }
+        print("SCROLL songs met \(songs)")
+    }
+
     @MainActor func testFeedGoesBothWays() throws { try feedGoesBothWays("scroll", speeds: [.default, .slow]) }
     @MainActor func testFeedWithTrendsMovedAside() throws { try feedGoesBothWays("scroll", aside: true) }
     @MainActor func testFeedUnderALeaningThumb() throws { try feedGoesBothWays("scroll", lean: 0.7) }
