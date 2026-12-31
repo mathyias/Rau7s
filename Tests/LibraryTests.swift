@@ -37,7 +37,7 @@ struct LibraryTests {
         let answer = entry("answer", by: "marek", hearts: 3, at: 30, answers: "first")
         let equal = entry("equal", by: "ola", hearts: 3, at: 40, answers: "first")
         let orphan = entry("orphan", by: "jan", hearts: 0, at: 5, answers: "gone")
-        let library = Library(viewer: reader, profiles: [:], posts: [equal, answer, alone, first, orphan], edges: [:])
+        var library = Library(viewer: reader, profiles: [:], posts: [equal, answer, alone, first, orphan], edges: [:])
         // The best stands first, the earlier one of two equals before the other, from whichever post one asks.
         check(library.trend(of: "answer").map(\.id) == ["answer", "equal", "first"])
         check(library.root(of: "equal") == "first" && library.root(of: "alone") == "alone")
@@ -50,6 +50,11 @@ struct LibraryTests {
         check(Library(viewer: reader, profiles: [:], posts: [equal, hidden, first], edges: [:]).trend(of: "first").map(\.id) == ["equal", "first"])
         // One page for a trend, and a new answer brings it up again.
         check(library.feed.map(\.id) == ["first", "alone", "orphan"])
+        // An answer is no page of its own while the post it answers is on its way.
+        let start = library.posts.compactMap(\.challenge).first { library.post($0) == nil }
+        library.awaited = [start ?? ""]
+        check(start != nil && library.feed.map(\.id) == ["first", "alone"])
+        library.awaited = []
         // Nobody votes for themselves, and a person who writes a lot counts once.
         var own = first
         own.likedBy = [own.author]

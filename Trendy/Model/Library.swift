@@ -339,6 +339,9 @@ struct Library {
     private(set) var posts: [Post]
     /// Everything that has been dropped within a day and is open to the viewer, the oldest of a person first.
     var drops: [Person: [Post]] = [:]
+    /// First posts of trends that are on their way. Until one is here its answers are no pages of the feed: each would be a
+    /// page of its own, and all of them would fall into one as soon as it has come, under the finger of the viewer.
+    var awaited: Set<String> = []
     private var places: [String: Int] = [:]
     /// Everything that hangs together, by the first post, best first. An ordinary post is alone in its group.
     private var groups: [String: [Post]] = [:]
@@ -383,7 +386,10 @@ struct Library {
     /// The feed has one page for every post nobody has challenged and one for every trend, which comes up again with
     /// every new answer.
     var feed: [Post] {
-        let roots: [Post] = posts.filter { root(of: $0.id) == $0.id }
+        let roots: [Post] = posts.filter { (post: Post) -> Bool in
+            if let first = post.challenge, awaited.contains(first), self.post(first) == nil { return false }
+            return root(of: post.id) == post.id
+        }
         let times: [String: Date] = Dictionary(uniqueKeysWithValues: roots.map { ($0.id, newest(in: $0.id)) })
         return roots.sorted { (a: Post, b: Post) -> Bool in
             let x: Date = times[a.id] ?? .distantPast, y: Date = times[b.id] ?? .distantPast

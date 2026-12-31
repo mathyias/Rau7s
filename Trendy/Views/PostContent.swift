@@ -86,7 +86,7 @@ struct PostPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 stage
                     .frame(width: media.width, height: media.height)
-                    .overlay(alignment: .top) { sounds }
+                    .overlay(alignment: .top) { sounds.modifier(UnderBar(bar: focus.bar)) }
                     .clipped()
                     .modifier(InView { focus.see(root, $0) })
                 if trend { about.frame(width: media.width, alignment: .topLeading).layoutPriority(1) } else { row }
@@ -167,19 +167,13 @@ struct PostPage: View {
 
     @ViewBuilder private var stage: some View {
         if trend {
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: 0) {
-                    ForEach(posts) { item in
-                        // Each caption is on its own page: a swipe that starts on it goes on to the next contender.
-                        picture(item).frame(width: media.width, height: media.height)
-                            .overlay(alignment: .bottomLeading) { said(item) }.clipped().id(item.id)
-                    }
+            Contenders(ids: posts.map(\.id), chosen: $chosen, width: media.width) {
+                ForEach(posts) { item in
+                    // Each caption is on its own page: a swipe that starts on it goes on to the next contender.
+                    picture(item).frame(width: media.width, height: media.height)
+                        .overlay(alignment: .bottomLeading) { said(item) }.clipped().id(item.id)
                 }
-                .scrollTargetLayout()
             }
-            .scrollIndicators(.hidden)
-            .scrollTargetBehavior(.paging)
-            .scrollPosition(id: $chosen)
         } else {
             picture(post).frame(width: media.width, height: media.height).overlay(alignment: .bottomLeading) { said(post) }
         }

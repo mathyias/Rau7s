@@ -155,8 +155,12 @@ final class FirebaseLibrary {
         let list = timelinePosts(snapshot.documents)
         ended = snapshot.documents.count < Self.window
         self.reached = list.compactMap(\.published).min() ?? reached
-        keep(list)
-        completeTrends()
+        for post in list { fetched[post.id] = post }
+        arrange()
+        let trends = completeTrends()
+        emit()
+        // Their trends come with them: a page that is there once must not go again.
+        await trends?.value
         return !ended
     }
 
@@ -239,13 +243,26 @@ final class FirebaseLibrary {
     }
 
     /// The feed shows a trend as one page, so an answer among the new posts brings the post it answers along.
-    private func completeTrends() {
+    @discardableResult private func completeTrends() -> Task<Void, Never>? {
         let have = Set(timeline.map(\.id))
         // And whoever leads it, for the page begins with them.
         let roots = Set(timeline.compactMap(\.challenge)).union(timeline.compactMap(\.trendLeader)).subtracting(have)
-        guard !roots.isEmpty else { return }
-        Task { await fetch(Array(roots)) }
+        guard !roots.isEmpty else { return nil }
+        let firsts = Set(timeline.compactMap(\.challenge)).subtracting(have).subtracting(gone)
+        awaited.formUnion(firsts)
+        return Task {
+            await fetch(Array(roots))
+            awaited.subtract(firsts)
+            // Whatever has not come does not exist any more: its answers stand for themselves.
+            let missing = firsts.subtracting(timeline.map(\.id))
+            guard !missing.isEmpty else { return }
+            gone.formUnion(missing)
+            emit()
+        }
     }
+    /// First posts of trends that are being fetched, and those that could not be.
+    private var awaited: Set<String> = []
+    private var gone: Set<String> = []
 
     // The posts of a person or with a tag: the newest at once, older ones as somebody scrolls down to them.
     private struct Shelf { let key: String; let query: Query }
@@ -498,8 +515,8 @@ final class FirebaseLibrary {
         }
         guard owner != nil else { return }
         arrange()
-        emit()
         completeTrends()
+        emit()
     }
 
     /// The next page of what friends have posted. False when there is no more.
@@ -861,6 +878,7 @@ final class FirebaseLibrary {
         }
         var library = Library(viewer: viewer, profiles: profiles, posts: items, edges: relationships, blocked: blocked)
         library.drops = dropped()
+        library.awaited = awaited
         owner?.receive(library)
     }
 

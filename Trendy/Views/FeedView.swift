@@ -520,7 +520,7 @@ private struct Timeline: View {
     /// has only just been opened), so that nothing moves under the eyes of whoever is looking at it.
     @State private var head: String?
     @State private var opened = Date()
-    /// "Dla Ciebie" in the order that suits the viewer. It is made when the feed is opened or refreshed and then stands, so
+    /// The order of the pages: "Dla Ciebie" as it suits the viewer, of the friends the newest first. It is made when the feed is opened or refreshed and then stands, so
     /// that nothing changes places while it is looked at.
     @State private var arranged: [String] = []
     /// How many of the newest posts are in the feed.
@@ -552,9 +552,11 @@ private struct Timeline: View {
     /// What the feed is made of: "Dla Ciebie" as it was arranged, of the friends everything from the head on.
     private var listed: [Post] {
         let list = visible
-        if !friendsOnly, !arranged.isEmpty {
+        if !arranged.isEmpty {
             let pages = Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0) })
-            let kept = arranged.compactMap { pages[$0] }
+            var there = Set<String>()
+            // An answer whose first post has come since gives its place to the page of the trend.
+            let kept = arranged.compactMap { pages[$0] ?? pages[store.library.root(of: $0)] }.filter { there.insert($0.id).inserted }
             if !kept.isEmpty { return kept }
         }
         guard let head, let first = list.firstIndex(where: { $0.id == head }) else { return list }
@@ -580,7 +582,10 @@ private struct Timeline: View {
                     ConversationPane(focus: focus, writes: writes).frame(width: layout.panel)
                 }
             }
-            .overlay(alignment: .topLeading) { choices(topInset: proxy.safeAreaInsets.top) }
+            .overlay(alignment: .topLeading) { choices(topInset: proxy.safeAreaInsets.top, column: proxy.size.width - (wide ? layout.panel + 1 : 0)) }
+            #if DEBUG
+            .overlay(alignment: .bottomLeading) { if ScreenTour.screen?.hasPrefix("scroll") == true { ScrollReport(focus: focus) } }
+            #endif
         }
         .background(Color.canvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
@@ -609,12 +614,15 @@ private struct Timeline: View {
         }
         .onChange(of: homeTaps) { goHome() }
         .onChange(of: arrival, initial: true) {
-            guard let newest = visible.first?.id, newest != head || (!friendsOnly && arranged.count != visible.count) else { return }
+            guard let newest = visible.first?.id, newest != head || arranged.count != visible.count else { return }
             // The posts kept on the phone come first and those from the server a moment later: right after the feed is
             // opened they are simply put in. Later on they wait for a refresh.
             if head == nil || (focus.index == 0 && !focus.motion.moving && Date().timeIntervalSince(opened) < 8) {
                 head = newest
                 arrange()
+            } else if Date().timeIntervalSince(opened) < 8 {
+                // Already on the way down: they go under the others, and nothing above moves.
+                append()
             }
         }
         .onChange(of: ids, initial: true) { _, current in
@@ -635,6 +643,19 @@ private struct Timeline: View {
             choosing(true)
         }
         .task {
+            guard let screen = ScreenTour.screen, ["feeddown", "feedup", "feedupmenu"].contains(screen) else { return }
+            for _ in 0..<60 where store.loading || !met { try? await Task.sleep(for: .milliseconds(250)) }
+            try? await Task.sleep(for: .seconds(2))
+            guard let view = focus.view else { return }
+            let inset = view.adjustedContentInset
+            // Gliding, as under a finger: the pages of a list that is simply put somewhere else are not told of changes.
+            view.setContentOffset(CGPoint(x: 0, y: (view.bounds.height - inset.top - inset.bottom) * 2 - inset.top), animated: true)
+            try? await Task.sleep(for: .seconds(1))
+            focus.settle()
+            focus.bar.pose(screen != "feeddown")
+            if screen == "feedupmenu" { try? await Task.sleep(for: .seconds(1)); choosing(true) }
+        }
+        .task {
             guard ScreenTour.screen == "swipe" else { return }
             for _ in 0..<60 where store.loading { try? await Task.sleep(for: .milliseconds(250)) }
             try? await Task.sleep(for: .seconds(3))
@@ -645,7 +666,8 @@ private struct Timeline: View {
 
     private func page(_ posts: [Post], _ pages: [String], more: Bool, side: Bool, wide: Bool, topInset: CGFloat) -> some View {
         VStack(spacing: 0) {
-            header(side: side, wide: wide, topInset: topInset)
+            // Over the posts it belongs to the first page and goes away with it.
+            if store.syncError != nil || store.loading || !met || posts.isEmpty { header(topInset: topInset) }
             if let error = store.syncError {
                 ContentUnavailableView {
                     Label("Nie udało się pobrać postów", systemImage: "icloud.slash")
@@ -664,21 +686,25 @@ private struct Timeline: View {
                     ScrollViewReader { reader in
                         ScrollView {
                             LazyVStack(spacing: 0) {
-                                PostPages(posts: posts, pages: pages, focus: focus, size: proxy.size, beside: wide, chances: !friendsOnly) { writes += 1 }
+                                PostPages(posts: posts, pages: pages, focus: focus, size: proxy.size, beside: wide, chances: !friendsOnly,
+                                          top: AnyView(header(topInset: topInset)), topHeight: Self.header(topInset)) { writes += 1 }
                                 foot(more: more)
                             }
                             .scrollTargetLayout()
                             .padding(.top, refreshing ? 62 : 0)
-                            #if DEBUG
                             .background { ScrollFinder(focus: focus) }
-                            #endif
                         }
                         .scrollIndicators(.hidden)
                         // One page at a time: a post is always whole on the screen.
-                        .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
-                        .modifier(FeedTracking(focus: focus) { refresh() })
-                        // The page before this one must not show through under the header.
+                        .scrollTargetBehavior(OnePage())
+                        .modifier(SoftEdge())
+                        .modifier(FeedTracking(focus: focus, bar: focus.bar) { refresh() })
                         .clipped()
+                        .overlay(alignment: .top) {
+                            BarOnTheWay(bar: focus.bar, focus: focus, name: friendsOnly ? String(localized: "Znajomi") : String(localized: "Dla Ciebie"),
+                                        label: friendsOnly ? String(localized: "Feed: Znajomi") : String(localized: "Feed: Dla Ciebie"),
+                                        open: picking, tap: { choosing(!picking) }) { feedPicker() }
+                        }
                         .overlay(alignment: .top) { PullHint(pull: focus.pull, refreshing: refreshing) }
                         .onChange(of: rises) {
                             // From far away only the last posts are run through: building all of them on the way would stumble.
@@ -716,20 +742,20 @@ private struct Timeline: View {
     private var arrival: String { let list = visible; return "\(list.count) \(list.first?.id ?? "")" }
 
     private func arrange() {
-        guard !friendsOnly else { return }
         // The post on the screen has been looked at too.
         focus.look(at: nil)
-        arranged = store.arranged(anew: true)
+        arranged = friendsOnly ? visible.map(\.id) : store.arranged(anew: true)
     }
 
     /// Older posts go under those that are there already, which keep their places.
     private func append() {
         let there = Set(arranged)
-        arranged += store.arranged().filter { !there.contains($0) }
+        arranged += (friendsOnly ? visible.map(\.id) : store.arranged()).filter { !there.contains($0) }
     }
 
     private func startOver() {
         shown = Timeline.batch
+        opened = Date()
         exhausted = false
         arrange()
         head = visible.first?.id
@@ -764,8 +790,10 @@ private struct Timeline: View {
     private func choosing(_ on: Bool) { withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) { picking = on } }
 
     /// The small list right under the name it hangs from. A tap beside it closes it.
-    @ViewBuilder private func choices(topInset: CGFloat) -> some View {
+    @ViewBuilder private func choices(topInset: CGFloat, column: CGFloat) -> some View {
         if picking {
+            // Under the name wherever that stands: at the left beside the Drops, or in the middle over the pictures.
+            let middle = focus.bar.shown
             ZStack(alignment: .topLeading) {
                 Color.clear.contentShape(Rectangle()).ignoresSafeArea()
                     .onTapGesture { choosing(false) }
@@ -779,7 +807,8 @@ private struct Timeline: View {
                 // The picture under the glass must not come up through the words.
                 .background(Color.canvas.opacity(0.6), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .glassPanel()
-                .padding(.leading, 10).padding(.top, (topInset < 8 ? 10 : 0) + DropRow.size + 2)
+                .padding(.leading, middle ? max(10, (column - 208) / 2) : 10)
+                .padding(.top, middle ? 52 : (topInset < 8 ? 10 : 0) + DropRow.size + 2)
                 .accessibilityElement(children: .contain)
                 .accessibilityAddTraits(.isModal)
                 .accessibilityAction(.escape) { choosing(false) }
@@ -809,7 +838,7 @@ private struct Timeline: View {
 
     /// What the feed shows and the Drops. The name of the app stands above the menu of the Duo; here it would only take
     /// their room.
-    private func header(side: Bool, wide: Bool, topInset: CGFloat) -> some View {
+    private func header(topInset: CGFloat) -> some View {
         HStack(spacing: 6) {
             feedPicker()
             DropRow(quiet: notice != nil)
@@ -818,7 +847,10 @@ private struct Timeline: View {
         .dynamicTypeSize(...DynamicTypeSize.large)
         .padding(.horizontal, 14)
         .padding(.top, topInset < 8 ? 10 : 0).padding(.bottom, 6)
+        .frame(height: Self.header(topInset), alignment: .bottom)
     }
+
+    private static func header(_ topInset: CGFloat) -> CGFloat { DropRow.size + 12 + (topInset < 8 ? 10 : 0) }
 
     /// Pull the feed down and let go: the newest posts are fetched from the server right away. `showIcon` is false for
     /// the house tapped in the menu: then only the short note says what came of it.
@@ -832,14 +864,14 @@ private struct Timeline: View {
             withAnimation(.snappy) {
                 refreshing = false
                 if fresh { head = newest }
-                if ok, !friendsOnly {
+                if ok {
                     shown = Timeline.batch
                     arrange()
                 }
                 notice = fresh ? String(localized: "Nowe posty") : ok ? String(localized: "Zaktualizowano") : String(localized: "Brak połączenia")
             }
             fetchingQuietly = false
-            if fresh || (ok && !friendsOnly) { rises += 1 }
+            if fresh || ok { rises += 1 }
             focus.settle()
             try? await Task.sleep(for: .seconds(1.8))
             withAnimation(.snappy) { notice = nil }
@@ -857,7 +889,7 @@ private struct Timeline: View {
             // friends has pages of its own.
             for _ in 0..<12 where listed.count <= shown && !exhausted {
                 exhausted = await !store.older(ofFriends: friendsOnly)
-                if !friendsOnly { append() }
+                append()
             }
             if listed.count <= shown { exhausted = true }
             shown = min(listed.count, shown + Timeline.batch)
@@ -916,6 +948,10 @@ struct PostPages: View {
     var first: String?
     /// The first page opens with the window of its comments.
     var talks = false
+    /// What stands above the first post and scrolls away with it. All pages stay equally high, so that nothing under the
+    /// finger is ever laid out anew.
+    var top: AnyView?
+    var topHeight: CGFloat = 0
     var onTalk: (() -> Void)?
 
     var body: some View {
@@ -924,14 +960,23 @@ struct PostPages: View {
         let known = Dictionary(uniqueKeysWithValues: posts.map { ($0.id, $0) })
         ForEach(pages ?? posts.map(\.id), id: \.self) { id in
             if let root = known[id] {
-                page(root)
+                VStack(spacing: 0) {
+                    if let top, id == (pages?.first ?? posts.first?.id) {
+                        top
+                        page(root, CGSize(width: size.width, height: max(1, size.height - topHeight)))
+                    } else {
+                        page(root, size)
+                    }
+                }
+                .frame(width: size.width, height: size.height, alignment: .top)
+                .id(id)
             } else if AdPlaces.number(id) != nil {
                 AdPage(page: id, size: size, focus: focus).id(id)
             }
         }
     }
 
-    private func page(_ root: Post) -> some View {
+    private func page(_ root: Post, _ size: CGSize) -> some View {
         let trend = store.trend(of: root.id)
         return PostPage(posts: trend.isEmpty ? [root] : trend, size: size, focus: focus, beside: beside, zoom: zoom,
                         chances: chances,
@@ -939,7 +984,6 @@ struct PostPages: View {
                         talks: talks && root.id == posts.first?.id)
             .equatable()
             .environment(\.feedMotion, focus.motion)
-            .id(root.id)
     }
 }
 

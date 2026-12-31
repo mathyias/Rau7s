@@ -28,8 +28,14 @@ xcodegen generate --spec project-ui.yml
 # A clean build directory: the UI-test build reusing the simulator build above hung on CI,
 # while a fresh build passed (Xcode 27.2).
 rm -rf build
+tests=()
+for name in ${ONLY:-}; do
+  [[ "$name" =~ ^test[A-Za-z]+$ ]] || { echo "Not a test: $name"; exit 1; }
+  tests+=("-only-testing:TrendyUITests/TapTests/$name")
+done
+[[ ${#tests[@]} -gt 0 ]] || tests=(-only-testing:TrendyUITests/TapTests)
 xcodebuild test -project Trendy.xcodeproj -scheme TrendyUI \
   -destination "platform=iOS Simulator,id=$device" \
-  -only-testing:TrendyUITests/TapTests -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
+  "${tests[@]}" -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
   -parallel-testing-enabled NO \
   -resultBundlePath "$PWD/build/Feed-$(date +%s).xcresult" -derivedDataPath "$PWD/build"
