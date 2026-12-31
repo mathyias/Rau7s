@@ -379,7 +379,9 @@ struct Contenders<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        let list = ScrollView(.horizontal) { LazyHStack(spacing: 0) { content }.scrollTargetLayout() }
+        let list = ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) { content }.scrollTargetLayout().background { FeedFirst() }
+        }
             .scrollIndicators(.hidden)
             .scrollTargetBehavior(.paging)
         if #available(iOS 18.0, *) {

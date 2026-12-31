@@ -103,7 +103,7 @@ final class TapTests: XCTestCase {
     /// The feed goes one page at a time, down and back up, and stays where it was left. `aside`: every trend is moved on
     /// to a further contender before it is left.
     @MainActor
-    private func feedGoesBothWays(_ screen: String, aside: Bool = false, speeds: [XCUIGestureVelocity] = [.default]) throws {
+    private func feedGoesBothWays(_ screen: String, aside: Bool = false, lean: Double = 0, speeds: [XCUIGestureVelocity] = [.default]) throws {
         executionTimeAllowance = 600
         let app = try open(screen)
         let report = app.staticTexts["scroll-report"].firstMatch
@@ -125,12 +125,16 @@ final class TapTests: XCTestCase {
                 let before = place()
                 // Slowly the finger has to carry it over the half of a page.
                 let near = CGVector(dx: 0.2, dy: speed == .slow ? 0.12 : 0.3), far = CGVector(dx: 0.2, dy: speed == .slow ? 0.82 : 0.68)
-                if step > 0 { drag(far, near, speed) } else { drag(near, far, speed) }
+                // A thumb goes in a bow and not straight: `lean` is how much it goes aside for every point it goes up or down.
+                let page = app.windows.firstMatch.frame, side = lean * (far.dy - near.dy) * page.height / page.width
+                let left = CGVector(dx: 0.05, dy: 0), right = CGVector(dx: 0.05 + side, dy: 0)
+                func at(_ point: CGVector, _ x: CGVector) -> CGVector { lean == 0 ? point : CGVector(dx: x.dx, dy: point.dy) }
+                if step > 0 { drag(at(far, right), at(near, left), speed) } else { drag(at(near, left), at(far, right), speed) }
                 sleep(2)
                 let after = place()
                 let good = abs(after - before - step) < 0.05
                 if !good { wrong += 1 }
-                print("SCROLL \(screen) \(aside ? "aside" : "") \(speed.rawValue) \(step > 0 ? "down" : "up") \(before) -> \(after) \(good ? "ok" : "WRONG") | \(report.label)")
+                print("SCROLL \(screen) \(aside ? "aside" : "") lean \(lean) \(speed.rawValue) \(step > 0 ? "down" : "up") \(before) -> \(after) \(good ? "ok" : "WRONG") | \(report.label)")
             }
         }
         XCTAssertEqual(wrong, 0, "The feed did not go where it was pulled")
@@ -138,5 +142,7 @@ final class TapTests: XCTestCase {
 
     @MainActor func testFeedGoesBothWays() throws { try feedGoesBothWays("scroll", speeds: [.default, .slow]) }
     @MainActor func testFeedWithTrendsMovedAside() throws { try feedGoesBothWays("scroll", aside: true) }
+    @MainActor func testFeedUnderALeaningThumb() throws { try feedGoesBothWays("scroll", lean: 0.7) }
+    @MainActor func testFeedUnderAThumbInABow() throws { try feedGoesBothWays("scroll", lean: 1.1) }
     @MainActor func testFeedWithTrendsOpenedFurtherDown() throws { try feedGoesBothWays("scroll-chance") }
 }

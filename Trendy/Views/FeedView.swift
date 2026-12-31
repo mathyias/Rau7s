@@ -520,7 +520,7 @@ private struct Timeline: View {
     /// has only just been opened), so that nothing moves under the eyes of whoever is looking at it.
     @State private var head: String?
     @State private var opened = Date()
-    /// "Dla Ciebie" in the order that suits the viewer. It is made when the feed is opened or refreshed and then stands, so
+    /// The order of the pages: "Dla Ciebie" as it suits the viewer, of the friends the newest first. It is made when the feed is opened or refreshed and then stands, so
     /// that nothing changes places while it is looked at.
     @State private var arranged: [String] = []
     /// How many of the newest posts are in the feed.
@@ -552,9 +552,11 @@ private struct Timeline: View {
     /// What the feed is made of: "Dla Ciebie" as it was arranged, of the friends everything from the head on.
     private var listed: [Post] {
         let list = visible
-        if !friendsOnly, !arranged.isEmpty {
+        if !arranged.isEmpty {
             let pages = Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0) })
-            let kept = arranged.compactMap { pages[$0] }
+            var there = Set<String>()
+            // An answer whose first post has come since gives its place to the page of the trend.
+            let kept = arranged.compactMap { pages[$0] ?? pages[store.library.root(of: $0)] }.filter { there.insert($0.id).inserted }
             if !kept.isEmpty { return kept }
         }
         guard let head, let first = list.firstIndex(where: { $0.id == head }) else { return list }
@@ -612,12 +614,15 @@ private struct Timeline: View {
         }
         .onChange(of: homeTaps) { goHome() }
         .onChange(of: arrival, initial: true) {
-            guard let newest = visible.first?.id, newest != head || (!friendsOnly && arranged.count != visible.count) else { return }
+            guard let newest = visible.first?.id, newest != head || arranged.count != visible.count else { return }
             // The posts kept on the phone come first and those from the server a moment later: right after the feed is
             // opened they are simply put in. Later on they wait for a refresh.
             if head == nil || (focus.index == 0 && !focus.motion.moving && Date().timeIntervalSince(opened) < 8) {
                 head = newest
                 arrange()
+            } else if Date().timeIntervalSince(opened) < 8 {
+                // Already on the way down: they go under the others, and nothing above moves.
+                append()
             }
         }
         .onChange(of: ids, initial: true) { _, current in
@@ -731,20 +736,20 @@ private struct Timeline: View {
     private var arrival: String { let list = visible; return "\(list.count) \(list.first?.id ?? "")" }
 
     private func arrange() {
-        guard !friendsOnly else { return }
         // The post on the screen has been looked at too.
         focus.look(at: nil)
-        arranged = store.arranged(anew: true)
+        arranged = friendsOnly ? visible.map(\.id) : store.arranged(anew: true)
     }
 
     /// Older posts go under those that are there already, which keep their places.
     private func append() {
         let there = Set(arranged)
-        arranged += store.arranged().filter { !there.contains($0) }
+        arranged += (friendsOnly ? visible.map(\.id) : store.arranged()).filter { !there.contains($0) }
     }
 
     private func startOver() {
         shown = Timeline.batch
+        opened = Date()
         exhausted = false
         arrange()
         head = visible.first?.id
@@ -850,14 +855,14 @@ private struct Timeline: View {
             withAnimation(.snappy) {
                 refreshing = false
                 if fresh { head = newest }
-                if ok, !friendsOnly {
+                if ok {
                     shown = Timeline.batch
                     arrange()
                 }
                 notice = fresh ? String(localized: "Nowe posty") : ok ? String(localized: "Zaktualizowano") : String(localized: "Brak połączenia")
             }
             fetchingQuietly = false
-            if fresh || (ok && !friendsOnly) { rises += 1 }
+            if fresh || ok { rises += 1 }
             focus.settle()
             try? await Task.sleep(for: .seconds(1.8))
             withAnimation(.snappy) { notice = nil }
@@ -875,7 +880,7 @@ private struct Timeline: View {
             // friends has pages of its own.
             for _ in 0..<12 where listed.count <= shown && !exhausted {
                 exhausted = await !store.older(ofFriends: friendsOnly)
-                if !friendsOnly { append() }
+                append()
             }
             if listed.count <= shown { exhausted = true }
             shown = min(listed.count, shown + Timeline.batch)
