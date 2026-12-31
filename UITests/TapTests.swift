@@ -23,9 +23,15 @@ final class TapTests: XCTestCase {
     private func tagOpens(on screen: String) throws {
         let app = try open(screen)
         // Every caption of these screens is long and has this tag near its beginning.
-        let tag = app.links["roadtrip"].firstMatch
-        XCTAssertTrue(tag.waitForExistence(timeout: 90), "No tag on \(screen)")
-        sleep(3)
+        let tags = app.links.matching(identifier: "roadtrip")
+        XCTAssertTrue(tags.firstMatch.waitForExistence(timeout: 90), "No tag on \(screen)")
+        sleep(6)
+        // The next post is there already, under the edge of the screen.
+        let window = app.windows.firstMatch.frame
+        guard let tag = tags.allElementsBoundByIndex.first(where: { window.contains($0.frame) }) else {
+            XCTFail("No tag in sight on \(screen)")
+            return
+        }
         print("tag at", tag.frame, "hittable", tag.isHittable)
         tag.tap()
         XCTAssertTrue(app.staticTexts["Znacznik"].waitForExistence(timeout: 10), "The tag on \(screen) went nowhere")
@@ -121,11 +127,11 @@ final class TapTests: XCTestCase {
         var wrong = 0, asides = 0
         for (turn, step) in ([1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1] as [Double]).enumerated() {
             if aside, step > 0 {
-                // On the picture of a trend, which stands beside its ladder. On the comments a finger is a tap.
+                // On the picture of a trend, which stands over its ladder. On the comments a finger is a tap.
                 let ladder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pokaż post'")).allElementsBoundByIndex.map(\.frame)
-                    .first { !$0.isEmpty && $0.minY > 70 && $0.maxY < window.frame.height * 0.85 }
+                    .first { !$0.isEmpty && $0.minY > 280 && $0.minY < window.frame.height + 60 }
                 if let ladder {
-                    let y = ladder.midY / window.frame.height
+                    let y = (ladder.minY - 190) / window.frame.height
                     for _ in 0..<2 { drag(CGVector(dx: 0.26, dy: y), CGVector(dx: 0.03, dy: y), .fast, hold: 0); usleep(500_000) }
                     asides += 1
                 }

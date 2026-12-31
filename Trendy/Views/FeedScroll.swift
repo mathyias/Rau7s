@@ -312,13 +312,13 @@ struct InView: ViewModifier {
     }
 }
 
-/// Where the name of the feed stands. At the start of the list it is at the left, beside the Drops. As they go away it
-/// moves to the middle with the finger, stays there for a moment and goes; it comes back when the list moves up again.
+/// Where the name of the feed stands. At the start of the list it is at the left, beside the Drops. When they go away it
+/// springs over to the middle, stays there for a moment and goes; it comes back when the list moves up again.
 @MainActor
 final class FeedBar: ObservableObject {
     @Published private(set) var shown = true
-    /// From 0, beside the Drops, to 1, in the middle.
-    @Published private(set) var way: CGFloat = 0
+    /// It has gone over to the middle, and the Drops have left.
+    @Published private(set) var middle = false
     /// How far the list is pulled down past its start.
     @Published private(set) var pulled: CGFloat = 0
     /// How high the line with the Drops is.
@@ -327,8 +327,10 @@ final class FeedBar: ObservableObject {
     private var turn: CGFloat = 0
 
     func moved(to y: CGFloat) {
-        let new = min(1, max(0, y / max(1, header))), down = max(0, -y)
-        if new != way { way = new }
+        let gone = y / max(1, header), down = max(0, -y)
+        // A little further on than back, so that it does not change its mind under a finger that rests.
+        let over = gone > (middle ? 0.2 : 0.4)
+        if over != middle { middle = over }
         if down != pulled { pulled = down }
         if y <= header {
             turn = max(0, y)
@@ -362,35 +364,48 @@ struct BarOnTheWay: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        // Without movement it is in one place or in the other.
-        let way = reduceMotion ? (bar.way < 0.5 ? 0 : 1) : bar.way
+        let middle = bar.middle
         let start = bar.header - 62 + bar.pulled + (refreshing ? 62 : 0)
         ZStack(alignment: .top) {
             // The blur alone leaves a dark picture dark, and the name could not be read on it.
             LinearGradient(stops: [.init(color: .canvas.opacity(0.72), location: 0), .init(color: .canvas.opacity(0.58), location: 0.4),
                                    .init(color: .canvas.opacity(0.2), location: 0.75), .init(color: .canvas.opacity(0), location: 1)],
                            startPoint: .top, endPoint: .bottom)
-                .frame(height: 104).ignoresSafeArea(edges: .top).opacity(way)
+                .frame(height: 104).ignoresSafeArea(edges: .top).opacity(middle ? 1 : 0)
+                .animation(.easeInOut(duration: 0.35), value: middle)
                 .allowsHitTesting(false).accessibilityHidden(true)
-            NameOnTheEdge(focus: focus, name: name, label: label, open: open, way: way, soft: bar.shown && way > 0.55, tap: tap)
+            NameOnTheEdge(focus: focus, name: name, label: label, open: open, middle: middle, moves: !reduceMotion, soft: bar.shown && middle, tap: tap)
                 .frame(height: 50)
-                .offset(y: start * (1 - way))
+                .offset(y: middle ? 0 : start)
+                .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.18), value: middle)
         }
         .frame(maxWidth: .infinity, alignment: .top)
+        .scaleEffect(bar.shown || reduceMotion ? 1 : 0.88, anchor: .top)
         .opacity(bar.shown ? 1 : 0)
-        .offset(y: bar.shown || reduceMotion ? 0 : -26)
+        .offset(y: bar.shown || reduceMotion ? 0 : -14)
         .allowsHitTesting(bar.shown).accessibilityHidden(!bar.shown)
-        .animation(.easeOut(duration: 0.25), value: bar.shown)
+        .animation(.smooth(duration: 0.35), value: bar.shown)
         .onAppear { bar.look(at: focus.view) }
     }
 }
 
-/// The Drops go pale while the name moves over to the middle.
-struct GivesWay: ViewModifier {
+/// The plus and the Drops leave one after another, small and out of focus, when the name goes to the middle, and come back
+/// the same way. They are there or they are gone, wherever the list comes to rest.
+struct LeavesInTurn: ViewModifier {
     @ObservedObject var bar: FeedBar
+    /// Its place in the row.
+    let turn: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.opacity(1 - Double(min(1, bar.way * 1.6)))
+        let gone = bar.middle, still = reduceMotion || !gone
+        content
+            .scaleEffect(still ? 1 : 0.35)
+            .blur(radius: still ? 0 : 7)
+            .offset(x: still ? 0 : -16, y: still ? 0 : -8)
+            .opacity(gone ? 0 : 1)
+            .allowsHitTesting(!gone).accessibilityHidden(gone)
+            .animation(.spring(duration: gone ? 0.32 : 0.46, bounce: gone ? 0 : 0.28).delay(Double(min(turn, 8)) * 0.035), value: gone)
     }
 }
 
@@ -409,7 +424,8 @@ struct NameOnTheEdge: UIViewRepresentable {
     let name: String
     let label: String
     let open: Bool
-    let way: CGFloat
+    let middle: Bool
+    let moves: Bool
     let soft: Bool
     let tap: () -> Void
 
@@ -419,12 +435,12 @@ struct NameOnTheEdge: UIViewRepresentable {
         strip.soften(soft ? focus.view : nil)
         strip.tap = tap
         strip.say(name, label, open: open)
-        strip.way = way
+        strip.go(middle, gliding: moves)
     }
 
     @MainActor final class Strip: UIView {
         fileprivate var tap: (() -> Void)?
-        fileprivate var way: CGFloat = 0 { didSet { if way != oldValue { setNeedsLayout() } } }
+        private var middle = false
         private let button = UIButton(type: .system)
         private var edge: UIInteraction?
         private var said = ""
@@ -464,11 +480,18 @@ struct NameOnTheEdge: UIViewRepresentable {
             setNeedsLayout()
         }
 
+        func go(_ new: Bool, gliding: Bool) {
+            guard new != middle else { return }
+            middle = new
+            setNeedsLayout()
+            guard gliding, window != nil else { return }
+            UIView.animate(springDuration: 0.5, bounce: 0.18, options: [.beginFromCurrentState, .allowUserInteraction]) { self.layoutIfNeeded() }
+        }
+
         override func layoutSubviews() {
             super.layoutSubviews()
             let width = button.sizeThatFits(CGSize(width: bounds.width, height: 44)).width.rounded(.up)
-            let left: CGFloat = 14, middle = (bounds.width - width) / 2
-            button.frame = CGRect(x: left + (middle - left) * way, y: 6, width: width, height: 44)
+            button.frame = CGRect(x: middle ? (bounds.width - width) / 2 : 14, y: 6, width: width, height: 44)
         }
 
         /// Beside the name the finger goes to the pictures.

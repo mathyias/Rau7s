@@ -793,7 +793,7 @@ private struct Timeline: View {
     @ViewBuilder private func choices(topInset: CGFloat, column: CGFloat) -> some View {
         if picking {
             // Under the name wherever that stands: at the left beside the Drops, or in the middle over the pictures.
-            let middle = focus.bar.way > 0.5
+            let middle = focus.bar.middle
             ZStack(alignment: .topLeading) {
                 Color.clear.contentShape(Rectangle()).ignoresSafeArea()
                     .onTapGesture { choosing(false) }
@@ -842,9 +842,8 @@ private struct Timeline: View {
     private func header(topInset: CGFloat, over: Bool = false) -> some View {
         HStack(spacing: 6) {
             if over { feedPicker().hidden() } else { feedPicker() }
-            DropRow(quiet: notice != nil)
+            DropRow(quiet: notice != nil, bar: focus.bar)
                 .overlay(alignment: .trailing) { HeaderIsland(notice: notice) }
-                .modifier(GivesWay(bar: focus.bar))
         }
         .onAppear { focus.bar.header = Self.header(topInset) }
         .dynamicTypeSize(...DynamicTypeSize.large)
