@@ -117,17 +117,24 @@ final class TapTests: XCTestCase {
             window.coordinate(withNormalizedOffset: from)
                 .press(forDuration: 0.02, thenDragTo: window.coordinate(withNormalizedOffset: to), withVelocity: speed, thenHoldForDuration: hold)
         }
-        var wrong = 0
+        var wrong = 0, asides = 0
         for (turn, step) in ([1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1] as [Double]).enumerated() {
             if aside, step > 0 {
-                for _ in 0..<2 { drag(CGVector(dx: 0.26, dy: 0.4), CGVector(dx: 0.03, dy: 0.4), .fast, hold: 0); usleep(500_000) }
+                // On the picture of a trend, which stands beside its ladder. On the comments a finger is a tap.
+                let ladder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pokaż post'")).allElementsBoundByIndex.map(\.frame)
+                    .first { !$0.isEmpty && $0.minY > 70 && $0.maxY < window.frame.height * 0.85 }
+                if let ladder {
+                    let y = ladder.midY / window.frame.height
+                    for _ in 0..<2 { drag(CGVector(dx: 0.26, dy: y), CGVector(dx: 0.03, dy: y), .fast, hold: 0); usleep(500_000) }
+                    asides += 1
+                }
             }
             let before = place()
-            // Not always equally far.
+            // Not always equally far. Slowly, so that nothing runs on after the finger.
             let near = 0.3, far = turn % 2 == 0 ? 0.68 : 0.55
             let side = lean * (far - near) * window.frame.height / window.frame.width
             let left = CGVector(dx: lean == 0 ? 0.2 : 0.05, dy: near), right = CGVector(dx: lean == 0 ? 0.2 : 0.05 + side, dy: far)
-            if step > 0 { drag(right, left, .default, hold: flick ? 0 : 0.5) } else { drag(left, right, .default, hold: flick ? 0 : 0.5) }
+            if step > 0 { drag(right, left, flick ? .default : .slow, hold: flick ? 0 : 1) } else { drag(left, right, flick ? .default : .slow, hold: flick ? 0 : 1) }
             sleep(2)
             let after = place(), way = (after - before) * step, finger = (far - near) * window.frame.height
             // At its start the feed goes no further.
@@ -136,6 +143,7 @@ final class TapTests: XCTestCase {
             if !good { wrong += 1 }
             print("SCROLL \(screen) \(aside ? "aside" : "") lean \(lean) \(step > 0 ? "down" : "up") finger \(Int(finger)) \(before) -> \(after) \(good ? "ok" : "WRONG") | \(report.label)")
         }
+        if aside { XCTAssertGreaterThan(asides, 0, "No trend was met") }
         XCTAssertEqual(wrong, 0, "The feed did not go where it was pulled")
     }
 
