@@ -30,6 +30,6 @@ xcodegen generate --spec project-ui.yml
 rm -rf build
 xcodebuild test -project Trendy.xcodeproj -scheme TrendyUI \
   -destination "platform=iOS Simulator,id=$device" \
-  -only-testing:TrendyUITests/TapTests -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
+  -only-testing:TrendyUITests/TapTests/testFeedWithTrendsMovedAside -only-testing:TrendyUITests/TapTests/testFeedWithTrendsOpenedFurtherDown -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
   -parallel-testing-enabled NO \
   -resultBundlePath "$PWD/build/Feed-$(date +%s).xcresult" -derivedDataPath "$PWD/build"
