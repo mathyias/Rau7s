@@ -51,13 +51,15 @@ struct DropRow: View {
     @EnvironmentObject private var store: SocialStore
     /// Something else speaks in this place.
     let quiet: Bool
+    /// The top of the feed they stand in.
+    let bar: FeedBar
     static let size: CGFloat = 50
     private var size: CGFloat { Self.size }
 
     var body: some View {
         TimelineView(.everyMinute) { _ in
             HStack(spacing: 6) {
-                AddTile(store: store, size: size)
+                AddTile(store: store, size: size).modifier(LeavesInTurn(bar: bar, turn: 0))
                 ScrollViewReader { reader in
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 6) {
@@ -65,11 +67,13 @@ struct DropRow: View {
                             Button { store.watch(store.viewer, row: false) } label: { face(store.viewer).shrinksAtEnds() }
                                 .buttonStyle(RailPress())
                                 .accessibilityLabel("Twój Drop")
+                                .modifier(LeavesInTurn(bar: bar, turn: 1))
                         }
-                        ForEach(store.droppers) { person in
+                        ForEach(Array(store.droppers.enumerated()), id: \.element.id) { place, person in
                             Button { store.watch(person, row: true) } label: { face(person).shrinksAtEnds() }
                                 .buttonStyle(RailPress())
                                 .accessibilityLabel("Drop: \(store.nick(person))")
+                                .modifier(LeavesInTurn(bar: bar, turn: place + 2))
                         }
                     }
                     .animation(.snappy(duration: 0.35), value: store.droppers)
