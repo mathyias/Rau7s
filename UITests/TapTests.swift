@@ -23,9 +23,15 @@ final class TapTests: XCTestCase {
     private func tagOpens(on screen: String) throws {
         let app = try open(screen)
         // Every caption of these screens is long and has this tag near its beginning.
-        let tag = app.links["roadtrip"].firstMatch
-        XCTAssertTrue(tag.waitForExistence(timeout: 90), "No tag on \(screen)")
-        sleep(3)
+        let tags = app.links.matching(identifier: "roadtrip")
+        XCTAssertTrue(tags.firstMatch.waitForExistence(timeout: 90), "No tag on \(screen)")
+        sleep(6)
+        // The next post is there already, under the edge of the screen.
+        let window = app.windows.firstMatch.frame
+        guard let tag = tags.allElementsBoundByIndex.first(where: { window.contains($0.frame) }) else {
+            XCTFail("No tag in sight on \(screen)")
+            return
+        }
         print("tag at", tag.frame, "hittable", tag.isHittable)
         tag.tap()
         XCTAssertTrue(app.staticTexts["Znacznik"].waitForExistence(timeout: 10), "The tag on \(screen) went nowhere")
