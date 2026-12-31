@@ -165,15 +165,17 @@ struct ScrollReport: View {
                 var turns: [Double] = [], last = 0.0, way = 0.0
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .milliseconds(16))
-                    guard let view = focus.view, view.bounds.height > 0 else { continue }
-                    let now = view.contentOffset.y / view.bounds.height
+                    guard let view = focus.view else { continue }
+                    let inset = view.adjustedContentInset, page = view.bounds.height - inset.top - inset.bottom
+                    guard page > 0 else { continue }
+                    let now = (view.contentOffset.y + inset.top) / page
                     if abs(now - last) > 0.02 {
                         let new: Double = now > last ? 1 : -1
                         if new != way { turns.append(last); way = new }
                         last = now
                     }
-                    let line = String(format: "%.2f of %.2f at %d trend %d turns ", now, view.contentSize.height / view.bounds.height, focus.index,
-                                      focus.current.map { store.trend(of: $0).count } ?? 0)
+                    let trend = focus.current.map { store.trend(of: $0).count } ?? 0
+                    let line = String(format: "%.2f trend %d turns ", now, trend)
                         + turns.suffix(8).map { String(format: "%.2f", $0) }.joined(separator: " ")
                     if line != text { text = line }
                 }
