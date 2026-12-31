@@ -692,16 +692,18 @@ private struct Timeline: View {
                             }
                             .scrollTargetLayout()
                             .padding(.top, refreshing ? 62 : 0)
-                            #if DEBUG
                             .background { ScrollFinder(focus: focus) }
-                            #endif
                         }
                         .scrollIndicators(.hidden)
                         // One page at a time: a post is always whole on the screen.
                         .scrollTargetBehavior(OnePage())
                         .modifier(FeedTracking(focus: focus, bar: focus.bar) { refresh() })
                         .clipped()
-                        .overlay(alignment: .top) { BarOnTheWay(bar: focus.bar) { feedPicker() } }
+                        .overlay(alignment: .top) {
+                            BarOnTheWay(bar: focus.bar, focus: focus, name: friendsOnly ? String(localized: "Znajomi") : String(localized: "Dla Ciebie"),
+                                        label: friendsOnly ? String(localized: "Feed: Znajomi") : String(localized: "Feed: Dla Ciebie"),
+                                        open: picking, tap: { choosing(!picking) }) { feedPicker() }
+                        }
                         .overlay(alignment: .top) { PullHint(pull: focus.pull, refreshing: refreshing) }
                         .onChange(of: rises) {
                             // From far away only the last posts are run through: building all of them on the way would stumble.

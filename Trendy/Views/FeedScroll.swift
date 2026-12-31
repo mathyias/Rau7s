@@ -85,8 +85,10 @@ final class FeedFocus: ObservableObject {
         if FilmStage.shared.current?.hasPrefix(key) == true { FilmStage.shared.show(nil) }
     }
 
-    #if DEBUG
+    /// The list itself, for what the system does at its edges.
     weak var view: UIScrollView?
+
+    #if DEBUG
 
     /// Moves the feed at an even pace and writes down what came in its way. tools/screens.sh prints it: numbers only.
     func probe() async {
@@ -183,7 +185,9 @@ struct ScrollReport: View {
     }
 }
 
-/// Laid behind the posts; finds the scroll view they are in, for the probe.
+#endif
+
+/// Laid behind the posts; finds the scroll view they are in.
 struct ScrollFinder: UIViewRepresentable {
     let focus: FeedFocus
 
@@ -211,7 +215,6 @@ struct ScrollFinder: UIViewRepresentable {
         }
     }
 }
-#endif
 
 /// Tells the focus how the list moves and how far it is pulled down past its start; letting go far enough asks for a
 /// refresh. Needs iOS 18; before that the films still play, and the house in the menu refreshes.
@@ -298,12 +301,23 @@ final class FeedBar: ObservableObject {
 /// the bars of the system.
 struct BarOnTheWay<Content: View>: View {
     @ObservedObject var bar: FeedBar
+    let focus: FeedFocus
+    let name: String
+    let label: String
+    /// Its list is open.
+    let open: Bool
+    let tap: () -> Void
+    /// Before iOS 26, which has no soft edge of its own.
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack(alignment: .top) {
-            if bar.shown {
+            if bar.shown, #available(iOS 26.0, *) {
+                NameOnTheEdge(focus: focus, name: name, label: label, open: open, tap: tap)
+                    .frame(height: 50)
+                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+            } else if bar.shown {
                 ZStack {
                     Rectangle().fill(.ultraThinMaterial)
                         .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.4),
@@ -325,6 +339,68 @@ struct BarOnTheWay<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .top)
         .animation(.easeOut(duration: 0.22), value: bar.shown)
+    }
+}
+
+/// The name as a control of the system on the edge of the list. The system itself softens the pictures that go under it.
+@available(iOS 26.0, *)
+struct NameOnTheEdge: UIViewRepresentable {
+    let focus: FeedFocus
+    let name: String
+    let label: String
+    let open: Bool
+    let tap: () -> Void
+
+    func makeUIView(context: Context) -> Strip {
+        let strip = Strip()
+        strip.edge.edge = .top
+        strip.addInteraction(strip.edge)
+        return strip
+    }
+
+    func updateUIView(_ strip: Strip, context: Context) {
+        if strip.edge.scrollView !== focus.view {
+            strip.edge.scrollView = focus.view
+            focus.view?.topEdgeEffect.style = .soft
+        }
+        strip.tap = tap
+        strip.say(name, label, open: open)
+    }
+
+    @MainActor final class Strip: UIView {
+        let edge = UIScrollEdgeElementContainerInteraction()
+        fileprivate var tap: (() -> Void)?
+        private let button = UIButton(type: .system)
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            button.translatesAutoresizingMaskIntoConstraints = false
+            button.addAction(UIAction { [weak self] _ in self?.tap?() }, for: .touchUpInside)
+            addSubview(button)
+            NSLayoutConstraint.activate([button.centerXAnchor.constraint(equalTo: centerXAnchor),
+                                         button.topAnchor.constraint(equalTo: topAnchor, constant: 6),
+                                         button.heightAnchor.constraint(equalToConstant: 44)])
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        func say(_ name: String, _ label: String, open: Bool) {
+            var look = UIButton.Configuration.plain()
+            look.attributedTitle = AttributedString(name, attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 18, weight: .bold)]))
+            look.image = UIImage(systemName: open ? "chevron.up" : "chevron.down",
+                                 withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold))
+            look.imagePlacement = .trailing
+            look.imagePadding = 5
+            look.baseForegroundColor = .label
+            button.configuration = look
+            button.accessibilityLabel = label
+        }
+
+        /// Beside the name the finger goes to the pictures.
+        override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+            let hit = super.hitTest(point, with: event)
+            return hit === self ? nil : hit
+        }
     }
 }
 

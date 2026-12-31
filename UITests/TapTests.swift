@@ -147,7 +147,7 @@ final class TapTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["scroll-report"].firstMatch.waitForExistence(timeout: 90))
         XCTAssertTrue(app.buttons["Opcje posta"].firstMatch.waitForExistence(timeout: 60))
         sleep(4)
-        let page = app.windows.firstMatch, name = app.buttons["Feed: Dla Ciebie"]
+        let page = app.windows.firstMatch, name = app.buttons.matching(identifier: "Feed: Dla Ciebie")
         func pull(_ from: Double, _ to: Double) {
             page.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: from))
                 .press(forDuration: 0.02, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: to)), withVelocity: .default, thenHoldForDuration: 0)
