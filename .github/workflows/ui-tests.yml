@@ -11,13 +11,17 @@ on:
         type: choice
         options: [screens, tests]
         default: screens
+      only:
+        description: "tests: the names of the tests to run, with spaces between them; empty: all"
+        type: string
+        default: ""
       key:
         description: "screens: base64 of the public key (PEM) the pictures are encrypted for; empty: tools/pictures-public-key.txt"
         type: string
         default: ""
 
 concurrency:
-  group: ui-tests-${{ github.ref }}
+  group: ui-tests-${{ github.ref }}-${{ inputs.only }}
   cancel-in-progress: true
 
 permissions:
@@ -74,6 +78,7 @@ jobs:
         # Signs in to the real Firebase project with a dedicated test account. Without the
         # secrets (fork pull requests) the script skips the UI tests.
         env:
+          ONLY: ${{ inputs.only }}
           TEST_RUNNER_UITEST_EMAIL: ${{ secrets.UITEST_EMAIL }}
           TEST_RUNNER_UITEST_PASSWORD: ${{ secrets.UITEST_PASSWORD }}
         run: ./tools/ui-test.sh
