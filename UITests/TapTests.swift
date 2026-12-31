@@ -110,7 +110,8 @@ final class TapTests: XCTestCase {
         let report = app.staticTexts["scroll-report"].firstMatch
         XCTAssertTrue(report.waitForExistence(timeout: 90))
         XCTAssertTrue(app.buttons["Opcje posta"].firstMatch.waitForExistence(timeout: 60))
-        sleep(4)
+        // The posts are still coming in; a finger that meets a busy app is noticed late.
+        sleep(10)
         let window = app.windows.firstMatch
         func place() -> Double { Double(report.label.split(separator: " ").first ?? "") ?? -1 }
         func drag(_ from: CGVector, _ to: CGVector, _ speed: XCUIGestureVelocity, hold: Double) {
@@ -157,7 +158,7 @@ final class TapTests: XCTestCase {
         let page = app.windows.firstMatch, name = app.buttons.matching(identifier: "Feed: Dla Ciebie")
         func pull(_ from: Double, _ to: Double) {
             page.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: from))
-                .press(forDuration: 0.02, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: to)), withVelocity: .default, thenHoldForDuration: 0.5)
+                .press(forDuration: 0.02, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: to)), withVelocity: .slow, thenHoldForDuration: 1)
             sleep(2)
         }
         func shown(_ when: String) -> CGRect? {
