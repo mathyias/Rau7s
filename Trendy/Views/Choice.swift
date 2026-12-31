@@ -107,6 +107,12 @@ private final class MenuButton: UIButton {
     var up = false
     var opened: (Bool) -> Void = { _ in }
 
+    /// In a wide row the menu stands by the value at its end, or it would cover what is being set.
+    override func menuAttachmentPoint(for configuration: UIContextMenuConfiguration) -> CGPoint {
+        guard bounds.width > 200 else { return super.menuAttachmentPoint(for: configuration) }
+        return CGPoint(x: effectiveUserInterfaceLayoutDirection == .rightToLeft ? 0 : bounds.maxX, y: bounds.maxY)
+    }
+
     override func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration,
                                          animator: (any UIContextMenuInteractionAnimating)?) {
         super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
