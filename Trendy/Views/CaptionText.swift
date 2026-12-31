@@ -21,6 +21,9 @@ struct CaptionText: View {
     @State private var short: CGFloat = 0
     /// A few words fit in any case and need no measuring.
     private var long: Bool { text.count > 40 || text.contains("\n") }
+    private var tappable: Bool { linked && CaptionText.tappable(text) }
+    /// There is somebody or a tag in it.
+    static func tappable(_ text: String) -> Bool { text.contains("@") || !Tags.tags(in: text).isEmpty }
     private var more: Text { Text(verbatim: "… ") + Text("więcej").fontWeight(.semibold) }
 
     var body: some View {
@@ -51,11 +54,18 @@ struct CaptionText: View {
                 .compositingGroup()
             }
             .overlay(alignment: .bottomTrailing) {
-                if cut { Button(action: open) { more.foregroundStyle(quiet).fixedSize() }.buttonStyle(.plain) }
+                if cut {
+                    Button(action: open) {
+                        // Easier to hit than the word is large.
+                        more.foregroundStyle(quiet).fixedSize().padding(12).contentShape(Rectangle()).padding(-12)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
             .contentShape(Rectangle())
-            // While all of it is seen, a tap belongs to what it stands in.
-            .gesture(TapGesture().onEnded { open() }, including: cut ? .all : .subviews)
+            // While all of it is seen, a tap belongs to what it stands in. Where somebody or a tag can be tapped, only the
+            // word at the end opens the rest: a gesture over all of it took the tap away from them.
+            .gesture(TapGesture().onEnded { open() }, including: cut && !tappable ? .all : .subviews)
             .onChange(of: text, initial: true) { if !long { whole = 0; cut = false } }
     }
 
@@ -133,7 +143,7 @@ extension ScreenTour {
     /// The words of a post on the pictures that show how a long caption looks.
     static func caption(_ words: String) -> String {
         guard screen?.contains("caption-long") == true else { return words }
-        return String(repeating: "We drove all night along the coast and stopped only for coffee. In the morning the road was empty, the sea was loud and nobody wanted to go home. ", count: 5)
+        return "First \(Tags.markerString)roadtrip of the year. " + String(repeating: "We drove all night along the coast and stopped only for coffee. In the morning the road was empty, the sea was loud and nobody wanted to go home. ", count: 5)
             + "\n\nSame time next year?"
     }
 }

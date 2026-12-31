@@ -537,6 +537,8 @@ private struct Timeline: View {
     @State private var rises = 0
     /// Counted up to put the cursor in the comment field beside the feed.
     @State private var writes = 0
+    /// The list of the feeds is open.
+    @State private var picking = false
     @ObservedObject private var ads = AdShelf.shared
     @ObservedObject private var plus = TrendyPlus.shared
 
@@ -578,6 +580,7 @@ private struct Timeline: View {
                     ConversationPane(focus: focus, writes: writes).frame(width: layout.panel)
                 }
             }
+            .overlay(alignment: .topLeading) { choices(topInset: proxy.safeAreaInsets.top) }
         }
         .background(Color.canvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
@@ -591,7 +594,7 @@ private struct Timeline: View {
             focus.watched = { store.watched($0, seconds: $1) }
             focus.settle()
         }
-        .onDisappear { focus.leave() }
+        .onDisappear { focus.leave(); picking = false }
         .task(id: posts.isEmpty) {
             guard !met, !posts.isEmpty else { return }
             // Somebody who has left Trendy never comes, so it does not wait for long.
@@ -625,6 +628,11 @@ private struct Timeline: View {
             ads.pose(store.photo(first))
             try? await Task.sleep(for: .seconds(2))
             rises += 1
+        }
+        .task {
+            guard ScreenTour.screen == "feedmenu" else { return }
+            try? await Task.sleep(for: .seconds(2))
+            choosing(true)
         }
         .task {
             guard ScreenTour.screen == "swipe" else { return }
@@ -739,13 +747,11 @@ private struct Timeline: View {
 
     /// Which feed it is, and the list to change it. One button, so that the rest of the line belongs to the Drops.
     private func feedPicker() -> some View {
-        ChoiceMenu(pose: "feedmenu") {
-            Choice("Dla Ciebie", "sparkles", friendsOnly ? .plain : .chosen) { friendsOnly = false }
-            Choice("Znajomi", "person.2.fill", friendsOnly ? .chosen : .plain) { friendsOnly = true }
-        } label: {
+        Button { choosing(!picking) } label: {
             HStack(alignment: .lastTextBaseline, spacing: 4) {
                 Text(friendsOnly ? "Znajomi" : "Dla Ciebie").font(.heading(17)).lineLimit(1).fixedSize()
                 Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.brand)
+                    .rotationEffect(.degrees(picking ? 180 : 0))
             }
             .foregroundStyle(Color.textPrimary)
             .frame(height: DropRow.size).padding(.trailing, 8)
@@ -753,6 +759,52 @@ private struct Timeline: View {
         }
         .buttonStyle(RailPress())
         .accessibilityLabel(friendsOnly ? "Feed: Znajomi" : "Feed: Dla Ciebie")
+    }
+
+    private func choosing(_ on: Bool) { withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) { picking = on } }
+
+    /// The small list right under the name it hangs from. A tap beside it closes it.
+    @ViewBuilder private func choices(topInset: CGFloat) -> some View {
+        if picking {
+            ZStack(alignment: .topLeading) {
+                Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+                    .onTapGesture { choosing(false) }
+                    .accessibilityHidden(true)
+                VStack(spacing: 0) {
+                    feed("Dla Ciebie", "sparkles", chosen: !friendsOnly) { friendsOnly = false }
+                    Rectangle().fill(Color.hairline).frame(height: 0.5).padding(.leading, 48)
+                    feed("Znajomi", "person.2.fill", chosen: friendsOnly) { friendsOnly = true }
+                }
+                .frame(width: 208)
+                // The picture under the glass must not come up through the words.
+                .background(Color.canvas.opacity(0.6), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .glassPanel()
+                .padding(.leading, 10).padding(.top, (topInset < 8 ? 10 : 0) + DropRow.size + 2)
+                .accessibilityElement(children: .contain)
+                .accessibilityAddTraits(.isModal)
+                .accessibilityAction(.escape) { choosing(false) }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .transition(.scale(scale: 0.86, anchor: .topLeading).combined(with: .opacity))
+        }
+    }
+
+    private func feed(_ title: LocalizedStringKey, _ symbol: String, chosen: Bool, choose: @escaping () -> Void) -> some View {
+        Button {
+            choosing(false)
+            choose()
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).font(.system(size: 15, weight: .medium)).frame(width: 24).accessibilityHidden(true)
+                Text(title).font(.subheadline.weight(chosen ? .semibold : .medium)).lineLimit(1)
+                Spacer(minLength: 6)
+                if chosen { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(Color.brand).accessibilityHidden(true) }
+            }
+            .foregroundStyle(Color.textPrimary)
+            .padding(.horizontal, 14).frame(height: 48).contentShape(Rectangle())
+        }
+        .buttonStyle(RailPress())
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
     /// What the feed shows and the Drops. The name of the app stands above the menu of the Duo; here it would only take
