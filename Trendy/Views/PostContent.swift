@@ -29,7 +29,10 @@ struct PostPage: View {
     var first: String?
     /// The speech bubble was tapped where the conversation stands beside.
     var onTalk: (() -> Void)?
+    /// Opened for its comments: their window comes up with the page.
+    var talks = false
 
+    @State private var talking = false
     @Environment(\.railColumn) private var column
     @State private var chosen: String?
     /// The post whose conversation this page listens to.
@@ -143,6 +146,7 @@ struct PostPage: View {
             MusicPlayer.shared.stop(for: post.id)
         }
         .sensoryFeedback(.selection, trigger: chosen) { old, _ in old != nil }
+        .modifier(CommentsOver(post: post, beside: beside, talks: talks, open: $talking))
         .fullScreenCover(isPresented: $editing) {
             EditCaptionView(caption: post.caption, place: post.place) { text, unplaced in try await store.edit(post.id, caption: text, unplaced: unplaced) }
         }
@@ -272,7 +276,7 @@ struct PostPage: View {
     /// The most liked comments under the post, one after another; an invitation while there are none. Unfolded, the whole
     /// conversation stands beside.
     private var foot: some View {
-        NavigationLink(value: Route.comments(post.id)) {
+        Button { talking = true } label: {
             Group {
                 if post.commentsCount == 0 {
                     Text(post.closed ? "Komentarze są wyłączone" : "Dodaj komentarz…").font(.footnote).foregroundStyle(Color.textSecondary)
@@ -465,10 +469,7 @@ struct PostPage: View {
             .accessibilityLabel(liked ? LocalizedStringKey("Cofnij polubienie") : LocalizedStringKey("Polub"))
             .accessibilityValue("\(post.likeCount)")
             .accessibilityIdentifier("like-\(post.id)")
-            Group {
-                let sign = tool("text.bubble", count: post.commentsCount)
-                if let onTalk { Button(action: onTalk) { sign } } else { NavigationLink(value: Route.comments(post.id)) { sign } }
-            }
+            Button { if let onTalk { onTalk() } else { talking = true } } label: { tool("text.bubble", count: post.commentsCount) }
             .accessibilityLabel("Komentarze, \(post.commentsCount)")
             if store.offersTrend(post) { challenge }
             options
@@ -498,13 +499,16 @@ struct PostPage: View {
     /// Save and share for everybody, edit and delete for the author, report for the others.
     private var options: some View {
         ChoiceMenu(pose: "postmenu") {
-            Choice(saved ? "Usuń z zapisanych" : "Zapisz post", saved ? "bookmark.fill" : "bookmark") { store.toggleSave(post.id) }
+            Choice(saved ? "Usuń z zapisanych" : "Zapisz post", saved ? "bookmark.fill" : "bookmark", quick: true) { store.toggleSave(post.id) }
             // The link opens the post in the app. Of what is for friends only, others pass nothing on.
             if !post.friendsOnly || mine {
-                Choice("Udostępnij", "square.and.arrow.up") { ShareSheet.show(AppLink.post(post.id).url) }
-                Choice(post.film != nil ? "Wyślij film" : "Wyślij zdjęcie", post.film != nil ? "film" : "photo") {
+                Choice("Udostępnij", "square.and.arrow.up", quick: true) { ShareSheet.show(AppLink.post(post.id).url) }
+                Choice(post.film != nil ? "Wyślij film" : "Wyślij zdjęcie", post.film != nil ? "film" : "photo", quick: true) {
                     PhoneSaver.shared.send { try await PhoneCopy.of(post, store) }
                 }
+            }
+            if mine {
+                Choice("Zapisz na telefon", "square.and.arrow.down", quick: true) { PhoneSaver.shared.keep { try await PhoneCopy.of(post, store) } }
             }
             if let song, song.online, let page = URL(string: song.link) {
                 Choice("Cały utwór", "arrow.up.right") { UIApplication.shared.open(page) }
@@ -513,7 +517,6 @@ struct PostPage: View {
                 Choice("Użyj tego dźwięku", "music.note") { store.use(music) }
             }
             if mine {
-                Choice("Zapisz na telefon", "square.and.arrow.down") { PhoneSaver.shared.keep { try await PhoneCopy.of(post, store) } }
                 Choice("Edytuj opis", "pencil") { editing = true }
                 Choice(post.closed ? "Włącz komentarze" : "Wyłącz komentarze", post.closed ? "text.bubble" : "bubble.left.and.exclamationmark.bubble.right") {
                     store.close(post, !post.closed)
