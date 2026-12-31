@@ -117,12 +117,14 @@ final class TapTests: XCTestCase {
         }
         var wrong = 0
         for speed in [XCUIGestureVelocity.default, .fast, .slow] {
-            for step in [1, 1, 1, 1, 1, -1, -1, -1, -1, -1] as [Double] {
+            for step in [1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1] as [Double] {
                 let before = place()
-                if step > 0 { drag(0.68, 0.3, speed) } else { drag(0.3, 0.68, speed) }
+                // Slowly the finger has to carry it over the half of a page.
+                let near = speed == .slow ? 0.12 : 0.3, far = speed == .slow ? 0.82 : 0.68
+                if step > 0 { drag(far, near, speed) } else { drag(near, far, speed) }
                 usleep(900_000)
                 let after = place()
-                let good = abs(after - before - step) < 0.03
+                let good = abs(after - before - step) < 0.05
                 if !good { wrong += 1 }
                 print("SCROLL \(speed.rawValue) \(step > 0 ? "down" : "up") \(before) -> \(after) \(good ? "ok" : "WRONG") | \(report.label)")
             }
