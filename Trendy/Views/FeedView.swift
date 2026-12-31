@@ -642,7 +642,8 @@ private struct Timeline: View {
             for _ in 0..<60 where store.loading || !met { try? await Task.sleep(for: .milliseconds(250)) }
             try? await Task.sleep(for: .seconds(2))
             guard let view = focus.view else { return }
-            view.contentOffset.y = view.bounds.height * 2
+            let inset = view.adjustedContentInset
+            view.contentOffset.y = (view.bounds.height - inset.top - inset.bottom) * 2 - inset.top
             focus.settle()
             focus.bar.pose(screen == "feedup")
         }
