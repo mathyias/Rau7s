@@ -857,7 +857,6 @@ struct ProfileEditor: View {
     @State private var pickedImage: UIImage?
     @State private var hasFile = false
     @State private var loadingPicture = false
-    @State private var choosing = false
     @State private var choosingGallery = false
     @State private var choosingPost = false
     @State private var postChoice: String?
@@ -991,7 +990,14 @@ struct ProfileEditor: View {
     /// chosen is cropped before it is kept.
     private var picture: some View {
         Group {
-            Button { choosing = true } label: {
+            ChoiceMenu {
+                Choice("Z galerii", "photo.on.rectangle") { choosingGallery = true }
+                if !posts.isEmpty { Choice("Z moich postów", "square.grid.2x2") { choosingPost = true } }
+                if hasPicture {
+                    Choice("Przytnij obecne", "crop") { cropCurrent() }
+                    Choice("Usuń zdjęcie", "trash", .destructive) { removePicture() }
+                }
+            } label: {
                 Group {
                     if let pickedImage {
                         Image(uiImage: pickedImage).resizable().scaledToFill()
@@ -1026,14 +1032,6 @@ struct ProfileEditor: View {
             .accessibilityLabel(hasPicture ? LocalizedStringKey("Zmień zdjęcie") : LocalizedStringKey("Dodaj zdjęcie"))
         }
         .onAppear { hasFile = store.avatarFile(store.viewer) != nil && avatarPostID == nil }
-        .choice("Zdjęcie profilowe", isPresented: $choosing) {
-            Choice("Z galerii", "photo.on.rectangle") { choosingGallery = true }
-            if !posts.isEmpty { Choice("Z moich postów", "square.grid.2x2") { choosingPost = true } }
-            if hasPicture {
-                Choice("Przytnij obecne", "crop") { cropCurrent() }
-                Choice("Usuń zdjęcie", "trash", .destructive) { removePicture() }
-            }
-        }
         .photosPicker(isPresented: $choosingGallery, selection: $pickerItem, matching: .images, photoLibrary: .shared())
         .onChange(of: pickerItem) { _, item in gallery(item) }
         .fullScreenCover(isPresented: $choosingPost) {

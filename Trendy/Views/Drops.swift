@@ -242,7 +242,6 @@ struct DropViewer: View {
     @State private var seers: [Person] = []
     @State private var listing = false
     @State private var asking = false
-    @State private var reporting = false
     @State private var resting: String?
     @State private var open = false
 
@@ -260,7 +259,7 @@ struct DropViewer: View {
     private var mine: Bool { person == store.viewer }
     private var bare: Bool { held && lasting }
     private var paused: Bool { held || waiting }
-    private var waiting: Bool { typing || reading || sending || listing || asking || reporting || saver.busy || scene != .active }
+    private var waiting: Bool { typing || reading || sending || listing || asking || saver.busy || scene != .active }
 
     var body: some View {
         NavigationStack {
@@ -527,29 +526,25 @@ struct DropViewer: View {
 
     @ViewBuilder private func tools(_ drop: Post) -> some View {
         if mine {
-            Button { asking = true } label: { Image(systemName: "ellipsis") }
+            ChoiceMenu(pose: "dropmenu", opened: { asking = $0 }) {
+                Choice("Zrób z tego post", "square.grid.2x2.fill", detail: "Zostaje na profilu") {
+                    store.keepAsPost(drop)
+                    dismiss()
+                }
+                Choice("Zapisz na telefon", "square.and.arrow.down") { saver.keep { try await PhoneCopy.of(drop, store) } }
+                Choice("Usuń Drop", "trash", .destructive) {
+                    Task { if await store.removeDrop(drop) { leave(drop) } }
+                }
+            } label: { Image(systemName: "ellipsis") }
                 .accessibilityLabel("Opcje Dropa")
-                .choice("Twój Drop", message: store.isPrivate ? nil : "Post zostaje na profilu i można go trendować.", isPresented: $asking) {
-                    Choice("Zrób z tego post", "square.grid.2x2.fill") {
-                        store.keepAsPost(drop)
-                        dismiss()
-                    }
-                    Choice("Zapisz na telefon", "square.and.arrow.down") { saver.keep { try await PhoneCopy.of(drop, store) } }
-                    Choice("Usuń Drop", "trash", .destructive) {
-                        Task { if await store.removeDrop(drop) { leave(drop) } }
-                    }
-                }
         } else {
-            Button { reporting = true } label: { Image(systemName: "flag") }
+            ChoiceMenu(title: "Dlaczego zgłaszasz ten Drop?", pose: "dropmenu", opened: { asking = $0 }) {
+                for choice in ReportReason.choices({ reason in
+                    Task { await store.report(drop, reason: reason) }
+                    dismiss()
+                }) { choice }
+            } label: { Image(systemName: "flag") }
                 .accessibilityLabel("Zgłoś Drop")
-                .choice("Dlaczego zgłaszasz ten Drop?", isPresented: $reporting) {
-                    for reason in ReportReason.allCases {
-                        Choice(reason.title, reason.symbol) {
-                            Task { await store.report(drop, reason: reason) }
-                            dismiss()
-                        }
-                    }
-                }
         }
     }
 

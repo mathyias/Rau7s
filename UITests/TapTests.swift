@@ -56,4 +56,47 @@ final class TapTests: XCTestCase {
         friends.tap()
         XCTAssertTrue(app.buttons["Feed: Znajomi"].firstMatch.waitForExistence(timeout: 5))
     }
+
+    /// A menu opens at its button, and what it holds leads on.
+    @MainActor
+    func testMenuOfAPost() throws {
+        let app = try open("post")
+        let menu = app.buttons["Opcje posta"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 90))
+        sleep(3)
+        menu.tap()
+        let report = app.buttons["Zgłoś post"].firstMatch
+        XCTAssertTrue(report.waitForExistence(timeout: 5))
+        report.tap()
+        XCTAssertTrue(app.buttons["Spam"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// What cannot be undone still asks in a window, after the menu has gone.
+    @MainActor
+    func testMenuLeadsToAQuestion() throws {
+        let app = try open("chat")
+        let menu = app.buttons["Opcje rozmowy"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 90))
+        sleep(3)
+        menu.tap()
+        let delete = app.buttons["Usuń rozmowę"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        delete.tap()
+        let no = app.buttons["Anuluj"].firstMatch
+        XCTAssertTrue(no.waitForExistence(timeout: 5))
+        no.tap()
+    }
+
+    /// The Drop stands still for as long as its menu is open.
+    @MainActor
+    func testMenuOfADropPausesIt() throws {
+        let app = try open("drop")
+        let flag = app.buttons["Zgłoś Drop"].firstMatch
+        XCTAssertTrue(flag.waitForExistence(timeout: 90))
+        flag.tap()
+        let spam = app.buttons["Spam"].firstMatch
+        XCTAssertTrue(spam.waitForExistence(timeout: 5))
+        sleep(20)
+        XCTAssertTrue(spam.exists, "The Drop went on under its menu")
+    }
 }

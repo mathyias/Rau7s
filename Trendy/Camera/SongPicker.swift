@@ -26,7 +26,6 @@ struct SongPicker: View {
     private var online: Bool { source == .net && store.appleMusic }
     @State private var order = SoundOrder.popular
     @State private var sounds: [Sound]?
-    @State private var reported: Sound?
     @State private var genre: Int?
     /// All the words of the chosen song, with their times in the whole of it.
     @State private var lyrics: [SongLine]?
@@ -115,11 +114,6 @@ struct SongPicker: View {
         .task(id: Search(online: online, words: query.trimmingCharacters(in: .whitespacesAndNewlines), genre: genre,
                          attempt: attempt)) { await search() }
         .task(id: Listing(shown: source == .people, order: order, attempt: attempt)) { await listSounds() }
-        .choice("Dlaczego zgłaszasz ten dźwięk?", isPresented: Binding(get: { reported != nil }, set: { if !$0 { reported = nil } })) {
-            if let sound = reported {
-                for reason in ReportReason.allCases { Choice(reason.title, reason.symbol) { report(sound, reason) } }
-            }
-        }
         .sheet(isPresented: $making) { SoundMaker { sound in take(song(sound)); order = .mine; attempt += 1 } }
         #if DEBUG
         .onAppear { if ScreenTour.screen == "studio-sounds" || ScreenTour.screen == "studio-sound-maker" { source = .people } }
@@ -191,7 +185,8 @@ struct SongPicker: View {
                             if sound.author == store.viewer {
                                 Choice("Usuń dźwięk", "trash", .destructive) { remove(sound) }
                             } else {
-                                Choice("Zgłoś dźwięk", "flag", .destructive) { reported = sound }
+                                Choice("Zgłoś dźwięk", "flag", asks: "Dlaczego zgłaszasz ten dźwięk?",
+                                       answers: ReportReason.choices { report(sound, $0) })
                             }
                         } label: {
                             Image(systemName: "ellipsis").font(.subheadline.weight(.semibold))

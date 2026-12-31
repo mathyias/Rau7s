@@ -112,8 +112,6 @@ struct PhotoEditor: View {
     @State private var keepsSound = true
     @State private var leaving = false
     @State private var quitting = false
-    /// The question where it goes: a post or a Drop.
-    @State private var placing = false
     @State private var saving = false
     @State private var error: String?
     /// Where the person is in the photo or during the film, once it had to be known.
@@ -146,9 +144,10 @@ struct PhotoEditor: View {
         .overlay {
             if writing {
                 CaptionWriter(caption: $caption, place: place, picking: $findingPlace, picture: preview ?? picture,
-                              title: answers ? "Opublikuj" : "Dalej") {
+                              title: answers ? "Opublikuj" : "Dalej", question: store.dropping ? "Kto zobaczy Dropa?" : "Gdzie to wrzucić?",
+                              ways: ways) {
                     withAnimation(.easeOut(duration: 0.18)) { writing = false }
-                } next: { send() }
+                } next: { save() }
                 .transition(.opacity)
             }
         }
@@ -232,12 +231,6 @@ struct PhotoEditor: View {
                 quit()
             }
             Choice("Wyjdź", "rectangle.portrait.and.arrow.right", .destructive) { clear(); quit() }
-        }
-        .choice(store.dropping ? "Kto zobaczy Dropa?" : "Gdzie to wrzucić?",
-                message: "Post zostaje na Twoim profilu. Drop znika po 24 godzinach.", isPresented: $placing) {
-            if !store.dropping { Choice("Post", "square.grid.2x2.fill") { save() } }
-            Choice(store.dropping ? "Znajomi" : "Drop dla znajomych", "person.2.fill") { save(as: .friends) }
-            if !store.isPrivate { Choice(store.dropping ? "Wszyscy" : "Drop dla wszystkich", "globe") { save(as: .everyone) } }
         }
         .notice("Nie udało się zapisać zmian", $error)
         .notice("Efekt się nie udał", $nobody)
@@ -887,11 +880,13 @@ struct PhotoEditor: View {
         withAnimation(.easeOut(duration: 0.18)) { writing = true }
     }
 
-    /// An answer to a trend is always a post; anything else can be a Drop as well.
-    private func send() {
-        guard !saving else { return }
-        writing = false
-        if answers { save() } else { placing = true }
+    /// Where it can go. An answer to a trend is always a post; anything else can be a Drop as well.
+    private var ways: [Choice] {
+        guard !answers else { return [] }
+        let friends = Choice(store.dropping ? "Znajomi" : "Drop dla znajomych", "person.2.fill", detail: "Znika po 24 godzinach") { save(as: .friends) }
+        let everyone = Choice(store.dropping ? "Wszyscy" : "Drop dla wszystkich", "globe", detail: "Znika po 24 godzinach") { save(as: .everyone) }
+        let post = Choice("Post", "square.grid.2x2.fill", detail: "Zostaje na profilu") { save() }
+        return (store.dropping ? [] : [post]) + [friends] + (store.isPrivate ? [] : [everyone])
     }
 
     /// The picture and, when something in it moves, the film, with everything that was put on them.
@@ -1065,7 +1060,7 @@ struct PhotoEditor: View {
             }
         case "studio-leave": leaving = true
         case "studio-quit": quitting = true
-        case "studio-place": placing = true
+        case "studio-place": writing = true
         case "studio-apple", "film-studio-apple", "studio-apple-listen", "studio-apple-choose", "studio-apple-check":
             tool = .music
             music = ScreenTour.apple

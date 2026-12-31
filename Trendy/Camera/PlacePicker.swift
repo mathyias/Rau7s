@@ -230,6 +230,9 @@ struct CaptionWriter: View {
     /// The picture it is for.
     let picture: CGImage
     let title: LocalizedStringKey
+    /// Where it can go, asked by the button itself. With none it goes at once.
+    let question: LocalizedStringResource
+    let ways: [Choice]
     /// Back to the picture.
     let done: () -> Void
     /// On, to everybody.
@@ -273,9 +276,14 @@ struct CaptionWriter: View {
                 }
                 .buttonStyle(.plain).accessibilityLabel("Dodaj miejsce").accessibilityValue(place ?? "")
                 Spacer(minLength: 0)
-                Button { close(); next() } label: {
-                    Text(title).font(.heading(15)).lineLimit(1).fixedSize().padding(.horizontal, 20).frame(height: 40)
-                        .background(Color.brand, in: Tile()).contentShape(Tile())
+                Group {
+                    if ways.isEmpty {
+                        Button { close(); next() } label: { onward }
+                    } else {
+                        ChoiceMenu(title: question, pose: "studio-place") {
+                            for way in ways { Choice(way.title, way.symbol, detail: way.detail) { close(); way.action() } }
+                        } label: { onward }
+                    }
                 }
                 .buttonStyle(.plain)
             }
@@ -287,6 +295,11 @@ struct CaptionWriter: View {
         .background(Color(white: 0.07).ignoresSafeArea().onTapGesture { if focused { focused = false } else { close() } })
         .foregroundStyle(.white)
         .onChange(of: picking) { _, now in if !now { focused = true } }
+    }
+
+    private var onward: some View {
+        Text(title).font(.heading(15)).lineLimit(1).fixedSize().padding(.horizontal, 20).frame(height: 40)
+            .background(Color.brand, in: Tile()).contentShape(Tile())
     }
 
     private func close() {
