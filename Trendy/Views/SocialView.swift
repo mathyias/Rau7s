@@ -107,7 +107,7 @@ struct FriendsView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
-            .softHeader { searchBar(margin: margin) }
+            .hidingHeader { searchBar(margin: margin) }
         }
         }
         .background(Color.canvas.ignoresSafeArea())

@@ -104,6 +104,7 @@ struct AdPage: View {
                         .frame(width: size.width, height: picture).clipped().contentShape(Rectangle())
                 }
                 .accessibilityLabel(ad.title)
+                .background { FocusMark(focus: focus, id: page) }
                 .modifier(InView { on in
                     focus.see(page, on)
                     if on { shelf.mark(ad, "views") }
@@ -128,7 +129,7 @@ struct AdPage: View {
             Spacer(minLength: 0)
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .frame(width: size.width, height: picture + 128, alignment: .topLeading)
         .clipped()
         .buttonStyle(.plain)
     }

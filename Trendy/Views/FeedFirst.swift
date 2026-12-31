@@ -59,15 +59,3 @@ private final class Upright: UIGestureRecognizer {
     override func canPrevent(_ other: UIGestureRecognizer) -> Bool { other === sideways }
     override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
 }
-
-/// One page at a time, and a short pull is enough. Left to itself the system goes on only after a fast flick or past the
-/// half of a page, and under a thumb that leans it takes the flick for none: the feed ran back to the post it came from.
-struct OnePage: ScrollTargetBehavior {
-    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        let from = context.originalTarget.rect.minY, page = context.containerSize.height
-        let way = target.rect.minY - from
-        if page > 0 { target.rect.origin.y = from + (abs(way) > page * 0.1 ? (way > 0 ? page : -page) : 0) }
-        // Where exactly a page begins is known to the list.
-        ViewAlignedScrollTargetBehavior(limitBehavior: .always).updateTarget(&target, context: context)
-    }
-}

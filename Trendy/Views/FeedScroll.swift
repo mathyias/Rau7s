@@ -41,8 +41,37 @@ final class FeedFocus: ObservableObject {
         }
     }
 
+    /// The pictures of the posts, to tell which of them has most of the screen.
+    private struct Mark { weak var view: UIView? }
+    private var marks: [String: Mark] = [:]
+    /// Told while the list moves which post comes into view.
+    var passing: ((String) -> Void)?
+
+    func mark(_ id: String, _ view: UIView) { marks[id] = Mark(view: view) }
+
+    /// The post most of which is seen. Between two that are seen alike it stays with the one it was on.
+    private var nearest: String? {
+        guard let view, view.window != nil else { return nil }
+        let window = view.bounds.inset(by: view.adjustedContentInset)
+        var best: (id: String, seen: CGFloat)?
+        for (id, mark) in marks where order.contains(id) {
+            guard let picture = mark.view, picture.window != nil else { continue }
+            let part = picture.convert(picture.bounds, to: view).intersection(window)
+            let seen = part.isNull ? 0 : part.height + (id == current ? 12 : 0)
+            if seen > 40, seen > best?.seen ?? 0 { best = (id, seen) }
+        }
+        return best?.id
+    }
+
     func see(_ id: String, _ on: Bool) {
         if on { seen.insert(id) } else { seen.remove(id) }
+        if motion.moving {
+            if on { passing?(id) } else if id == current {
+                // On its way out: it is not heard any more.
+                MusicPlayer.shared.stop()
+                if FilmStage.shared.current?.hasPrefix(key) == true { FilmStage.shared.show(nil) }
+            }
+        }
         // Standing still, what is in view changes by itself (the keyboard comes, a post is deleted): the post stays the
         // same one then, unless it is gone.
         if !motion.moving, current.map({ !order.contains($0) }) ?? true { settle() }
@@ -58,7 +87,7 @@ final class FeedFocus: ObservableObject {
         settling = Task {
             try? await Task.sleep(for: .milliseconds(110))
             guard !Task.isCancelled, !motion.moving else { return }
-            guard let id = order.first(where: seen.contains) ?? current ?? order.first, order.contains(id) else { return }
+            guard let id = nearest ?? order.first(where: seen.contains) ?? current ?? order.first, order.contains(id) else { return }
             if id != current {
                 // The song belongs to the post it was started on.
                 MusicPlayer.shared.stop()
@@ -154,7 +183,7 @@ private final class ProbeClock: NSObject {
     }
 }
 
-/// Where the feed is, in pages, and every turn it took on the way: UITests/TapTests.swift reads it.
+/// Where the feed is, in points, and every turn it took on the way: UITests/TapTests.swift reads it.
 struct ScrollReport: View {
     let focus: FeedFocus
     @EnvironmentObject private var store: SocialStore
@@ -168,17 +197,15 @@ struct ScrollReport: View {
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .milliseconds(16))
                     guard let view = focus.view else { continue }
-                    let inset = view.adjustedContentInset, page = view.bounds.height - inset.top - inset.bottom
-                    guard page > 0 else { continue }
-                    let now = (view.contentOffset.y + inset.top) / page
-                    if abs(now - last) > 0.02 {
+                    let now = view.contentOffset.y + view.adjustedContentInset.top
+                    if abs(now - last) > 8 {
                         let new: Double = now > last ? 1 : -1
                         if new != way { turns.append(last); way = new }
                         last = now
                     }
                     let trend = focus.current.map { store.trend(of: $0).count } ?? 0
-                    let line = String(format: "%.2f trend %d open %@ turns ", now, trend, focus.active == focus.current ? "first" : "further")
-                        + turns.suffix(8).map { String(format: "%.2f", $0) }.joined(separator: " ")
+                    let line = String(format: "%.0f trend %d open %@ turns ", now, trend, focus.active == focus.current ? "first" : "further")
+                        + turns.suffix(8).map { String(format: "%.0f", $0) }.joined(separator: " ")
                     if line != text { text = line }
                 }
             }
@@ -237,17 +264,33 @@ struct FeedTracking: ViewModifier {
                 } action: { _, pulled in
                     focus.pull.set(pulled)
                 }
-                .onScrollGeometryChange(for: CGPoint.self) { geometry in
-                    guard bar != nil else { return .zero }
-                    // Where the list is, in steps, and how high a page is.
-                    return CGPoint(x: geometry.containerSize.height, y: (geometry.contentOffset.y / 8).rounded() * 8)
+                .onScrollGeometryChange(for: CGFloat.self) { [start = bar?.header ?? 0, on = bar != nil] geometry in
+                    guard on else { return 0 }
+                    let end = max(0, geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom - geometry.containerSize.height)
+                    let y = min(end, geometry.contentOffset.y + geometry.contentInsets.top)
+                    // Exactly where the Drops go away, further down only in steps.
+                    return y <= start + 8 ? y : (y / 8).rounded() * 8
                 } action: { _, now in
-                    bar?.moved(to: now.y, page: now.x, held: focus.pull.held)
+                    bar?.moved(to: now)
                 }
         } else {
             content
         }
     }
+}
+
+/// Laid behind the picture of a post, so that the focus can look how much of it is seen.
+struct FocusMark: UIViewRepresentable {
+    let focus: FeedFocus
+    let id: String
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) { focus.mark(id, view) }
 }
 
 /// Says when most of a picture is in view.
@@ -269,76 +312,85 @@ struct InView: ViewModifier {
     }
 }
 
-/// Whether the name of the feed is shown over the pictures: it comes when a finger moves the feed back up and goes when it
-/// moves on. The first page has it above its picture.
+/// Where the name of the feed stands. At the start of the list it is at the left, beside the Drops. As they go away it
+/// moves to the middle with the finger, stays there for a moment and goes; it comes back when the list moves up again.
 @MainActor
 final class FeedBar: ObservableObject {
-    @Published private(set) var shown = false
+    @Published private(set) var shown = true
+    /// From 0, beside the Drops, to 1, in the middle.
+    @Published private(set) var way: CGFloat = 0
+    /// How far the list is pulled down past its start.
+    @Published private(set) var pulled: CGFloat = 0
+    /// How high the line with the Drops is.
+    var header: CGFloat = 62
     /// The furthest point the feed came to since the last change.
     private var turn: CGFloat = 0
 
-    func moved(to y: CGFloat, page: CGFloat, held: Bool) {
-        guard page > 0 else { return }
-        if y < page * 0.9 {
-            turn = y
-            if shown { shown = false }
+    func moved(to y: CGFloat) {
+        let new = min(1, max(0, y / max(1, header))), down = max(0, -y)
+        if new != way { way = new }
+        if down != pulled { pulled = down }
+        if y <= header {
+            turn = max(0, y)
+            if !shown { shown = true }
         } else if shown {
             turn = min(turn, y)
-            if held, y - turn > 32 { shown = false; turn = y }
+            if y - turn > 150 { shown = false; turn = y }
         } else {
             turn = max(turn, y)
-            // Back to the first page there is nothing to show: it has its own.
-            if held, turn - y > 32, y > page { shown = true; turn = y }
+            if turn - y > 32 { shown = true; turn = y }
         }
     }
 
-    #if DEBUG
-    func pose(_ on: Bool) { shown = on }
-    #endif
+    /// The page is there again, or a new list has taken the place of the old one.
+    func look(at view: UIScrollView?) {
+        guard let view else { moved(to: 0); return }
+        moved(to: view.contentOffset.y + view.adjustedContentInset.top)
+    }
 }
 
-/// It stands in the middle, on the picture itself: the top of the picture turns soft under it, without an edge, as under
-/// the bars of the system.
-struct BarOnTheWay<Content: View>: View {
+/// The name of the feed over the list. On the pictures the top of them turns soft under it, without an edge.
+struct BarOnTheWay: View {
     @ObservedObject var bar: FeedBar
     let focus: FeedFocus
     let name: String
     let label: String
     /// Its list is open.
     let open: Bool
+    let refreshing: Bool
     let tap: () -> Void
-    /// Before iOS 26, which has no soft edge of its own.
-    @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        // Without movement it is in one place or in the other.
+        let way = reduceMotion ? (bar.way < 0.5 ? 0 : 1) : bar.way
+        let start = bar.header - 62 + bar.pulled + (refreshing ? 62 : 0)
         ZStack(alignment: .top) {
-            if bar.shown, #available(iOS 26.0, *) {
-                NameOnTheEdge(focus: focus, name: name, label: label, open: open, tap: tap)
-                    .frame(height: 50)
-                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
-            } else if bar.shown {
-                ZStack {
-                    Rectangle().fill(.ultraThinMaterial)
-                        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.4),
-                                                     .init(color: .black.opacity(0.4), location: 0.72), .init(color: .clear, location: 1)],
-                                             startPoint: .top, endPoint: .bottom))
-                    // In the colour of the page, so that the words can be read on any picture.
-                    LinearGradient(stops: [.init(color: .canvas.opacity(0.62), location: 0), .init(color: .canvas.opacity(0.45), location: 0.42),
-                                           .init(color: .canvas.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
-                }
-                .frame(height: 104).ignoresSafeArea(edges: .top)
-                .allowsHitTesting(false).accessibilityHidden(true)
-                .transition(.opacity)
-                content
-                    .padding(.leading, 8).frame(height: 44)
-                    .dynamicTypeSize(...DynamicTypeSize.large)
-                    .padding(.top, 6)
-                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+            if #unavailable(iOS 26.0) {
+                LinearGradient(stops: [.init(color: .canvas.opacity(0.85), location: 0), .init(color: .canvas.opacity(0), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 96).ignoresSafeArea(edges: .top).opacity(way)
+                    .allowsHitTesting(false).accessibilityHidden(true)
             }
+            NameOnTheEdge(focus: focus, name: name, label: label, open: open, way: way, soft: bar.shown && way > 0.55, tap: tap)
+                .frame(height: 50)
+                .offset(y: start * (1 - way))
         }
         .frame(maxWidth: .infinity, alignment: .top)
-        .animation(.easeOut(duration: 0.22), value: bar.shown)
+        .opacity(bar.shown ? 1 : 0)
+        .offset(y: bar.shown || reduceMotion ? 0 : -26)
+        .allowsHitTesting(bar.shown).accessibilityHidden(!bar.shown)
+        .animation(.easeOut(duration: 0.25), value: bar.shown)
+        .onAppear { bar.look(at: focus.view) }
+    }
+}
+
+/// The Drops go pale while the name moves over to the middle.
+struct GivesWay: ViewModifier {
+    @ObservedObject var bar: FeedBar
+
+    func body(content: Content) -> some View {
+        content.opacity(1 - Double(min(1, bar.way * 1.6)))
     }
 }
 
@@ -350,55 +402,73 @@ struct SoftEdge: ViewModifier {
     }
 }
 
-/// The name as a control of the system on the edge of the list. The system itself softens the pictures that go under it.
-@available(iOS 26.0, *)
+/// The name as a control of the system on the edge of the list. From iOS 26 on the system itself softens the pictures
+/// that go under it.
 struct NameOnTheEdge: UIViewRepresentable {
     let focus: FeedFocus
     let name: String
     let label: String
     let open: Bool
+    let way: CGFloat
+    let soft: Bool
     let tap: () -> Void
 
-    func makeUIView(context: Context) -> Strip {
-        let strip = Strip()
-        strip.edge.edge = .top
-        strip.addInteraction(strip.edge)
-        return strip
-    }
+    func makeUIView(context: Context) -> Strip { Strip() }
 
     func updateUIView(_ strip: Strip, context: Context) {
-        if strip.edge.scrollView !== focus.view { strip.edge.scrollView = focus.view }
+        strip.soften(soft ? focus.view : nil)
         strip.tap = tap
         strip.say(name, label, open: open)
+        strip.way = way
     }
 
     @MainActor final class Strip: UIView {
-        let edge = UIScrollEdgeElementContainerInteraction()
         fileprivate var tap: (() -> Void)?
+        fileprivate var way: CGFloat = 0 { didSet { if way != oldValue { setNeedsLayout() } } }
         private let button = UIButton(type: .system)
+        private var edge: UIInteraction?
+        private var said = ""
 
         override init(frame: CGRect) {
             super.init(frame: frame)
-            button.translatesAutoresizingMaskIntoConstraints = false
             button.addAction(UIAction { [weak self] _ in self?.tap?() }, for: .touchUpInside)
             addSubview(button)
-            NSLayoutConstraint.activate([button.centerXAnchor.constraint(equalTo: centerXAnchor),
-                                         button.topAnchor.constraint(equalTo: topAnchor, constant: 6),
-                                         button.heightAnchor.constraint(equalToConstant: 44)])
+            if #available(iOS 26.0, *) {
+                let edge = UIScrollEdgeElementContainerInteraction()
+                edge.edge = .top
+                addInteraction(edge)
+                self.edge = edge
+            }
         }
 
         required init?(coder: NSCoder) { nil }
 
+        func soften(_ list: UIScrollView?) {
+            guard #available(iOS 26.0, *), let edge = edge as? UIScrollEdgeElementContainerInteraction, edge.scrollView !== list else { return }
+            edge.scrollView = list
+        }
+
         func say(_ name: String, _ label: String, open: Bool) {
+            guard said != "\(name) \(label) \(open)" else { return }
+            said = "\(name) \(label) \(open)"
             var look = UIButton.Configuration.plain()
-            look.attributedTitle = AttributedString(name, attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 18, weight: .bold)]))
+            look.attributedTitle = AttributedString(name, attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 17, weight: .bold)]))
             look.image = UIImage(systemName: open ? "chevron.up" : "chevron.down",
                                  withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold))
             look.imagePlacement = .trailing
-            look.imagePadding = 5
+            look.imagePadding = 4
+            look.contentInsets = .zero
             look.baseForegroundColor = .label
             button.configuration = look
             button.accessibilityLabel = label
+            setNeedsLayout()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            let width = button.sizeThatFits(CGSize(width: bounds.width, height: 44)).width.rounded(.up)
+            let left: CGFloat = 14, middle = (bounds.width - width) / 2
+            button.frame = CGRect(x: left + (middle - left) * way, y: 6, width: width, height: 44)
         }
 
         /// Beside the name the finger goes to the pictures.
@@ -406,19 +476,6 @@ struct NameOnTheEdge: UIViewRepresentable {
             let hit = super.hitTest(point, with: event)
             return hit === self ? nil : hit
         }
-    }
-}
-
-/// What stands at the top of a picture makes room for the name of the feed.
-struct UnderBar: ViewModifier {
-    let bar: FeedBar
-    @State private var lower = false
-
-    func body(content: Content) -> some View {
-        content
-            .padding(.top, lower ? 48 : 0)
-            .animation(.easeOut(duration: 0.22), value: lower)
-            .onReceive(bar.$shown) { lower = $0 }
     }
 }
 

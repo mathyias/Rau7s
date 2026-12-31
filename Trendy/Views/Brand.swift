@@ -259,6 +259,37 @@ struct FeedSkeleton: View {
     }
 }
 
+/// The room of the header stays as it is, so that nothing in the list moves when it goes or comes.
+private struct HidingHeader<Header: View>: ViewModifier {
+    @ViewBuilder let header: () -> Header
+    @State private var hidden = false
+    /// The furthest point since the last change. Nothing is drawn from it.
+    @State private var turn = Turn()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private final class Turn { var y: CGFloat = 0 }
+
+    func body(content: Content) -> some View {
+        let list = content.softHeader {
+            header()
+                .opacity(hidden ? 0 : 1).offset(y: hidden && !reduceMotion ? -40 : 0)
+                .allowsHitTesting(!hidden)
+                .animation(.easeOut(duration: 0.25), value: hidden)
+        }
+        if #available(iOS 18.0, *) {
+            list.onScrollGeometryChange(for: CGFloat.self) { geometry in
+                let end = max(0, geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom - geometry.containerSize.height)
+                return (min(end, geometry.contentOffset.y + geometry.contentInsets.top) / 8).rounded() * 8
+            } action: { _, y in
+                if y <= 60 { turn.y = max(0, y); if hidden { hidden = false } }
+                else if hidden { turn.y = max(turn.y, y); if turn.y - y > 24 { hidden = false; turn.y = y } }
+                else { turn.y = min(turn.y, y); if y - turn.y > 80 { hidden = true; turn.y = y } }
+            }
+        } else {
+            list
+        }
+    }
+}
+
 /// Decoded pictures, so a page that was already shown appears at once instead of after a decode.
 private final class DecodedImage { let image: CGImage; init(_ image: CGImage) { self.image = image } }
 private let decodedCache: NSCache<NSString, DecodedImage> = {
@@ -888,6 +919,11 @@ extension View {
         } else {
             self.safeAreaInset(edge: .top, spacing: 0) { header() }
         }
+    }
+
+    /// The same, but it goes out of the way while the list runs down and comes back as soon as it is moved up.
+    func hidingHeader<Header: View>(@ViewBuilder _ header: @escaping () -> Header) -> some View {
+        modifier(HidingHeader(header: header))
     }
 
     /// The same at the bottom, for a field to write in: what scrolls under it fades out instead of showing through.

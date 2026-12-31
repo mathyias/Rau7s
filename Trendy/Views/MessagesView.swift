@@ -125,7 +125,7 @@ struct MessagesView: View {
                             list(chosen: openChat) { pane = .chat($0) }
                         }
                     }
-                    .softHeader {
+                    .hidingHeader {
                         VStack(spacing: 0) {
                             Text("Wiadomości").font(.heading(17))
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -195,7 +195,7 @@ struct MessagesView: View {
                 list(chosen: nil, open: open)
             }
         }
-        .softHeader {
+        .hidingHeader {
             VStack(spacing: 0) {
                 searchField
                 tabs
