@@ -151,6 +151,33 @@ private final class ProbeClock: NSObject {
     }
 }
 
+/// Where the feed is, in pages, and every turn it took on the way: UITests/TapTests.swift reads it.
+struct ScrollReport: View {
+    let focus: FeedFocus
+    @State private var text = "-"
+
+    var body: some View {
+        Text(text).font(.system(size: 9)).lineLimit(2).frame(maxWidth: 260, alignment: .leading)
+            .background(.white).foregroundStyle(.black).allowsHitTesting(false).accessibilityIdentifier("scroll-report")
+            .task {
+                var turns: [Double] = [], last = 0.0, way = 0.0
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(16))
+                    guard let view = focus.view, view.bounds.height > 0 else { continue }
+                    let now = view.contentOffset.y / view.bounds.height
+                    if abs(now - last) > 0.02 {
+                        let new: Double = now > last ? 1 : -1
+                        if new != way { turns.append(last); way = new }
+                        last = now
+                    }
+                    let line = String(format: "%.2f of %.2f at %d turns ", now, view.contentSize.height / view.bounds.height, focus.index)
+                        + turns.suffix(8).map { String(format: "%.2f", $0) }.joined(separator: " ")
+                    if line != text { text = line }
+                }
+            }
+    }
+}
+
 /// Laid behind the posts; finds the scroll view they are in, for the probe.
 struct ScrollFinder: UIViewRepresentable {
     let focus: FeedFocus

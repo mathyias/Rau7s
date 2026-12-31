@@ -99,4 +99,34 @@ final class TapTests: XCTestCase {
         sleep(20)
         XCTAssertTrue(spam.exists, "The Drop went on under its menu")
     }
+
+    /// The feed goes one page at a time, down and back up, and stays where it was left.
+    @MainActor
+    func testFeedGoesBothWays() throws {
+        let app = try open("scroll")
+        let report = app.staticTexts["scroll-report"].firstMatch
+        XCTAssertTrue(report.waitForExistence(timeout: 90))
+        XCTAssertTrue(app.buttons["Opcje posta"].firstMatch.waitForExistence(timeout: 60))
+        sleep(4)
+        func place() -> Double { Double(report.label.split(separator: " ").first ?? "") ?? -1 }
+        func drag(_ from: Double, _ to: Double, _ speed: XCUIGestureVelocity) {
+            let page = app.windows.firstMatch
+            page.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: from))
+                .press(forDuration: 0.02, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: to)),
+                       withVelocity: speed, thenHoldForDuration: 0)
+        }
+        var wrong = 0
+        for speed in [XCUIGestureVelocity.default, .fast, .slow] {
+            for step in [1, 1, 1, 1, 1, -1, -1, -1, -1, -1] as [Double] {
+                let before = place()
+                if step > 0 { drag(0.68, 0.3, speed) } else { drag(0.3, 0.68, speed) }
+                usleep(900_000)
+                let after = place()
+                let good = abs(after - before - step) < 0.03
+                if !good { wrong += 1 }
+                print("SCROLL \(speed.rawValue) \(step > 0 ? "down" : "up") \(before) -> \(after) \(good ? "ok" : "WRONG") | \(report.label)")
+            }
+        }
+        XCTAssertEqual(wrong, 0, "The feed did not go where it was pulled")
+    }
 }

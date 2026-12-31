@@ -77,7 +77,7 @@ final class SocialStore: ObservableObject {
                     ? $0.offset < $1.offset : $0.element.commentsCount > $1.element.commentsCount
             }.map(\.element.id)
         }
-        if let screen = ScreenTour.screen, screen != "feed" { return feedPosts.map(\.id) }
+        if let screen = ScreenTour.screen, screen != "feed", screen != "scroll" { return feedPosts.map(\.id) }
         #endif
         return suited ? taste.arrange(feedPosts, in: library) : feedPosts.map(\.id)
     }

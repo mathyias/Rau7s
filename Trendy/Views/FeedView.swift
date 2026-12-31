@@ -581,6 +581,9 @@ private struct Timeline: View {
                 }
             }
             .overlay(alignment: .topLeading) { choices(topInset: proxy.safeAreaInsets.top) }
+            #if DEBUG
+            .overlay(alignment: .bottomLeading) { if ScreenTour.screen == "scroll" { ScrollReport(focus: focus) } }
+            #endif
         }
         .background(Color.canvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
