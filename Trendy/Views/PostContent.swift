@@ -8,9 +8,9 @@ extension PostPage: Equatable {
     }
 }
 
-/// One page of the app: a post, or a whole trend. The picture stands on the left from edge to edge, and beside it the
-/// spine: the places of the trend as a ladder of small pictures, and what can be done.
-/// A sideways swipe, or a tap on the ladder, goes from one contender to the next while the spine stays where it is.
+/// One page of the app: a post, or a whole trend. The picture stands from edge to edge, under it the author and what can
+/// be done, and under a trend its places as a ladder of small pictures that lies on its side.
+/// A sideways swipe, or a tap on the ladder, goes from one contender to the next while the ladder stays where it is.
 struct PostPage: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.feedMotion) private var motion
@@ -33,7 +33,6 @@ struct PostPage: View {
     var talks = false
 
     @State private var talking = false
-    @Environment(\.railColumn) private var column
     @State private var chosen: String?
     /// The post whose conversation this page listens to.
     @State private var listening: String?
@@ -70,36 +69,37 @@ struct PostPage: View {
     private var saved: Bool { post.saved(by: store.viewer) }
     private var song: Song? { post.music.flatMap { SongBook.song($0) } }
 
-    /// Room for the spine, a little more on the unfolded screen.
-    private var spine: CGFloat { size.width >= 420 ? 58 : 50 }
-    /// Only a trend has a ladder to show beside the picture. The picture of an ordinary post has the whole width.
+    /// How high the line with the author is, the ladder, and the line about how the trend stands.
+    private static let line: CGFloat = 54, steps: CGFloat = 54, signs: CGFloat = 30
+    /// The whole width, whether it is a trend or not. What stands right under it always keeps its room on the screen.
     private var media: CGSize {
-        let width = max(120, size.width - (trend ? spine : 0))
-        // Four to five, as the pictures are taken; what stands under it always keeps its room.
-        return CGSize(width: width, height: max(160, min(width * 1.25, size.height - names - (beside ? 6 : 24))))
+        let width = max(120, size.width), kept = Self.line + (trend ? Self.steps : 0) + (beside ? 6 : 24)
+        // Four to five, as the pictures are taken.
+        return CGSize(width: width, height: max(160, min(width * 1.25, size.height - kept)))
     }
-    /// How high the lines about the author are, under the picture.
-    private var names: CGFloat { trend ? 68 : 54 }
+    /// How high all of that is.
+    private var names: CGFloat { Self.line + (trend ? Self.steps + Self.signs : 0) }
     /// The comments under the post, and the room to the next one. Of a trend it is the same for every contender, so that
     /// nothing moves when they change places.
     private var ground: CGFloat { beside ? 18 : trend || post.commentsCount > 0 ? 88 : 62 }
     /// A post is as high as what it is made of; the next one follows right under it.
-    private var high: CGFloat { max(media.height + names + ground, trend ? 360 : 0) }
+    private var high: CGFloat { media.height + names + ground }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                stage
-                    .frame(width: media.width, height: media.height)
-                    .overlay(alignment: .top) { sounds }
-                    .clipped()
-                    .background { FocusMark(focus: focus, id: root) }
-                    .modifier(InView { focus.see(root, $0) })
-                if trend { about.frame(width: media.width, alignment: .topLeading).layoutPriority(1) } else { row }
-                if !beside { foot }
-                Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 0) {
+            stage
+                .frame(width: media.width, height: media.height)
+                .overlay(alignment: .top) { sounds }
+                .clipped()
+                .background { FocusMark(focus: focus, id: root) }
+                .modifier(InView { focus.see(root, $0) })
+            row
+            if trend {
+                ladder
+                standings
             }
-            if trend { side.frame(width: spine, height: high) }
+            if !beside { foot }
+            Spacer(minLength: 0)
         }
         .frame(width: size.width, height: high, alignment: .topLeading)
         .clipped()
@@ -265,7 +265,7 @@ struct PostPage: View {
         .accessibilityLabel(post.commentsCount == 0 ? Text(post.closed ? "Komentarze są wyłączone" : "Dodaj komentarz") : Text("Komentarze, \(post.commentsCount)"))
     }
 
-    // MARK: Under the picture of an ordinary post
+    // MARK: Under the picture
 
     /// Who posted it, what can be done with it and the challenge, on one line.
     private var row: some View {
@@ -297,38 +297,7 @@ struct PostPage: View {
         .dynamicTypeSize(...DynamicTypeSize.large)
     }
 
-    // MARK: Under the picture of a trend
-
-    /// Of a trend: who posted this one, and how the trend stands.
-    private var about: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            credit
-            standings
-        }
-        .padding(.leading, 14).padding(.trailing, 6).padding(.top, 11)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-    }
-
     private func read(_ on: Bool) { withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { reading = on } }
-
-    /// Who posted it.
-    private var credit: some View {
-        HStack(spacing: 6) {
-            NavigationLink(value: Route.profile(post.author)) {
-                HStack(spacing: 6) {
-                    Avatar(person: post.author, size: 20)
-                    PersonText(person: post.author).font(.footnote.weight(.bold))
-                        .foregroundStyle(Color.textPrimary)
-                }
-                .frame(minHeight: 24).contentShape(Rectangle())
-            }
-            .layoutPriority(1)
-            InviteTile(person: post.author, size: 22)
-            if let published = post.published { AgeText(date: published, short: true) }
-            if let place = post.place { PlaceText(place) }
-        }
-        .font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
-    }
 
     /// Who leads the trend and who began it: the same on every post of it. A tap goes to that post.
     private var standings: some View {
@@ -345,6 +314,7 @@ struct PostPage: View {
                 sign("Start: \(store.nick(start.author))", filled: false, to: start.id)
             }
         }
+        .padding(.horizontal, 14).frame(width: media.width, height: Self.signs, alignment: .leading)
         .dynamicTypeSize(...DynamicTypeSize.large)
     }
 
@@ -358,41 +328,17 @@ struct PostPage: View {
         }
     }
 
-    // MARK: The spine
+    // MARK: The ladder
 
-    private var side: some View {
-        VStack(spacing: 0) {
-            standing
-            ladder.padding(.top, 6)
-            Spacer(minLength: 4)
-            tools
-            Color.clear.frame(height: 8)
-        }
-        .dynamicTypeSize(...DynamicTypeSize.large)
-    }
-
-    /// The place of the post that is looked at, large, and out of how many.
-    private var standing: some View {
-        VStack(spacing: 0) {
-            Text(rank, format: .number).font(.heading(24)).monospacedDigit()
-                .foregroundStyle(rank == 1 ? Color.brand : Color.textPrimary)
-                .contentTransition(.numericText())
-                .lineLimit(1).minimumScaleFactor(0.5)
-            Text("z \(total)").font(.caption.weight(.semibold)).foregroundStyle(Color.textSecondary)
-        }
-        .animation(reduceMotion ? nil : .snappy, value: rank)
-        .padding(.top, 2)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Miejsce \(rank) z \(total)")
-    }
-
-    /// The places around this one, as small pictures; the ladder climbs along when somebody overtakes.
+    /// The place of the post that is looked at and out of how many, and beside it the places around it as small pictures.
+    /// They move along when somebody overtakes.
     private var ladder: some View {
         let open = store.offersTrend(post)
-        // The free place at the foot takes one step of the ladder.
-        let room = max(2, min(5, Int((high - (column == 0 ? 300 : 278)) / 46) - (open ? 1 : 0)))
+        // The free place at the end takes one step of the ladder.
+        let room = max(2, min(12, Int((media.width - 78) / 42) - (open ? 1 : 0)))
         let start = max(0, min(place - 1 - room / 2, posts.count - room))
-        return VStack(spacing: 5) {
+        return HStack(spacing: 0) {
+            standing.frame(width: 58, alignment: .leading)
             ForEach(Array(posts.dropFirst(start).prefix(room))) { item in
                 let on = item.id == post.id
                 Button { withAnimation(reduceMotion ? nil : .snappy) { chosen = item.id } } label: {
@@ -404,14 +350,31 @@ struct PostPage: View {
                             RoundedRectangle(cornerRadius: 9, style: .continuous).inset(by: -2.5)
                                 .stroke(on ? Color.brand : .clear, lineWidth: 2)
                         }
-                        .frame(width: spine).contentShape(Rectangle())
+                        .frame(width: 42, height: Self.steps).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Pokaż post: \(store.nick(item.author))")
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
             if open { vacancy }
+            Spacer(minLength: 0)
         }
+        .padding(.leading, 14)
+        .frame(width: media.width, height: Self.steps)
+        .dynamicTypeSize(...DynamicTypeSize.large)
         .animation(reduceMotion ? nil : .snappy, value: posts.map(\.id))
+    }
+
+    private var standing: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(rank, format: .number).font(.heading(22)).monospacedDigit()
+                .foregroundStyle(rank == 1 ? Color.brand : Color.textPrimary)
+                .contentTransition(.numericText())
+            Text("z \(total)").font(.caption.weight(.semibold)).foregroundStyle(Color.textSecondary)
+        }
+        .lineLimit(1).minimumScaleFactor(0.5).padding(.trailing, 6)
+        .animation(reduceMotion ? nil : .snappy, value: rank)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Miejsce \(rank) z \(total)")
     }
 
     /// The next place of the trend, always the last of the ladder: here one's own picture could be. It does what the sign beside the heart
@@ -421,7 +384,7 @@ struct PostPage: View {
             RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.ink.opacity(0.1))
                 .overlay { Image(systemName: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.textPrimary) }
                 .frame(width: 34, height: 40)
-                .frame(width: spine).contentShape(Rectangle())
+                .frame(width: 42, height: Self.steps).contentShape(Rectangle())
         }
         .buttonStyle(RailPress())
         .switchedOff(store.isPrivate)
@@ -429,9 +392,7 @@ struct PostPage: View {
     }
 
     private var tools: some View {
-        // Down the spine of a trend, along the line of an ordinary post.
-        let line = trend ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 0))
-        return line {
+        HStack(spacing: 0) {
             Button { store.toggleLike(post.id) } label: {
                 tool(liked ? "heart.fill" : "heart", count: post.likeCount, tint: liked ? Color.liked : Color.textPrimary)
             }
@@ -449,21 +410,19 @@ struct PostPage: View {
     }
 
     private func tool(_ symbol: String, count: Int, tint: Color = .textPrimary) -> some View {
-        let pair = trend ? AnyLayout(VStackLayout(spacing: 1)) : AnyLayout(HStackLayout(spacing: 4))
-        return pair {
+        HStack(spacing: 4) {
             Image(systemName: symbol).font(.system(size: 22, weight: .semibold)).foregroundStyle(tint)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(height: 27)
             // No zero: a number appears with the first one.
-            if trend || count > 0 { Text(count, format: .number.notation(.compactName))
+            if count > 0 { Text(count, format: .number.notation(.compactName))
                 .font(.caption.weight(.semibold)).monospacedDigit().lineLimit(1)
                 .foregroundStyle(Color.textPrimary)
                 .contentTransition(.numericText()).animation(.snappy, value: count)
-                .fixedSize()
-                .opacity(count > 0 ? 1 : 0) }
+                .fixedSize() }
         }
-        .padding(.horizontal, trend ? 0 : 5)
-        .frame(minWidth: trend ? spine : 38).frame(height: 48)
+        .padding(.horizontal, 5)
+        .frame(minWidth: 38).frame(height: 48)
         .contentShape(Rectangle())
     }
 
@@ -500,7 +459,7 @@ struct PostPage: View {
             }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 19, weight: .semibold)).foregroundStyle(Color.textPrimary)
-                .frame(width: trend ? spine : 34, height: trend ? 38 : 48).contentShape(Rectangle())
+                .frame(width: 34, height: 48).contentShape(Rectangle())
         }
         .accessibilityLabel("Opcje posta")
     }
@@ -510,7 +469,7 @@ struct PostPage: View {
         Button { store.challenge(post) } label: {
             TrendMark(height: 20)
                 .foregroundStyle(Color.brand)
-                .frame(width: trend ? spine : 36, height: 48)
+                .frame(width: 36, height: 48)
                 .contentShape(Rectangle())
         }
         .switchedOff(store.isPrivate)

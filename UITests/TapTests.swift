@@ -121,11 +121,11 @@ final class TapTests: XCTestCase {
         var wrong = 0, asides = 0
         for (turn, step) in ([1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1] as [Double]).enumerated() {
             if aside, step > 0 {
-                // On the picture of a trend, which stands beside its ladder. On the comments a finger is a tap.
+                // On the picture of a trend, which stands over its ladder. On the comments a finger is a tap.
                 let ladder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pokaż post'")).allElementsBoundByIndex.map(\.frame)
-                    .first { !$0.isEmpty && $0.minY > 70 && $0.maxY < window.frame.height * 0.85 }
+                    .first { !$0.isEmpty && $0.minY > 280 && $0.minY < window.frame.height + 60 }
                 if let ladder {
-                    let y = ladder.midY / window.frame.height
+                    let y = (ladder.minY - 190) / window.frame.height
                     for _ in 0..<2 { drag(CGVector(dx: 0.26, dy: y), CGVector(dx: 0.03, dy: y), .fast, hold: 0); usleep(500_000) }
                     asides += 1
                 }
