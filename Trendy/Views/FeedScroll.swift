@@ -363,29 +363,177 @@ struct BarOnTheWay: View {
     let tap: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
-        let middle = bar.middle
+        let middle = bar.middle, light = scheme == .light
         let start = bar.header - 62 + bar.pulled + (refreshing ? 62 : 0)
         ZStack(alignment: .top) {
-            // The blur alone leaves a dark picture dark, and the name could not be read on it.
-            LinearGradient(stops: [.init(color: .canvas.opacity(0.72), location: 0), .init(color: .canvas.opacity(0.58), location: 0.4),
-                                   .init(color: .canvas.opacity(0.2), location: 0.75), .init(color: .canvas.opacity(0), location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-                .frame(height: 104).ignoresSafeArea(edges: .top).opacity(middle ? 1 : 0)
-                .animation(.easeInOut(duration: 0.35), value: middle)
+            // On the way through the feed only the very edge is a little soft. Under the name it is more: in the dark look
+            // the blur alone, without any shade, because a shade is seen coming and going.
+            EdgeBlur(near: middle, deep: middle && bar.shown && !light, still: reduceMotion)
+                .frame(height: EdgeBlur.height).ignoresSafeArea(edges: .top)
                 .allowsHitTesting(false).accessibilityHidden(true)
-            NameOnTheEdge(focus: focus, name: name, label: label, open: open, middle: middle, moves: !reduceMotion, soft: bar.shown && middle, tap: tap)
+            if light {
+                // Dark letters could not be read on a dark picture. It stays in its place and only fades.
+                LinearGradient(stops: [.init(color: .canvas.opacity(0.72), location: 0), .init(color: .canvas.opacity(0.58), location: 0.4),
+                                       .init(color: .canvas.opacity(0.2), location: 0.75), .init(color: .canvas.opacity(0), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 104).ignoresSafeArea(edges: .top).opacity(middle && bar.shown ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.35), value: middle && bar.shown)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+            NameOnTheEdge(focus: focus, name: name, label: label, open: open, middle: middle, moves: !reduceMotion,
+                          soft: light && bar.shown && middle, shadow: !light && middle, tap: tap)
                 .frame(height: 50)
                 .offset(y: middle ? 0 : start)
                 .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.18), value: middle)
+                .scaleEffect(bar.shown || reduceMotion ? 1 : 0.88, anchor: .top)
+                .opacity(bar.shown ? 1 : 0)
+                .offset(y: bar.shown || reduceMotion ? 0 : -14)
+                .allowsHitTesting(bar.shown).accessibilityHidden(!bar.shown)
+                .animation(.smooth(duration: 0.35), value: bar.shown)
         }
         .frame(maxWidth: .infinity, alignment: .top)
-        .scaleEffect(bar.shown || reduceMotion ? 1 : 0.88, anchor: .top)
-        .opacity(bar.shown ? 1 : 0)
-        .offset(y: bar.shown || reduceMotion ? 0 : -14)
-        .allowsHitTesting(bar.shown).accessibilityHidden(!bar.shown)
-        .animation(.smooth(duration: 0.35), value: bar.shown)
         .onAppear { bar.look(at: focus.view) }
+    }
+}
+
+/// The upper edge of the pictures out of focus, more and more towards the top. It has no colour of its own.
+private struct EdgeBlur: UIViewRepresentable {
+    static let height: CGFloat = 96
+    /// The narrow one that is always there on the way, and the one under the name.
+    let near: Bool, deep: Bool
+    let still: Bool
+
+    func makeUIView(context: Context) -> Pane { Pane() }
+    func updateUIView(_ pane: Pane, context: Context) {
+        pane.near.go(near ? 0.09 : 0, still: still)
+        pane.deep.go(deep ? 0.3 : 0, still: still)
+    }
+
+    @MainActor final class Pane: UIView {
+        let near = Blur(height: 30), deep = Blur(height: EdgeBlur.height)
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            addSubview(deep)
+            addSubview(near)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            for blur in [near, deep] { blur.frame = CGRect(x: 0, y: 0, width: bounds.width, height: blur.height) }
+        }
+    }
+
+    /// A blur of the system that is stopped early on its way to its full strength.
+    @MainActor final class Blur: UIVisualEffectView {
+        let height: CGFloat
+        private let fade = Fade()
+        private var way: UIViewPropertyAnimator?
+        private var clock: CADisplayLink?
+        private var strength: CGFloat = 0
+        private var from: CGFloat = 0, to: CGFloat = 0
+        private var began: CFTimeInterval = 0
+
+        init(height: CGFloat) {
+            self.height = height
+            super.init(effect: nil)
+            mask = fade
+            isHidden = true
+            // In the background the system runs such an animation to its end.
+            NotificationCenter.default.addObserver(self, selector: #selector(again), name: UIApplication.willEnterForegroundNotification, object: nil)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            fade.frame = bounds
+        }
+
+        override func willMove(toWindow window: UIWindow?) {
+            super.willMove(toWindow: window)
+            guard window == nil else { return }
+            clock?.invalidate()
+            clock = nil
+            strength = to
+            drop()
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window != nil { again() }
+        }
+
+        func go(_ new: CGFloat, still: Bool) {
+            guard new != to else { return }
+            to = new
+            guard window != nil, !still else {
+                strength = new
+                show()
+                return
+            }
+            from = strength
+            began = CACurrentMediaTime()
+            guard clock == nil else { return }
+            clock = CADisplayLink(target: self, selector: #selector(step))
+            clock?.add(to: .main, forMode: .common)
+        }
+
+        @objc private func step() {
+            let part = min(1, (CACurrentMediaTime() - began) / 0.35)
+            strength = from + (to - from) * part * part * (3 - 2 * part)
+            if part >= 1 {
+                clock?.invalidate()
+                clock = nil
+            }
+            show()
+        }
+
+        @objc private func again() {
+            drop()
+            show()
+        }
+
+        private func drop() {
+            way?.stopAnimation(true)
+            way = nil
+            effect = nil
+        }
+
+        private func show() {
+            guard window != nil else { return }
+            isHidden = strength <= 0 || UIAccessibility.isReduceTransparencyEnabled
+            // Nothing is worked out while there is nothing to see.
+            guard !isHidden else { drop(); return }
+            if way == nil {
+                let new = UIViewPropertyAnimator(duration: 1, curve: .linear) { [weak self] in self?.effect = UIBlurEffect(style: .light) }
+                new.pausesOnCompletion = true
+                new.fractionComplete = 0
+                way = new
+                // What lies over the blur is its shade.
+                for shade in subviews.dropFirst() { shade.isHidden = true }
+            }
+            way?.fractionComplete = strength
+        }
+    }
+
+    private final class Fade: UIView {
+        override class var layerClass: AnyClass { CAGradientLayer.self }
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            guard let layer = layer as? CAGradientLayer else { return }
+            layer.colors = [1, 0.9, 0.45, 0].map { UIColor.black.withAlphaComponent($0).cgColor }
+            layer.locations = [0, 0.4, 0.72, 1]
+        }
+
+        required init?(coder: NSCoder) { nil }
     }
 }
 
@@ -427,12 +575,15 @@ struct NameOnTheEdge: UIViewRepresentable {
     let middle: Bool
     let moves: Bool
     let soft: Bool
+    /// A little of it close around the letters, for a bright picture.
+    let shadow: Bool
     let tap: () -> Void
 
     func makeUIView(context: Context) -> Strip { Strip() }
 
     func updateUIView(_ strip: Strip, context: Context) {
         strip.soften(soft ? focus.view : nil)
+        strip.shadow = shadow
         strip.tap = tap
         strip.say(name, label, open: open)
         strip.go(middle, gliding: moves)
@@ -440,6 +591,7 @@ struct NameOnTheEdge: UIViewRepresentable {
 
     @MainActor final class Strip: UIView {
         fileprivate var tap: (() -> Void)?
+        fileprivate var shadow = false { didSet { button.layer.shadowOpacity = shadow ? 0.5 : 0 } }
         private var middle = false
         private let button = UIButton(type: .system)
         private var edge: UIInteraction?
@@ -448,6 +600,9 @@ struct NameOnTheEdge: UIViewRepresentable {
         override init(frame: CGRect) {
             super.init(frame: frame)
             button.addAction(UIAction { [weak self] _ in self?.tap?() }, for: .touchUpInside)
+            button.layer.shadowColor = UIColor.black.cgColor
+            button.layer.shadowRadius = 4
+            button.layer.shadowOffset = .zero
             addSubview(button)
             if #available(iOS 26.0, *) {
                 let edge = UIScrollEdgeElementContainerInteraction()
