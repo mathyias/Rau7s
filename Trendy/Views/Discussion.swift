@@ -248,6 +248,8 @@ struct CommentsWindow: View {
         }
         .foregroundStyle(Color.textPrimary)
         .tint(Color.brand)
+        // There is a lot to read here, and a bright spot of the picture behind the glass came up right under the words.
+        .background(Color.canvas.opacity(0.78).ignoresSafeArea())
         .presentationDetents([OptionSheet.tall])
         .optionSheet(scheme)
         .task {
