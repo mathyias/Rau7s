@@ -367,11 +367,16 @@ struct BarOnTheWay: View {
 
     var body: some View {
         let middle = bar.middle, light = scheme == .light
+        #if DEBUG
+        let own = ScreenTour.screen?.hasSuffix("-own") == true && !light
+        #else
+        let own = false
+        #endif
         let start = bar.header - 62 + bar.pulled + (refreshing ? 62 : 0)
         ZStack(alignment: .top) {
             // On the way through the feed only the very edge is a little soft. Under the name it is more: in the dark look
             // the blur alone, without any shade, because a shade is seen coming and going.
-            EdgeBlur(near: middle, deep: middle && bar.shown && !light, still: reduceMotion)
+            EdgeBlur(near: middle, deep: middle && bar.shown && own, still: reduceMotion)
                 .frame(height: EdgeBlur.height).ignoresSafeArea(edges: .top)
                 .allowsHitTesting(false).accessibilityHidden(true)
             if light {
@@ -384,7 +389,7 @@ struct BarOnTheWay: View {
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
             NameOnTheEdge(focus: focus, name: name, label: label, open: open, middle: middle, moves: !reduceMotion,
-                          soft: light && bar.shown && middle, shadow: !light && middle, tap: tap)
+                          soft: !own && bar.shown && middle, shadow: !light && middle, tap: tap)
                 .frame(height: 50)
                 .offset(y: middle ? 0 : start)
                 .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.18), value: middle)
