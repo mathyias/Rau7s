@@ -582,7 +582,7 @@ private struct Timeline: View {
                     ConversationPane(focus: focus, writes: writes).frame(width: layout.panel)
                 }
             }
-            .overlay(alignment: .topLeading) { choices(topInset: proxy.safeAreaInsets.top) }
+            .overlay(alignment: .topLeading) { choices(topInset: proxy.safeAreaInsets.top, column: proxy.size.width - (wide ? layout.panel + 1 : 0)) }
             #if DEBUG
             .overlay(alignment: .bottomLeading) { if ScreenTour.screen?.hasPrefix("scroll") == true { ScrollReport(focus: focus) } }
             #endif
@@ -643,7 +643,7 @@ private struct Timeline: View {
             choosing(true)
         }
         .task {
-            guard let screen = ScreenTour.screen, ["feeddown", "feedup"].contains(screen) else { return }
+            guard let screen = ScreenTour.screen, ["feeddown", "feedup", "feedupmenu"].contains(screen) else { return }
             for _ in 0..<60 where store.loading || !met { try? await Task.sleep(for: .milliseconds(250)) }
             try? await Task.sleep(for: .seconds(2))
             guard let view = focus.view else { return }
@@ -652,7 +652,8 @@ private struct Timeline: View {
             view.setContentOffset(CGPoint(x: 0, y: (view.bounds.height - inset.top - inset.bottom) * 2 - inset.top), animated: true)
             try? await Task.sleep(for: .seconds(1))
             focus.settle()
-            focus.bar.pose(screen == "feedup")
+            focus.bar.pose(screen != "feeddown")
+            if screen == "feedupmenu" { try? await Task.sleep(for: .seconds(1)); choosing(true) }
         }
         .task {
             guard ScreenTour.screen == "swipe" else { return }
@@ -700,7 +701,7 @@ private struct Timeline: View {
                         .scrollTargetBehavior(OnePage())
                         .modifier(FeedTracking(focus: focus, bar: focus.bar) { refresh() })
                         .clipped()
-                        .overlay(alignment: .topLeading) { BarOnTheWay(bar: focus.bar) { feedPicker() }.padding(.top, topInset < 8 ? 10 : 0) }
+                        .overlay(alignment: .top) { BarOnTheWay(bar: focus.bar) { feedPicker() } }
                         .overlay(alignment: .top) { PullHint(pull: focus.pull, refreshing: refreshing) }
                         .onChange(of: rises) {
                             // From far away only the last posts are run through: building all of them on the way would stumble.
@@ -786,8 +787,10 @@ private struct Timeline: View {
     private func choosing(_ on: Bool) { withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) { picking = on } }
 
     /// The small list right under the name it hangs from. A tap beside it closes it.
-    @ViewBuilder private func choices(topInset: CGFloat) -> some View {
+    @ViewBuilder private func choices(topInset: CGFloat, column: CGFloat) -> some View {
         if picking {
+            // Under the name wherever that stands: at the left beside the Drops, or in the middle over the pictures.
+            let middle = focus.bar.shown
             ZStack(alignment: .topLeading) {
                 Color.clear.contentShape(Rectangle()).ignoresSafeArea()
                     .onTapGesture { choosing(false) }
@@ -801,7 +804,8 @@ private struct Timeline: View {
                 // The picture under the glass must not come up through the words.
                 .background(Color.canvas.opacity(0.6), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .glassPanel()
-                .padding(.leading, 10).padding(.top, (topInset < 8 ? 10 : 0) + DropRow.size + 2)
+                .padding(.leading, middle ? max(10, (column - 208) / 2) : 10)
+                .padding(.top, middle ? 52 : (topInset < 8 ? 10 : 0) + DropRow.size + 2)
                 .accessibilityElement(children: .contain)
                 .accessibilityAddTraits(.isModal)
                 .accessibilityAction(.escape) { choosing(false) }

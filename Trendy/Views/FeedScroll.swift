@@ -294,22 +294,36 @@ final class FeedBar: ObservableObject {
     #endif
 }
 
+/// It stands in the middle, on the picture itself: the top of the picture turns soft under it, without an edge, as under
+/// the bars of the system.
 struct BarOnTheWay<Content: View>: View {
     @ObservedObject var bar: FeedBar
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
+        ZStack(alignment: .top) {
             if bar.shown {
+                ZStack {
+                    Rectangle().fill(.ultraThinMaterial)
+                        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.4),
+                                                     .init(color: .black.opacity(0.4), location: 0.72), .init(color: .clear, location: 1)],
+                                             startPoint: .top, endPoint: .bottom))
+                    // In the colour of the page, so that the words can be read on any picture.
+                    LinearGradient(stops: [.init(color: .canvas.opacity(0.62), location: 0), .init(color: .canvas.opacity(0.45), location: 0.42),
+                                           .init(color: .canvas.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                }
+                .frame(height: 104).ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false).accessibilityHidden(true)
+                .transition(.opacity)
                 content
-                    .padding(.leading, 14).padding(.trailing, 6).frame(height: 42)
-                    .liquidGlass(Capsule())
+                    .padding(.leading, 8).frame(height: 44)
                     .dynamicTypeSize(...DynamicTypeSize.large)
-                    .padding(.leading, 10).padding(.top, 6)
+                    .padding(.top, 6)
                     .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
             }
         }
+        .frame(maxWidth: .infinity, alignment: .top)
         .animation(.easeOut(duration: 0.22), value: bar.shown)
     }
 }
