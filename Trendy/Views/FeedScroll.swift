@@ -342,6 +342,14 @@ struct BarOnTheWay<Content: View>: View {
     }
 }
 
+/// The edge of a list under what stands on it: soft, never a strip with a line. Said to SwiftUI, which otherwise puts its
+/// own choice back on the list whenever it draws it.
+struct SoftEdge: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) { content.scrollEdgeEffectStyle(.soft, for: .top) } else { content }
+    }
+}
+
 /// The name as a control of the system on the edge of the list. The system itself softens the pictures that go under it.
 @available(iOS 26.0, *)
 struct NameOnTheEdge: UIViewRepresentable {
@@ -359,10 +367,7 @@ struct NameOnTheEdge: UIViewRepresentable {
     }
 
     func updateUIView(_ strip: Strip, context: Context) {
-        if strip.edge.scrollView !== focus.view {
-            strip.edge.scrollView = focus.view
-            focus.view?.topEdgeEffect.style = .soft
-        }
+        if strip.edge.scrollView !== focus.view { strip.edge.scrollView = focus.view }
         strip.tap = tap
         strip.say(name, label, open: open)
     }

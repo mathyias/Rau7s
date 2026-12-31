@@ -697,6 +697,7 @@ private struct Timeline: View {
                         .scrollIndicators(.hidden)
                         // One page at a time: a post is always whole on the screen.
                         .scrollTargetBehavior(OnePage())
+                        .modifier(SoftEdge())
                         .modifier(FeedTracking(focus: focus, bar: focus.bar) { refresh() })
                         .clipped()
                         .overlay(alignment: .top) {
