@@ -366,12 +366,12 @@ struct BarOnTheWay: View {
         let way = reduceMotion ? (bar.way < 0.5 ? 0 : 1) : bar.way
         let start = bar.header - 62 + bar.pulled + (refreshing ? 62 : 0)
         ZStack(alignment: .top) {
-            if #unavailable(iOS 26.0) {
-                LinearGradient(stops: [.init(color: .canvas.opacity(0.85), location: 0), .init(color: .canvas.opacity(0), location: 1)],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: 96).ignoresSafeArea(edges: .top).opacity(way)
-                    .allowsHitTesting(false).accessibilityHidden(true)
-            }
+            // The blur alone leaves a dark picture dark, and the name could not be read on it.
+            LinearGradient(stops: [.init(color: .canvas.opacity(0.72), location: 0), .init(color: .canvas.opacity(0.58), location: 0.4),
+                                   .init(color: .canvas.opacity(0.2), location: 0.75), .init(color: .canvas.opacity(0), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 104).ignoresSafeArea(edges: .top).opacity(way)
+                .allowsHitTesting(false).accessibilityHidden(true)
             NameOnTheEdge(focus: focus, name: name, label: label, open: open, way: way, soft: bar.shown && way > 0.55, tap: tap)
                 .frame(height: 50)
                 .offset(y: start * (1 - way))

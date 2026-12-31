@@ -79,7 +79,6 @@ struct PostCardPage: View {
         .scrollIndicators(.hidden)
         .modifier(SoftEdge())
         .modifier(FeedTracking(focus: focus))
-        .clipped()
         .frame(width: size.width, height: size.height)
     }
 }

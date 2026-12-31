@@ -700,7 +700,6 @@ private struct Timeline: View {
                         .scrollIndicators(.hidden)
                         .modifier(SoftEdge())
                         .modifier(FeedTracking(focus: focus, bar: focus.bar) { refresh() })
-                        .clipped()
                         .overlay(alignment: .top) {
                             BarOnTheWay(bar: focus.bar, focus: focus, name: friendsOnly ? String(localized: "Znajomi") : String(localized: "Dla Ciebie"),
                                         label: friendsOnly ? String(localized: "Feed: Znajomi") : String(localized: "Feed: Dla Ciebie"),
