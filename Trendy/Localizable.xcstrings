@@ -6641,46 +6641,6 @@
         }
       }
     },
-    "Zgłoszenie jest anonimowe. Ukryjemy ten post w Twoim feedzie.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Meldung ist anonym. Wir blenden diesen Beitrag in deinem Feed aus."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The report is anonymous. We'll hide this post from your feed."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La denuncia es anónima. Ocultaremos esta publicación de tu feed."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le signalement est anonyme. Nous masquerons ce post de ton fil."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La segnalazione è anonima. Nasconderemo questo post dal tuo feed."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zgłoszenie jest anonimowe. Ukryjemy ten post w Twoim feedzie."
-          }
-        }
-      }
-    },
     "Usuń post": {
       "localizations": {
         "de": {
@@ -14037,46 +13997,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nie udało się wczytać tego zdjęcia."
-          }
-        }
-      }
-    },
-    "Zdjęcie profilowe": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Profilbild"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Profile picture"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto de perfil"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Photo de profil"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Foto profilo"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zdjęcie profilowe"
           }
         }
       }
@@ -28881,46 +28801,6 @@
         }
       }
     },
-    "Post zostaje na Twoim profilu. Drop znika po 24 godzinach.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A post stays on your profile. A Drop is gone after 24 hours."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ein Beitrag bleibt auf deinem Profil. Ein Drop verschwindet nach 24 Stunden."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Une publication reste sur ton profil. Un Drop disparaît après 24 heures."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una publicación se queda en tu perfil. Un Drop desaparece a las 24 horas."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un post resta sul tuo profilo. Un Drop sparisce dopo 24 ore."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Post zostaje na Twoim profilu. Drop znika po 24 godzinach."
-          }
-        }
-      }
-    },
     "Drop dla znajomych": {
       "localizations": {
         "en": {
@@ -29317,46 +29197,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opcje Dropa"
-          }
-        }
-      }
-    },
-    "Post zostaje na profilu i można go trendować.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A post stays on your profile and can be trended."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ein Beitrag bleibt auf dem Profil und kann mitgetrendet werden."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Une publication reste sur le profil et peut lancer une tendance."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una publicación se queda en el perfil y puede ser tendencia."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un post resta sul profilo e può diventare tendenza."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Post zostaje na profilu i można go trendować."
           }
         }
       }
@@ -39372,6 +39212,86 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Zostaje na profilu": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stays on your profile"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bleibt in deinem Profil"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reste sur ton profil"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se queda en tu perfil"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resta sul tuo profilo"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zostaje na profilu"
+          }
+        }
+      }
+    },
+    "Znika po 24 godzinach": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gone after 24 hours"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschwindet nach 24 Stunden"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disparaît après 24 heures"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desaparece a las 24 horas"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sparisce dopo 24 ore"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znika po 24 godzinach"
           }
         }
       }

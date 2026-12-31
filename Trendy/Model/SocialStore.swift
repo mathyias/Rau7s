@@ -694,7 +694,7 @@ private final class BackgroundGrant {
 enum ReportReason: String, CaseIterable, Identifiable {
     case spam, inappropriate, harassment, rights, other
     var id: String { rawValue }
-    var title: LocalizedStringKey {
+    var title: LocalizedStringResource {
         switch self {
         case .spam: "Spam"
         case .inappropriate: "Nieodpowiednie treści"

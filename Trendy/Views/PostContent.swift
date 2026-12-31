@@ -39,7 +39,6 @@ struct PostPage: View {
     @State private var listening: String?
     @State private var editing = false
     @State private var deleting = false
-    @State private var reporting = false
     @State private var pinch: CGFloat = 1
     @State private var pan: CGSize = .zero
     /// The caption is opened.
@@ -147,12 +146,6 @@ struct PostPage: View {
         .fullScreenCover(isPresented: $editing) {
             EditCaptionView(caption: post.caption, place: post.place) { text, unplaced in try await store.edit(post.id, caption: text, unplaced: unplaced) }
         }
-        .choice("Dlaczego zgłaszasz ten post?", message: "Zgłoszenie jest anonimowe. Ukryjemy ten post w Twoim feedzie.",
-                isPresented: $reporting) {
-            for reason in ReportReason.allCases {
-                Choice(reason.title, reason.symbol) { Task { await store.report(post, reason: reason) } }
-            }
-        }
         .choice("Usunąć ten post?", message: "Usuniesz też komentarze i polubienia. Tej operacji nie można cofnąć.",
                 isPresented: $deleting) {
             Choice("Usuń post", nil, .destructive) { store.remove(post.id) }
@@ -162,10 +155,10 @@ struct PostPage: View {
             if ScreenTour.screen == "caption-long-open" { try? await Task.sleep(for: .seconds(2)); read(true) }
         }
         .task {
-            guard let screen = ScreenTour.screen, ["report", "ask"].contains(screen), !ScreenTour.posed else { return }
+            guard ScreenTour.screen == "ask", !ScreenTour.posed else { return }
             ScreenTour.posed = true
             try? await Task.sleep(for: .seconds(2))
-            if screen == "report" { reporting = true } else { deleting = true }
+            deleting = true
         }
         #endif
     }
@@ -487,7 +480,7 @@ struct PostPage: View {
                 }
             }
             if mine {
-                Choice("Zapisz na telefon", "square.and.arrow.down", quick: true) { PhoneSaver.shared.keep { try await PhoneCopy.of(post, store) } }
+                Choice("Zapisz na telefon", "square.and.arrow.down") { PhoneSaver.shared.keep { try await PhoneCopy.of(post, store) } }
             }
             if let song, song.online, let page = URL(string: song.link) {
                 Choice("Cały utwór", "arrow.up.right") { UIApplication.shared.open(page) }
@@ -502,7 +495,9 @@ struct PostPage: View {
                 }
                 Choice("Usuń post", "trash", .destructive) { deleting = true }
             } else {
-                Choice("Zgłoś post", "flag", .destructive) { reporting = true }
+                Choice("Zgłoś post", "flag", asks: "Dlaczego zgłaszasz ten post?", answers: ReportReason.choices { reason in
+                    Task { await store.report(post, reason: reason) }
+                })
             }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 19, weight: .semibold)).foregroundStyle(Color.textPrimary)

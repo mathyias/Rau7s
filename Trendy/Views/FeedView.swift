@@ -399,7 +399,7 @@ struct FeedView: View {
             selected = .profile
             if let friend { profilePath = [.friends(store.viewer), .profile(friend)] }
         case "link": if let busiest { push.link = AppLink(AppLink.post(busiest.id).url) }
-        case "drop", "drop-caption-long", "drop-caption-long-open", "drophold", "dropown", "dropvisit", "dropagain":
+        case "drop", "drop-caption-long", "drop-caption-long-open", "drophold", "dropown", "dropvisit", "dropagain", "dropmenu":
             if let person = screen != "dropown" ? store.droppers.first : store.viewer { store.watch(person, row: true) }
         case "person", "closed":
             selected = .discover
