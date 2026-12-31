@@ -1,6 +1,6 @@
 name: iOS UI tests
 
-# Runs the Duo and iPad UI tests against the real Firebase project with the dedicated test account.
+# Runs the UI tests against the real Firebase project with the dedicated test account.
 # Started by hand only: Actions -> iOS UI tests -> Run workflow. Kept apart from the simulator build
 # because compiling the test target has hung the single macOS runner on CI.
 on:
@@ -67,7 +67,8 @@ jobs:
           TOUR_EMAIL: ${{ secrets.UITEST_EMAIL }}
           TOUR_PASSWORD: ${{ secrets.UITEST_PASSWORD }}
         run: ./tools/screens.sh
-      - name: Verify horizontal paging and safe areas on iOS 27
+      - name: Taps go where they should
+        # No pictures leave the machine from here: the repository is public and they would show what people posted.
         if: inputs.mode == 'tests'
         timeout-minutes: 30
         # Signs in to the real Firebase project with a dedicated test account. Without the
@@ -76,15 +77,3 @@ jobs:
           TEST_RUNNER_UITEST_EMAIL: ${{ secrets.UITEST_EMAIL }}
           TEST_RUNNER_UITEST_PASSWORD: ${{ secrets.UITEST_PASSWORD }}
         run: ./tools/ui-test.sh
-      - name: Export simulator screenshots
-        if: always() && inputs.mode == 'tests'
-        continue-on-error: true
-        run: xcrun xcresulttool export attachments --path build/Feed-*.xcresult --output-path screenshots
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always() && inputs.mode == 'tests'
-        continue-on-error: true
-        with:
-          name: feed-ios27
-          path: screenshots/
-          retention-days: 7
-          if-no-files-found: warn
