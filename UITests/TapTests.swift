@@ -117,7 +117,7 @@ final class TapTests: XCTestCase {
         }
         var wrong = 0
         for speed in [XCUIGestureVelocity.default, .fast, .slow] {
-            for step in [1, 1, 1, 1, 1, -1, -1, -1, -1, -1] as [Double] {
+            for step in [1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1] as [Double] {
                 let before = place()
                 if step > 0 { drag(0.68, 0.3, speed) } else { drag(0.3, 0.68, speed) }
                 usleep(900_000)

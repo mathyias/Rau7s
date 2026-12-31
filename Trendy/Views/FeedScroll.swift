@@ -10,6 +10,7 @@ final class FeedFocus: ObservableObject {
     let key = UUID().uuidString + "/"
     let motion = FeedMotion()
     let pull = FeedPull()
+    let bar = FeedBar()
     @Published private(set) var current: String?
     /// The contender each trend shows, by the first post of the trend.
     @Published private var chosen: [String: String] = [:]
@@ -154,6 +155,7 @@ private final class ProbeClock: NSObject {
 /// Where the feed is, in pages, and every turn it took on the way: UITests/TapTests.swift reads it.
 struct ScrollReport: View {
     let focus: FeedFocus
+    @EnvironmentObject private var store: SocialStore
     @State private var text = "-"
 
     var body: some View {
@@ -170,7 +172,8 @@ struct ScrollReport: View {
                         if new != way { turns.append(last); way = new }
                         last = now
                     }
-                    let line = String(format: "%.2f of %.2f at %d turns ", now, view.contentSize.height / view.bounds.height, focus.index)
+                    let line = String(format: "%.2f of %.2f at %d trend %d turns ", now, view.contentSize.height / view.bounds.height, focus.index,
+                                      focus.current.map { store.trend(of: $0).count } ?? 0)
                         + turns.suffix(8).map { String(format: "%.2f", $0) }.joined(separator: " ")
                     if line != text { text = line }
                 }
@@ -212,6 +215,7 @@ struct ScrollFinder: UIViewRepresentable {
 /// refresh. Needs iOS 18; before that the films still play, and the house in the menu refreshes.
 struct FeedTracking: ViewModifier {
     let focus: FeedFocus
+    var bar: FeedBar?
     var onRelease: (() -> Void)?
 
     func body(content: Content) -> some View {
@@ -227,6 +231,13 @@ struct FeedTracking: ViewModifier {
                     (max(0, -(geometry.contentOffset.y + geometry.contentInsets.top)) / 2).rounded(.down) * 2
                 } action: { _, pulled in
                     focus.pull.set(pulled)
+                }
+                .onScrollGeometryChange(for: CGPoint.self) { geometry in
+                    guard bar != nil else { return .zero }
+                    // Where the list is, in steps, and how high a page is.
+                    return CGPoint(x: geometry.containerSize.height, y: (geometry.contentOffset.y / 8).rounded() * 8)
+                } action: { _, now in
+                    bar?.moved(to: now.y, page: now.x, held: focus.pull.held)
                 }
         } else {
             content
@@ -250,6 +261,63 @@ struct InView: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// Whether the name of the feed is shown over the pictures: it comes when a finger moves the feed back up and goes when it
+/// moves on. The first page has it above its picture.
+@MainActor
+final class FeedBar: ObservableObject {
+    @Published private(set) var shown = false
+    /// The furthest point the feed came to since the last change.
+    private var turn: CGFloat = 0
+
+    func moved(to y: CGFloat, page: CGFloat, held: Bool) {
+        guard page > 0 else { return }
+        if y < page * 0.9 {
+            turn = y
+            if shown { shown = false }
+        } else if shown {
+            turn = min(turn, y)
+            if held, y - turn > 32 { shown = false; turn = y }
+        } else {
+            turn = max(turn, y)
+            // Back to the first page there is nothing to show: it has its own.
+            if held, turn - y > 32, y > page { shown = true; turn = y }
+        }
+    }
+
+    #if DEBUG
+    func pose(_ on: Bool) { shown = on }
+    #endif
+}
+
+struct BarOnTheWay<Content: View>: View {
+    @ObservedObject var bar: FeedBar
+    @ViewBuilder let content: Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            if bar.shown {
+                content
+                    .padding(.leading, 14).padding(.trailing, 6).frame(height: 42)
+                    .liquidGlass(Capsule())
+                    .dynamicTypeSize(...DynamicTypeSize.large)
+                    .padding(.leading, 10).padding(.top, 6)
+                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.easeOut(duration: 0.22), value: bar.shown)
+    }
+}
+
+/// What stands at the top of a picture makes room for the name of the feed.
+struct UnderBar: ViewModifier {
+    @ObservedObject var bar: FeedBar
+
+    func body(content: Content) -> some View {
+        content.offset(y: bar.shown ? 48 : 0).animation(.easeOut(duration: 0.22), value: bar.shown)
     }
 }
 
@@ -293,5 +361,63 @@ struct PullHint: View {
         }
         .accessibilityHidden(true)
         .sensoryFeedback(.impact(weight: .medium), trigger: pull.held && pull.armed) { _, armed in armed }
+    }
+}
+
+/// The contenders of a trend beside each other. The list only ever moves itself sideways: a place asked for by the name of
+/// what is on it is looked for in every list around it as well, and pulled the feed back whenever a trend came into view.
+struct Contenders<Content: View>: View {
+    let ids: [String]
+    @Binding var chosen: String?
+    let width: CGFloat
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        let list = ScrollView(.horizontal) { LazyHStack(spacing: 0) { content }.scrollTargetLayout() }
+            .scrollIndicators(.hidden)
+            .scrollTargetBehavior(.paging)
+        if #available(iOS 18.0, *) {
+            list.modifier(Sideways(ids: ids, chosen: $chosen, width: width))
+        } else {
+            list.scrollPosition(id: $chosen)
+        }
+    }
+}
+
+@available(iOS 18.0, *)
+private struct Sideways: ViewModifier {
+    /// What the list does now. Nothing is drawn from it.
+    private final class Hand {
+        var moves = false
+        var place = 0
+    }
+
+    let ids: [String]
+    @Binding var chosen: String?
+    let width: CGFloat
+    @State private var position = ScrollPosition(x: 0)
+    @State private var hand = Hand()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .onScrollPhaseChange { _, phase in hand.moves = phase == .interacting || phase == .decelerating }
+            .onScrollGeometryChange(for: Int.self) { geometry in
+                width > 0 ? Int((geometry.contentOffset.x / width).rounded()) : 0
+            } action: { _, place in
+                hand.place = place
+                if hand.moves, ids.indices.contains(place), chosen != ids[place] { chosen = ids[place] }
+            }
+            .onAppear { go() }
+            .onChange(of: chosen) { old, _ in go(gliding: old != nil && !reduceMotion) }
+            // Others come in before it, or the phone is unfolded: it stays the one that is shown.
+            .onChange(of: ids) { go() }
+            .onChange(of: width) { go(anyway: true) }
+    }
+
+    private func go(gliding: Bool = false, anyway: Bool = false) {
+        guard !hand.moves, let chosen, let place = ids.firstIndex(of: chosen), anyway || place != hand.place else { return }
+        withAnimation(gliding ? .snappy : nil) { position.scrollTo(x: CGFloat(place) * width) }
     }
 }
