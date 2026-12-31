@@ -316,10 +316,14 @@ struct BarOnTheWay<Content: View>: View {
 
 /// What stands at the top of a picture makes room for the name of the feed.
 struct UnderBar: ViewModifier {
-    @ObservedObject var bar: FeedBar
+    let bar: FeedBar
+    @State private var lower = false
 
     func body(content: Content) -> some View {
-        content.offset(y: bar.shown ? 48 : 0).animation(.easeOut(duration: 0.22), value: bar.shown)
+        content
+            .padding(.top, lower ? 48 : 0)
+            .animation(.easeOut(duration: 0.22), value: lower)
+            .onReceive(bar.$shown) { lower = $0 }
     }
 }
 
