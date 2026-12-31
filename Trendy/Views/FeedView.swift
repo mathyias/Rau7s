@@ -596,6 +596,7 @@ private struct Timeline: View {
         .onChange(of: store.suited) { startOver() }
         .onAppear {
             focus.onChange = { prefetch(around: $0) }
+            focus.passing = { ahead(of: $0) }
             focus.watched = { store.watched($0, seconds: $1) }
             focus.settle()
         }
@@ -643,16 +644,19 @@ private struct Timeline: View {
             choosing(true)
         }
         .task {
-            guard let screen = ScreenTour.screen, ["feeddown", "feedup", "feedupmenu"].contains(screen) else { return }
+            guard let screen = ScreenTour.screen, ["feedway", "feeddown", "feedup", "feedupmenu"].contains(screen) else { return }
             for _ in 0..<60 where store.loading || !met { try? await Task.sleep(for: .milliseconds(250)) }
             try? await Task.sleep(for: .seconds(2))
             guard let view = focus.view else { return }
-            let inset = view.adjustedContentInset
             // Gliding, as under a finger: the pages of a list that is simply put somewhere else are not told of changes.
-            view.setContentOffset(CGPoint(x: 0, y: (view.bounds.height - inset.top - inset.bottom) * 2 - inset.top), animated: true)
-            try? await Task.sleep(for: .seconds(1))
+            func glide(_ way: CGFloat) async {
+                view.setContentOffset(CGPoint(x: 0, y: view.contentOffset.y + way), animated: true)
+                try? await Task.sleep(for: .seconds(1))
+            }
+            if screen == "feedway" { await glide(focus.bar.header * 0.55); return }
+            await glide(view.bounds.height * 1.6)
+            if screen != "feeddown" { await glide(-90) }
             focus.settle()
-            focus.bar.pose(screen != "feeddown")
             if screen == "feedupmenu" { try? await Task.sleep(for: .seconds(1)); choosing(true) }
         }
         .task {
@@ -687,23 +691,19 @@ private struct Timeline: View {
                         ScrollView {
                             LazyVStack(spacing: 0) {
                                 PostPages(posts: posts, pages: pages, focus: focus, size: proxy.size, beside: wide, chances: !friendsOnly,
-                                          top: AnyView(header(topInset: topInset)), topHeight: Self.header(topInset)) { writes += 1 }
+                                          top: AnyView(header(topInset: topInset, over: true))) { writes += 1 }
                                 foot(more: more)
                             }
-                            .scrollTargetLayout()
                             .padding(.top, refreshing ? 62 : 0)
                             .background { ScrollFinder(focus: focus) }
                         }
                         .scrollIndicators(.hidden)
-                        // One page at a time: a post is always whole on the screen.
-                        .scrollTargetBehavior(OnePage())
                         .modifier(SoftEdge())
                         .modifier(FeedTracking(focus: focus, bar: focus.bar) { refresh() })
-                        .clipped()
                         .overlay(alignment: .top) {
                             BarOnTheWay(bar: focus.bar, focus: focus, name: friendsOnly ? String(localized: "Znajomi") : String(localized: "Dla Ciebie"),
                                         label: friendsOnly ? String(localized: "Feed: Znajomi") : String(localized: "Feed: Dla Ciebie"),
-                                        open: picking, tap: { choosing(!picking) }) { feedPicker() }
+                                        open: picking, refreshing: refreshing) { choosing(!picking) }
                         }
                         .overlay(alignment: .top) { PullHint(pull: focus.pull, refreshing: refreshing) }
                         .onChange(of: rises) {
@@ -776,7 +776,7 @@ private struct Timeline: View {
         Button { choosing(!picking) } label: {
             HStack(alignment: .lastTextBaseline, spacing: 4) {
                 Text(friendsOnly ? "Znajomi" : "Dla Ciebie").font(.heading(17)).lineLimit(1).fixedSize()
-                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.brand)
+                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.textPrimary)
                     .rotationEffect(.degrees(picking ? 180 : 0))
             }
             .foregroundStyle(Color.textPrimary)
@@ -793,7 +793,7 @@ private struct Timeline: View {
     @ViewBuilder private func choices(topInset: CGFloat, column: CGFloat) -> some View {
         if picking {
             // Under the name wherever that stands: at the left beside the Drops, or in the middle over the pictures.
-            let middle = focus.bar.shown
+            let middle = focus.bar.way > 0.5
             ZStack(alignment: .topLeading) {
                 Color.clear.contentShape(Rectangle()).ignoresSafeArea()
                     .onTapGesture { choosing(false) }
@@ -838,12 +838,15 @@ private struct Timeline: View {
 
     /// What the feed shows and the Drops. The name of the app stands above the menu of the Duo; here it would only take
     /// their room.
-    private func header(topInset: CGFloat) -> some View {
+    /// `over`: the name itself stands over the list (BarOnTheWay), here is only its room.
+    private func header(topInset: CGFloat, over: Bool = false) -> some View {
         HStack(spacing: 6) {
-            feedPicker()
+            if over { feedPicker().hidden() } else { feedPicker() }
             DropRow(quiet: notice != nil)
                 .overlay(alignment: .trailing) { HeaderIsland(notice: notice) }
+                .modifier(GivesWay(bar: focus.bar))
         }
+        .onAppear { focus.bar.header = Self.header(topInset) }
         .dynamicTypeSize(...DynamicTypeSize.large)
         .padding(.horizontal, 14)
         .padding(.top, topInset < 8 ? 10 : 0).padding(.bottom, 6)
@@ -897,6 +900,12 @@ private struct Timeline: View {
         }
     }
 
+    /// While the feed runs, the pictures that come next. The rest waits until it is still.
+    private func ahead(of id: String) {
+        guard let place = focus.order.firstIndex(of: id) else { return }
+        MediaLoader.prefetch(focus.order.dropFirst(place + 1).prefix(3).compactMap { store.library.post($0) }.compactMap { store.photo($0) })
+    }
+
     /// Pictures a few posts either side of the one in view are fetched ahead of the scroll.
     private func prefetch(around index: Int) {
         let list = listed
@@ -948,10 +957,8 @@ struct PostPages: View {
     var first: String?
     /// The first page opens with the window of its comments.
     var talks = false
-    /// What stands above the first post and scrolls away with it. All pages stay equally high, so that nothing under the
-    /// finger is ever laid out anew.
+    /// What stands above the first post and scrolls away with it.
     var top: AnyView?
-    var topHeight: CGFloat = 0
     var onTalk: (() -> Void)?
 
     var body: some View {
@@ -961,14 +968,10 @@ struct PostPages: View {
         ForEach(pages ?? posts.map(\.id), id: \.self) { id in
             if let root = known[id] {
                 VStack(spacing: 0) {
-                    if let top, id == (pages?.first ?? posts.first?.id) {
-                        top
-                        page(root, CGSize(width: size.width, height: max(1, size.height - topHeight)))
-                    } else {
-                        page(root, size)
-                    }
+                    if let top, id == (pages?.first ?? posts.first?.id) { top }
+                    page(root, size)
                 }
-                .frame(width: size.width, height: size.height, alignment: .top)
+                .frame(width: size.width, alignment: .top)
                 .id(id)
             } else if AdPlaces.number(id) != nil {
                 AdPage(page: id, size: size, focus: focus).id(id)

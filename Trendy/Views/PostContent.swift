@@ -71,31 +71,37 @@ struct PostPage: View {
     private var song: Song? { post.music.flatMap { SongBook.song($0) } }
 
     /// Room for the spine, a little more on the unfolded screen.
-    private var spine: CGFloat { size.width >= 420 ? 76 : 66 }
+    private var spine: CGFloat { size.width >= 420 ? 58 : 50 }
     /// Only a trend has a ladder to show beside the picture. The picture of an ordinary post has the whole width.
     private var media: CGSize {
         let width = max(120, size.width - (trend ? spine : 0))
         // Four to five, as the pictures are taken; what stands under it always keeps its room.
-        return CGSize(width: width, height: max(160, min(width * 1.25, size.height - names - (beside ? 6 : 62))))
+        return CGSize(width: width, height: max(160, min(width * 1.25, size.height - names - (beside ? 6 : 24))))
     }
     /// How high the lines about the author are, under the picture.
     private var names: CGFloat { trend ? 68 : 54 }
+    /// The comments under the post, and the room to the next one. Of a trend it is the same for every contender, so that
+    /// nothing moves when they change places.
+    private var ground: CGFloat { beside ? 18 : trend || post.commentsCount > 0 ? 88 : 62 }
+    /// A post is as high as what it is made of; the next one follows right under it.
+    private var high: CGFloat { max(media.height + names + ground, trend ? 360 : 0) }
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 stage
                     .frame(width: media.width, height: media.height)
-                    .overlay(alignment: .top) { sounds.modifier(UnderBar(bar: focus.bar)) }
+                    .overlay(alignment: .top) { sounds }
                     .clipped()
+                    .background { FocusMark(focus: focus, id: root) }
                     .modifier(InView { focus.see(root, $0) })
                 if trend { about.frame(width: media.width, alignment: .topLeading).layoutPriority(1) } else { row }
                 if !beside { foot }
                 Spacer(minLength: 0)
             }
-            if trend { side.frame(width: spine, height: size.height) }
+            if trend { side.frame(width: spine, height: high) }
         }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .frame(width: size.width, height: high, alignment: .topLeading)
         .clipped()
         .buttonStyle(.plain)
         .onAppear {
@@ -248,12 +254,11 @@ struct PostPage: View {
                     Text(post.closed ? "Komentarze są wyłączone" : "Dodaj komentarz…").font(.footnote).foregroundStyle(Color.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 } else {
-                    CommentStream(comments: post.previewSource, key: focus.key + post.id, roomy: size.height - media.height - names > 104)
+                    CommentStream(comments: post.previewSource, key: focus.key + post.id)
                 }
             }
             .padding(.leading, 14).padding(.trailing, 6).padding(.top, 8)
-            .frame(width: media.width, alignment: .topLeading)
-            .frame(maxHeight: .infinity, alignment: .topLeading)
+            .frame(width: media.width, height: ground, alignment: .topLeading)
             .contentShape(Rectangle())
         }
         .clipped()
@@ -385,7 +390,7 @@ struct PostPage: View {
     private var ladder: some View {
         let open = store.offersTrend(post)
         // The free place at the foot takes one step of the ladder.
-        let room = max(2, min(5, Int((size.height - (column == 0 ? 300 : 278)) / 46) - (open ? 1 : 0)))
+        let room = max(2, min(5, Int((high - (column == 0 ? 300 : 278)) / 46) - (open ? 1 : 0)))
         let start = max(0, min(place - 1 - room / 2, posts.count - room))
         return VStack(spacing: 5) {
             ForEach(Array(posts.dropFirst(start).prefix(room))) { item in
@@ -611,8 +616,6 @@ struct CommentStream: View {
     @ObservedObject private var stage = FilmStage.shared
     let comments: [Comment]
     let key: String
-    /// Room for three at a time instead of two.
-    var roomy = false
     @State private var shown: [Comment] = []
 
     private struct Run: Equatable {
@@ -637,7 +640,7 @@ struct CommentStream: View {
 
     var body: some View {
         let order = order
-        let most = roomy ? 3 : 2
+        let most = 2
         // The first ones are there from the start; nobody waits for them to come one by one.
         let rows = shown.isEmpty ? Array(order.prefix(most)) : shown
         VStack(alignment: .leading, spacing: 7) {

@@ -100,47 +100,55 @@ final class TapTests: XCTestCase {
         XCTAssertTrue(spam.exists, "The Drop went on under its menu")
     }
 
-    /// The feed goes one page at a time, down and back up, and stays where it was left. `aside`: every trend is moved on
-    /// to a further contender before it is left.
+    /// The feed goes as far as the finger does, down and back up, and stays where it was let go. `aside`: every trend is
+    /// moved on to a further contender before it is left. `lean`: a thumb goes in a bow and not straight; how much it goes
+    /// aside for every point it goes up or down. `flick`: let go in movement it runs on the same way, and never back.
     @MainActor
-    private func feedGoesBothWays(_ screen: String, aside: Bool = false, lean: Double = 0, speeds: [XCUIGestureVelocity] = [.default]) throws {
+    private func feedGoesBothWays(_ screen: String, aside: Bool = false, lean: Double = 0, flick: Bool = false) throws {
         executionTimeAllowance = 600
         let app = try open(screen)
         let report = app.staticTexts["scroll-report"].firstMatch
         XCTAssertTrue(report.waitForExistence(timeout: 90))
         XCTAssertTrue(app.buttons["Opcje posta"].firstMatch.waitForExistence(timeout: 60))
-        sleep(4)
+        // The posts are still coming in; a finger that meets a busy app is noticed late.
+        sleep(10)
+        let window = app.windows.firstMatch
         func place() -> Double { Double(report.label.split(separator: " ").first ?? "") ?? -1 }
-        func drag(_ from: CGVector, _ to: CGVector, _ speed: XCUIGestureVelocity) {
-            let page = app.windows.firstMatch
-            page.coordinate(withNormalizedOffset: from)
-                .press(forDuration: 0.02, thenDragTo: page.coordinate(withNormalizedOffset: to), withVelocity: speed, thenHoldForDuration: 0)
+        func drag(_ from: CGVector, _ to: CGVector, _ speed: XCUIGestureVelocity, hold: Double) {
+            window.coordinate(withNormalizedOffset: from)
+                .press(forDuration: 0.02, thenDragTo: window.coordinate(withNormalizedOffset: to), withVelocity: speed, thenHoldForDuration: hold)
         }
-        var wrong = 0
-        for speed in speeds {
-            for step in [1, 1, 1, 1, 1, -1, -1, -1, -1, -1] as [Double] {
-                if aside, step > 0 {
-                    for _ in 0..<2 { drag(CGVector(dx: 0.26, dy: 0.4), CGVector(dx: 0.03, dy: 0.4), .fast); usleep(500_000) }
+        var wrong = 0, asides = 0
+        for (turn, step) in ([1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1] as [Double]).enumerated() {
+            if aside, step > 0 {
+                // On the picture of a trend, which stands beside its ladder. On the comments a finger is a tap.
+                let ladder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pokaż post'")).allElementsBoundByIndex.map(\.frame)
+                    .first { !$0.isEmpty && $0.minY > 70 && $0.maxY < window.frame.height * 0.85 }
+                if let ladder {
+                    let y = ladder.midY / window.frame.height
+                    for _ in 0..<2 { drag(CGVector(dx: 0.26, dy: y), CGVector(dx: 0.03, dy: y), .fast, hold: 0); usleep(500_000) }
+                    asides += 1
                 }
-                let before = place()
-                // Slowly the finger has to carry it over the half of a page.
-                let near = CGVector(dx: 0.2, dy: speed == .slow ? 0.12 : 0.3), far = CGVector(dx: 0.2, dy: speed == .slow ? 0.82 : 0.68)
-                // A thumb goes in a bow and not straight: `lean` is how much it goes aside for every point it goes up or down.
-                let page = app.windows.firstMatch.frame, side = lean * (far.dy - near.dy) * page.height / page.width
-                let left = CGVector(dx: 0.05, dy: 0), right = CGVector(dx: 0.05 + side, dy: 0)
-                func at(_ point: CGVector, _ x: CGVector) -> CGVector { lean == 0 ? point : CGVector(dx: x.dx, dy: point.dy) }
-                if step > 0 { drag(at(far, right), at(near, left), speed) } else { drag(at(near, left), at(far, right), speed) }
-                sleep(2)
-                let after = place()
-                let good = abs(after - before - step) < 0.05
-                if !good { wrong += 1 }
-                print("SCROLL \(screen) \(aside ? "aside" : "") lean \(lean) \(speed.rawValue) \(step > 0 ? "down" : "up") \(before) -> \(after) \(good ? "ok" : "WRONG") | \(report.label)")
             }
+            let before = place()
+            // Not always equally far. Slowly, so that nothing runs on after the finger.
+            let near = 0.3, far = turn % 2 == 0 ? 0.68 : 0.55
+            let side = lean * (far - near) * window.frame.height / window.frame.width
+            let left = CGVector(dx: lean == 0 ? 0.2 : 0.05, dy: near), right = CGVector(dx: lean == 0 ? 0.2 : 0.05 + side, dy: far)
+            if step > 0 { drag(right, left, flick ? .default : .slow, hold: flick ? 0 : 1) } else { drag(left, right, flick ? .default : .slow, hold: flick ? 0 : 1) }
+            sleep(2)
+            let after = place(), way = (after - before) * step, finger = (far - near) * window.frame.height
+            // At its start the feed goes no further.
+            let ended = step < 0 && after <= 1
+            let good = flick ? ended || way > finger - 30 : ended || abs(way - finger) < 30
+            if !good { wrong += 1 }
+            print("SCROLL \(screen) \(aside ? "aside" : "") lean \(lean) \(step > 0 ? "down" : "up") finger \(Int(finger)) \(before) -> \(after) \(good ? "ok" : "WRONG") | \(report.label)")
         }
+        if aside { XCTAssertGreaterThan(asides, 0, "No trend was met") }
         XCTAssertEqual(wrong, 0, "The feed did not go where it was pulled")
     }
 
-    /// On the way back up the name of the feed comes over the pictures, and the song of the post makes room for it.
+    /// The name of the feed goes to the middle as the Drops go away, leaves after that, and comes back on the way up.
     @MainActor
     func testNameOfTheFeedComesBack() throws {
         let app = try open("scroll")
@@ -150,29 +158,31 @@ final class TapTests: XCTestCase {
         let page = app.windows.firstMatch, name = app.buttons.matching(identifier: "Feed: Dla Ciebie")
         func pull(_ from: Double, _ to: Double) {
             page.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: from))
-                .press(forDuration: 0.02, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: to)), withVelocity: .default, thenHoldForDuration: 0)
+                .press(forDuration: 0.02, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: to)), withVelocity: .slow, thenHoldForDuration: 1)
             sleep(2)
         }
-        func shown() -> CGRect? {
-            name.allElementsBoundByIndex.map(\.frame).first { !$0.isEmpty && $0.minY >= -4 && $0.maxY < page.frame.midY }
+        func shown(_ when: String) -> CGRect? {
+            let frames = name.allElementsBoundByIndex.map(\.frame).filter { !$0.isEmpty && $0.minY >= -4 && $0.maxY < page.frame.midY }
+            print("SCROLL name \(when) \(frames)")
+            XCTAssertLessThan(frames.count, 2, "The name is there twice")
+            return frames.first
         }
-        for _ in 0..<5 { pull(0.68, 0.3) }
-        XCTAssertNil(shown(), "The name stands over the pictures on the way down")
-        var songs = 0
-        for _ in 0..<4 {
-            pull(0.3, 0.68)
-            guard let place = shown() else { XCTFail("The name has not come back"); continue }
-            for chip in app.buttons.matching(NSPredicate(format: "label IN %@", ["Odtwórz muzykę", "Zatrzymaj muzykę"])).allElementsBoundByIndex.map(\.frame)
-            where !chip.isEmpty && chip.minY >= 0 && chip.maxY < page.frame.midY {
-                songs += 1
-                print("SCROLL name \(place) song \(chip)")
-                XCTAssertFalse(chip.intersects(place.insetBy(dx: 0, dy: 4)), "The name lies on the song")
-            }
-        }
-        print("SCROLL songs met \(songs)")
+        let start = shown("at the start")
+        XCTAssertNotNil(start)
+        pull(0.5, 0.35)
+        let middle = shown("on its way")
+        XCTAssertNotNil(middle, "The name went at once")
+        if let start, let middle { XCTAssertGreaterThan(middle.minX, start.minX + 40, "The name did not go to the middle") }
+        for _ in 0..<4 { pull(0.68, 0.3) }
+        XCTAssertNil(shown("further down"), "The name stands over the pictures on the way down")
+        pull(0.3, 0.5)
+        XCTAssertNotNil(shown("back up"), "The name has not come back")
+        for _ in 0..<6 { pull(0.3, 0.68) }
+        if let start, let end = shown("at the start again") { XCTAssertEqual(end.minX, start.minX, accuracy: 2) } else { XCTFail("No name at the start") }
     }
 
-    @MainActor func testFeedGoesBothWays() throws { try feedGoesBothWays("scroll", speeds: [.default, .slow]) }
+    @MainActor func testFeedGoesBothWays() throws { try feedGoesBothWays("scroll") }
+    @MainActor func testFeedRunsOnAfterAFlick() throws { try feedGoesBothWays("scroll", flick: true) }
     @MainActor func testFeedWithTrendsMovedAside() throws { try feedGoesBothWays("scroll", aside: true) }
     @MainActor func testFeedUnderALeaningThumb() throws { try feedGoesBothWays("scroll", lean: 0.7) }
     @MainActor func testFeedUnderAThumbInABow() throws { try feedGoesBothWays("scroll", lean: 1.1) }

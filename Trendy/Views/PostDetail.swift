@@ -74,12 +74,11 @@ struct PostCardPage: View {
             LazyVStack(spacing: 0) {
                 PostPages(posts: posts, focus: focus, size: size, beside: wide, zoom: true, first: id, talks: talks) { writes += 1 }
             }
-            .scrollTargetLayout()
+            .background { ScrollFinder(focus: focus) }
         }
         .scrollIndicators(.hidden)
-        .scrollTargetBehavior(OnePage())
+        .modifier(SoftEdge())
         .modifier(FeedTracking(focus: focus))
-        .clipped()
         .frame(width: size.width, height: size.height)
     }
 }
