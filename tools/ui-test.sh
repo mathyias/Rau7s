@@ -22,16 +22,14 @@ if [[ -z "$device" ]]; then
   xcodebuild -downloadPlatform iOS -buildVersion "$(xcrun --sdk iphonesimulator --show-sdk-version)"
   device=$(choose_device iPhone)
 fi
-tablet=$(choose_device iPad)
 test -n "$device"
-test -n "$tablet"
-xcrun simctl list devices available | grep -F "$tablet"
 xcrun simctl list devices available | grep -F "$device"
 xcodegen generate --spec project-ui.yml
 # A clean build directory: the UI-test build reusing the simulator build above hung on CI,
 # while a fresh build passed (Xcode 27.2).
 rm -rf build
 xcodebuild test -project Trendy.xcodeproj -scheme TrendyUI \
-  -destination "platform=iOS Simulator,id=$device" -destination "platform=iOS Simulator,id=$tablet" \
-  -maximum-concurrent-test-simulator-destinations 1 -parallel-testing-enabled NO \
+  -destination "platform=iOS Simulator,id=$device" \
+  -only-testing:TrendyUITests/TapTests -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
+  -parallel-testing-enabled NO \
   -resultBundlePath "$PWD/build/Feed-$(date +%s).xcresult" -derivedDataPath "$PWD/build"

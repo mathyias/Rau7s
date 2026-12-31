@@ -42,10 +42,8 @@ struct PostPage: View {
     @State private var reporting = false
     @State private var pinch: CGFloat = 1
     @State private var pan: CGSize = .zero
-    /// The caption is longer than its lines, is opened, and is as high as this.
-    @State private var cut = false
+    /// The caption is opened.
     @State private var reading = false
-    @State private var whole: CGFloat = 0
 
     private var post: Post { posts.first { $0.id == chosen } ?? posts[0] }
     private var root: String { store.library.root(of: posts[0].id) }
@@ -61,11 +59,11 @@ struct PostPage: View {
         #endif
         return focus.current != root
     }
-    private var caption: String {
+    private func caption(_ item: Post) -> String {
         #if DEBUG
-        return ScreenTour.caption(post.caption)
+        return ScreenTour.caption(item.caption)
         #else
-        return post.caption
+        return item.caption
         #endif
     }
     private var mine: Bool { post.author == store.viewer }
@@ -90,7 +88,6 @@ struct PostPage: View {
                 stage
                     .frame(width: media.width, height: media.height)
                     .overlay(alignment: .top) { sounds }
-                    .overlay(alignment: .bottomLeading) { said }
                     .clipped()
                     .modifier(InView { focus.see(root, $0) })
                 if trend { about.frame(width: media.width, alignment: .topLeading).layoutPriority(1) } else { row }
@@ -180,7 +177,9 @@ struct PostPage: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(posts) { item in
-                        picture(item).frame(width: media.width, height: media.height).clipped().id(item.id)
+                        // Each caption is on its own page: a swipe that starts on it goes on to the next contender.
+                        picture(item).frame(width: media.width, height: media.height)
+                            .overlay(alignment: .bottomLeading) { said(item) }.clipped().id(item.id)
                     }
                 }
                 .scrollTargetLayout()
@@ -189,8 +188,13 @@ struct PostPage: View {
             .scrollTargetBehavior(.paging)
             .scrollPosition(id: $chosen)
         } else {
-            picture(post)
+            picture(post).frame(width: media.width, height: media.height).overlay(alignment: .bottomLeading) { said(post) }
         }
+    }
+
+    private func said(_ item: Post) -> some View {
+        PictureCaption(text: caption(item), lines: beside ? 3 : 2, room: media.height * 0.6,
+                       reading: Binding(get: { reading && item.id == post.id }, set: { read($0) }))
     }
 
     @ViewBuilder private func picture(_ item: Post) -> some View {
@@ -246,31 +250,6 @@ struct PostPage: View {
         }
         .padding(.horizontal, 10).padding(.top, 6)
         .environment(\.colorScheme, .dark)
-    }
-
-    /// What the author wrote, on the soft foot of the picture. A long caption opens there.
-    @ViewBuilder private var said: some View {
-        if !caption.isEmpty {
-            Group {
-                if reading {
-                    WholeCaption(text: caption, whole: whole, room: media.height * 0.6) { read(false) }
-                        .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 2)
-                        .clipped().modifier(SoftFoot(shade: 0.6))
-                } else {
-                    // In a trend a swipe that starts on the words still goes to the next contender.
-                    CaptionText(text: caption, lines: beside ? 3 : 2, linked: !trend, quiet: .white.opacity(0.85),
-                                cut: $cut, whole: $whole) { read(true) }
-                        .padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 11)
-                        .modifier(SoftFoot(shade: 0.45))
-                        // With nothing to tap in it, it leaves the tap to the picture.
-                        .allowsHitTesting(cut || !trend && (caption.contains("@") || !Tags.tags(in: caption).isEmpty))
-                }
-            }
-            .font(.subheadline.weight(.medium)).foregroundStyle(.white)
-            .environment(\.overPicture, true)
-            .environment(\.colorScheme, .dark)
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        }
     }
 
     /// The most liked comments under the post, one after another; an invitation while there are none. Unfolded, the whole
@@ -572,6 +551,39 @@ struct InviteTile: View {
             .buttonStyle(RailPress())
             .accessibilityLabel(relation == .sent ? LocalizedStringKey("Cofnij zaproszenie")
                                 : relation == .incoming ? LocalizedStringKey("Akceptuj") : LocalizedStringKey("Zaproś do znajomych"))
+        }
+    }
+}
+
+/// What the author wrote, on the soft foot of the picture. A long caption opens there.
+private struct PictureCaption: View {
+    let text: String
+    let lines: Int
+    /// How high it may be when it is open.
+    let room: CGFloat
+    @Binding var reading: Bool
+    @State private var cut = false
+    @State private var whole: CGFloat = 0
+
+    var body: some View {
+        if !text.isEmpty {
+            Group {
+                if reading {
+                    WholeCaption(text: text, whole: whole, room: room) { reading = false }
+                        .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 2)
+                        .clipped().modifier(SoftFoot(shade: 0.6))
+                } else {
+                    CaptionText(text: text, lines: lines, quiet: .white.opacity(0.85), cut: $cut, whole: $whole) { reading = true }
+                        .padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 11)
+                        .modifier(SoftFoot(shade: 0.45))
+                        // With nothing to tap in it, it leaves the tap to the picture.
+                        .allowsHitTesting(cut || CaptionText.tappable(text))
+                }
+            }
+            .font(.subheadline.weight(.medium)).foregroundStyle(.white)
+            .environment(\.overPicture, true)
+            .environment(\.colorScheme, .dark)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
     }
 }
