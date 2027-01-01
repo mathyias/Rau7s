@@ -444,6 +444,7 @@ struct ProfileView: View {
                     .padding(.top, 8).padding(.bottom, 16)
                 }
                 .centeredTitle(verbatim: pageName)
+                .environment(\.pageFace, isOwn ? nil : person)
             }
         }
         .background(Color.canvas.ignoresSafeArea())
