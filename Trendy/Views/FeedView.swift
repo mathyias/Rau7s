@@ -698,6 +698,7 @@ private struct Timeline: View {
                             .background { ScrollFinder(focus: focus) }
                         }
                         .scrollIndicators(.hidden)
+                        .modifier(SoftEdge())
                         .modifier(FeedTracking(focus: focus, bar: focus.bar) { refresh() })
                         .overlay(alignment: .top) {
                             BarOnTheWay(bar: focus.bar, focus: focus, name: friendsOnly ? String(localized: "Znajomi") : String(localized: "Dla Ciebie"),

@@ -13,7 +13,14 @@ enum ScreenTour {
     static let clean = asked?.hasPrefix("web-") == true
     /// The page moved down a little, to see what goes under its top.
     static let moved = asked?.hasSuffix("-down") == true
-    static let screen: String? = asked.map { clean ? String($0.dropFirst(4)) : moved ? String($0.dropLast(5)) : $0 }
+    /// Other ways the soft edge could look, to compare: feedup-auto, feedup-plain.
+    static let edge: String? = ["auto", "plain"].first { asked?.hasSuffix("-" + $0) == true }
+    static let screen: String? = {
+        guard let asked else { return nil }
+        if clean { return String(asked.dropFirst(4)) }
+        if moved { return String(asked.dropLast(5)) }
+        return edge.map { String(asked.dropLast($0.count + 1)) } ?? asked
+    }()
 
     @MainActor static func move() async {
         guard moved else { return }
