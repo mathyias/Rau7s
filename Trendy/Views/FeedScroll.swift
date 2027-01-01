@@ -1,4 +1,5 @@
 import SwiftUI
+import ImageIO
 import UIKit
 
 /// Which post a list of posts rests on. It is told what is in view and whether the list moves, and decides only once the
@@ -345,6 +346,8 @@ final class FeedBar: ObservableObject {
     @Published private(set) var middle = false
     /// What goes under it is dark.
     @Published fileprivate(set) var dark = false
+    /// The large picture of a person at the start of their page has gone.
+    @Published private(set) var far = false
     /// Pictures go under it, not words.
     @Published fileprivate(set) var pictures = false
     /// How high the line with the Drops is.
@@ -358,6 +361,8 @@ final class FeedBar: ObservableObject {
         // A little further on than back, so that it does not change its mind under a finger that rests.
         let over = gone > (middle ? 0.2 : 0.4)
         if over != middle { middle = over }
+        let away = y > (far ? 104 : 126)
+        if away != far { far = away }
         if y <= header {
             turn = max(0, y)
             if !shown { shown = true }
@@ -435,8 +440,14 @@ private struct OutOfFocus: ViewModifier {
     func body(content: Content) -> some View { if let radius { content.blur(radius: radius) } else { content } }
 }
 
+private struct PageFaceKey: EnvironmentKey { static let defaultValue: Person? = nil }
 private struct PageBarKey: EnvironmentKey { static let defaultValue: FeedBar? = nil }
 extension EnvironmentValues {
+    /// Whose page it is: a small picture stands beside the name once the large one has gone.
+    var pageFace: Person? {
+        get { self[PageFaceKey.self] }
+        set { self[PageFaceKey.self] = newValue }
+    }
     /// Where the name of the page stands, for what goes away together with it.
     var pageBar: FeedBar? {
         get { self[PageBarKey.self] }
@@ -487,23 +498,69 @@ struct NameOverList: ViewModifier {
     }
 }
 
+/// The same for a list without a title of its own.
+struct NamedTop: ViewModifier {
+    let name: String
+    @StateObject private var bar = FeedBar(header: 40)
+
+    func body(content: Content) -> some View {
+        content.environment(\.pageBar, bar).modifier(SoftEdge()).modifier(NameOverList(bar: bar, name: name))
+    }
+}
+
 private struct PageName: View {
     @ObservedObject var bar: FeedBar
     let name: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.pageFace) private var person
+    @EnvironmentObject private var store: SocialStore
+    @State private var face: UIImage?
+
+    /// The picture as a small circle, or the initials as everywhere else.
+    private func draw(_ person: Person) async -> UIImage? {
+        let side: CGFloat = 30
+        if let url = store.avatar(person), let data = try? await MediaLoader.data(url),
+           let image = await UIImage(data: data)?.byPreparingThumbnail(ofSize: FacePicture.size(of: data, side: side * 3)) {
+            return UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { _ in
+                UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: side, height: side)).addClip()
+                let scale = max(side / image.size.width, side / image.size.height)
+                let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+                image.draw(in: CGRect(x: (side - size.width) / 2, y: (side - size.height) / 2, width: size.width, height: size.height))
+            }.withRenderingMode(.alwaysOriginal)
+        }
+        let renderer = ImageRenderer(content: Avatar(person: person, size: side).environmentObject(store))
+        renderer.scale = 3
+        return renderer.uiImage?.withRenderingMode(.alwaysOriginal)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             // Letters under letters cannot be read through the softness of the system: the colour of the page fades in under
             // the name. On pictures in the dark look there is nothing but the softness.
-            NameOnTheEdge(list: nil, seeks: true, moved: bar.middle, veil: bar.pictures ? (scheme == .dark ? 0 : 0.6) : 0.9, name: name, label: name, open: nil, shown: bar.middle && bar.shown,
+            NameOnTheEdge(list: nil, seeks: true, moved: bar.middle, veil: bar.pictures ? (scheme == .dark ? 0 : 0.6) : 0.9, name: name, label: name, open: nil, face: bar.far ? face : nil, shown: bar.middle && bar.shown,
                           white: scheme == .dark, moves: !reduceMotion, tap: nil)
                 // Room for the status bar of other phones above it.
                 .frame(height: EdgeStrip.height + 70)
             Spacer(minLength: 0)
         }
         .ignoresSafeArea(.container, edges: [.top, .trailing])
+        .task(id: person.map { "\($0.rawValue) \(store.name($0)) \(store.avatar($0)?.absoluteString ?? "")" }) {
+            if let person { face = await draw(person) } else { face = nil }
+        }
+    }
+}
+
+private enum FacePicture {
+    /// How large the picture has to be drawn to fill a square, without reading all of it.
+    static func size(of data: Data, side: CGFloat) -> CGSize {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let about = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = about[kCGImagePropertyPixelWidth] as? CGFloat, let height = about[kCGImagePropertyPixelHeight] as? CGFloat,
+              width > 0, height > 0 else { return CGSize(width: side, height: side) }
+        let turned = (about[kCGImagePropertyOrientation] as? Int ?? 1) >= 5
+        let scale = side / min(width, height)
+        return CGSize(width: (turned ? height : width) * scale, height: (turned ? width : height) * scale)
     }
 }
 
@@ -637,6 +694,7 @@ private struct NameOnTheEdge: UIViewRepresentable {
     let label: String
     /// Whether its list of choices is open; nil when it has none.
     let open: Bool?
+    var face: UIImage?
     let shown: Bool
     /// The letters stand on a picture that calls for white ones.
     let white: Bool
@@ -649,7 +707,7 @@ private struct NameOnTheEdge: UIViewRepresentable {
     func updateUIView(_ strip: Strip, context: Context) {
         if seeks { strip.stand(over: moved ? strip.nearest() ?? strip.list : nil, veil: veil) } else { strip.soften(list) }
         strip.tap = tap
-        strip.say(name, label, open: open, white: white)
+        strip.say(name, label, open: open, white: white, face: face)
         strip.show(shown, gliding: moves)
     }
 
@@ -715,8 +773,8 @@ private struct NameOnTheEdge: UIViewRepresentable {
             list.setContentOffset(CGPoint(x: list.contentOffset.x, y: -list.adjustedContentInset.top), animated: !UIAccessibility.isReduceMotionEnabled)
         }
 
-        func say(_ name: String, _ label: String, open: Bool?, white: Bool) {
-            let now = "\(name) \(label) \(open.map { "\($0)" } ?? "-") \(white)"
+        func say(_ name: String, _ label: String, open: Bool?, white: Bool, face: UIImage?) {
+            let now = "\(name) \(label) \(open.map { "\($0)" } ?? "-") \(white) \(face.map { "\(ObjectIdentifier($0).hashValue)" } ?? "")"
             guard said != now else { return }
             let first = said.isEmpty
             said = now
@@ -729,6 +787,11 @@ private struct NameOnTheEdge: UIViewRepresentable {
             }
             look.imagePlacement = .trailing
             look.imagePadding = 5
+            if let face {
+                look.image = face
+                look.imagePlacement = .leading
+                look.imagePadding = 8
+            }
             look.contentInsets = .zero
             look.baseForegroundColor = white ? .white : .label
             // A little of it close around white letters, for a bright place in the picture.
@@ -740,6 +803,10 @@ private struct NameOnTheEdge: UIViewRepresentable {
             }
             button.accessibilityLabel = label
             setNeedsLayout()
+            // The picture makes room for itself.
+            if !first, shown, window != nil {
+                UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { self.layoutIfNeeded() }
+            }
         }
 
         /// It comes down out of the edge as the Drops go, and goes back up into it.

@@ -401,6 +401,17 @@ struct FeedView: View {
         case "link": if let busiest { push.link = AppLink(AppLink.post(busiest.id).url) }
         case "drop", "drop-caption-long", "drop-caption-long-open", "drophold", "dropown", "dropvisit", "dropagain", "dropmenu":
             if let person = screen != "dropown" ? store.droppers.first : store.viewer { store.watch(person, row: true) }
+        case "personphoto":
+            selected = .discover
+            Task {
+                // The people come a little after their posts.
+                for _ in 0..<16 {
+                    let pictured = store.posts.map(\.author).first { $0 != store.viewer && store.avatar($0) != nil }
+                        ?? store.people.first { $0 != store.viewer && store.avatar($0) != nil }
+                    if let pictured { discoverPath = [.profile(pictured)]; return }
+                    try? await Task.sleep(for: .milliseconds(300))
+                }
+            }
         case "person", "closed":
             selected = .discover
             if let shown { discoverPath = [.profile(shown)] }
