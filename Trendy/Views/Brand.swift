@@ -478,6 +478,9 @@ extension Color {
     /// A tagged person stands out in green, apart from a tag of ours, which is in the accent colour.
     static let mention = adaptive(dark: UIColor(red: 0.30, green: 0.82, blue: 0.58, alpha: 1),
                                   light: UIColor(red: 0.04, green: 0.49, blue: 0.31, alpha: 1))
+    /// What is only for favourites: the ring of such a Drop and the star.
+    static let favourite = adaptive(dark: UIColor(red: 0.66, green: 0.49, blue: 1, alpha: 1),
+                                    light: UIColor(red: 0.45, green: 0.25, blue: 0.87, alpha: 1))
     /// Text and line tiers that follow the appearance: white on graphite, black on the light canvas.
     static let textPrimary = adaptive(dark: UIColor(white: 1, alpha: 0.97), light: UIColor(white: 0, alpha: 0.93))
     static let textSecondary = adaptive(dark: UIColor(white: 1, alpha: 0.70), light: UIColor(white: 0, alpha: 0.65))

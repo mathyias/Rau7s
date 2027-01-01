@@ -34,6 +34,7 @@ final class FirebaseLibrary {
     private var relationships: [Person: Relation] = [:]
     private var saved: Set<String> = []
     private var blocked: Set<Person> = []
+    private var favourites: Set<Person> = []
     private var awaitingFirstSnapshot: Set<String> = []
     private var timeline: [Post] = []
     /// Posts outside the newest ones: older pages of the feed and whatever a screen has asked for.
@@ -110,6 +111,9 @@ final class FirebaseLibrary {
         observe(user.collection("blocks")) { cloud, rows in
             cloud.blocked = Set(rows.map { Person(rawValue: $0.documentID) })
             cloud.want(Array(cloud.blocked))
+        }
+        observe(user.collection("close")) { cloud, rows in
+            cloud.favourites = Set(rows.map { Person(rawValue: $0.documentID) })
         }
         // The rules hand out a list only when the question itself leaves the closed posts out.
         observe(newest) { cloud, rows in cloud.moveWindow(cloud.timelinePosts(rows)) }
@@ -464,10 +468,9 @@ final class FirebaseLibrary {
         #endif
     }
 
-    /// The Drops for everybody and the viewer's own. Those of friends come with the home list.
+    /// The Drops of the viewer. Those of friends come with the home list.
     private func followCircles() {
         dropRows.follow([
-            "": drops.whereField("audience", isEqualTo: "all").order(by: "published", descending: true).limit(to: 100),
             viewer.id: drops.whereField("author", isEqualTo: viewer.id),
         ])
         arrange()
@@ -488,7 +491,7 @@ final class FirebaseLibrary {
         let ids = rows.map(\.id)
         if kind == "drop" {
             homeDrops = rows.filter { $0.at > Date().addingTimeInterval(-24 * 3600) }.map(\.id)
-            for id in friendDrops.keys where !homeDrops.contains(id) { friendDrops[id] = nil }
+            for id in friendDrops.keys where !homeDrops.contains(id) { friendDrops[id] = nil; homeRead.remove(id) }
         } else {
             // One that is missing from among the newest has been taken away. Older pages stay.
             let oldest = rows.count < Self.homeWindow ? .distantPast : rows.last?.at ?? .distantPast
@@ -542,6 +545,8 @@ final class FirebaseLibrary {
             for (place, post) in timeline.enumerated() where result.count < 7 || result[post.author] != nil {
                 var drop = post
                 drop.published = Date().addingTimeInterval(-3600 * Double(place * 2 % 23) - 600)
+                drop.friendsOnly = true
+                drop.favouritesOnly = post.author.id.utf8.reduce(0) { $0 + Int($1) } % 2 == 0
                 // Begun anew it has to have its song and the words of it again.
                 if ScreenTour.screen == "dropagain", let song = SongBook.all.first(where: { !$0.lines.isEmpty }) { drop.music = PostMusic(song); drop.film = nil }
                 result[post.author, default: []].append(drop)
@@ -609,7 +614,8 @@ final class FirebaseLibrary {
             post.trendHeat = data["trendHeat"] as? Int
             post.trendLeader = data["trendLeader"] as? String
             // "held" is a post the back office looks into: until then only its author sees it.
-            post.friendsOnly = ["friends", "held"].contains(data["audience"] as? String)
+            post.friendsOnly = ["friends", "close", "held"].contains(data["audience"] as? String)
+            post.favouritesOnly = data["audience"] as? String == "close"
             post.closed = data["closed"] as? Bool ?? false
             post.place = data["place"] as? String
             post.hasThumb = data["thumb"] as? Bool ?? false
@@ -879,6 +885,7 @@ final class FirebaseLibrary {
         var library = Library(viewer: viewer, profiles: profiles, posts: items, edges: relationships, blocked: blocked)
         library.drops = dropped()
         library.awaited = awaited
+        library.favourites = favourites.filter { relationships[$0] == .friend }
         owner?.receive(library)
     }
 
@@ -971,9 +978,8 @@ final class FirebaseLibrary {
         try requireSession()
         let rows = try await posts.whereField("author", isEqualTo: viewer.id).getDocuments(source: .server).documents
         let audience = value ? "friends" : "all"
-        // Drops close together with the account. Opening it leaves them as they were chosen.
-        let day = value ? try await drops.whereField("author", isEqualTo: viewer.id).getDocuments(source: .server).documents : []
-        let changing = (rows + day).filter { ![audience, "held"].contains($0.get("audience") as? String) }.map(\.reference)
+        // Drops are only for friends in any case.
+        let changing = rows.filter { ![audience, "held"].contains($0.get("audience") as? String) }.map(\.reference)
         var parts = stride(from: 0, to: changing.count, by: 400).map { Array(changing[$0..<min($0 + 400, changing.count)]) }
         if parts.isEmpty { parts = [[]] }
         for (index, part) in parts.enumerated() {
@@ -982,6 +988,13 @@ final class FirebaseLibrary {
             for post in part { batch.updateData(["audience": audience], forDocument: post) }
             try await batch.commit()
         }
+    }
+
+    /// Favourites also see the Drops meant for them alone.
+    func setFavourite(_ person: Person, _ on: Bool) async throws {
+        try requireSession()
+        let ref = user.collection("close").document(person.id)
+        if on { try await ref.setData(["created": FieldValue.serverTimestamp()]) } else { try await ref.delete() }
     }
 
     func setFriendsPolicy(_ policy: String) async throws {

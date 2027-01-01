@@ -48,10 +48,14 @@ service firebase.storage {
       function friend() {
         return firestore.get(/databases/(default)/documents/users/$(owner)/edges/$(request.auth.uid)).data.status == 'friend';
       }
+      // Somebody who is no friend any more is taken off this list as well (functions/home.js).
+      function favourite() {
+        return firestore.exists(/databases/(default)/documents/users/$(owner)/close/$(request.auth.uid));
+      }
       function shown() {
         let drop = firestore.get(/databases/(default)/documents/drops/$(id)).data;
         return drop.author == owner && request.time < drop.published + duration.value(24, 'h')
-          && (drop.audience == 'all' || (drop.audience != 'held' && friend()))
+          && drop.audience != 'held' && (drop.audience == 'close' ? favourite() : friend())
           && file in ['public_' + drop.revision + '.jpg', 'thumb_' + drop.revision + '.jpg', 'film_' + drop.revision + '.mp4'];
       }
       allow get: if request.auth != null && (author() || shown());

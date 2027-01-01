@@ -41,6 +41,14 @@ service cloud.firestore {
     function friendOf(owner) {
       return get(edge(owner, request.auth.uid)).data.status == 'friend';
     }
+    // The friends somebody has picked out. Only they themselves can read who that is.
+    function favouriteOf(owner) {
+      return exists(/databases/$(database)/documents/users/$(owner)/close/$(request.auth.uid));
+    }
+    // A Drop is for friends, or only for those picked out.
+    function openDrop(d) {
+      return self(d.author) || (d.audience != 'held' && friendOf(d.author) && (d.audience != 'close' || favouriteOf(d.author)));
+    }
     // A post is for everybody or for the friends of its author.
     function open(p) {
       return p.audience == 'all' || self(p.author) || (p.audience != 'held' && friendOf(p.author));
@@ -193,6 +201,13 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['created'])
           && request.resource.data.created == request.time;
         allow delete: if self(uid);
+      }
+
+      // Favourites: friends who also see the Drops meant for them alone. Nobody else learns who they are.
+      match /close/{other} {
+        allow read, delete: if self(uid);
+        allow create: if self(uid) && get(edge(uid, other)).data.status == 'friend'
+          && request.resource.data.keys().hasOnly(['created']) && request.resource.data.created == request.time;
       }
 
       // Notifications are written by Cloud Functions only. The owner reads them, marks them
@@ -601,23 +616,21 @@ service cloud.firestore {
       function drop() {
         return get(/databases/$(database)/documents/drops/$(id)).data;
       }
-      allow read: if signedIn() && open(resource.data);
+      allow read: if signedIn() && openDrop(resource.data);
       allow create: if signedIn() && uuid(id) && self(request.resource.data.author)
+        && request.resource.data.audience in ['friends', 'close']
         && request.resource.data.keys().hasOnly(['author', 'caption', 'published', 'revision', 'thumb', 'music', 'film', 'audience', 'place'])
         && (!('thumb' in request.resource.data) || request.resource.data.thumb is bool)
         && request.resource.data.caption is string && request.resource.data.caption.size() <= 5000
         && uuid(request.resource.data.revision) && request.resource.data.published == request.time
-        && validMusic() && validFilm() && validPlace() && validAudience() && soundExists() && appleAllowed()
+        && validMusic() && validFilm() && validPlace() && soundExists() && appleAllowed()
         && exists(profile(request.auth.uid));
-      // Closing the account closes its Drops as well.
-      allow update: if self(resource.data.author) && validAudience() && resource.data.audience != 'held'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['audience']);
       allow delete: if self(resource.data.author);
 
       // Who has seen it: everybody writes themselves down, only the author reads it.
       match /seen/{uid} {
         allow read: if signedIn() && self(drop().author);
-        allow create: if self(uid) && !self(drop().author) && fresh(drop()) && open(drop())
+        allow create: if self(uid) && !self(drop().author) && fresh(drop()) && openDrop(drop())
           && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
       }
     }

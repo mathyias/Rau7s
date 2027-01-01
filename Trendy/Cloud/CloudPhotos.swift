@@ -104,7 +104,8 @@ extension FirebaseLibrary {
             var fields: [String: Any] = [
                 "author": viewer.id, "caption": caption, "revision": revision.uuidString,
                 "published": FieldValue.serverTimestamp(),
-                "audience": isPrivate || drop == .friends ? "friends" : "all"
+                // A Drop is never for everybody: with many people nobody could watch them all.
+                "audience": drop == .favourites ? "close" : isPrivate || drop != nil ? "friends" : "all"
             ]
             if drop == nil {
                 fields["likedBy"] = [String]()
@@ -112,7 +113,8 @@ extension FirebaseLibrary {
             }
             if thumb != nil { fields["thumb"] = true }
             var post = Post(id: id, author: viewer, caption: caption, published: Date(), revision: revision)
-            post.friendsOnly = isPrivate || drop == .friends
+            post.friendsOnly = isPrivate || drop != nil
+            post.favouritesOnly = drop == .favourites
             post.isDrop = drop != nil
             if let place = place.map({ String($0.prefix(80)) }), !place.isEmpty {
                 fields["place"] = place

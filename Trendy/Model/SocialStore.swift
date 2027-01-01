@@ -591,11 +591,21 @@ final class SocialStore: ObservableObject {
 
     func unseen(_ person: Person) -> Bool { drops(of: person).contains { !seenDrops.contains($0.id) } }
 
-    /// Everybody with a Drop: the new ones first, friends before the others, the latest first.
+    /// Something new of this person is only for their favourites, and the viewer is one.
+    func pickedOut(_ person: Person) -> Bool {
+        let all = drops(of: person), new = all.filter { !seenDrops.contains($0.id) }
+        return (new.isEmpty ? all.suffix(1) : new[...]).contains { $0.favouritesOnly }
+    }
+
+    func isFavourite(_ person: Person) -> Bool { library.favourites.contains(person) }
+    var favourites: [Person] { friends.filter { library.favourites.contains($0) } }
+    func setFavourite(_ person: Person, _ on: Bool) { apply { try await $0.setFavourite(person, on) } }
+
+    /// Every friend with a Drop: the new ones first, those for favourites before the others, the latest first.
     var droppers: [Person] {
         let rows = library.drops.keys.filter { $0 != viewer }.compactMap { person -> (person: Person, rank: Int, last: Date)? in
             guard let last = drops(of: person).last else { return nil }
-            return (person, (unseen(person) ? 0 : 2) + (relation(to: person) == .friend ? 0 : 1), last.published ?? .distantFuture)
+            return (person, (unseen(person) ? 0 : 2) + (pickedOut(person) ? 0 : 1), last.published ?? .distantFuture)
         }
         return rows.sorted { $0.rank != $1.rank ? $0.rank < $1.rank : $0.last > $1.last }.map(\.person)
     }

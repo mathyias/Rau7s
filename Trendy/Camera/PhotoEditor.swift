@@ -106,6 +106,9 @@ struct PhotoEditor: View {
     @State private var captionBefore = ""
     /// The place on the post itself; one on the picture is a sticker.
     @State private var place: String?
+    /// Who sees a Drop for favourites, when nobody has been picked out yet, and whether it goes out after that.
+    @State private var pickingFavourites = false
+    @State private var favouritesPicked = false
     @State private var findingPlace = false
     @Environment(\.scenePhase) private var scene
     /// The sound the film was taken with. A song takes its place.
@@ -156,6 +159,11 @@ struct PhotoEditor: View {
         }
         .foregroundStyle(.white)
         .tint(.white)
+        .sheet(isPresented: $pickingFavourites, onDismiss: {
+            if favouritesPicked { favouritesPicked = false; save(as: .favourites) }
+        }) {
+            FavouritesWindow { chosen in favouritesPicked = chosen; pickingFavourites = false }.environmentObject(store).optionSheet(.dark)
+        }
         .savesToPhone()
         .preferredColorScheme(.dark)
         .disabled(saving)
@@ -884,9 +892,12 @@ struct PhotoEditor: View {
     private var ways: [Choice] {
         guard !answers else { return [] }
         let friends = Choice(store.dropping ? "Znajomi" : "Drop dla znajomych", "person.2.fill", detail: "Znika po 24 godzinach") { save(as: .friends) }
-        let everyone = Choice(store.dropping ? "Wszyscy" : "Drop dla wszystkich", "globe", detail: "Znika po 24 godzinach") { save(as: .everyone) }
+        let favourites = Choice(store.dropping ? "Ulubieni" : "Drop dla ulubionych", "star.fill", detail: "Tylko wybrani znajomi, na 24 godziny") {
+            // The first time they have to be picked out.
+            if store.favourites.isEmpty { pickingFavourites = true } else { save(as: .favourites) }
+        }
         let post = Choice("Post", "square.grid.2x2.fill", detail: "Zostaje na profilu") { save() }
-        return (store.dropping ? [] : [post]) + [friends] + (store.isPrivate ? [] : [everyone])
+        return (store.dropping ? [] : [post]) + [friends, favourites]
     }
 
     /// The picture and, when something in it moves, the film, with everything that was put on them.
@@ -1040,6 +1051,7 @@ struct PhotoEditor: View {
         case "studio-caption": place = "Kraków"; caption = "Najlepszy dzień tego lata"; writing = true
         case "studio-town": place = "Kraków"; caption = "Najlepszy dzień tego lata"
         case "studio-where": findingPlace = true
+        case "studio-stars": pickingFavourites = true
         case "studio-marks":
             let time = Date(timeIntervalSince1970: 1_797_933_600)
             art.strokes = []

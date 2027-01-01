@@ -23,10 +23,17 @@ async function inBatches(db, list, step) {
 const friendsOf = async (db, uid) =>
   (await db.collection(`users/${uid}/edges`).where('status', '==', 'friend').select().get()).docs.map((edge) => edge.id);
 
-/** Something new: every friend of the author gets an entry. */
+const closeTo = async (db, uid) => (await db.collection(`users/${uid}/close`).select().get()).docs.map((row) => row.id);
+
+/** Something new: every friend of the author gets an entry, or only the favourites when it is for them alone. */
 async function deliver(db, kind, id, data, friends) {
   if (!data?.author || !data.published) return;
-  await inBatches(db, friends ?? await friendsOf(db, data.author), (batch, uid) =>
+  let to = friends ?? await friendsOf(db, data.author);
+  if (data.audience === 'close') {
+    const picked = new Set(await closeTo(db, data.author));
+    to = to.filter((uid) => picked.has(uid));
+  }
+  await inBatches(db, to, (batch, uid) =>
     batch.set(db.doc(`users/${uid}/home/${id}`), entry(data.author, kind, data.published)));
 }
 
@@ -42,16 +49,27 @@ async function introduce(db, uid, author) {
     db.collection('posts').where('author', '==', author).orderBy('published', 'desc').limit(20).get(),
     db.collection('drops').where('author', '==', author).get(),
   ]);
-  const fresh = drops.docs.filter((drop) => drop.get('published')?.toMillis() > Date.now() - DAY);
+  const fresh = drops.docs.filter((drop) => drop.get('published')?.toMillis() > Date.now() - DAY && drop.get('audience') !== 'close');
   await inBatches(db, [...posts.docs.map((row) => ['post', row]), ...fresh.map((row) => ['drop', row])], (batch, [kind, row]) => {
     if (row.get('published')) batch.set(db.doc(`users/${uid}/home/${row.id}`), entry(author, kind, row.get('published')));
   });
 }
 
+/** Picked out as a favourite, or not any more: the Drops for favourites come and go with it. */
+async function pick(db, uid, author, on) {
+  const drops = await db.collection('drops').where('author', '==', author).get();
+  const fresh = drops.docs.filter((drop) => drop.get('audience') === 'close' && drop.get('published')?.toMillis() > Date.now() - DAY);
+  await inBatches(db, fresh, (batch, drop) => {
+    const ref = db.doc(`users/${uid}/home/${drop.id}`);
+    if (on) batch.set(ref, entry(author, 'drop', drop.get('published'))); else batch.delete(ref);
+  });
+}
+
 /** They are friends no longer. */
 async function part(db, uid, author) {
+  await db.doc(`users/${uid}/close/${author}`).delete();
   const rows = await db.collection(`users/${uid}/home`).where('author', '==', author).select().get();
   await inBatches(db, rows.docs, (batch, row) => batch.delete(row.ref));
 }
 
-module.exports = { friendsOf, deliver, recall, introduce, part };
+module.exports = { friendsOf, deliver, recall, introduce, pick, part };

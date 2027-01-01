@@ -520,6 +520,11 @@ struct ProfileView: View {
                 ChoiceMenu {
                     Choice("Udostępnij profil", "square.and.arrow.up") { shareProfile() }
                     if store.relation(to: person) == .friend {
+                        if store.isFavourite(person) {
+                            Choice("Usuń z ulubionych", "star.slash") { store.setFavourite(person, false) }
+                        } else {
+                            Choice("Dodaj do ulubionych", "star") { store.setFavourite(person, true) }
+                        }
                         Choice("Usuń ze znajomych", "person.badge.minus", .destructive) { parting = true }
                     }
                     if store.isBlocked(person) {

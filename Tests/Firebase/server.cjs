@@ -5,7 +5,7 @@ const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 const { refreshHearts } = require('./functions/hearts');
 const { refreshCommentPreview } = require('./functions/preview');
 const { refreshLeader } = require('./functions/trends');
-const { deliver, recall, introduce, part } = require('./functions/home');
+const { deliver, recall, introduce, pick, part } = require('./functions/home');
 
 initializeApp({ projectId: 'demo-server' });
 const db = getFirestore();
@@ -101,8 +101,25 @@ const like = (id, uid) => db.doc(`posts/${id}/likes/${uid}`).set({ uid, at: Time
   await introduce(db, 'bob', 'ann');
   assert.deepEqual(await home('bob'), ['drop fresh', 'post root']);
   assert.ok((await db.doc('users/bob/home/fresh').get()).get('gone').toMillis() - now.toMillis() <= 24 * 3600 * 1000);
+  // A Drop for favourites reaches only them, and goes again with the choice.
+  await db.doc('drops/near').set({ author: 'ann', published: now, audience: 'close' });
+  await deliver(db, 'drop', 'near', (await db.doc('drops/near').get()).data());
+  assert.deepEqual(await home('bob'), ['drop fresh', 'post root']);
+  await db.doc('users/ann/close/bob').set({ created: now });
+  await pick(db, 'bob', 'ann', true);
+  assert.deepEqual(await home('bob'), ['drop fresh', 'drop near', 'post root']);
+  await pick(db, 'bob', 'ann', false);
+  assert.deepEqual(await home('bob'), ['drop fresh', 'post root']);
+  await deliver(db, 'drop', 'near', (await db.doc('drops/near').get()).data());
+  assert.deepEqual(await home('bob'), ['drop fresh', 'drop near', 'post root']);
+  const { hold, letGo } = require('./functions/hold');
+  await hold(db, 'near');
+  await letGo(db, 'near', 'none');
+  assert.equal((await db.doc('drops/near').get()).get('audience'), 'close');
+  await db.doc('users/bob/close/ann').set({ created: now });
   await part(db, 'bob', 'ann');
   assert.deepEqual(await home('bob'), []);
+  assert.equal((await db.doc('users/bob/close/ann').get()).exists, false);
   // Advertisements.
   const ads = require('./functions/ads');
   assert.deepEqual(await ads.settings(db), { on: false, every: 10 });

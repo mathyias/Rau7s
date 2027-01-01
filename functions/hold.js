@@ -24,8 +24,11 @@ async function letGo(db, id, report) {
     const ref = db.doc(`${name}/${id}`), doc = await ref.get();
     if (!doc.exists || doc.get('audience') !== 'held') continue;
     const closed = (await db.doc(`users/${doc.get('author')}`).get()).get('private') === true;
-    await ref.update({ audience: closed ? 'friends' : doc.get('heldFrom') ?? 'all', heldFrom: FieldValue.delete() });
-    await deliver(db, name === 'posts' ? 'post' : 'drop', id, doc.data());
+    const from = doc.get('heldFrom') ?? 'all';
+    // One for favourites must not come back open to more people.
+    const audience = from !== 'close' && (closed || name === 'drops') ? 'friends' : from;
+    await ref.update({ audience, heldFrom: FieldValue.delete() });
+    await deliver(db, name === 'posts' ? 'post' : 'drop', id, { ...doc.data(), audience });
     return doc.get('author');
   }
   return null;
