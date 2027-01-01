@@ -271,6 +271,16 @@ private struct HidingHeader<Header: View>: ViewModifier {
     func body(content: Content) -> some View {
         let list = content.softHeader {
             header()
+                // The system's softness runs out at the lower end of the bar, where bare words stand: the colour of the
+                // page keeps them apart from what goes under them, and fades out below them.
+                .background {
+                    VStack(spacing: 0) {
+                        Color.canvas.opacity(0.84)
+                        LinearGradient(colors: [.canvas.opacity(0.84), .canvas.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 18)
+                    }
+                    .padding(.bottom, -18).ignoresSafeArea(.container, edges: [.top, .horizontal])
+                    .allowsHitTesting(false).accessibilityHidden(true)
+                }
                 .opacity(hidden ? 0 : 1).offset(y: hidden && !reduceMotion ? -40 : 0)
                 .allowsHitTesting(!hidden)
                 .animation(.easeOut(duration: 0.25), value: hidden)
