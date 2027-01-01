@@ -112,9 +112,16 @@ final class FirebaseLibrary {
             cloud.blocked = Set(rows.map { Person(rawValue: $0.documentID) })
             cloud.want(Array(cloud.blocked))
         }
-        observe(user.collection("close")) { cloud, rows in
-            cloud.favourites = Set(rows.map { Person(rawValue: $0.documentID) })
-        }
+        // Without an answer there are no favourites for now; the feed does not stop for that.
+        listeners.append(user.collection("close").addSnapshotListener { [weak self] rows, _ in
+            guard let rows else { return }
+            let people = Set(rows.documents.map { Person(rawValue: $0.documentID) })
+            Task { @MainActor in
+                guard let self, self.owner != nil else { return }
+                self.favourites = people
+                self.emit()
+            }
+        })
         // The rules hand out a list only when the question itself leaves the closed posts out.
         observe(newest) { cloud, rows in cloud.moveWindow(cloud.timelinePosts(rows)) }
         observe(posts.whereField("author", isEqualTo: viewer.id).order(by: "published", descending: true).limit(to: Self.window)) { cloud, rows in

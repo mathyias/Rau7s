@@ -185,7 +185,13 @@ final class SocialStore: ObservableObject {
     /// The posts of the trend a post belongs to, the leader first; of an ordinary post only itself.
     func trend(of id: String) -> [Post] { library.trend(of: id).filter { !hiddenPosts.contains($0.id) } }
     var trends: [Post] { library.trends.filter { !hiddenPosts.contains($0.id) } }
-    var friends: [Person] { people.filter { $0 != viewer && relation(to: $0) == .friend } }
+    var friends: [Person] {
+        #if DEBUG
+        // The test account has no friends; the pictures show the list with some.
+        if ScreenTour.friendly { return Array(people.filter { $0 != viewer }.prefix(7)) }
+        #endif
+        return people.filter { $0 != viewer && relation(to: $0) == .friend }
+    }
 
     private var hiddenKey: String { "hidden-posts-" + cloud.viewer.id }
 
@@ -597,8 +603,13 @@ final class SocialStore: ObservableObject {
         return (new.isEmpty ? all.suffix(1) : new[...]).contains { $0.favouritesOnly }
     }
 
-    func isFavourite(_ person: Person) -> Bool { library.favourites.contains(person) }
-    var favourites: [Person] { friends.filter { library.favourites.contains($0) } }
+    func isFavourite(_ person: Person) -> Bool {
+        #if DEBUG
+        if ScreenTour.friendly { return friends.prefix(2).contains(person) }
+        #endif
+        return library.favourites.contains(person)
+    }
+    var favourites: [Person] { friends.filter { isFavourite($0) } }
     func setFavourite(_ person: Person, _ on: Bool) { apply { try await $0.setFavourite(person, on) } }
 
     /// Every friend with a Drop: the new ones first, those for favourites before the others, the latest first.

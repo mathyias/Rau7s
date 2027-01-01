@@ -23,6 +23,9 @@ enum ScreenTour {
         return moved || edged ? String(asked.dropLast(5)) : squeezed ? String(asked.dropLast(7)) : asked
     }()
 
+    /// The account of the tour has no friends: on these screens the first people stand in for them.
+    static let friendly = screen == "friendlist" || screen == "studio-stars"
+
     @MainActor static func move() async {
         if squeezed {
             try? await Task.sleep(for: .seconds(3))
