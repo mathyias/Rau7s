@@ -403,7 +403,15 @@ struct FeedView: View {
             if let person = screen != "dropown" ? store.droppers.first : store.viewer { store.watch(person, row: true) }
         case "personphoto":
             selected = .discover
-            if let person = store.posts.first(where: { $0.author != store.viewer && store.avatar($0.author) != nil })?.author { discoverPath = [.profile(person)] }
+            Task {
+                // The people come a little after their posts.
+                for _ in 0..<16 {
+                    let pictured = store.posts.map(\.author).first { $0 != store.viewer && store.avatar($0) != nil }
+                        ?? store.people.first { $0 != store.viewer && store.avatar($0) != nil }
+                    if let pictured { discoverPath = [.profile(pictured)]; return }
+                    try? await Task.sleep(for: .milliseconds(300))
+                }
+            }
         case "person", "closed":
             selected = .discover
             if let shown { discoverPath = [.profile(shown)] }
