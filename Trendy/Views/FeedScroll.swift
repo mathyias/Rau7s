@@ -49,6 +49,29 @@ final class FeedFocus: ObservableObject {
 
     func mark(_ id: String, _ view: UIView) { marks[id] = Mark(view: view) }
 
+    /// How bright the picture of each post is, from its top down.
+    private var tones: [String: [CGFloat]] = [:]
+
+    func tone(_ id: String, _ rows: [CGFloat]) {
+        tones[id] = rows
+        tint()
+    }
+
+    /// The name of the feed is white while a dark picture goes under it.
+    func tint() {
+        guard bar.middle, let view, view.window != nil else { return }
+        let y = view.bounds.minY + view.adjustedContentInset.top + EdgeStrip.line
+        var under: CGFloat?
+        for (id, mark) in marks {
+            guard let rows = tones[id], !rows.isEmpty, let picture = mark.view, picture.window != nil else { continue }
+            let place = picture.convert(picture.bounds, to: view)
+            guard place.height > 0, place.minY <= y, y < place.maxY else { continue }
+            under = rows[min(rows.count - 1, Int((y - place.minY) / place.height * CGFloat(rows.count)))]
+        }
+        let dark = under.map { $0 < (bar.dark ? 0.34 : 0.28) } ?? false
+        if dark != bar.dark { bar.dark = dark }
+    }
+
     /// The post most of which is seen. Between two that are seen alike it stays with the one it was on.
     private var nearest: String? {
         guard let view, view.window != nil else { return nil }
@@ -272,6 +295,7 @@ struct FeedTracking: ViewModifier {
                     return y <= start + 8 ? y : (y / 8).rounded() * 8
                 } action: { _, now in
                     bar?.moved(to: now)
+                    if bar != nil { focus.tint() }
                 }
         } else {
             content
@@ -319,6 +343,8 @@ final class FeedBar: ObservableObject {
     @Published private(set) var shown = true
     /// It has gone over to the middle, and the Drops have left.
     @Published private(set) var middle = false
+    /// What goes under it is dark.
+    @Published fileprivate(set) var dark = false
     /// How far the list is pulled down past its start.
     @Published private(set) var pulled: CGFloat = 0
     /// How high the line with the Drops is.
@@ -362,6 +388,7 @@ struct BarOnTheWay: View {
     let refreshing: Bool
     let tap: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let middle = bar.middle
@@ -375,7 +402,7 @@ struct BarOnTheWay: View {
             }
             // Over the whole width, under the column of the menu too, or the softness would be cut off where the picture ends.
             NameOnTheEdge(list: middle ? focus.view : nil, name: name, label: label, open: open, shown: bar.shown, middle: middle,
-                          moves: !reduceMotion, tap: tap)
+                          white: middle && (bar.dark || scheme == .dark), moves: !reduceMotion, tap: tap)
                 .frame(height: EdgeStrip.height).ignoresSafeArea(.container, edges: .trailing)
                 .offset(y: middle ? 0 : start)
                 .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.18), value: middle)
@@ -409,12 +436,7 @@ struct LeavesInTurn: ViewModifier {
 /// list whenever it draws it.
 struct SoftEdge: ViewModifier {
     func body(content: Content) -> some View {
-        #if DEBUG
-        let auto = ScreenTour.edge == "auto"
-        #else
-        let auto = false
-        #endif
-        if #available(iOS 26.0, *), !auto { content.scrollEdgeEffectStyle(.soft, for: .top) } else { content }
+        if #available(iOS 26.0, *) { content.scrollEdgeEffectStyle(.soft, for: .top) } else { content }
     }
 }
 
@@ -447,6 +469,8 @@ private struct BareEdge: UIViewRepresentable {
 /// turns soft (UIScrollEdgeElementContainerInteraction). Without anything to read on it, it is only the very edge.
 @MainActor class EdgeStrip: UIView {
     static let height: CGFloat = 72
+    /// The middle of the letters.
+    static let line: CGFloat = 28
     private static let narrow: CGFloat = 12
     private var edge: UIInteraction?
     /// Says how far the softness goes. Nothing of it is seen.
@@ -513,6 +537,8 @@ private struct NameOnTheEdge: UIViewRepresentable {
     let open: Bool
     let shown: Bool
     let middle: Bool
+    /// The letters stand on a picture that calls for white ones.
+    let white: Bool
     let moves: Bool
     let tap: () -> Void
 
@@ -521,7 +547,7 @@ private struct NameOnTheEdge: UIViewRepresentable {
     func updateUIView(_ strip: Strip, context: Context) {
         strip.soften(list)
         strip.tap = tap
-        strip.say(name, label, open: open)
+        strip.say(name, label, open: open, white: white)
         strip.go(middle, gliding: moves)
         strip.show(shown, gliding: moves)
     }
@@ -535,14 +561,18 @@ private struct NameOnTheEdge: UIViewRepresentable {
         override init(frame: CGRect) {
             super.init(frame: frame)
             button.addAction(UIAction { [weak self] _ in self?.tap?() }, for: .touchUpInside)
+            button.layer.shadowColor = UIColor.black.cgColor
+            button.layer.shadowRadius = 4
+            button.layer.shadowOffset = .zero
             addSubview(button)
         }
 
         required init?(coder: NSCoder) { nil }
 
-        func say(_ name: String, _ label: String, open: Bool) {
-            guard said != "\(name) \(label) \(open)" else { return }
-            said = "\(name) \(label) \(open)"
+        func say(_ name: String, _ label: String, open: Bool, white: Bool) {
+            guard said != "\(name) \(label) \(open) \(white)" else { return }
+            let first = said.isEmpty
+            said = "\(name) \(label) \(open) \(white)"
             var look = UIButton.Configuration.plain()
             look.attributedTitle = AttributedString(name, attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 17, weight: .bold)]))
             look.image = UIImage(systemName: open ? "chevron.up" : "chevron.down",
@@ -550,8 +580,14 @@ private struct NameOnTheEdge: UIViewRepresentable {
             look.imagePlacement = .trailing
             look.imagePadding = 4
             look.contentInsets = .zero
-            look.baseForegroundColor = .label
-            button.configuration = look
+            look.baseForegroundColor = white ? .white : .label
+            // A little of it close around white letters, for a bright place in the picture.
+            button.layer.shadowOpacity = white ? 0.35 : 0
+            if first { button.configuration = look } else {
+                UIView.transition(with: button, duration: 0.2, options: [.transitionCrossDissolve, .allowUserInteraction, .beginFromCurrentState]) {
+                    self.button.configuration = look
+                }
+            }
             button.accessibilityLabel = label
             setNeedsLayout()
         }
@@ -582,9 +618,6 @@ private struct NameOnTheEdge: UIViewRepresentable {
         }
 
         private func reachOut() {
-            #if DEBUG
-            if ScreenTour.edge == "plain" { return }
-            #endif
             tall = middle && shown
         }
 
@@ -594,7 +627,7 @@ private struct NameOnTheEdge: UIViewRepresentable {
             // In the middle of the posts, not of the whole screen.
             let room = bounds.width - safeAreaInsets.right
             button.bounds = CGRect(origin: .zero, size: size)
-            button.center = CGPoint(x: middle ? room / 2 : 14 + size.width / 2, y: 28)
+            button.center = CGPoint(x: middle ? room / 2 : 14 + size.width / 2, y: Self.line)
         }
     }
 }

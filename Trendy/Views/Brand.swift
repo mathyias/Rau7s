@@ -324,6 +324,28 @@ private enum LastPictures {
     }
 }
 
+/// How bright a picture is from its top down, in twelve steps, in the middle where the name of the feed goes over it.
+enum PictureTone {
+    static func rows(_ url: URL) async -> [CGFloat] {
+        guard let data = try? await MediaLoader.data(url) else { return [] }
+        return await Task.detached(priority: .utility) { measure(data) }.value
+    }
+
+    private static func measure(_ data: Data) -> [CGFloat] {
+        guard let image = ImageDecoder.read(data, maxSide: 96),
+              let middle = image.cropping(to: CGRect(x: image.width / 4, y: 0, width: max(1, image.width / 2), height: image.height)) else { return [] }
+        var rows = [UInt8](repeating: 0, count: 12)
+        let drawn = rows.withUnsafeMutableBytes { place -> Bool in
+            guard let context = CGContext(data: place.baseAddress, width: 1, height: 12, bitsPerComponent: 8, bytesPerRow: 1,
+                                          space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.interpolationQuality = .high
+            context.draw(middle, in: CGRect(x: 0, y: 0, width: 1, height: 12))
+            return true
+        }
+        return drawn ? rows.map { CGFloat($0) / 255 } : []
+    }
+}
+
 struct Photo: View {
     let url: URL?
     var fill = true
