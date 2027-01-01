@@ -187,6 +187,35 @@ final class TapTests: XCTestCase {
         if let start, let end = shown("at the start again") { XCTAssertEqual(end.minX, start.minX, accuracy: 2) } else { XCTFail("No name at the start") }
     }
 
+    /// Every list does as the feed: its name comes in the middle with the first movement, and a tap on it leads back up.
+    @MainActor func testNameOfSettingsComes() throws { try nameComes("settings", "Ustawienia") }
+    @MainActor func testNameOfDiscoverComes() throws { try nameComes("discover", "Szukaj") }
+
+    @MainActor private func nameComes(_ screen: String, _ name: String) throws {
+        let app = try open(screen)
+        let page = app.windows.firstMatch
+        func middle(_ when: String) -> XCUIElement? {
+            let found = app.buttons.matching(identifier: name).allElementsBoundByIndex.first {
+                !$0.frame.isEmpty && $0.frame.minY >= -4 && $0.frame.maxY < 90 && $0.frame.minX > 60 && $0.frame.maxX < page.frame.maxX - 60
+            }
+            print("SCROLL \(name) \(when) \(found?.frame ?? .zero)")
+            return found
+        }
+        func pull(_ from: Double, _ to: Double) {
+            page.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: from))
+                .press(forDuration: 0.02, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: to)), withVelocity: .slow, thenHoldForDuration: 1)
+            sleep(2)
+        }
+        XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 90))
+        sleep(15)
+        XCTAssertNil(middle("at the start"), "The name is there before anything has moved")
+        pull(0.6, 0.45)
+        let button = try XCTUnwrap(middle("moved"), "The name has not come")
+        button.tap()
+        sleep(3)
+        XCTAssertNil(middle("after a tap"), "A tap on the name does not lead back to the start")
+    }
+
     @MainActor func testFeedGoesBothWays() throws { try feedGoesBothWays("scroll") }
     @MainActor func testFeedRunsOnAfterAFlick() throws { try feedGoesBothWays("scroll", flick: true) }
     @MainActor func testFeedWithTrendsMovedAside() throws { try feedGoesBothWays("scroll", aside: true) }

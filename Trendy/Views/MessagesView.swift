@@ -125,12 +125,13 @@ struct MessagesView: View {
                             list(chosen: openChat) { pane = .chat($0) }
                         }
                     }
-                    .hidingHeader {
+                    .hidingHeader(String(localized: "Wiadomości")) {
                         VStack(spacing: 0) {
                             Text("Wiadomości").font(.heading(17))
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.leading, 20).padding(.top, 14)
                                 .accessibilityAddTraits(.isHeader)
+                                .leaves(0)
                             searchField
                             tabs
                         }
@@ -167,6 +168,7 @@ struct MessagesView: View {
     private var searchField: some View {
         SearchField(text: $search, prompt: "Szukaj rozmów")
             .padding(.horizontal, 16).padding(.top, 8)
+            .leaves(1)
     }
 
     @ViewBuilder private var detail: some View {
@@ -195,7 +197,7 @@ struct MessagesView: View {
                 list(chosen: nil, open: open)
             }
         }
-        .hidingHeader {
+        .hidingHeader(String(localized: "Wiadomości")) {
             VStack(spacing: 0) {
                 searchField
                 tabs
@@ -210,6 +212,7 @@ struct MessagesView: View {
         return GlassTabs(items: items, selected: filter, stretched: true) { filter = $0 }
             .padding(.horizontal, 16)
             .padding(.top, 8).padding(.bottom, 8)
+            .leaves(2)
     }
 
     @ViewBuilder private func empty(compact: Bool) -> some View {
