@@ -77,109 +77,251 @@ struct ChoiceMenu<Label: View>: View {
     @ChoiceBuilder let options: () -> [Choice]
     @ViewBuilder let label: Label
     @State private var door = MenuDoor()
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        // The button gives the look and is what VoiceOver finds, the menu is opened by what lies on it.
-        Button { door.open() } label: { label }
-            .overlay { MenuTouch(door: door, title: title, options: options(), opened: opened).accessibilityHidden(true) }
+        Button(action: open) { label }
+            .background { MenuSpot(door: door).accessibilityHidden(true) }
+            .onDisappear { door.close(gliding: false) }
             #if DEBUG
             .task {
                 guard let pose, pose == ScreenTour.screen, !ScreenTour.posed else { return }
                 ScreenTour.posed = true
                 try? await Task.sleep(for: .seconds(2))
-                door.open()
+                open()
             }
             #endif
     }
+
+    private func open() { door.open(title, options(), dark: scheme == .dark, still: reduceMotion, told: opened) }
 }
 
-/// The way to the button of the system behind a menu.
-@MainActor private final class MenuDoor {
-    weak var button: MenuButton?
-
-    func open() {
-        guard let button, button.isEnabled, !button.up else { return }
-        if #available(iOS 17.4, *) { button.performPrimaryAction() }
-    }
-}
-
-private final class MenuButton: UIButton {
-    var up = false
-    var opened: (Bool) -> Void = { _ in }
-
-    /// In a wide row the menu stands by the value at its end, or it would cover what is being set.
-    override func menuAttachmentPoint(for configuration: UIContextMenuConfiguration) -> CGPoint {
-        guard bounds.width > 200 else { return super.menuAttachmentPoint(for: configuration) }
-        return CGPoint(x: effectiveUserInterfaceLayoutDirection == .rightToLeft ? 0 : bounds.maxX, y: bounds.maxY)
-    }
-
-    override func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration,
-                                         animator: (any UIContextMenuInteractionAnimating)?) {
-        super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
-        up = true
-        opened(true)
-    }
-
-    override func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration,
-                                         animator: (any UIContextMenuInteractionAnimating)?) {
-        super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
-        up = false
-        opened(false)
+extension View {
+    /// What every small menu lies on, the list of the feeds too.
+    func menuGlass() -> some View {
+        // The picture under the glass must not come up through the words.
+        background(Color.canvas.opacity(0.7), in: RoundedRectangle(cornerRadius: 22, style: .continuous)).glassPanel()
     }
 }
 
-private struct MenuTouch: UIViewRepresentable {
+/// Where the button is.
+private struct MenuSpot: UIViewRepresentable {
     let door: MenuDoor
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) { door.spot = view }
+}
+
+/// Lays an open menu on the window itself, over whatever is shown there, and takes it away again. The keyboard stays.
+@MainActor private final class MenuDoor {
+    weak var spot: UIView?
+    private var host: UIHostingController<MenuCover>?
+    private var told: (Bool) -> Void = { _ in }
+    private var still = false
+
+    func open(_ title: LocalizedStringResource?, _ options: [Choice], dark: Bool, still: Bool, told: @escaping (Bool) -> Void) {
+        guard host == nil, !options.isEmpty, let spot, let window = spot.window else { return }
+        var place = spot.convert(spot.bounds, to: window)
+        // In a wide row the menu hangs from the value at its end.
+        if place.width > 200 { place = CGRect(x: place.maxX - 44, y: place.minY, width: 44, height: place.height) }
+        var room = window.bounds.inset(by: window.safeAreaInsets).insetBy(dx: 8, dy: 8)
+        let keys = window.keyboardLayoutGuide.layoutFrame.minY
+        if keys > 120, keys - 8 < room.maxY { room.size.height = keys - 8 - room.minY }
+        let host = UIHostingController(rootView: MenuCover(title: title, options: options, place: place, room: room, still: still, scheme: dark ? .dark : .light) { [weak self] choice in
+            self?.close { choice?.action() }
+        })
+        host.overrideUserInterfaceStyle = dark ? .dark : .light
+        host.view.backgroundColor = .clear
+        host.view.frame = window.bounds
+        host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        host.view.accessibilityViewIsModal = true
+        window.addSubview(host.view)
+        self.host = host
+        self.told = told
+        self.still = still
+        told(true)
+        UIAccessibility.post(notification: .screenChanged, argument: host.view)
+    }
+
+    /// `then` is done once the menu is gone: what comes next may be a window.
+    func close(gliding: Bool = true, then: @escaping () -> Void = {}) {
+        guard let host else { return }
+        self.host = nil
+        host.view.isUserInteractionEnabled = false
+        UIView.animate(withDuration: gliding && !still ? 0.15 : 0, delay: 0, options: [.curveEaseIn]) { host.view.alpha = 0 } completion: { _ in
+            host.view.removeFromSuperview()
+            self.told(false)
+            UIAccessibility.post(notification: .screenChanged, argument: self.spot)
+            then()
+        }
+    }
+}
+
+/// The open menu, and the rest of the screen, where a tap closes it.
+private struct MenuCover: View {
     let title: LocalizedStringResource?
     let options: [Choice]
-    let opened: (Bool) -> Void
+    /// The button it belongs to.
+    let place: CGRect
+    /// What it may cover.
+    let room: CGRect
+    let still: Bool
+    let scheme: ColorScheme
+    let done: (Choice?) -> Void
+    @State private var up = false
+    /// The question whose answers are shown in place of the list.
+    @State private var asked: Choice?
+    @State private var height: CGFloat = 0
+    @State private var screen: CGSize?
+    private static let width: CGFloat = 244, row: CGFloat = 46
 
-    func makeUIView(context: Context) -> MenuButton {
-        let button = MenuButton(type: .custom)
-        button.showsMenuAsPrimaryAction = true
-        // The first stays on top, wherever the menu finds room.
-        button.preferredMenuElementOrder = .fixed
-        button.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        button.setContentHuggingPriority(.defaultLow, for: .vertical)
-        return button
+    private var list: [Choice] { asked?.answers ?? options }
+    private var heading: LocalizedStringResource? { asked?.question ?? title }
+
+    /// Under the button, or over it where there is no room under it, or beside one that stands in the column of the clock.
+    private var frame: CGRect {
+        let high = min(height, room.height), wide = min(Self.width, room.width)
+        var at = CGPoint(x: place.midX > room.midX ? place.maxX - wide : place.minX, y: place.maxY + 6)
+        if place.minX >= room.maxX - 8 {
+            at.y = place.midY - high / 2
+        } else if at.y + high > room.maxY, place.minY - 6 - high >= room.minY {
+            at.y = place.minY - 6 - high
+        }
+        at.x = min(max(at.x, room.minX), room.maxX - wide)
+        at.y = min(max(at.y, room.minY), room.maxY - high)
+        return CGRect(x: at.x, y: at.y, width: wide, height: high)
     }
 
-    func updateUIView(_ button: MenuButton, context: Context) {
-        door.button = button
-        button.opened = opened
-        button.isEnabled = context.environment.isEnabled
-        button.overrideUserInterfaceStyle = context.environment.colorScheme == .dark ? .dark : .light
-        // An open menu is left alone.
-        if !button.up { button.menu = Self.menu(title, options) }
+    var body: some View {
+        let frame = self.frame
+        ZStack(alignment: .topLeading) {
+            Color.clear.contentShape(Rectangle())
+                .onTapGesture { done(nil) }
+                .accessibilityHidden(true)
+            ScrollViewReader { reader in
+                ScrollView {
+                    content.onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { height = $0 }
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
+                .onChange(of: height > 0) {
+                    if let now = list.firstIndex(where: { $0.kind == .chosen }) { reader.scrollTo(now, anchor: .center) }
+                }
+            }
+            .frame(width: frame.width, height: max(1, frame.height))
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .menuGlass()
+            // It grows out of its button.
+            .scaleEffect(up || still ? 1 : 0.7, anchor: UnitPoint(x: (place.midX - frame.minX) / max(1, frame.width),
+                                                                  y: (place.midY - frame.minY) / max(1, frame.height)))
+            .opacity(up ? 1 : 0)
+            .offset(x: frame.minX, y: frame.minY)
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isModal)
+            .accessibilityAction(.escape) { done(nil) }
+        }
+        .ignoresSafeArea()
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .environment(\.colorScheme, scheme)
+        .onChange(of: height > 0, initial: true) { _, known in
+            if known { withAnimation(still ? .easeOut(duration: 0.15) : .snappy(duration: 0.24)) { up = true } }
+        }
+        // The phone is folded or turned: the button is somewhere else now.
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { new in
+            if let screen, screen != new { done(nil) }
+            screen = new
+        }
     }
 
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: MenuButton, context: Context) -> CGSize? {
-        proposal.replacingUnspecifiedDimensions()
-    }
-
-    private static func menu(_ title: LocalizedStringResource?, _ options: [Choice]) -> UIMenu {
-        let quick = options.filter(\.quick), signs = quick.count > 1
-        let rest = signs ? options.filter { !$0.quick } : options
+    private var content: some View {
+        let quick = list.filter(\.quick), signs = quick.count > 1
+        let signed = list.contains { $0.symbol != nil }
         // What cannot be undone stands apart from the rest.
-        var parts = [rest.filter { $0.kind != .destructive }, rest.filter { $0.kind == .destructive }]
-            .filter { !$0.isEmpty }.map { UIMenu(options: .displayInline, children: $0.map(element)) }
-        if signs { parts.insert(UIMenu(options: .displayInline, preferredElementSize: .medium, children: quick.map(element)), at: 0) }
-        return UIMenu(title: title.map { String(localized: $0) } ?? "", children: parts)
+        let last = list.indices.last { list[$0].kind != .destructive && !(signs && list[$0].quick) }
+        return VStack(alignment: .leading, spacing: 0) {
+            if let heading {
+                Button { change(to: nil) } label: {
+                    HStack(spacing: 8) {
+                        if asked != nil { Image(systemName: "chevron.left").font(.footnote.weight(.semibold)).accessibilityHidden(true) }
+                        Text(heading).font(.footnote).multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(Color.textSecondary)
+                    .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 6).contentShape(Rectangle())
+                }
+                .disabled(asked == nil)
+            }
+            if signs {
+                HStack(alignment: .top, spacing: 0) { ForEach(quick.indices, id: \.self) { sign(quick[$0]) } }
+                    .padding(.horizontal, 6).padding(.vertical, 4)
+                if quick.count < list.count { line(0) }
+            }
+            ForEach(list.indices, id: \.self) { index in
+                if !(signs && list[index].quick) {
+                    row(list[index], signed: signed).id(index)
+                    if index < list.count - 1 { line(index == last ? 0 : signed ? 50 : 16) }
+                }
+            }
+        }
+        .buttonStyle(MenuPress())
+        .foregroundStyle(Color.textPrimary)
     }
 
-    private static func element(_ item: Choice) -> UIMenuElement {
-        let image = item.symbol.flatMap { UIImage(systemName: $0) }
-        let destructive = item.kind == .destructive
-        if let question = item.question {
-            return UIMenu(title: String(localized: item.title), image: image, options: destructive ? .destructive : [], children: [
-                UIMenu(title: String(localized: question), options: .displayInline, children: item.answers.map(element))
-            ])
+    private func line(_ inset: CGFloat) -> some View {
+        Rectangle().fill(Color.hairline).frame(height: 0.5).padding(.leading, inset).accessibilityHidden(true)
+    }
+
+    private func change(to question: Choice?) { withAnimation(still ? nil : .snappy(duration: 0.24)) { asked = question } }
+
+    private func choose(_ item: Choice) { if item.question != nil { change(to: item) } else { done(item) } }
+
+    private func sign(_ item: Choice) -> some View {
+        Button { choose(item) } label: {
+            VStack(spacing: 6) {
+                Image(systemName: item.symbol ?? "circle").font(.system(size: 18, weight: .medium)).frame(height: 24).accessibilityHidden(true)
+                Text(item.title).font(.caption2.weight(.medium)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
+            }
+            .padding(.vertical, 8).padding(.horizontal, 2)
+            .frame(maxWidth: .infinity).contentShape(Rectangle())
         }
-        return UIAction(title: String(localized: item.title), subtitle: item.detail.map { String(localized: $0) }, image: image,
-                        attributes: destructive ? .destructive : [], state: item.kind == .chosen ? .on : .off) { _ in
-            // The menu goes first: what comes next may be a window.
-            Task { @MainActor in item.action() }
+    }
+
+    private func row(_ item: Choice, signed: Bool) -> some View {
+        let now = item.kind == .chosen
+        return Button { choose(item) } label: {
+            HStack(spacing: 10) {
+                if signed {
+                    ZStack { if let symbol = item.symbol { Image(systemName: symbol).font(.system(size: 15, weight: .medium)) } }
+                        .frame(width: 24).accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.title).font(.subheadline.weight(now ? .semibold : .medium)).lineLimit(2)
+                    if let detail = item.detail { Text(detail).font(.caption).foregroundStyle(Color.textSecondary).lineLimit(2) }
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 6)
+                if now { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(Color.brand).accessibilityHidden(true) }
+                if item.question != nil { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.textSecondary).accessibilityHidden(true) }
+            }
+            .foregroundStyle(item.kind == .destructive ? Color.brand : Color.textPrimary)
+            .padding(.horizontal, 16).padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: Self.row, alignment: .leading)
+            .contentShape(Rectangle())
         }
+        .accessibilityAddTraits(now ? .isSelected : [])
+    }
+}
+
+/// The row under the finger is a little lighter.
+private struct MenuPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.background(Color.ink.opacity(configuration.isPressed ? 0.1 : 0))
     }
 }
 

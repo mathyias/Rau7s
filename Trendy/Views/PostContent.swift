@@ -51,11 +51,12 @@ struct PostPage: View {
     private var place: Int { (posts.firstIndex { $0.id == post.id } ?? 0) + 1 }
     /// The place it has in the whole trend, which a suggested post from far down has before all above it are loaded.
     private var rank: Int { store.rank(place - 1, in: posts, of: root) }
-    private var unseen: Bool {
+    /// What it opens with is settled once any of it can be seen: nothing changes under the eyes.
+    private var hidden: Bool {
         #if DEBUG
         if ScreenTour.screen == "chance" { return true }
         #endif
-        return focus.current != root
+        return focus.hidden(root)
     }
     private func caption(_ item: Post) -> String {
         #if DEBUG
@@ -138,12 +139,15 @@ struct PostPage: View {
             guard !Task.isCancelled else { return }
             // Nobody has looked at this page yet: it begins with whoever leads, or with a suggestion from further down.
             let before = chosen
-            if chances, unseen, let pick = await store.open(root), !Task.isCancelled, chosen == before, unseen {
-                chosen = pick
-                return
+            if chances, hidden, let pick = await store.open(root), !Task.isCancelled, chosen == before, pick != before {
+                if hidden {
+                    chosen = pick
+                    return
+                }
+                store.passOver(root)
             }
             await store.climb(root, past: place, left: posts.count - place)
-            if chances, unseen, chosen == before, store.opening(root) == nil, let best = store.trend(of: root).first?.id { chosen = best }
+            if chances, hidden, chosen == before, store.opening(root) == nil, let best = store.trend(of: root).first?.id { chosen = best }
         }
         .onDisappear {
             if let listening { store.hideComments(listening) }
@@ -333,15 +337,16 @@ struct PostPage: View {
 
     // MARK: The ladder
 
-    /// The place of the post that is looked at and out of how many, and beside it the places around it as small pictures.
+    /// The place of the post that is looked at, and beside it the places around it as small pictures.
     /// They move along when somebody overtakes.
     private var ladder: some View {
         let open = store.offersTrend(post)
         // The free place at the end takes one step of the ladder.
-        let room = max(2, min(12, Int((media.width - 78) / 42) - (open ? 1 : 0)))
+        let room = max(2, min(12, Int((media.width - 64) / 42) - (open ? 1 : 0)))
         let start = max(0, min(place - 1 - room / 2, posts.count - room))
         return HStack(spacing: 0) {
-            standing.frame(width: 58, alignment: .leading)
+            // Always as wide, whatever the number: the pictures beside it stay where they are.
+            standing.frame(width: 44, alignment: .leading)
             ForEach(Array(posts.dropFirst(start).prefix(room))) { item in
                 let on = item.id == post.id
                 Button { withAnimation(reduceMotion ? nil : .snappy) { chosen = item.id } } label: {
@@ -368,16 +373,12 @@ struct PostPage: View {
     }
 
     private var standing: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(rank, format: .number).font(.heading(22)).monospacedDigit()
-                .foregroundStyle(rank == 1 ? Color.brand : Color.textPrimary)
-                .contentTransition(.numericText())
-            Text("z \(total)").font(.caption.weight(.semibold)).foregroundStyle(Color.textSecondary)
-        }
-        .lineLimit(1).minimumScaleFactor(0.5).padding(.trailing, 6)
-        .animation(reduceMotion ? nil : .snappy, value: rank)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Miejsce \(rank) z \(total)")
+        Text(rank, format: .number.grouping(.never)).font(.heading(22)).monospacedDigit()
+            .foregroundStyle(rank == 1 ? Color.brand : Color.textPrimary)
+            .contentTransition(.numericText())
+            .lineLimit(1).minimumScaleFactor(0.45).padding(.trailing, 6)
+            .animation(reduceMotion ? nil : .snappy, value: rank)
+            .accessibilityLabel("Miejsce \(rank) z \(total)")
     }
 
     /// The next place of the trend, always the last of the ladder: here one's own picture could be. It does what the sign beside the heart
