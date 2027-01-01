@@ -247,6 +247,7 @@ struct FeedView: View {
                     .ignoresSafeArea()
             }
         }
+        .background { IslandReader(column: column) }
         .background(Color.canvas.ignoresSafeArea())
         .environment(\.railColumn, column)
         .fullScreenCover(isPresented: $store.cameraPresented) {

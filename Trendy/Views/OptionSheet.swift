@@ -60,11 +60,11 @@ final class ClockColumn: ObservableObject {
     private func settle() {
         if beside != (height > 0) { beside.toggle() }
         var low = told ?? Self.longest
+        // On the unfolded screen the island is not above the clock.
         if sounding, height > 0 { low = max(low, Self.longest) }
         #if DEBUG
         if posed { low = max(low, Self.longest) }
         #endif
-        // On the unfolded screen the island is not above the clock.
         if low != end { withAnimation(.snappy(duration: 0.3)) { end = low } }
         guard height > 0 else { return }
         let now = max(270, height - low - Self.gap - Self.edge).rounded(.down)
