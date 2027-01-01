@@ -263,6 +263,8 @@ struct Post: Identifiable, Codable, Equatable {
     var challenge: String?
     /// Only the friends of its author can see it. Such a post takes no part in a trend.
     var friendsOnly = false
+    /// A Drop only for those friends the author picked out as favourites.
+    var favouritesOnly = false
     /// Its author has closed the conversation: the comments stay, and nobody adds another.
     var closed = false
     /// A Drop: it lasts a day and lies in a place of its own.
@@ -342,6 +344,8 @@ struct Library {
     /// First posts of trends that are on their way. Until one is here its answers are no pages of the feed: each would be a
     /// page of its own, and all of them would fall into one as soon as it has come, under the finger of the viewer.
     var awaited: Set<String> = []
+    /// Friends the viewer has picked out. They alone see the Drops meant for favourites.
+    var favourites: Set<Person> = []
     private var places: [String: Int] = [:]
     /// Everything that hangs together, by the first post, best first. An ordinary post is alone in its group.
     private var groups: [String: [Post]] = [:]

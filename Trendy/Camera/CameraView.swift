@@ -4,7 +4,7 @@ import PhotosUI
 
 /// Everything that goes out with a new post.
 /// Who sees a Drop.
-enum DropAudience: Sendable { case friends, everyone }
+enum DropAudience: Sendable { case friends, favourites }
 
 struct NewPhoto {
     let main: Data

@@ -8,7 +8,7 @@ const { onDocumentCreated, onDocumentDeleted, onDocumentUpdated, onDocumentWritt
 
 const { refreshCommentPreview } = require('./preview');
 const { countCommentHearts, heartsMoved, total } = require('./commenthearts');
-const { friendsOf, deliver, recall, introduce, part } = require('./home');
+const { friendsOf, deliver, recall, introduce, pick, part } = require('./home');
 const { due, refreshHearts } = require('./hearts');
 const { refreshLeader } = require('./trends');
 const { push } = require('./tally');
@@ -175,6 +175,11 @@ exports.onAccept = onDocumentUpdated({ document: 'users/{uid}/edges/{other}', re
 // The end of a friendship takes both edges away; each takes along what the other one had put up.
 exports.onPart = onDocumentDeleted({ document: 'users/{uid}/edges/{other}', region }, async (event) => {
   if (event.data.get('status') === 'friend') await part(db, event.params.uid, event.params.other);
+});
+
+exports.onFavourite = onDocumentWritten({ document: 'users/{uid}/close/{other}', region }, async (event) => {
+  const { uid, other } = event.params, on = event.data.after.exists;
+  if (on !== event.data.before.exists) await pick(db, other, uid, on);
 });
 
 // Comments tell the post's author; replies also tell the author of the comment above.

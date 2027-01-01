@@ -7,20 +7,28 @@ struct DropQueue: Identifiable {
 }
 
 /// The picture of a person in a ring that burns down with the day of their latest Drop: orange while there is something
-/// new in it, quiet once it has been seen.
+/// new in it, violet when that is only for favourites, quiet once it has been seen.
 private struct DropRing: View {
     let left: Double
     let fresh: Bool
+    let picked: Bool
     let width: CGFloat
 
     var body: some View {
         Circle().inset(by: width / 2).stroke(Color.ink.opacity(0.14), lineWidth: width)
             .overlay {
                 Circle().inset(by: width / 2).trim(from: 0, to: max(0.03, left))
-                    .stroke(fresh ? Color.brand : Color.textSecondary, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                    .stroke(!fresh ? Color.textSecondary : picked ? Color.favourite : Color.brand, style: StrokeStyle(lineWidth: width, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
             .accessibilityHidden(true)
+    }
+}
+
+/// A sign close to its word.
+private struct NearLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 3) { configuration.icon.imageScale(.small); configuration.title }
     }
 }
 
@@ -35,7 +43,7 @@ struct DropAvatar: View {
             Button { store.watch(person, row: false) } label: {
                 Avatar(person: person, size: size - 12)
                     .padding(6)
-                    .overlay { DropRing(left: last.remaining(), fresh: store.unseen(person), width: 3) }
+                    .overlay { DropRing(left: last.remaining(), fresh: store.unseen(person), picked: store.pickedOut(person), width: 3) }
             }
             .buttonStyle(RailPress())
             .accessibilityLabel("Drop: \(store.nick(person))")
@@ -102,7 +110,7 @@ struct DropRow: View {
         let fresh = store.unseen(person)
         return Avatar(person: person, size: size - 9)
             .padding(4.5)
-            .overlay { DropRing(left: store.drops(of: person).last?.remaining() ?? 0, fresh: fresh, width: 2.5) }
+            .overlay { DropRing(left: store.drops(of: person).last?.remaining() ?? 0, fresh: fresh, picked: store.pickedOut(person), width: 2.5) }
             .saturation(fresh ? 1 : 0).opacity(fresh ? 1 : 0.45)
             .contentShape(Circle())
     }
@@ -407,7 +415,12 @@ struct DropViewer: View {
                             PersonText(person: person).font(.subheadline.weight(.bold))
                             HStack(spacing: 4) {
                                 if let published = drop.published { AgeText(date: published, short: true) }
-                                if drop.friendsOnly { Image(systemName: "person.2.fill").imageScale(.small).accessibilityLabel("Tylko dla znajomych") }
+                                if drop.favouritesOnly {
+                                    Label("Ulubieni", systemImage: "star.fill").labelStyle(NearLabel()).fontWeight(.semibold)
+                                        .foregroundStyle(Color(red: 0.80, green: 0.70, blue: 1))
+                                } else if drop.friendsOnly {
+                                    Image(systemName: "person.2.fill").imageScale(.small).accessibilityLabel("Tylko dla znajomych")
+                                }
                                 if let place = drop.place { PlaceText(place) }
                             }
                             .font(.caption).opacity(0.85)
