@@ -537,8 +537,8 @@ private struct PageName: View {
     var body: some View {
         VStack(spacing: 0) {
             // Letters under letters cannot be read through the softness of the system: the colour of the page fades in under
-            // the name. On pictures in the dark look there is nothing but the softness.
-            NameOnTheEdge(list: nil, seeks: true, moved: bar.middle, veil: bar.pictures ? (scheme == .dark ? 0 : 0.6) : 0.9, name: name, label: name, open: nil, face: bar.far ? face : nil, shown: bar.middle && bar.shown,
+            // the name. In the dark look, as in the feed, there is nothing but the softness: black over grey rows looked dirty.
+            NameOnTheEdge(list: nil, seeks: true, moved: bar.middle, veil: scheme == .dark ? 0 : bar.pictures ? 0.6 : 0.9, name: name, label: name, open: nil, face: bar.far ? face : nil, shown: bar.middle && bar.shown,
                           white: scheme == .dark, moves: !reduceMotion, tap: nil)
                 // Room for the status bar of other phones above it.
                 .frame(height: EdgeStrip.height + 70)

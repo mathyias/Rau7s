@@ -19,6 +19,7 @@ enum Rail {
 
 private struct RailColumnKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
 private struct RailBaseKey: EnvironmentKey { static let defaultValue = 0 }
+private struct RailRoomKey: EnvironmentKey { static let defaultValue = 9 }
 private struct OnRailKey: EnvironmentKey { static let defaultValue = false }
 private struct RailShadeKey: EnvironmentKey { static let defaultValue = false }
 
@@ -32,6 +33,11 @@ extension EnvironmentValues {
     fileprivate var railBase: Int {
         get { self[RailBaseKey.self] }
         set { self[RailBaseKey.self] = newValue }
+    }
+    /// How many buttons of the page have room between the clock and the menu. The island makes it fewer.
+    var railRoom: Int {
+        get { self[RailRoomKey.self] }
+        set { self[RailRoomKey.self] = newValue }
     }
     /// The buttons lie on a picture: a dark ground under the signs keeps them seen on a bright one.
     var railShade: Bool {
@@ -47,6 +53,7 @@ extension EnvironmentValues {
 private struct RailSpot<Tiles: View>: ViewModifier {
     @Environment(\.railColumn) private var column
     @Environment(\.railBase) private var inherited
+    @ObservedObject private var clock = ClockColumn.shared
     var base: Int?
     var shown = true
     var placement = ToolbarItemPlacement.topBarTrailing
@@ -64,8 +71,12 @@ private struct RailSpot<Tiles: View>: ViewModifier {
                     GeometryReader { proxy in
                         let bottom = proxy.safeAreaInsets.bottom
                         let lift = max(Rail.aboveMenu, bottom + 8) + CGFloat(base ?? inherited) * (Rail.side + Rail.gap)
+                        let free = proxy.frame(in: .global).maxY + bottom - lift - clock.end
+                        let room = max(1, Int(free / (Rail.side + Rail.gap)))
                         VStack(spacing: Rail.gap, content: tiles)
                             .environment(\.onRail, true)
+                            .environment(\.railRoom, room)
+                            .animation(.snappy(duration: 0.3), value: room)
                             .buttonStyle(RailTileStyle())
                             .menuStyle(.button)
                             .foregroundStyle(Color.textPrimary)
