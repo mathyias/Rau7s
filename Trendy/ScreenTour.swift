@@ -13,12 +13,14 @@ enum ScreenTour {
     static let clean = asked?.hasPrefix("web-") == true
     /// The page moved down a little, to see what goes under its top.
     static let moved = asked?.hasSuffix("-down") == true
+    /// Moved until the first picture of the page is just under its name.
+    static let edged = asked?.hasSuffix("-edge") == true
     /// The island above the clock is as large as with music.
     static let squeezed = asked?.hasSuffix("-island") == true
     static let screen: String? = {
         guard let asked else { return nil }
         if clean { return String(asked.dropFirst(4)) }
-        return moved ? String(asked.dropLast(5)) : squeezed ? String(asked.dropLast(7)) : asked
+        return moved || edged ? String(asked.dropLast(5)) : squeezed ? String(asked.dropLast(7)) : asked
     }()
 
     @MainActor static func move() async {
@@ -26,7 +28,7 @@ enum ScreenTour {
             try? await Task.sleep(for: .seconds(3))
             ClockColumn.shared.grows()
         }
-        guard moved else { return }
+        guard moved || edged else { return }
         try? await Task.sleep(for: .seconds(9))
         var lists: [UIScrollView] = []
         func look(_ view: UIView) {
@@ -35,6 +37,13 @@ enum ScreenTour {
         }
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) { scene.windows.forEach(look) }
         for list in lists where list.window != nil {
+            if edged {
+                for _ in 0..<150 where FeedBar.seen > 50 {
+                    list.contentOffset.y += 10
+                    try? await Task.sleep(for: .milliseconds(30))
+                }
+                continue
+            }
             let end = list.contentSize.height - list.bounds.height + list.adjustedContentInset.bottom
             list.setContentOffset(CGPoint(x: list.contentOffset.x, y: min(end, list.contentOffset.y + 130)), animated: true)
         }

@@ -321,7 +321,7 @@ struct TagPage: View {
             }
         }
         .background(Color.canvas.ignoresSafeArea())
-        .centeredTitle("Znacznik")
+        .centeredTitle(verbatim: String(localized: "Znacznik"), further: tag)
         .task {
             store.searched(tag)
             await store.fetchPosts(tagged: tag)
