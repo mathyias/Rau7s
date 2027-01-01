@@ -73,6 +73,12 @@ final class FeedFocus: ObservableObject {
         if dark != bar.dark { bar.dark = dark }
     }
 
+    /// Nothing of this page is on the screen yet, so what it opens with may still change.
+    func hidden(_ id: String) -> Bool {
+        guard let picture = marks[id]?.view, let window = picture.window else { return true }
+        return !picture.convert(picture.bounds, to: window).intersects(window.bounds)
+    }
+
     /// The post most of which is seen. Between two that are seen alike it stays with the one it was on.
     private var nearest: String? {
         guard let view, view.window != nil else { return nil }

@@ -66,7 +66,7 @@ final class SocialStore: ObservableObject {
     var feedPosts: [Post] { library.feed.filter { !hiddenPosts.contains($0.id) } }
     /// The same pages in the order that suits the viewer, or the newest first if they do not want that.
     func arranged(anew: Bool = false) -> [String] {
-        if anew { openings = [:]; anchors = [:] }
+        if anew { openings = [:]; anchors = [:]; prepared = [] }
         #if DEBUG
         // The pictures of the screens need the same post in the same place every time.
         if ScreenTour.clean, ScreenTour.screen == "trend" { // the website opens with the liveliest trend
@@ -101,7 +101,36 @@ final class SocialStore: ObservableObject {
     /// The post a trend opens with, if it is not the leader.
     func opening(_ root: String) -> String? { openings[root] ?? nil }
 
+    private var opens: [String: Task<String?, Never>] = [:]
+
+    /// Whoever asks while it is still being looked for gets the same answer.
     func open(_ root: String) async -> String? {
+        if let job = opens[root] { return await job.value }
+        let job = Task { await self.pick(from: root) }
+        opens[root] = job
+        let found = await job.value
+        opens[root] = nil
+        return found
+    }
+
+    /// It came too late: the leader is on the screen already, and stays.
+    func passOver(_ root: String) { openings[root] = .some(nil) }
+
+    private var prepared: Set<String> = []
+
+    /// The trends that come next in the feed: their places, and whom they open with, are known before they are seen.
+    func prepare(_ roots: [Post], chances: Bool) {
+        let fresh = roots.filter { ($0.trendCount ?? 0) > 1 || library.trend(of: $0.id).count > 1 }.map(\.id).filter { prepared.insert($0).inserted }
+        guard !fresh.isEmpty else { return }
+        Task {
+            for root in fresh {
+                if chances, await open(root) != nil { continue }
+                await climb(root, past: 1, left: 0)
+            }
+        }
+    }
+
+    private func pick(from root: String) async -> String? {
         if let known = openings[root] { return known }
         guard suited, let first = library.post(root), let count = first.trendCount, count >= 4 else { return nil }
         #if DEBUG

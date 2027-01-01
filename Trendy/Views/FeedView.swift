@@ -816,9 +816,7 @@ private struct Timeline: View {
                     feed("Znajomi", "person.2.fill", chosen: friendsOnly) { friendsOnly = true }
                 }
                 .frame(width: 208)
-                // The picture under the glass must not come up through the words.
-                .background(Color.canvas.opacity(0.6), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .glassPanel()
+                .menuGlass()
                 .padding(.leading, middle ? max(10, (column - 208) / 2) : 10)
                 .padding(.top, middle ? 56 : (topInset < 8 ? 10 : 0) + DropRow.size + 2)
                 .accessibilityElement(children: .contain)
@@ -931,6 +929,7 @@ private struct Timeline: View {
                 if focus.index == index, !focus.motion.moving { MediaLoader.prefetch([film]) }
             }
         }
+        store.prepare(Array(list[index...min(list.count - 1, index + 5)].dropFirst()), chances: !friendsOnly)
         // What is said about the next posts is there before they are.
         store.warmComments((index + 1...index + 3).filter { list.indices.contains($0) }.map { list[$0].id })
         store.meet(Array(list[far]))
