@@ -348,24 +348,27 @@ final class FeedBar: ObservableObject {
     @Published fileprivate(set) var dark = false
     /// The name stands in the middle.
     @Published private(set) var named = false
-    /// Where on the screen the first picture of the list begins, for what may not lie on it.
-    private(set) var top: CGFloat = 120
-    var topMoved: (@MainActor (CGFloat) -> Void)? { didSet { topMoved?(top) } }
-    func comes(_ new: CGFloat) {
-        guard new != top else { return }
-        top = new
-        #if DEBUG
-        Self.seen = new
-        #endif
-        topMoved?(new)
+    /// The pictures on a wall, and how bright each is from its top down: the name is white over a dark one, as in the feed.
+    private struct Tile { weak var view: UIView?; var rows: [CGFloat] = [] }
+    private var tiles: [String: Tile] = [:]
+    /// Where on the screen the letters stand.
+    fileprivate var letters: CGPoint?
+    fileprivate func tile(_ id: String, _ view: UIView) { tiles[id, default: Tile()].view = view }
+    fileprivate func tone(_ id: String, _ rows: [CGFloat]) { tiles[id, default: Tile()].rows = rows; tint() }
+    private func tint() {
+        guard named, !tiles.isEmpty, let letters else { return }
+        var under: CGFloat?
+        for tile in tiles.values {
+            guard !tile.rows.isEmpty, let view = tile.view, view.window != nil else { continue }
+            let place = view.convert(view.bounds, to: nil)
+            // The gap between two pictures belongs to the one before it.
+            guard place.height > 0, place.minX <= letters.x, letters.x < place.maxX + 2, place.minY <= letters.y, letters.y < place.maxY + 2 else { continue }
+            under = tile.rows[min(tile.rows.count - 1, Int((letters.y - place.minY) / place.height * CGFloat(tile.rows.count)))]
+            break
+        }
+        let new = under.map { $0 < (dark ? 0.34 : 0.28) } ?? false
+        if new != dark { dark = new }
     }
-    #if DEBUG
-    static var seen: CGFloat = 120
-    #endif
-    /// That name is on the page itself as well, near its start: the one in the middle waits until that has gone.
-    let waits: Bool
-    /// Pictures go under it, not words.
-    @Published fileprivate(set) var pictures = false
     /// How high the line with the Drops is.
     var header: CGFloat
     init(header: CGFloat = 62, waits: Bool = false) {
@@ -382,6 +385,7 @@ final class FeedBar: ObservableObject {
         if over != middle { middle = over }
         let name = waits ? y > (named ? 100 : 120) : over
         if name != named { named = name }
+        tint()
         if y <= (waits ? 120 : header) {
             turn = max(0, y)
             if !shown { shown = true }
@@ -474,17 +478,37 @@ extension EnvironmentValues {
     }
 }
 
-/// Tells the name of the page that pictures go under it.
-struct PicturesUnderName: ViewModifier {
+/// A picture on a wall tells the name over the wall how bright it is. In the dark look the name is white anyway.
+struct TintsName: ViewModifier {
+    let id: String
+    let url: URL?
     @Environment(\.pageBar) private var bar
+    @Environment(\.colorScheme) private var scheme
+    #if DEBUG
+    @MainActor fileprivate static let seen = NSHashTable<UIView>.weakObjects()
+    /// Where the highest picture on the screen begins.
+    @MainActor static var first: CGFloat { seen.allObjects.filter { $0.window != nil }.map { $0.convert($0.bounds, to: nil).minY }.min() ?? 999 }
+    #endif
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: Bool.self) { let frame = $0.frame(in: .global); return frame.minY < 36 && frame.maxY > 10 } action: { bar?.pictures = $0 }
-            // How far they still are, told past SwiftUI: it changes with every step of the list.
-            .onGeometryChange(for: CGFloat.self) { min(120, max(0, $0.frame(in: .global).minY)).rounded() } action: { bar?.comes($0) }
-            .onDisappear { bar?.pictures = false; bar?.comes(120) }
+            .background { if let bar { WallMark(bar: bar, id: id) } }
+            .task(id: scheme == .dark ? nil : url) { if scheme != .dark, let bar, let url { bar.tone(id, await PictureTone.rows(url)) } }
     }
+}
+
+private struct WallMark: UIViewRepresentable {
+    let bar: FeedBar
+    let id: String
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        #if DEBUG
+        TintsName.seen.add(view)
+        #endif
+        return view
+    }
+    func updateUIView(_ view: UIView, context: Context) { bar.tile(id, view) }
 }
 
 /// A part of what stands over a list, such as the search field: it goes away as the Drops do over the feed.
@@ -557,10 +581,8 @@ private struct PageName: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Letters under letters cannot be read through the softness of the system: the colour of the page fades in under
-            // the name. In the dark look only close around the letters: a black band over grey rows looked dirty.
-            NameOnTheEdge(list: nil, seeks: true, moved: bar.middle, veil: bar.pictures ? (scheme == .dark ? 0 : 0.6) : 0.9, spot: scheme == .dark, bar: bar, name: name, label: name, open: nil, face: face, shown: bar.named && bar.shown,
-                          white: scheme == .dark, moves: !reduceMotion, tap: nil)
+            NameOnTheEdge(list: nil, seeks: true, moved: bar.middle, bar: bar, name: name, label: name, open: nil, face: face, shown: bar.named && bar.shown,
+                          white: bar.dark || scheme == .dark, moves: !reduceMotion, tap: nil)
                 // Room for the status bar of other phones above it.
                 .frame(height: EdgeStrip.height + 70)
             Spacer(minLength: 0)
@@ -709,11 +731,7 @@ private struct NameOnTheEdge: UIViewRepresentable {
     var seeks = false
     /// It looks for it only once the list has moved.
     var moved = false
-    /// How much of the colour of the page lies under the letters.
-    var veil: CGFloat = 0
-    /// Only close around them, and not over the whole width.
-    var spot = false
-    /// Says where the pictures of the page begin.
+    /// Is told where the letters stand.
     var bar: FeedBar? = nil
     let name: String
     let label: String
@@ -730,8 +748,8 @@ private struct NameOnTheEdge: UIViewRepresentable {
     func makeUIView(context: Context) -> Strip { Strip() }
 
     func updateUIView(_ strip: Strip, context: Context) {
-        if seeks { strip.stand(over: moved ? strip.nearest() ?? strip.list : nil, veil: veil, spot: spot) } else { strip.soften(list) }
-        bar?.topMoved = { [weak strip] in strip?.ends(at: $0) }
+        if seeks { strip.stand(over: moved ? strip.nearest() ?? strip.list : nil) } else { strip.soften(list) }
+        strip.bar = bar
         strip.tap = tap
         strip.say(name, label, open: open, white: white, face: face)
         strip.show(shown, gliding: moves)
@@ -743,65 +761,13 @@ private struct NameOnTheEdge: UIViewRepresentable {
         private let button = UIButton(type: .system)
         private var said = ""
         private var alone = false
-        private var strength: CGFloat = 0
-        private lazy var veil: Veil = {
-            let veil = Veil()
-            veil.alpha = 0
-            shore.clipsToBounds = true
-            shore.isUserInteractionEnabled = false
-            shore.addSubview(veil)
-            insertSubview(shore, at: 0)
-            return veil
-        }()
-        /// The colour close around the letters ends where the pictures begin. It is the colour of the page, so on the page
-        /// that end is not seen; on a picture it was a dark stain.
-        private let shore = UIView()
-        private var end: CGFloat = 120
-
-        func ends(at new: CGFloat) {
-            guard new != end else { return }
-            end = new
-            placeShore()
-        }
-
-        private func placeShore() {
-            let low = veil.spot && window != nil ? max(0, end - convert(bounds.origin, to: nil).y) : bounds.height
-            shore.frame = CGRect(x: 0, y: 0, width: bounds.width, height: min(bounds.height, low))
-        }
-
-        /// The colour of the page, running out downwards.
-        private final class Veil: UIView {
-            override class var layerClass: AnyClass { CAGradientLayer.self }
-            /// Running out to all sides.
-            var spot = false { didSet { if spot != oldValue { paint() } } }
-            override init(frame: CGRect) {
-                super.init(frame: frame)
-                isUserInteractionEnabled = false
-                paint()
-                registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: Veil, _: UITraitCollection) in view.paint() }
-            }
-            required init?(coder: NSCoder) { nil }
-            override func didMoveToWindow() { super.didMoveToWindow(); paint() }
-            private func paint() {
-                let color = UIColor(Color.canvas).resolvedColor(with: traitCollection)
-                guard let layer = layer as? CAGradientLayer else { return }
-                layer.type = spot ? .radial : .axial
-                layer.startPoint = spot ? CGPoint(x: 0.5, y: 0.5) : CGPoint(x: 0.5, y: 0)
-                layer.endPoint = spot ? CGPoint(x: 1, y: 1) : CGPoint(x: 0.5, y: 1)
-                layer.colors = [color.cgColor, color.withAlphaComponent(spot ? 0.9 : 1).cgColor, color.withAlphaComponent(0).cgColor]
-                layer.locations = [0, 0.55, 1]
-            }
-        }
+        fileprivate weak var bar: FeedBar?
 
         /// A page whose list it has to find, and stands in the middle of.
-        func stand(over list: UIScrollView?, veil new: CGFloat, spot: Bool) {
+        func stand(over list: UIScrollView?) {
             alone = true
-            veil.spot = spot
             soften(list)
             setNeedsLayout()
-            guard new != strength else { return }
-            strength = new
-            if shown { UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { self.veil.alpha = new } }
         }
 
         override init(frame: CGRect) {
@@ -877,13 +843,11 @@ private struct NameOnTheEdge: UIViewRepresentable {
                 }
                 UIView.animate(withDuration: 0.28, delay: gliding ? 0.06 : 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {
                     self.button.alpha = 1
-                    if self.alone { self.veil.alpha = self.strength }
                 }
             } else {
                 UIView.animate(withDuration: gliding ? 0.3 : 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseIn]) {
                     self.button.transform = away
                     self.button.alpha = 0
-                    if self.alone { self.veil.alpha = 0 }
                 } completion: { _ in
                     // What is hidden asks for no softness.
                     if !self.shown { self.button.isHidden = true }
@@ -903,14 +867,9 @@ private struct NameOnTheEdge: UIViewRepresentable {
                 let place = list.convert(list.bounds, to: self)
                 let right = min(place.maxX, room)
                 middle = (place.minX + right) / 2
-                veil.frame = CGRect(x: place.minX, y: 0, width: right - place.minX, height: drop + Self.height)
             }
             button.center = CGPoint(x: middle, y: drop + Self.line)
-            if alone, veil.spot {
-                let size = CGSize(width: button.bounds.width + 120, height: 84)
-                veil.frame = CGRect(x: middle - size.width / 2, y: drop + Self.line - size.height / 2, width: size.width, height: size.height)
-            }
-            if alone { placeShore() }
+            if alone, window != nil { bar?.letters = convert(button.center, to: nil) }
         }
     }
 }

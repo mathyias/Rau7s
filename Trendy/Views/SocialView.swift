@@ -83,7 +83,7 @@ struct FriendsView: View {
                     if scope != .people, scope != .tags {
                         if !posts.isEmpty {
                             if !query.isEmpty { SectionTitle(title: "Posty") }
-                            Mosaic(posts: posts, width: proxy.size.width).modifier(PicturesUnderName()).padding(.horizontal, -margin)
+                            Mosaic(posts: posts, width: proxy.size.width).padding(.horizontal, -margin)
                             if query.isEmpty, !ended { LoadsMore { ended = await !store.older() } }
                         } else if scope == .posts {
                             empty("Brak postów", query.isEmpty ? "Gdy inni dodadzą zdjęcia, znajdziesz je tutaj." : "Nic nie pasuje do „\(query)”.")
@@ -313,7 +313,7 @@ struct TagPage: View {
                                                description: Text("Nikt jeszcze nie użył tego znacznika."))
                             .frame(maxWidth: .infinity)
                     } else {
-                        Mosaic(posts: posts, width: proxy.size.width).modifier(PicturesUnderName())
+                        Mosaic(posts: posts, width: proxy.size.width)
                         if store.hasOlderPosts(tagged: tag) { LoadsMore { await store.olderPosts(tagged: tag) } }
                     }
                 }
@@ -598,7 +598,7 @@ struct ProfileView: View {
                 .accessibilityElement(children: .contain)
             } else if current == .gallery {
                 // The same wall as in Discover: the newest one stands out.
-                Mosaic(posts: shown, width: wall).modifier(PicturesUnderName())
+                Mosaic(posts: shown, width: wall)
                 if store.hasOlderPosts(of: person) { LoadsMore { await store.olderPosts(of: person) } }
             } else {
                 PhotoGrid(posts: shown, least: wide ? 150 : 112) { post, thumbnail in
@@ -858,6 +858,7 @@ private struct Mosaic: View {
                     if let film = post.film { FilmMark(length: film.length).padding(6) }
                 }
                 .contentShape(Rectangle())
+                .modifier(TintsName(id: post.id, url: store.preview(post)))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(post.caption.isEmpty ? "Post \(store.nick(post.author))" : "\(store.nick(post.author)): \(post.caption)")
@@ -882,6 +883,7 @@ private struct PhotoGrid<Content: View>: View {
                     .overlay(alignment: .topTrailing) {
                         PlaceMark(trend: store.trend(of: post.id), id: post.id)
                     }
+                    .modifier(TintsName(id: post.id, url: store.preview(post)))
                     .clipped()
             }
         }

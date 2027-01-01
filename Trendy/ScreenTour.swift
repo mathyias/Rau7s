@@ -38,7 +38,7 @@ enum ScreenTour {
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) { scene.windows.forEach(look) }
         for list in lists where list.window != nil {
             if edged {
-                for _ in 0..<150 where FeedBar.seen > 50 {
+                for _ in 0..<150 where TintsName.first > 50 {
                     list.contentOffset.y += 10
                     try? await Task.sleep(for: .milliseconds(30))
                 }
