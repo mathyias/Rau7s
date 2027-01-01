@@ -369,6 +369,8 @@ final class FeedBar: ObservableObject {
         let new = under.map { $0 < (dark ? 0.34 : 0.28) } ?? false
         if new != dark { dark = new }
     }
+    /// That name is on the page itself as well, near its start: the one in the middle waits until that has gone.
+    let waits: Bool
     /// How high the line with the Drops is.
     var header: CGFloat
     init(header: CGFloat = 62, waits: Bool = false) {
