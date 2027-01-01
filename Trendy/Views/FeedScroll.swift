@@ -543,7 +543,7 @@ private struct PageName: View {
         VStack(spacing: 0) {
             // Letters under letters cannot be read through the softness of the system: the colour of the page fades in under
             // the name. In the dark look, as in the feed, there is nothing but the softness: black over grey rows looked dirty.
-            NameOnTheEdge(list: nil, seeks: true, moved: bar.middle, veil: scheme == .dark ? 0 : bar.pictures ? 0.6 : 0.9, name: name, label: name, open: nil, face: face, shown: bar.named && bar.shown,
+            NameOnTheEdge(list: nil, seeks: true, moved: bar.middle, veil: scheme == .dark ? 0 : bar.pictures ? 0.6 : 0.9, name: name, label: name, open: nil, face: face, halo: !bar.pictures, shown: bar.named && bar.shown,
                           white: scheme == .dark, moves: !reduceMotion, tap: nil)
                 // Room for the status bar of other phones above it.
                 .frame(height: EdgeStrip.height + 70)
@@ -700,6 +700,8 @@ private struct NameOnTheEdge: UIViewRepresentable {
     /// Whether its list of choices is open; nil when it has none.
     let open: Bool?
     var face: UIImage?
+    /// Words go under it: in the dark look those close around the letters step back.
+    var halo = false
     let shown: Bool
     /// The letters stand on a picture that calls for white ones.
     let white: Bool
@@ -712,7 +714,7 @@ private struct NameOnTheEdge: UIViewRepresentable {
     func updateUIView(_ strip: Strip, context: Context) {
         if seeks { strip.stand(over: moved ? strip.nearest() ?? strip.list : nil, veil: veil) } else { strip.soften(list) }
         strip.tap = tap
-        strip.say(name, label, open: open, white: white, face: face)
+        strip.say(name, label, open: open, white: white, face: face, halo: halo)
         strip.show(shown, gliding: moves)
     }
 
@@ -778,7 +780,18 @@ private struct NameOnTheEdge: UIViewRepresentable {
             list.setContentOffset(CGPoint(x: list.contentOffset.x, y: -list.adjustedContentInset.top), animated: !UIAccessibility.isReduceMotionEnabled)
         }
 
-        func say(_ name: String, _ label: String, open: Bool?, white: Bool, face: UIImage?) {
+        /// A little of it close around white letters, for a bright place in the picture; more of it over words.
+        private func shade(_ strength: Float, _ radius: CGFloat) {
+            button.layer.shadowOpacity = strength
+            button.layer.shadowRadius = radius
+            button.titleLabel?.layer.shadowColor = UIColor.black.cgColor
+            button.titleLabel?.layer.shadowOffset = .zero
+            button.titleLabel?.layer.shadowRadius = radius
+            button.titleLabel?.layer.shadowOpacity = strength == 1 ? 1 : 0
+        }
+
+        func say(_ name: String, _ label: String, open: Bool?, white: Bool, face: UIImage?, halo: Bool) {
+            shade(white ? (halo ? 1 : 0.35) : 0, halo ? 9 : 4)
             let now = "\(name) \(label) \(open.map { "\($0)" } ?? "-") \(white) \(face.map { "\(ObjectIdentifier($0).hashValue)" } ?? "")"
             guard said != now else { return }
             let first = said.isEmpty
@@ -799,8 +812,6 @@ private struct NameOnTheEdge: UIViewRepresentable {
             }
             look.contentInsets = .zero
             look.baseForegroundColor = white ? .white : .label
-            // A little of it close around white letters, for a bright place in the picture.
-            button.layer.shadowOpacity = white ? 0.35 : 0
             if first { button.configuration = look } else {
                 UIView.transition(with: button, duration: 0.2, options: [.transitionCrossDissolve, .allowUserInteraction, .beginFromCurrentState]) {
                     self.button.configuration = look

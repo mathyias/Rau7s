@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// The window of the app for everything that is chosen or set over a page: the sheet of the system, as high as it needs.
-/// Every window of the app: give it `.optionSheet`, take its height from `OptionSheet.tall` or `ClockColumn.fitting`, and
+/// Every window of the app: give it `.optionSheet` and `.sheetHeights` with `OptionSheet.tall` or `ClockColumn.fitting`, and
 /// watch `ClockColumn.shared`. Then it stays below the clock and goes lower by itself when the island grows.
 @MainActor
 enum OptionSheet {
@@ -60,10 +60,11 @@ final class ClockColumn: ObservableObject {
     private func settle() {
         if beside != (height > 0) { beside.toggle() }
         var low = told ?? Self.longest
-        if sounding { low = max(low, Self.longest) }
+        if sounding, height > 0 { low = max(low, Self.longest) }
         #if DEBUG
         if posed { low = max(low, Self.longest) }
         #endif
+        // On the unfolded screen the island is not above the clock.
         if low != end { withAnimation(.snappy(duration: 0.3)) { end = low } }
         guard height > 0 else { return }
         let now = max(270, height - low - Self.gap - Self.edge).rounded(.down)
@@ -212,8 +213,32 @@ extension SheetHead where Middle == EmptyView {
 }
 
 extension View {
+    /// How high a window is; an open one follows when that changes.
+    func sheetHeights(_ heights: [PresentationDetent]) -> some View { modifier(SheetHeights(heights: heights)) }
+
     /// On the inside of a window: its glass, and the whole of its width.
     func optionSheet(_ scheme: ColorScheme) -> some View { modifier(SheetInside(scheme: scheme)) }
+}
+
+/// The heights a window can have, the first of them when it opens. An open window takes no notice of a new height unless it
+/// is also told to go there, and the one it has must not vanish before it does.
+private struct SheetHeights: ViewModifier {
+    let heights: [PresentationDetent]
+    @State private var chosen: PresentationDetent
+
+    init(heights: [PresentationDetent]) {
+        self.heights = heights
+        _chosen = State(initialValue: heights[0])
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .presentationDetents(Set(heights + [chosen]), selection: $chosen)
+            .onChange(of: heights) { old, new in
+                let place = old.firstIndex(of: chosen) ?? 0
+                withAnimation(.snappy(duration: 0.3)) { chosen = new[min(place, new.count - 1)] }
+            }
+    }
 }
 
 private struct SheetInside: ViewModifier {

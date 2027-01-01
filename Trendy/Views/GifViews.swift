@@ -186,7 +186,7 @@ struct GifPicker: View {
             }
         }
         .foregroundStyle(Color.textPrimary)
-        .presentationDetents([OptionSheet.tall])
+        .sheetHeights([OptionSheet.tall])
         .task(id: asked) { await look() }
     }
 

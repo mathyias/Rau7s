@@ -341,7 +341,7 @@ struct PhotoEditor: View {
             .frame(maxHeight: .infinity, alignment: .top)
             .clipped()
             .foregroundStyle(.white).tint(.white)
-            .presentationDetents([Self.lowest, fullRoom], selection: $room)
+            .presentationDetents([Self.lowest, fullRoom, room], selection: $room)
             .presentationBackgroundInteraction(.enabled)
             .optionSheet(.dark)
         }

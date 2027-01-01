@@ -127,7 +127,7 @@ struct DraftList: View {
             .scrollIndicators(.hidden)
         }
         .foregroundStyle(.white).tint(.white)
-        .presentationDetents([OptionSheet.tall])
+        .sheetHeights([OptionSheet.tall])
         .optionSheet(.dark)
         .choice("Usunąć tę kopię?", message: "Zdjęcie albo film i cała edycja znikną.",
                 isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } })) {

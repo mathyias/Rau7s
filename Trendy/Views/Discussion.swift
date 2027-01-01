@@ -250,7 +250,7 @@ struct CommentsWindow: View {
         .tint(Color.brand)
         // There is a lot to read here, and a bright spot of the picture behind the glass came up right under the words.
         .background(Color.canvas.opacity(0.78).ignoresSafeArea())
-        .presentationDetents([OptionSheet.tall])
+        .sheetHeights([OptionSheet.tall])
         .optionSheet(scheme)
         .task {
             guard writes else { return }
