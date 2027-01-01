@@ -83,7 +83,7 @@ struct FriendsView: View {
                     if scope != .people, scope != .tags {
                         if !posts.isEmpty {
                             if !query.isEmpty { SectionTitle(title: "Posty") }
-                            Mosaic(posts: posts, width: proxy.size.width).padding(.horizontal, -margin)
+                            Mosaic(posts: posts, width: proxy.size.width).modifier(PicturesUnderName()).padding(.horizontal, -margin)
                             if query.isEmpty, !ended { LoadsMore { ended = await !store.older() } }
                         } else if scope == .posts {
                             empty("Brak postów", query.isEmpty ? "Gdy inni dodadzą zdjęcia, znajdziesz je tutaj." : "Nic nie pasuje do „\(query)”.")
@@ -313,7 +313,7 @@ struct TagPage: View {
                                                description: Text("Nikt jeszcze nie użył tego znacznika."))
                             .frame(maxWidth: .infinity)
                     } else {
-                        Mosaic(posts: posts, width: proxy.size.width)
+                        Mosaic(posts: posts, width: proxy.size.width).modifier(PicturesUnderName())
                         if store.hasOlderPosts(tagged: tag) { LoadsMore { await store.olderPosts(tagged: tag) } }
                     }
                 }
@@ -555,7 +555,7 @@ struct ProfileView: View {
                 .accessibilityElement(children: .contain)
             } else if current == .gallery {
                 // The same wall as in Discover: the newest one stands out.
-                Mosaic(posts: shown, width: wall)
+                Mosaic(posts: shown, width: wall).modifier(PicturesUnderName())
                 if store.hasOlderPosts(of: person) { LoadsMore { await store.olderPosts(of: person) } }
             } else {
                 PhotoGrid(posts: shown, least: wide ? 150 : 112) { post, thumbnail in

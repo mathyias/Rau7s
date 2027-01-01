@@ -345,6 +345,8 @@ final class FeedBar: ObservableObject {
     @Published private(set) var middle = false
     /// What goes under it is dark.
     @Published fileprivate(set) var dark = false
+    /// Pictures go under it, not words.
+    @Published fileprivate(set) var pictures = false
     /// How high the line with the Drops is.
     var header: CGFloat
     init(header: CGFloat = 62) { self.header = header }
@@ -442,6 +444,17 @@ extension EnvironmentValues {
     }
 }
 
+/// Tells the name of the page that pictures go under it.
+struct PicturesUnderName: ViewModifier {
+    @Environment(\.pageBar) private var bar
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: Bool.self) { let frame = $0.frame(in: .global); return frame.minY < 36 && frame.maxY > 10 } action: { bar?.pictures = $0 }
+            .onDisappear { bar?.pictures = false }
+    }
+}
+
 /// A part of what stands over a list, such as the search field: it goes away as the Drops do over the feed.
 struct LeavesWithPage: ViewModifier {
     @Environment(\.pageBar) private var bar
@@ -482,7 +495,9 @@ private struct PageName: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            NameOnTheEdge(list: nil, seeks: bar.middle, name: name, label: name, open: nil, shown: bar.middle && bar.shown,
+            // Letters under letters cannot be read through the softness of the system: the colour of the page fades in under
+            // the name. On pictures in the dark look there is nothing but the softness.
+            NameOnTheEdge(list: nil, seeks: true, moved: bar.middle, veil: bar.pictures ? (scheme == .dark ? 0 : 0.6) : 0.9, name: name, label: name, open: nil, shown: bar.middle && bar.shown,
                           white: scheme == .dark, moves: !reduceMotion, tap: nil)
                 // Room for the status bar of other phones above it.
                 .frame(height: EdgeStrip.height + 70)
@@ -614,6 +629,10 @@ private struct NameOnTheEdge: UIViewRepresentable {
     let list: UIScrollView?
     /// It looks for the list itself.
     var seeks = false
+    /// It looks for it only once the list has moved.
+    var moved = false
+    /// How much of the colour of the page lies under the letters.
+    var veil: CGFloat = 0
     let name: String
     let label: String
     /// Whether its list of choices is open; nil when it has none.
@@ -628,7 +647,7 @@ private struct NameOnTheEdge: UIViewRepresentable {
     func makeUIView(context: Context) -> Strip { Strip() }
 
     func updateUIView(_ strip: Strip, context: Context) {
-        strip.soften(seeks ? strip.nearest() : list)
+        if seeks { strip.stand(over: moved ? strip.nearest() ?? strip.list : nil, veil: veil) } else { strip.soften(list) }
         strip.tap = tap
         strip.say(name, label, open: open, white: white)
         strip.show(shown, gliding: moves)
@@ -639,6 +658,43 @@ private struct NameOnTheEdge: UIViewRepresentable {
         private var shown = false
         private let button = UIButton(type: .system)
         private var said = ""
+        private var alone = false
+        private var strength: CGFloat = 0
+        private lazy var veil: Veil = {
+            let veil = Veil()
+            veil.alpha = 0
+            insertSubview(veil, at: 0)
+            return veil
+        }()
+
+        /// The colour of the page, running out downwards.
+        private final class Veil: UIView {
+            override class var layerClass: AnyClass { CAGradientLayer.self }
+            override init(frame: CGRect) {
+                super.init(frame: frame)
+                isUserInteractionEnabled = false
+                paint()
+                registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: Veil, _: UITraitCollection) in view.paint() }
+            }
+            required init?(coder: NSCoder) { nil }
+            override func didMoveToWindow() { super.didMoveToWindow(); paint() }
+            private func paint() {
+                let color = UIColor(Color.canvas).resolvedColor(with: traitCollection)
+                guard let layer = layer as? CAGradientLayer else { return }
+                layer.colors = [color.cgColor, color.cgColor, color.withAlphaComponent(0).cgColor]
+                layer.locations = [0, 0.55, 1]
+            }
+        }
+
+        /// A page whose list it has to find, and stands in the middle of.
+        func stand(over list: UIScrollView?, veil new: CGFloat) {
+            alone = true
+            soften(list)
+            setNeedsLayout()
+            guard new != strength else { return }
+            strength = new
+            if shown { UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { self.veil.alpha = new } }
+        }
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -704,11 +760,13 @@ private struct NameOnTheEdge: UIViewRepresentable {
                 }
                 UIView.animate(withDuration: 0.28, delay: gliding ? 0.06 : 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {
                     self.button.alpha = 1
+                    if self.alone { self.veil.alpha = self.strength }
                 }
             } else {
                 UIView.animate(withDuration: gliding ? 0.3 : 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseIn]) {
                     self.button.transform = away
                     self.button.alpha = 0
+                    if self.alone { self.veil.alpha = 0 }
                 } completion: { _ in
                     // What is hidden asks for no softness.
                     if !self.shown { self.button.isHidden = true }
@@ -722,7 +780,15 @@ private struct NameOnTheEdge: UIViewRepresentable {
             let room = bounds.width - safeAreaInsets.right
             let size = CGSize(width: min(max(44, room - 48), button.sizeThatFits(CGSize(width: bounds.width, height: 44)).width.rounded(.up)), height: 44)
             button.bounds = CGRect(origin: .zero, size: size)
-            button.center = CGPoint(x: room / 2, y: drop + Self.line)
+            var middle = room / 2
+            if alone, let list, list.window != nil {
+                // Unfolded the list may have only a part of the page.
+                let place = list.convert(list.bounds, to: self)
+                let right = min(place.maxX, room)
+                middle = (place.minX + right) / 2
+                veil.frame = CGRect(x: place.minX, y: 0, width: right - place.minX, height: drop + Self.height)
+            }
+            button.center = CGPoint(x: middle, y: drop + Self.line)
         }
     }
 }

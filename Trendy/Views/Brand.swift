@@ -270,6 +270,7 @@ private struct HidingHeader<Header: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .environment(\.pageBar, page ?? own)
             .modifier(SoftEdge())
             .safeAreaInset(edge: .top, spacing: 0) { header().environment(\.pageBar, page ?? own) }
             .modifier(NameOverList(bar: page ?? own, name: page == nil ? name : nil))
