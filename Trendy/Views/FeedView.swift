@@ -703,7 +703,7 @@ private struct Timeline: View {
                         .overlay(alignment: .top) {
                             BarOnTheWay(bar: focus.bar, focus: focus, name: friendsOnly ? String(localized: "Znajomi") : String(localized: "Dla Ciebie"),
                                         label: friendsOnly ? String(localized: "Feed: Znajomi") : String(localized: "Feed: Dla Ciebie"),
-                                        open: picking, refreshing: refreshing) { choosing(!picking) }
+                                        open: picking) { choosing(!picking) }
                         }
                         .overlay(alignment: .top) { PullHint(pull: focus.pull, refreshing: refreshing) }
                         .onChange(of: rises) {
@@ -775,8 +775,8 @@ private struct Timeline: View {
     private func feedPicker() -> some View {
         Button { choosing(!picking) } label: {
             HStack(alignment: .lastTextBaseline, spacing: 4) {
-                Text(friendsOnly ? "Znajomi" : "Dla Ciebie").font(.heading(17)).lineLimit(1).fixedSize()
-                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.textPrimary)
+                Text(friendsOnly ? "Znajomi" : "Dla Ciebie").font(.heading(20)).lineLimit(1).fixedSize()
+                Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.textPrimary)
                     .rotationEffect(.degrees(picking ? 180 : 0))
             }
             .foregroundStyle(Color.textPrimary)
@@ -808,7 +808,7 @@ private struct Timeline: View {
                 .background(Color.canvas.opacity(0.6), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .glassPanel()
                 .padding(.leading, middle ? max(10, (column - 208) / 2) : 10)
-                .padding(.top, middle ? 52 : (topInset < 8 ? 10 : 0) + DropRow.size + 2)
+                .padding(.top, middle ? 56 : (topInset < 8 ? 10 : 0) + DropRow.size + 2)
                 .accessibilityElement(children: .contain)
                 .accessibilityAddTraits(.isModal)
                 .accessibilityAction(.escape) { choosing(false) }
@@ -838,10 +838,10 @@ private struct Timeline: View {
 
     /// What the feed shows and the Drops. The name of the app stands above the menu of the Duo; here it would only take
     /// their room.
-    /// `over`: the name itself stands over the list (BarOnTheWay), here is only its room.
+    /// `over`: it goes away with the list, and the name comes again in the middle (BarOnTheWay).
     private func header(topInset: CGFloat, over: Bool = false) -> some View {
         HStack(spacing: 6) {
-            if over { feedPicker().hidden() } else { feedPicker() }
+            if over { feedPicker().modifier(LeavesInTurn(bar: focus.bar, turn: 0)) } else { feedPicker() }
             DropRow(quiet: notice != nil, bar: focus.bar)
                 .overlay(alignment: .trailing) { HeaderIsland(notice: notice) }
         }

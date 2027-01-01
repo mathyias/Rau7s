@@ -921,14 +921,14 @@ struct PageTitle<Words: View>: ToolbarContent {
 extension View {
     /// Every page names itself the same way, at the leading edge of the bar.
     func centeredTitle(_ title: LocalizedStringKey) -> some View {
-        navigationTitle(title)
+        modifier(SoftEdge()).navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { PageTitle { Text(title) } }
     }
 
     /// The same for a title that is not translated, such as a person's name.
     func centeredTitle(verbatim title: String) -> some View {
-        navigationTitle(title)
+        modifier(SoftEdge()).navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { if !title.isEmpty { PageTitle { Text(verbatim: title) } } }
     }
@@ -937,7 +937,7 @@ extension View {
     /// the system's soft edge of glass (iOS 26 and later; before that it is a plain inset).
     @ViewBuilder func softHeader<Header: View>(@ViewBuilder _ header: () -> Header) -> some View {
         if #available(iOS 26.0, *) {
-            self.safeAreaBar(edge: .top, spacing: 0) { header() }
+            self.modifier(SoftEdge()).safeAreaBar(edge: .top, spacing: 0) { header() }
         } else {
             self.safeAreaInset(edge: .top, spacing: 0) { header() }
         }
@@ -951,7 +951,7 @@ extension View {
     /// The same at the bottom, for a field to write in: what scrolls under it fades out instead of showing through.
     @ViewBuilder func softFooter<Footer: View>(@ViewBuilder _ footer: () -> Footer) -> some View {
         if #available(iOS 26.0, *) {
-            self.safeAreaBar(edge: .bottom, spacing: 0) { footer() }
+            self.modifier(SoftEdge()).safeAreaBar(edge: .bottom, spacing: 0) { footer() }
         } else {
             self.safeAreaInset(edge: .bottom, spacing: 0) { footer().background(Color.canvas) }
         }

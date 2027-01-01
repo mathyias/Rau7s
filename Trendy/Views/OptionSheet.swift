@@ -127,6 +127,7 @@ private struct SheetInside: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .modifier(SoftEdge())
             // The column of the clock ends above the window, so nothing in it has to make room.
             .ignoresSafeArea(.container, edges: typing ? [] : .horizontal)
             .presentationDragIndicator(.visible)
