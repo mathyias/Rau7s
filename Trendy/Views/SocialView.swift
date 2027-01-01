@@ -430,7 +430,7 @@ struct ProfileView: View {
                         .scrollBounceBehavior(.basedOnSize).modifier(SoftTop())
                 } right: {
                     ScrollView { gallery(posts, wall: proxy.size.width - left - 1, wide: true).padding(.top, 10).padding(.bottom, 20) }
-                        .modifier(SoftTop())
+                        .modifier(NamedTop(name: store.nick(person)))
                 }
             } else {
                 ScrollView {
@@ -441,7 +441,7 @@ struct ProfileView: View {
                     }
                     .padding(.top, 8).padding(.bottom, 16)
                 }
-                .centeredTitle(isOwn ? LocalizedStringResource("Twój profil") : LocalizedStringResource("Profil"))
+                .centeredTitle(verbatim: store.nick(person))
             }
         }
         .background(Color.canvas.ignoresSafeArea())

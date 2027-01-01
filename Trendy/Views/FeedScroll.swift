@@ -487,6 +487,16 @@ struct NameOverList: ViewModifier {
     }
 }
 
+/// The same for a list without a title of its own.
+struct NamedTop: ViewModifier {
+    let name: String
+    @StateObject private var bar = FeedBar(header: 40)
+
+    func body(content: Content) -> some View {
+        content.environment(\.pageBar, bar).modifier(SoftEdge()).modifier(NameOverList(bar: bar, name: name))
+    }
+}
+
 private struct PageName: View {
     @ObservedObject var bar: FeedBar
     let name: String
