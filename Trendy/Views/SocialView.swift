@@ -462,7 +462,7 @@ struct ProfileView: View {
     let person: Person
 
     private var isOwn: Bool { person == store.viewer }
-    /// Somebody else's page is named after them.
+    /// Further down, where their name has gone from the page, somebody else's page is named after them.
     private var pageName: String { isOwn ? String(localized: "Profil") : store.nick(person) }
 
     init(person: Person) {
@@ -493,7 +493,7 @@ struct ProfileView: View {
                     }
                     .padding(.top, 8).padding(.bottom, 16)
                 }
-                .centeredTitle(verbatim: pageName)
+                .centeredTitle(verbatim: String(localized: "Profil"), further: isOwn ? nil : pageName)
                 .environment(\.pageFace, isOwn ? nil : person)
             }
         }

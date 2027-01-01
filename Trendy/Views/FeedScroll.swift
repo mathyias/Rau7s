@@ -346,13 +346,18 @@ final class FeedBar: ObservableObject {
     @Published private(set) var middle = false
     /// What goes under it is dark.
     @Published fileprivate(set) var dark = false
-    /// The large picture of a person at the start of their page has gone.
-    @Published private(set) var far = false
+    /// The name stands in the middle.
+    @Published private(set) var named = false
+    /// That name is on the page itself as well, near its start: the one in the middle waits until that has gone.
+    let waits: Bool
     /// Pictures go under it, not words.
     @Published fileprivate(set) var pictures = false
     /// How high the line with the Drops is.
     var header: CGFloat
-    init(header: CGFloat = 62) { self.header = header }
+    init(header: CGFloat = 62, waits: Bool = false) {
+        self.header = header
+        self.waits = waits
+    }
     /// The furthest point the feed came to since the last change.
     private var turn: CGFloat = 0
 
@@ -361,9 +366,9 @@ final class FeedBar: ObservableObject {
         // A little further on than back, so that it does not change its mind under a finger that rests.
         let over = gone > (middle ? 0.2 : 0.4)
         if over != middle { middle = over }
-        let away = y > (far ? 104 : 126)
-        if away != far { far = away }
-        if y <= header {
+        let name = waits ? y > (named ? 100 : 120) : over
+        if name != named { named = name }
+        if y <= (waits ? 120 : header) {
             turn = max(0, y)
             if !shown { shown = true }
         } else if shown {
@@ -538,7 +543,7 @@ private struct PageName: View {
         VStack(spacing: 0) {
             // Letters under letters cannot be read through the softness of the system: the colour of the page fades in under
             // the name. In the dark look, as in the feed, there is nothing but the softness: black over grey rows looked dirty.
-            NameOnTheEdge(list: nil, seeks: true, moved: bar.middle, veil: scheme == .dark ? 0 : bar.pictures ? 0.6 : 0.9, name: name, label: name, open: nil, face: bar.far ? face : nil, shown: bar.middle && bar.shown,
+            NameOnTheEdge(list: nil, seeks: true, moved: bar.middle, veil: scheme == .dark ? 0 : bar.pictures ? 0.6 : 0.9, name: name, label: name, open: nil, face: face, shown: bar.named && bar.shown,
                           white: scheme == .dark, moves: !reduceMotion, tap: nil)
                 // Room for the status bar of other phones above it.
                 .frame(height: EdgeStrip.height + 70)
