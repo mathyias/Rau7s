@@ -271,6 +271,16 @@ private struct HidingHeader<Header: View>: ViewModifier {
     func body(content: Content) -> some View {
         let list = content.softHeader {
             header()
+                // The system's softness runs out at the lower end of the bar, where bare words stand: the colour of the
+                // page keeps them apart from what goes under them, and fades out below them.
+                .background {
+                    VStack(spacing: 0) {
+                        Color.canvas.opacity(0.84)
+                        LinearGradient(colors: [.canvas.opacity(0.84), .canvas.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 18)
+                    }
+                    .padding(.bottom, -18).ignoresSafeArea(.container, edges: [.top, .horizontal])
+                    .allowsHitTesting(false).accessibilityHidden(true)
+                }
                 .opacity(hidden ? 0 : 1).offset(y: hidden && !reduceMotion ? -40 : 0)
                 .allowsHitTesting(!hidden)
                 .animation(.easeOut(duration: 0.25), value: hidden)
@@ -921,14 +931,14 @@ struct PageTitle<Words: View>: ToolbarContent {
 extension View {
     /// Every page names itself the same way, at the leading edge of the bar.
     func centeredTitle(_ title: LocalizedStringKey) -> some View {
-        navigationTitle(title)
+        modifier(SoftEdge()).navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { PageTitle { Text(title) } }
     }
 
     /// The same for a title that is not translated, such as a person's name.
     func centeredTitle(verbatim title: String) -> some View {
-        navigationTitle(title)
+        modifier(SoftEdge()).navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { if !title.isEmpty { PageTitle { Text(verbatim: title) } } }
     }
@@ -937,7 +947,7 @@ extension View {
     /// the system's soft edge of glass (iOS 26 and later; before that it is a plain inset).
     @ViewBuilder func softHeader<Header: View>(@ViewBuilder _ header: () -> Header) -> some View {
         if #available(iOS 26.0, *) {
-            self.safeAreaBar(edge: .top, spacing: 0) { header() }
+            self.modifier(SoftEdge()).safeAreaBar(edge: .top, spacing: 0) { header() }
         } else {
             self.safeAreaInset(edge: .top, spacing: 0) { header() }
         }
@@ -951,7 +961,7 @@ extension View {
     /// The same at the bottom, for a field to write in: what scrolls under it fades out instead of showing through.
     @ViewBuilder func softFooter<Footer: View>(@ViewBuilder _ footer: () -> Footer) -> some View {
         if #available(iOS 26.0, *) {
-            self.safeAreaBar(edge: .bottom, spacing: 0) { footer() }
+            self.modifier(SoftEdge()).safeAreaBar(edge: .bottom, spacing: 0) { footer() }
         } else {
             self.safeAreaInset(edge: .bottom, spacing: 0) { footer().background(Color.canvas) }
         }

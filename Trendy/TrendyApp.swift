@@ -52,6 +52,7 @@ struct TrendyApp: App {
                 root
                 #endif
             }
+            .modifier(SoftEdge())
             // Folded or unfolded: the app delegate is asked again which way up the app may stand.
             .onGeometryChange(for: Bool.self) { min($0.size.width, $0.size.height) >= 540 } action: { _ in
                 for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {

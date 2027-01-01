@@ -336,8 +336,8 @@ struct InView: ViewModifier {
     }
 }
 
-/// Where the name of the feed stands. At the start of the list it is at the left, beside the Drops. When they go away it
-/// springs over to the middle, stays there for a moment and goes; it comes back when the list moves up again.
+/// Where the name of the feed stands. At the start of the list it is at the left, beside the Drops, and goes away with them.
+/// Then it comes out of the edge in the middle, stays there for a moment and goes; it comes back when the list moves up again.
 @MainActor
 final class FeedBar: ObservableObject {
     @Published private(set) var shown = true
@@ -345,19 +345,16 @@ final class FeedBar: ObservableObject {
     @Published private(set) var middle = false
     /// What goes under it is dark.
     @Published fileprivate(set) var dark = false
-    /// How far the list is pulled down past its start.
-    @Published private(set) var pulled: CGFloat = 0
     /// How high the line with the Drops is.
     var header: CGFloat = 62
     /// The furthest point the feed came to since the last change.
     private var turn: CGFloat = 0
 
     func moved(to y: CGFloat) {
-        let gone = y / max(1, header), down = max(0, -y)
+        let gone = y / max(1, header)
         // A little further on than back, so that it does not change its mind under a finger that rests.
         let over = gone > (middle ? 0.2 : 0.4)
         if over != middle { middle = over }
-        if down != pulled { pulled = down }
         if y <= header {
             turn = max(0, y)
             if !shown { shown = true }
@@ -385,14 +382,12 @@ struct BarOnTheWay: View {
     let label: String
     /// Its list is open.
     let open: Bool
-    let refreshing: Bool
     let tap: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let middle = bar.middle
-        let start = bar.header - 62 + bar.pulled + (refreshing ? 62 : 0)
         ZStack(alignment: .top) {
             if #unavailable(iOS 26.0) {
                 LinearGradient(colors: [.canvas.opacity(0.8), .canvas.opacity(0)], startPoint: .top, endPoint: .bottom)
@@ -401,11 +396,9 @@ struct BarOnTheWay: View {
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
             // Over the whole width, under the column of the menu too, or the softness would be cut off where the picture ends.
-            NameOnTheEdge(list: middle ? focus.view : nil, name: name, label: label, open: open, shown: bar.shown, middle: middle,
-                          white: middle && (bar.dark || scheme == .dark), moves: !reduceMotion, tap: tap)
+            NameOnTheEdge(list: middle ? focus.view : nil, name: name, label: label, open: open, shown: middle && bar.shown,
+                          white: bar.dark || scheme == .dark, moves: !reduceMotion, tap: tap)
                 .frame(height: EdgeStrip.height).ignoresSafeArea(.container, edges: .trailing)
-                .offset(y: middle ? 0 : start)
-                .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.18), value: middle)
         }
         .frame(maxWidth: .infinity, alignment: .top)
         .onAppear { bar.look(at: focus.view) }
@@ -432,11 +425,11 @@ struct LeavesInTurn: ViewModifier {
     }
 }
 
-/// The soft edge of the system at the top of a list. Said to SwiftUI, which otherwise puts its own choice back on the
+/// The soft edges of the system at a list: everywhere the same, never a strip with a line. Said to SwiftUI, which otherwise puts its own choice back on the
 /// list whenever it draws it.
 struct SoftEdge: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) { content.scrollEdgeEffectStyle(.soft, for: .top) } else { content }
+        if #available(iOS 26.0, *) { content.scrollEdgeEffectStyle(.soft, for: [.top, .bottom]) } else { content }
     }
 }
 
@@ -470,7 +463,7 @@ private struct BareEdge: UIViewRepresentable {
 @MainActor class EdgeStrip: UIView {
     static let height: CGFloat = 72
     /// The middle of the letters.
-    static let line: CGFloat = 28
+    static let line: CGFloat = 30
     private static let narrow: CGFloat = 12
     private var edge: UIInteraction?
     /// Says how far the softness goes. Nothing of it is seen.
@@ -536,7 +529,6 @@ private struct NameOnTheEdge: UIViewRepresentable {
     let label: String
     let open: Bool
     let shown: Bool
-    let middle: Bool
     /// The letters stand on a picture that calls for white ones.
     let white: Bool
     let moves: Bool
@@ -548,13 +540,12 @@ private struct NameOnTheEdge: UIViewRepresentable {
         strip.soften(list)
         strip.tap = tap
         strip.say(name, label, open: open, white: white)
-        strip.go(middle, gliding: moves)
         strip.show(shown, gliding: moves)
     }
 
     @MainActor final class Strip: EdgeStrip {
         fileprivate var tap: (() -> Void)?
-        private var middle = false, shown = true
+        private var shown = false
         private let button = UIButton(type: .system)
         private var said = ""
 
@@ -564,6 +555,8 @@ private struct NameOnTheEdge: UIViewRepresentable {
             button.layer.shadowColor = UIColor.black.cgColor
             button.layer.shadowRadius = 4
             button.layer.shadowOffset = .zero
+            button.isHidden = true
+            button.alpha = 0
             addSubview(button)
         }
 
@@ -574,11 +567,11 @@ private struct NameOnTheEdge: UIViewRepresentable {
             let first = said.isEmpty
             said = "\(name) \(label) \(open) \(white)"
             var look = UIButton.Configuration.plain()
-            look.attributedTitle = AttributedString(name, attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 17, weight: .bold)]))
+            look.attributedTitle = AttributedString(name, attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 22, weight: .bold)]))
             look.image = UIImage(systemName: open ? "chevron.up" : "chevron.down",
-                                 withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold))
+                                 withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
             look.imagePlacement = .trailing
-            look.imagePadding = 4
+            look.imagePadding = 5
             look.contentInsets = .zero
             look.baseForegroundColor = white ? .white : .label
             // A little of it close around white letters, for a bright place in the picture.
@@ -592,33 +585,34 @@ private struct NameOnTheEdge: UIViewRepresentable {
             setNeedsLayout()
         }
 
-        func go(_ new: Bool, gliding: Bool) {
-            guard new != middle else { return }
-            middle = new
-            reachOut()
-            setNeedsLayout()
-            guard gliding, window != nil else { return }
-            UIView.animate(springDuration: 0.5, bounce: 0.18, options: [.beginFromCurrentState, .allowUserInteraction]) { self.layoutIfNeeded() }
-        }
-
+        /// It comes down out of the edge as the Drops go, and goes back up into it.
         func show(_ new: Bool, gliding: Bool) {
             guard new != shown else { return }
             shown = new
-            button.isHidden = false
+            tall = new
             button.isUserInteractionEnabled = new
-            UIView.animate(withDuration: gliding ? 0.35 : 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseInOut]) {
-                self.button.alpha = new ? 1 : 0
-                self.button.transform = new || !gliding ? .identity : CGAffineTransform(translationX: 0, y: -14).scaledBy(x: 0.88, y: 0.88)
-                self.reachOut()
-                self.layoutIfNeeded()
-            } completion: { _ in
-                // What is hidden asks for no softness.
-                if !self.shown { self.button.isHidden = true }
+            let away = gliding ? CGAffineTransform(translationX: 0, y: -30).scaledBy(x: 0.72, y: 0.72) : .identity
+            if new {
+                layoutIfNeeded()
+                // From where it is, when it turns back halfway.
+                if button.isHidden { button.transform = away }
+                button.isHidden = false
+                UIView.animate(withDuration: gliding ? 0.55 : 0.2, delay: gliding ? 0.06 : 0, usingSpringWithDamping: gliding ? 0.74 : 1,
+                               initialSpringVelocity: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                    self.button.transform = .identity
+                }
+                UIView.animate(withDuration: 0.28, delay: gliding ? 0.06 : 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {
+                    self.button.alpha = 1
+                }
+            } else {
+                UIView.animate(withDuration: gliding ? 0.3 : 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseIn]) {
+                    self.button.transform = away
+                    self.button.alpha = 0
+                } completion: { _ in
+                    // What is hidden asks for no softness.
+                    if !self.shown { self.button.isHidden = true }
+                }
             }
-        }
-
-        private func reachOut() {
-            tall = middle && shown
         }
 
         override func layoutSubviews() {
@@ -627,7 +621,7 @@ private struct NameOnTheEdge: UIViewRepresentable {
             // In the middle of the posts, not of the whole screen.
             let room = bounds.width - safeAreaInsets.right
             button.bounds = CGRect(origin: .zero, size: size)
-            button.center = CGPoint(x: middle ? room / 2 : 14 + size.width / 2, y: Self.line)
+            button.center = CGPoint(x: room / 2, y: Self.line)
         }
     }
 }
