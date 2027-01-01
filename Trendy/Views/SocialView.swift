@@ -425,9 +425,10 @@ struct ProfileView: View {
                 let left = min(360, proxy.size.width * 0.34)
                 TwoSegments(leftWidth: left) {
                     ScrollView { header(wide: true).padding(.horizontal, 22).padding(.top, 16).padding(.bottom, 24) }
-                        .scrollBounceBehavior(.basedOnSize)
+                        .scrollBounceBehavior(.basedOnSize).modifier(SoftTop())
                 } right: {
                     ScrollView { gallery(posts, wall: proxy.size.width - left - 1, wide: true).padding(.top, 10).padding(.bottom, 20) }
+                        .modifier(SoftTop())
                 }
             } else {
                 ScrollView {

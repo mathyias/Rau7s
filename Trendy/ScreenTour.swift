@@ -11,7 +11,28 @@ enum ScreenTour {
     private static let asked = environment["TOUR_SCREEN"]
     /// For the website, asked for as "web-trend": a trend with nothing but the demo people and what they wrote.
     static let clean = asked?.hasPrefix("web-") == true
-    static let screen: String? = asked.map { clean ? String($0.dropFirst(4)) : $0 }
+    /// The page moved down a little, to see what goes under its top.
+    static let moved = asked?.hasSuffix("-down") == true
+    static let screen: String? = {
+        guard let asked else { return nil }
+        if clean { return String(asked.dropFirst(4)) }
+        return moved ? String(asked.dropLast(5)) : asked
+    }()
+
+    @MainActor static func move() async {
+        guard moved else { return }
+        try? await Task.sleep(for: .seconds(9))
+        var lists: [UIScrollView] = []
+        func look(_ view: UIView) {
+            if let list = view as? UIScrollView, list.contentSize.height > list.bounds.height + 40, list.bounds.height > 200 { lists.append(list) }
+            view.subviews.forEach(look)
+        }
+        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) { scene.windows.forEach(look) }
+        for list in lists where list.window != nil {
+            let end = list.contentSize.height - list.bounds.height + list.adjustedContentInset.bottom
+            list.setContentOffset(CGPoint(x: list.contentOffset.x, y: min(end, list.contentOffset.y + 130)), animated: true)
+        }
+    }
     /// The demo accounts were made with identifiers of their own.
     static func shows(_ author: String) -> Bool { !clean || author.hasPrefix("demo-") }
     /// Every post is a sample film.

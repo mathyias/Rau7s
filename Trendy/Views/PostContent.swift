@@ -92,6 +92,9 @@ struct PostPage: View {
                 .overlay(alignment: .top) { sounds }
                 .clipped()
                 .background { FocusMark(focus: focus, id: root) }
+                .task(id: post.id) {
+                    if let url = store.preview(post) { focus.tone(root, await PictureTone.rows(url)) }
+                }
                 .modifier(InView { focus.see(root, $0) })
             row
             if trend {
