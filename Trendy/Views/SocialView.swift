@@ -412,6 +412,8 @@ struct ProfileView: View {
     let person: Person
 
     private var isOwn: Bool { person == store.viewer }
+    /// Somebody else's page is named after them.
+    private var pageName: String { isOwn ? String(localized: "Profil") : store.nick(person) }
 
     init(person: Person) {
         self.person = person
@@ -430,7 +432,7 @@ struct ProfileView: View {
                         .scrollBounceBehavior(.basedOnSize).modifier(SoftTop())
                 } right: {
                     ScrollView { gallery(posts, wall: proxy.size.width - left - 1, wide: true).padding(.top, 10).padding(.bottom, 20) }
-                        .modifier(NamedTop(name: store.nick(person)))
+                        .modifier(NamedTop(name: pageName))
                 }
             } else {
                 ScrollView {
@@ -441,7 +443,7 @@ struct ProfileView: View {
                     }
                     .padding(.top, 8).padding(.bottom, 16)
                 }
-                .centeredTitle(verbatim: store.nick(person))
+                .centeredTitle(verbatim: pageName)
             }
         }
         .background(Color.canvas.ignoresSafeArea())
