@@ -159,7 +159,7 @@ struct PlacePicker: View {
         .foregroundStyle(.white).tint(.white)
         .task(id: typed) { await finder.search(typed) }
         .onAppear { if finder.access != .notDetermined { finder.locate() } }
-        .presentationDetents([OptionSheet.tall])
+        .sheetHeights([OptionSheet.tall])
         .optionSheet(.dark)
     }
 

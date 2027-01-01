@@ -731,6 +731,6 @@ private struct SeenList: View {
             }
         }
         .foregroundStyle(Color.textPrimary)
-        .presentationDetents([.medium, OptionSheet.tall])
+        .sheetHeights([.medium, OptionSheet.tall])
     }
 }

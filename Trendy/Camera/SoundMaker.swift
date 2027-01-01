@@ -141,7 +141,7 @@ struct SoundMaker: View {
                 .padding(20)
             }
         }
-        .presentationDetents([OptionSheet.tall])
+        .sheetHeights([OptionSheet.tall])
         .optionSheet(.dark)
         .foregroundStyle(Color.textPrimary)
         .tint(Color.textPrimary)

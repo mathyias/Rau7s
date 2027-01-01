@@ -239,7 +239,7 @@ private struct ChoiceSheet: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
-        .presentationDetents(height > Self.tallest ? [.height(clock.fitting(Self.tallest)), OptionSheet.tall] : [.height(clock.fitting(height))])
+        .sheetHeights(height > Self.tallest ? [.height(clock.fitting(Self.tallest)), OptionSheet.tall] : [.height(clock.fitting(height))])
         .foregroundStyle(Color.textPrimary)
         .tint(Color.brand)
         .accessibilityAction(.escape) { done(nil) }

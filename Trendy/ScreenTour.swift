@@ -13,13 +13,19 @@ enum ScreenTour {
     static let clean = asked?.hasPrefix("web-") == true
     /// The page moved down a little, to see what goes under its top.
     static let moved = asked?.hasSuffix("-down") == true
+    /// The island above the clock is as large as with music.
+    static let squeezed = asked?.hasSuffix("-island") == true
     static let screen: String? = {
         guard let asked else { return nil }
         if clean { return String(asked.dropFirst(4)) }
-        return moved ? String(asked.dropLast(5)) : asked
+        return moved ? String(asked.dropLast(5)) : squeezed ? String(asked.dropLast(7)) : asked
     }()
 
     @MainActor static func move() async {
+        if squeezed {
+            try? await Task.sleep(for: .seconds(3))
+            ClockColumn.shared.grows()
+        }
         guard moved else { return }
         try? await Task.sleep(for: .seconds(9))
         var lists: [UIScrollView] = []
@@ -156,12 +162,13 @@ struct TourPage: View {
         case "credits": NavigationStack { SongCredits() }
         case "crop": AvatarCropView(image: Self.drawing) { _ in }
         case "island": islands
+        case "rulers": Rulers()
         case "phonecopy": CopyPage()
         default: EmptyView()
         }
     }
 
-    static func covers(_ name: String?) -> Bool { ["settings", "privacy", "privacymenu", "friendlist", "notifications", "pushsettings", "pushmenu", "account", "security", "nick", "plus", "plus-have", "verify", "verify-form", "verify-mine", "verify-have", "appearance", "editprofile", "credits", "crop", "island", "phonecopy"].contains(name) }
+    static func covers(_ name: String?) -> Bool { ["settings", "privacy", "privacymenu", "friendlist", "notifications", "pushsettings", "pushmenu", "account", "security", "nick", "plus", "plus-have", "verify", "verify-form", "verify-mine", "verify-have", "appearance", "editprofile", "credits", "crop", "island", "rulers", "phonecopy"].contains(name) }
 
     /// What the lock screen and the Dynamic Island show of a post and of a Drop on their way.
     private var islands: some View {
@@ -183,6 +190,17 @@ struct TourPage: View {
             .frame(maxWidth: 380).padding(10)
         }
         .frame(maxWidth: .infinity).background(Color.gray)
+    }
+
+    /// What the system tells about the column of the clock.
+    private struct Rulers: View {
+        @ObservedObject private var clock = ClockColumn.shared
+
+        var body: some View {
+            Text(verbatim: "\(clock.measured) end \(clock.end) free \(clock.free)").font(.system(size: 15).monospaced())
+                .padding(20).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.canvas)
+                .measuresRail()
+        }
     }
 
     /// Something to crop.

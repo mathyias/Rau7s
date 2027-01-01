@@ -346,13 +346,18 @@ final class FeedBar: ObservableObject {
     @Published private(set) var middle = false
     /// What goes under it is dark.
     @Published fileprivate(set) var dark = false
-    /// The large picture of a person at the start of their page has gone.
-    @Published private(set) var far = false
+    /// The name stands in the middle.
+    @Published private(set) var named = false
+    /// That name is on the page itself as well, near its start: the one in the middle waits until that has gone.
+    let waits: Bool
     /// Pictures go under it, not words.
     @Published fileprivate(set) var pictures = false
     /// How high the line with the Drops is.
     var header: CGFloat
-    init(header: CGFloat = 62) { self.header = header }
+    init(header: CGFloat = 62, waits: Bool = false) {
+        self.header = header
+        self.waits = waits
+    }
     /// The furthest point the feed came to since the last change.
     private var turn: CGFloat = 0
 
@@ -361,9 +366,9 @@ final class FeedBar: ObservableObject {
         // A little further on than back, so that it does not change its mind under a finger that rests.
         let over = gone > (middle ? 0.2 : 0.4)
         if over != middle { middle = over }
-        let away = y > (far ? 104 : 126)
-        if away != far { far = away }
-        if y <= header {
+        let name = waits ? y > (named ? 100 : 120) : over
+        if name != named { named = name }
+        if y <= (waits ? 120 : header) {
             turn = max(0, y)
             if !shown { shown = true }
         } else if shown {
@@ -537,8 +542,8 @@ private struct PageName: View {
     var body: some View {
         VStack(spacing: 0) {
             // Letters under letters cannot be read through the softness of the system: the colour of the page fades in under
-            // the name. On pictures in the dark look there is nothing but the softness.
-            NameOnTheEdge(list: nil, seeks: true, moved: bar.middle, veil: bar.pictures ? (scheme == .dark ? 0 : 0.6) : 0.9, name: name, label: name, open: nil, face: bar.far ? face : nil, shown: bar.middle && bar.shown,
+            // the name. In the dark look only close around the letters: a black band over grey rows looked dirty.
+            NameOnTheEdge(list: nil, seeks: true, moved: bar.middle, veil: bar.pictures ? (scheme == .dark ? 0 : 0.6) : 0.9, spot: scheme == .dark, name: name, label: name, open: nil, face: face, shown: bar.named && bar.shown,
                           white: scheme == .dark, moves: !reduceMotion, tap: nil)
                 // Room for the status bar of other phones above it.
                 .frame(height: EdgeStrip.height + 70)
@@ -690,6 +695,8 @@ private struct NameOnTheEdge: UIViewRepresentable {
     var moved = false
     /// How much of the colour of the page lies under the letters.
     var veil: CGFloat = 0
+    /// Only close around them, and not over the whole width.
+    var spot = false
     let name: String
     let label: String
     /// Whether its list of choices is open; nil when it has none.
@@ -705,7 +712,7 @@ private struct NameOnTheEdge: UIViewRepresentable {
     func makeUIView(context: Context) -> Strip { Strip() }
 
     func updateUIView(_ strip: Strip, context: Context) {
-        if seeks { strip.stand(over: moved ? strip.nearest() ?? strip.list : nil, veil: veil) } else { strip.soften(list) }
+        if seeks { strip.stand(over: moved ? strip.nearest() ?? strip.list : nil, veil: veil, spot: spot) } else { strip.soften(list) }
         strip.tap = tap
         strip.say(name, label, open: open, white: white, face: face)
         strip.show(shown, gliding: moves)
@@ -728,6 +735,8 @@ private struct NameOnTheEdge: UIViewRepresentable {
         /// The colour of the page, running out downwards.
         private final class Veil: UIView {
             override class var layerClass: AnyClass { CAGradientLayer.self }
+            /// Running out to all sides.
+            var spot = false { didSet { if spot != oldValue { paint() } } }
             override init(frame: CGRect) {
                 super.init(frame: frame)
                 isUserInteractionEnabled = false
@@ -739,14 +748,18 @@ private struct NameOnTheEdge: UIViewRepresentable {
             private func paint() {
                 let color = UIColor(Color.canvas).resolvedColor(with: traitCollection)
                 guard let layer = layer as? CAGradientLayer else { return }
-                layer.colors = [color.cgColor, color.cgColor, color.withAlphaComponent(0).cgColor]
+                layer.type = spot ? .radial : .axial
+                layer.startPoint = spot ? CGPoint(x: 0.5, y: 0.5) : CGPoint(x: 0.5, y: 0)
+                layer.endPoint = spot ? CGPoint(x: 1, y: 1) : CGPoint(x: 0.5, y: 1)
+                layer.colors = [color.cgColor, color.withAlphaComponent(spot ? 0.9 : 1).cgColor, color.withAlphaComponent(0).cgColor]
                 layer.locations = [0, 0.55, 1]
             }
         }
 
         /// A page whose list it has to find, and stands in the middle of.
-        func stand(over list: UIScrollView?, veil new: CGFloat) {
+        func stand(over list: UIScrollView?, veil new: CGFloat, spot: Bool) {
             alone = true
+            veil.spot = spot
             soften(list)
             setNeedsLayout()
             guard new != strength else { return }
@@ -794,13 +807,13 @@ private struct NameOnTheEdge: UIViewRepresentable {
             }
             look.contentInsets = .zero
             look.baseForegroundColor = white ? .white : .label
-            // A little of it close around white letters, for a bright place in the picture.
-            button.layer.shadowOpacity = white ? 0.35 : 0
             if first { button.configuration = look } else {
                 UIView.transition(with: button, duration: 0.2, options: [.transitionCrossDissolve, .allowUserInteraction, .beginFromCurrentState]) {
                     self.button.configuration = look
                 }
             }
+            // A little of it close around white letters, for a bright place in the picture.
+            button.layer.shadowOpacity = white ? 0.35 : 0
             button.accessibilityLabel = label
             setNeedsLayout()
             // The picture makes room for itself.
@@ -856,6 +869,10 @@ private struct NameOnTheEdge: UIViewRepresentable {
                 veil.frame = CGRect(x: place.minX, y: 0, width: right - place.minX, height: drop + Self.height)
             }
             button.center = CGPoint(x: middle, y: drop + Self.line)
+            if alone, veil.spot {
+                let size = CGSize(width: button.bounds.width + 120, height: 84)
+                veil.frame = CGRect(x: middle - size.width / 2, y: drop + Self.line - size.height / 2, width: size.width, height: size.height)
+            }
         }
     }
 }

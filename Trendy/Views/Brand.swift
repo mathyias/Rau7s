@@ -280,13 +280,21 @@ private struct HidingHeader<Header: View>: ViewModifier {
 /// The title of a page at the left of its bar, until the list moves.
 private struct TitledPage: ViewModifier {
     let title: String
-    @StateObject private var bar = FeedBar(header: 40)
+    /// What the title turns into in the middle, when it is not the same.
+    let further: String?
+    @StateObject private var bar: FeedBar
+
+    init(title: String, further: String? = nil) {
+        self.title = title
+        self.further = further
+        _bar = StateObject(wrappedValue: FeedBar(header: 40, waits: further != nil))
+    }
 
     func body(content: Content) -> some View {
         content
             .environment(\.pageBar, title.isEmpty ? nil : bar)
             .modifier(SoftEdge())
-            .modifier(NameOverList(bar: bar, name: title.isEmpty ? nil : title))
+            .modifier(NameOverList(bar: bar, name: title.isEmpty ? nil : further ?? title))
             .navigationTitle(Text(verbatim: title))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { if !title.isEmpty { PageTitle { Text(verbatim: title).modifier(LeavesInTurn(bar: bar, turn: 0)) } } }
@@ -927,7 +935,7 @@ extension View {
     func centeredTitle(_ title: LocalizedStringResource) -> some View { modifier(TitledPage(title: String(localized: title))) }
 
     /// The same for a title that is not translated, such as a person's name.
-    func centeredTitle(verbatim title: String) -> some View { modifier(TitledPage(title: title)) }
+    func centeredTitle(verbatim title: String, further: String? = nil) -> some View { modifier(TitledPage(title: title, further: further)) }
 
     /// A bar of controls above a list (a search field, pills) that does not end in a hard edge: the list slides under
     /// the system's soft edge of glass (iOS 26 and later; before that it is a plain inset).

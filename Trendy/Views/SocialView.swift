@@ -402,6 +402,54 @@ private struct RelationshipControls: View {
 
 private enum ProfileTab: Hashable { case gallery, saved }
 
+private enum OwnPage: Hashable { case settings, notifications, editor }
+
+/// The buttons of one's own page. When the island leaves no room for all of them, the rest goes behind three dots; the bell
+/// stays where it was.
+private struct OwnTiles: View {
+    @Environment(\.railRoom) private var room
+    @ObservedObject var notifications: Notifications
+    let open: (OwnPage) -> Void
+
+    var body: some View {
+        if room >= 3 {
+            Button { open(.settings) } label: { Image(systemName: "gearshape") }.accessibilityLabel("Ustawienia")
+        }
+        if room >= 2 {
+            Button { open(.notifications) } label: { counted("bell") }.accessibilityLabel(bell)
+        }
+        if room >= 3 {
+            Button { open(.editor) } label: { Image(systemName: "pencil") }.accessibilityLabel("Edytuj profil")
+        } else {
+            ChoiceMenu {
+                Choice("Ustawienia", "gearshape") { open(.settings) }
+                if room < 2 { Choice("Powiadomienia", "bell") { open(.notifications) } }
+                Choice("Edytuj profil", "pencil") { open(.editor) }
+            } label: {
+                if room < 2 { counted("ellipsis") } else { Image(systemName: "ellipsis") }
+            }
+            .accessibilityLabel("Więcej")
+        }
+    }
+
+    private var bell: LocalizedStringKey {
+        notifications.unreadCount > 0 ? "Powiadomienia, nowe: \(notifications.unreadCount)" : "Powiadomienia"
+    }
+
+    private func counted(_ symbol: String) -> some View {
+        Image(systemName: symbol).overlay(alignment: .topTrailing) {
+            let count = notifications.unreadCount
+            if count > 0 {
+                Text(min(count, 99), format: .number).font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                    .foregroundStyle(.white).fixedSize()
+                    .padding(.horizontal, 5).frame(minWidth: 17, minHeight: 17)
+                    .background(Color.brand, in: Tile())
+                    .offset(x: 10, y: -9)
+            }
+        }
+    }
+}
+
 struct ProfileView: View {
     @EnvironmentObject private var store: SocialStore
     @State private var tab = ProfileTab.gallery
@@ -409,10 +457,12 @@ struct ProfileView: View {
     @State private var circle: [Person]?
     /// How many posts there are, also those that have not been loaded.
     @State private var total = 0
+    /// Opened from the buttons at the side.
+    @State private var page: OwnPage?
     let person: Person
 
     private var isOwn: Bool { person == store.viewer }
-    /// Somebody else's page is named after them.
+    /// Further down, where their name has gone from the page, somebody else's page is named after them.
     private var pageName: String { isOwn ? String(localized: "Profil") : store.nick(person) }
 
     init(person: Person) {
@@ -443,7 +493,7 @@ struct ProfileView: View {
                     }
                     .padding(.top, 8).padding(.bottom, 16)
                 }
-                .centeredTitle(verbatim: pageName)
+                .centeredTitle(verbatim: String(localized: "Profil"), further: isOwn ? nil : pageName)
                 .environment(\.pageFace, isOwn ? nil : person)
             }
         }
@@ -456,26 +506,16 @@ struct ProfileView: View {
         .task { await store.fetchPosts(of: person) }
         .task { total = await store.postCount(of: person) ?? total }
         .task(id: tab) { if isOwn, tab == .saved { await store.fetchSaved() } }
+        .navigationDestination(item: $page) { page in
+            switch page {
+            case .settings: SettingsView()
+            case .notifications: NotificationsView()
+            case .editor: editor
+            }
+        }
         .rail {
             if isOwn {
-                NavigationLink { SettingsView() } label: { Image(systemName: "gearshape") }
-                    .accessibilityLabel("Ustawienia")
-                NavigationLink(value: Route.notifications) {
-                    Image(systemName: "bell").overlay(alignment: .topTrailing) {
-                        let count = store.notifications.unreadCount
-                        if count > 0 {
-                            Text(min(count, 99), format: .number).font(.system(size: 11, weight: .semibold)).monospacedDigit()
-                                .foregroundStyle(.white).fixedSize()
-                                .padding(.horizontal, 5).frame(minWidth: 17, minHeight: 17)
-                                .background(Color.brand, in: Tile())
-                                .offset(x: 10, y: -9)
-                        }
-                    }
-                }
-                .accessibilityLabel(store.notifications.unreadCount > 0
-                                    ? LocalizedStringKey("Powiadomienia, nowe: \(store.notifications.unreadCount)") : LocalizedStringKey("Powiadomienia"))
-                NavigationLink { editor } label: { Image(systemName: "pencil") }
-                    .accessibilityLabel("Edytuj profil")
+                OwnTiles(notifications: store.notifications) { page = $0 }
             } else {
                 ChoiceMenu {
                     Choice("Udostępnij profil", "square.and.arrow.up") { shareProfile() }
