@@ -361,7 +361,7 @@ final class FeedBar: ObservableObject {
         // A little further on than back, so that it does not change its mind under a finger that rests.
         let over = gone > (middle ? 0.2 : 0.4)
         if over != middle { middle = over }
-        let away = y > (far ? 90 : 112)
+        let away = y > (far ? 104 : 126)
         if away != far { far = away }
         if y <= header {
             turn = max(0, y)
@@ -545,7 +545,7 @@ private struct PageName: View {
             Spacer(minLength: 0)
         }
         .ignoresSafeArea(.container, edges: [.top, .trailing])
-        .task(id: person.map { "\($0.rawValue) \(store.avatar($0)?.absoluteString ?? "")" }) {
+        .task(id: person.map { "\($0.rawValue) \(store.name($0)) \(store.avatar($0)?.absoluteString ?? "")" }) {
             if let person { face = await draw(person) } else { face = nil }
         }
     }
