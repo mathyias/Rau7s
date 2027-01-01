@@ -83,7 +83,7 @@ struct FriendsView: View {
                     if scope != .people, scope != .tags {
                         if !posts.isEmpty {
                             if !query.isEmpty { SectionTitle(title: "Posty") }
-                            Mosaic(posts: posts, width: proxy.size.width).padding(.horizontal, -margin)
+                            Mosaic(posts: posts, width: proxy.size.width).modifier(PicturesUnderName()).padding(.horizontal, -margin)
                             if query.isEmpty, !ended { LoadsMore { ended = await !store.older() } }
                         } else if scope == .posts {
                             empty("Brak postów", query.isEmpty ? "Gdy inni dodadzą zdjęcia, znajdziesz je tutaj." : "Nic nie pasuje do „\(query)”.")
@@ -107,7 +107,7 @@ struct FriendsView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
-            .hidingHeader { searchBar(margin: margin) }
+            .hidingHeader(query.isEmpty ? String(localized: "Szukaj") : query) { searchBar(margin: margin) }
         }
         }
         .background(Color.canvas.ignoresSafeArea())
@@ -237,22 +237,24 @@ struct FriendsView: View {
     private func searchBar(margin: CGFloat) -> some View {
         let pills = GlassTabs(items: DiscoverScope.allCases.filter { $0 != .tags }.map { .init(value: $0, title: $0.rawValue) },
                               selected: scope == .tags ? nil : scope) { scope = $0 }
+            .leaves(2)
         // Beside the field, since it changes what is searched for: the T turns the words into a tag, and back.
         let tags = Button { scope = scope == .tags ? .all : .tags } label: { TagDot(lit: scope == .tags, size: 40) }
             .buttonStyle(.plain)
             .accessibilityLabel(LocalizedStringKey(DiscoverScope.tags.rawValue))
             .accessibilityAddTraits(scope == .tags ? .isSelected : [])
+            .leaves(1)
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) {
                 pills
                 Spacer(minLength: 12)
-                SearchField(text: $search, prompt: scope == .tags ? "Szukaj znacznika" : "Szukaj", tag: scope == .tags, height: 40).frame(width: 230)
+                SearchField(text: $search, prompt: scope == .tags ? "Szukaj znacznika" : "Szukaj", tag: scope == .tags, height: 40).frame(width: 230).leaves(0)
                 tags
             }
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
                     SearchField(text: $search, prompt: scope == .tags ? "Szukaj znacznika" : "Szukaj osób i postów",
-                                tag: scope == .tags, height: 40)
+                                tag: scope == .tags, height: 40).leaves(0)
                     tags
                 }
                 pills
@@ -311,7 +313,7 @@ struct TagPage: View {
                                                description: Text("Nikt jeszcze nie użył tego znacznika."))
                             .frame(maxWidth: .infinity)
                     } else {
-                        Mosaic(posts: posts, width: proxy.size.width)
+                        Mosaic(posts: posts, width: proxy.size.width).modifier(PicturesUnderName())
                         if store.hasOlderPosts(tagged: tag) { LoadsMore { await store.olderPosts(tagged: tag) } }
                     }
                 }
@@ -439,7 +441,7 @@ struct ProfileView: View {
                     }
                     .padding(.top, 8).padding(.bottom, 16)
                 }
-                .centeredTitle(isOwn ? LocalizedStringKey("Twój profil") : LocalizedStringKey("Profil"))
+                .centeredTitle(isOwn ? LocalizedStringResource("Twój profil") : LocalizedStringResource("Profil"))
             }
         }
         .background(Color.canvas.ignoresSafeArea())
@@ -553,7 +555,7 @@ struct ProfileView: View {
                 .accessibilityElement(children: .contain)
             } else if current == .gallery {
                 // The same wall as in Discover: the newest one stands out.
-                Mosaic(posts: shown, width: wall)
+                Mosaic(posts: shown, width: wall).modifier(PicturesUnderName())
                 if store.hasOlderPosts(of: person) { LoadsMore { await store.olderPosts(of: person) } }
             } else {
                 PhotoGrid(posts: shown, least: wide ? 150 : 112) { post, thumbnail in

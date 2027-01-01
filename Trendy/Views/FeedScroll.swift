@@ -345,8 +345,11 @@ final class FeedBar: ObservableObject {
     @Published private(set) var middle = false
     /// What goes under it is dark.
     @Published fileprivate(set) var dark = false
+    /// Pictures go under it, not words.
+    @Published fileprivate(set) var pictures = false
     /// How high the line with the Drops is.
-    var header: CGFloat = 62
+    var header: CGFloat
+    init(header: CGFloat = 62) { self.header = header }
     /// The furthest point the feed came to since the last change.
     private var turn: CGFloat = 0
 
@@ -411,17 +414,108 @@ struct LeavesInTurn: ViewModifier {
     @ObservedObject var bar: FeedBar
     /// Its place in the row.
     let turn: Int
+    /// Something as wide as the page: it only steps back a little. Glass keeps its own look only without a blur.
+    var broad = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         let gone = bar.middle, still = reduceMotion || !gone
         content
-            .scaleEffect(still ? 1 : 0.35)
-            .blur(radius: still ? 0 : 7)
-            .offset(x: still ? 0 : -16, y: still ? 0 : -8)
+            .scaleEffect(still ? 1 : broad ? 0.9 : 0.35)
+            .modifier(OutOfFocus(radius: broad ? nil : still ? 0 : 7))
+            .offset(x: still || broad ? 0 : -16, y: still ? 0 : broad ? -18 : -8)
             .opacity(gone ? 0 : 1)
             .allowsHitTesting(!gone).accessibilityHidden(gone)
             .animation(.spring(duration: gone ? 0.32 : 0.46, bounce: gone ? 0 : 0.28).delay(Double(min(turn, 8)) * 0.035), value: gone)
+    }
+}
+
+private struct OutOfFocus: ViewModifier {
+    let radius: CGFloat?
+    func body(content: Content) -> some View { if let radius { content.blur(radius: radius) } else { content } }
+}
+
+private struct PageBarKey: EnvironmentKey { static let defaultValue: FeedBar? = nil }
+extension EnvironmentValues {
+    /// Where the name of the page stands, for what goes away together with it.
+    var pageBar: FeedBar? {
+        get { self[PageBarKey.self] }
+        set { self[PageBarKey.self] = newValue }
+    }
+}
+
+/// Tells the name of the page that pictures go under it.
+struct PicturesUnderName: ViewModifier {
+    @Environment(\.pageBar) private var bar
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: Bool.self) { let frame = $0.frame(in: .global); return frame.minY < 36 && frame.maxY > 10 } action: { bar?.pictures = $0 }
+            .onDisappear { bar?.pictures = false }
+    }
+}
+
+/// A part of what stands over a list, such as the search field: it goes away as the Drops do over the feed.
+struct LeavesWithPage: ViewModifier {
+    @Environment(\.pageBar) private var bar
+    let turn: Int
+
+    func body(content: Content) -> some View {
+        if let bar { content.modifier(LeavesInTurn(bar: bar, turn: turn, broad: true)) } else { content }
+    }
+}
+
+/// Every list behaves as the feed: what stands at its top goes away with the first movement, the name comes out of the
+/// edge in the middle, leaves while the list runs on, and is there again as soon as it is moved back.
+struct NameOverList: ViewModifier {
+    @ObservedObject var bar: FeedBar
+    /// Without a name the page only tells how far it has moved.
+    let name: String?
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    let end = max(0, geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom - geometry.containerSize.height)
+                    let y = min(end, geometry.contentOffset.y + geometry.contentInsets.top)
+                    return y <= 48 ? (y / 2).rounded() * 2 : (y / 8).rounded() * 8
+                } action: { _, y in bar.moved(to: y) }
+                .overlay { if let name { PageName(bar: bar, name: name) } }
+        } else {
+            content
+        }
+    }
+}
+
+private struct PageName: View {
+    @ObservedObject var bar: FeedBar
+    let name: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Letters under letters cannot be read through the softness of the system: the colour of the page fades in under
+            // the name. On pictures in the dark look there is nothing but the softness.
+            NameOnTheEdge(list: nil, seeks: true, moved: bar.middle, veil: bar.pictures ? (scheme == .dark ? 0 : 0.6) : 0.9, name: name, label: name, open: nil, shown: bar.middle && bar.shown,
+                          white: scheme == .dark, moves: !reduceMotion, tap: nil)
+                // Room for the status bar of other phones above it.
+                .frame(height: EdgeStrip.height + 70)
+            Spacer(minLength: 0)
+        }
+        .ignoresSafeArea(.container, edges: [.top, .trailing])
+    }
+}
+
+/// The bar of the system goes out of the way with the list, and nothing in the list moves for it.
+struct BarGoesAway: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 27.0, *) {
+            content.toolbarMinimizationBehavior(.onScrollDown, for: .navigationBar)
+                .toolbarMinimizationSafeAreaAdjustment(.disabled, for: .navigationBar)
+        } else {
+            content
+        }
     }
 }
 
@@ -466,6 +560,7 @@ private struct BareEdge: UIViewRepresentable {
     static let line: CGFloat = 30
     private static let narrow: CGFloat = 12
     private var edge: UIInteraction?
+    private(set) weak var list: UIScrollView?
     /// Says how far the softness goes. Nothing of it is seen.
     private let reach = UILabel()
     fileprivate var tall = false { didSet { if tall != oldValue { setNeedsLayout() } } }
@@ -485,7 +580,14 @@ private struct BareEdge: UIViewRepresentable {
 
     required init?(coder: NSCoder) { nil }
 
+    /// The status bar, when the strip begins under it.
+    var drop: CGFloat {
+        guard let window else { return 0 }
+        return max(0, window.safeAreaInsets.top - convert(bounds.origin, to: window).y)
+    }
+
     func soften(_ list: UIScrollView?) {
+        if let list { self.list = list }
         guard #available(iOS 26.0, *), let edge = edge as? UIScrollEdgeElementContainerInteraction, edge.scrollView !== list else { return }
         edge.scrollView = list
     }
@@ -495,7 +597,7 @@ private struct BareEdge: UIViewRepresentable {
         func look(_ view: UIView, _ depth: Int) -> UIScrollView? {
             if let list = view as? UIScrollView, list.bounds.height > 200 {
                 let place = list.convert(list.bounds, to: nil)
-                return place.contains(CGPoint(x: convert(bounds, to: nil).minX + 20, y: place.midY)) ? list : nil
+                return place.contains(CGPoint(x: convert(bounds, to: nil).midX, y: place.midY)) ? list : nil
             }
             guard depth > 0 else { return nil }
             for child in view.subviews { if let found = look(child, depth - 1) { return found } }
@@ -512,7 +614,7 @@ private struct BareEdge: UIViewRepresentable {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        reach.frame = CGRect(x: 0, y: 0, width: bounds.width, height: tall ? bounds.height : Self.narrow)
+        reach.frame = CGRect(x: 0, y: 0, width: bounds.width, height: drop + (tall ? Self.height : Self.narrow))
     }
 
     /// Beside what can be tapped the finger goes to the pictures.
@@ -525,19 +627,27 @@ private struct BareEdge: UIViewRepresentable {
 /// The name of the feed as a control of the system on the edge of the list.
 private struct NameOnTheEdge: UIViewRepresentable {
     let list: UIScrollView?
+    /// It looks for the list itself.
+    var seeks = false
+    /// It looks for it only once the list has moved.
+    var moved = false
+    /// How much of the colour of the page lies under the letters.
+    var veil: CGFloat = 0
     let name: String
     let label: String
-    let open: Bool
+    /// Whether its list of choices is open; nil when it has none.
+    let open: Bool?
     let shown: Bool
     /// The letters stand on a picture that calls for white ones.
     let white: Bool
     let moves: Bool
-    let tap: () -> Void
+    /// Without anything of its own it takes the list back to its start.
+    let tap: (() -> Void)?
 
     func makeUIView(context: Context) -> Strip { Strip() }
 
     func updateUIView(_ strip: Strip, context: Context) {
-        strip.soften(list)
+        if seeks { strip.stand(over: moved ? strip.nearest() ?? strip.list : nil, veil: veil) } else { strip.soften(list) }
         strip.tap = tap
         strip.say(name, label, open: open, white: white)
         strip.show(shown, gliding: moves)
@@ -548,10 +658,47 @@ private struct NameOnTheEdge: UIViewRepresentable {
         private var shown = false
         private let button = UIButton(type: .system)
         private var said = ""
+        private var alone = false
+        private var strength: CGFloat = 0
+        private lazy var veil: Veil = {
+            let veil = Veil()
+            veil.alpha = 0
+            insertSubview(veil, at: 0)
+            return veil
+        }()
+
+        /// The colour of the page, running out downwards.
+        private final class Veil: UIView {
+            override class var layerClass: AnyClass { CAGradientLayer.self }
+            override init(frame: CGRect) {
+                super.init(frame: frame)
+                isUserInteractionEnabled = false
+                paint()
+                registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: Veil, _: UITraitCollection) in view.paint() }
+            }
+            required init?(coder: NSCoder) { nil }
+            override func didMoveToWindow() { super.didMoveToWindow(); paint() }
+            private func paint() {
+                let color = UIColor(Color.canvas).resolvedColor(with: traitCollection)
+                guard let layer = layer as? CAGradientLayer else { return }
+                layer.colors = [color.cgColor, color.cgColor, color.withAlphaComponent(0).cgColor]
+                layer.locations = [0, 0.55, 1]
+            }
+        }
+
+        /// A page whose list it has to find, and stands in the middle of.
+        func stand(over list: UIScrollView?, veil new: CGFloat) {
+            alone = true
+            soften(list)
+            setNeedsLayout()
+            guard new != strength else { return }
+            strength = new
+            if shown { UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { self.veil.alpha = new } }
+        }
 
         override init(frame: CGRect) {
             super.init(frame: frame)
-            button.addAction(UIAction { [weak self] _ in self?.tap?() }, for: .touchUpInside)
+            button.addAction(UIAction { [weak self] _ in self?.tapped() }, for: .touchUpInside)
             button.layer.shadowColor = UIColor.black.cgColor
             button.layer.shadowRadius = 4
             button.layer.shadowOffset = .zero
@@ -562,14 +709,24 @@ private struct NameOnTheEdge: UIViewRepresentable {
 
         required init?(coder: NSCoder) { nil }
 
-        func say(_ name: String, _ label: String, open: Bool, white: Bool) {
-            guard said != "\(name) \(label) \(open) \(white)" else { return }
+        private func tapped() {
+            if let tap { tap(); return }
+            guard let list else { return }
+            list.setContentOffset(CGPoint(x: list.contentOffset.x, y: -list.adjustedContentInset.top), animated: !UIAccessibility.isReduceMotionEnabled)
+        }
+
+        func say(_ name: String, _ label: String, open: Bool?, white: Bool) {
+            let now = "\(name) \(label) \(open.map { "\($0)" } ?? "-") \(white)"
+            guard said != now else { return }
             let first = said.isEmpty
-            said = "\(name) \(label) \(open) \(white)"
+            said = now
             var look = UIButton.Configuration.plain()
             look.attributedTitle = AttributedString(name, attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 22, weight: .bold)]))
-            look.image = UIImage(systemName: open ? "chevron.up" : "chevron.down",
-                                 withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
+            look.titleLineBreakMode = .byTruncatingTail
+            if let open {
+                look.image = UIImage(systemName: open ? "chevron.up" : "chevron.down",
+                                     withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
+            }
             look.imagePlacement = .trailing
             look.imagePadding = 5
             look.contentInsets = .zero
@@ -603,11 +760,13 @@ private struct NameOnTheEdge: UIViewRepresentable {
                 }
                 UIView.animate(withDuration: 0.28, delay: gliding ? 0.06 : 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {
                     self.button.alpha = 1
+                    if self.alone { self.veil.alpha = self.strength }
                 }
             } else {
                 UIView.animate(withDuration: gliding ? 0.3 : 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseIn]) {
                     self.button.transform = away
                     self.button.alpha = 0
+                    if self.alone { self.veil.alpha = 0 }
                 } completion: { _ in
                     // What is hidden asks for no softness.
                     if !self.shown { self.button.isHidden = true }
@@ -617,11 +776,19 @@ private struct NameOnTheEdge: UIViewRepresentable {
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            let size = CGSize(width: button.sizeThatFits(CGSize(width: bounds.width, height: 44)).width.rounded(.up), height: 44)
             // In the middle of the posts, not of the whole screen.
             let room = bounds.width - safeAreaInsets.right
+            let size = CGSize(width: min(max(44, room - 48), button.sizeThatFits(CGSize(width: bounds.width, height: 44)).width.rounded(.up)), height: 44)
             button.bounds = CGRect(origin: .zero, size: size)
-            button.center = CGPoint(x: room / 2, y: Self.line)
+            var middle = room / 2
+            if alone, let list, list.window != nil {
+                // Unfolded the list may have only a part of the page.
+                let place = list.convert(list.bounds, to: self)
+                let right = min(place.maxX, room)
+                middle = (place.minX + right) / 2
+                veil.frame = CGRect(x: place.minX, y: 0, width: right - place.minX, height: drop + Self.height)
+            }
+            button.center = CGPoint(x: middle, y: drop + Self.line)
         }
     }
 }

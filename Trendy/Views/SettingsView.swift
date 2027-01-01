@@ -43,16 +43,16 @@ private struct SettingsRow: View {
 
 extension View {
     /// The common look of every settings page.
-    func settingsPage(_ title: LocalizedStringKey, maxWidth: CGFloat = 720) -> some View {
+    func settingsPage(_ title: LocalizedStringResource, maxWidth: CGFloat = 720) -> some View {
         settingsLook(title, maxWidth).backTile().tint(Color.brand)
     }
 
     /// With buttons of its own. They have to be set before the way back, or they would lie on it.
-    func settingsPage<Tiles: View>(_ title: LocalizedStringKey, maxWidth: CGFloat = 720, @ViewBuilder tiles: @escaping () -> Tiles) -> some View {
+    func settingsPage<Tiles: View>(_ title: LocalizedStringResource, maxWidth: CGFloat = 720, @ViewBuilder tiles: @escaping () -> Tiles) -> some View {
         settingsLook(title, maxWidth).rail(tiles).backTile().tint(Color.brand)
     }
 
-    private func settingsLook(_ title: LocalizedStringKey, _ maxWidth: CGFloat) -> some View {
+    private func settingsLook(_ title: LocalizedStringResource, _ maxWidth: CGFloat) -> some View {
         self
             .scrollContentBackground(.hidden)
             // On a wide screen a list does not run edge to edge: it keeps a readable width in the middle.

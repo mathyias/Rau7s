@@ -259,44 +259,38 @@ struct FeedSkeleton: View {
     }
 }
 
-/// The room of the header stays as it is, so that nothing in the list moves when it goes or comes.
+/// What stands over a list goes away part by part with the first movement, as the Drops over the feed, and the name of the
+/// page comes in the middle. Its room stays as it is, so that nothing in the list moves for it.
 private struct HidingHeader<Header: View>: ViewModifier {
+    let name: String
     @ViewBuilder let header: () -> Header
-    @State private var hidden = false
-    /// The furthest point since the last change. Nothing is drawn from it.
-    @State private var turn = Turn()
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private final class Turn { var y: CGFloat = 0 }
+    /// The page has a title in its bar, which brings the name.
+    @Environment(\.pageBar) private var page
+    @StateObject private var own = FeedBar(header: 40)
 
     func body(content: Content) -> some View {
-        let list = content.softHeader {
-            header()
-                // The system's softness runs out at the lower end of the bar, where bare words stand: the colour of the
-                // page keeps them apart from what goes under them, and fades out below them.
-                .background {
-                    VStack(spacing: 0) {
-                        Color.canvas.opacity(0.84)
-                        LinearGradient(colors: [.canvas.opacity(0.84), .canvas.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 18)
-                    }
-                    .padding(.bottom, -18).ignoresSafeArea(.container, edges: [.top, .horizontal])
-                    .allowsHitTesting(false).accessibilityHidden(true)
-                }
-                .opacity(hidden ? 0 : 1).offset(y: hidden && !reduceMotion ? -40 : 0)
-                .allowsHitTesting(!hidden)
-                .animation(.easeOut(duration: 0.25), value: hidden)
-        }
-        if #available(iOS 18.0, *) {
-            list.onScrollGeometryChange(for: CGFloat.self) { geometry in
-                let end = max(0, geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom - geometry.containerSize.height)
-                return (min(end, geometry.contentOffset.y + geometry.contentInsets.top) / 8).rounded() * 8
-            } action: { _, y in
-                if y <= 60 { turn.y = max(0, y); if hidden { hidden = false } }
-                else if hidden { turn.y = max(turn.y, y); if turn.y - y > 24 { hidden = false; turn.y = y } }
-                else { turn.y = min(turn.y, y); if y - turn.y > 80 { hidden = true; turn.y = y } }
-            }
-        } else {
-            list
-        }
+        content
+            .environment(\.pageBar, page ?? own)
+            .modifier(SoftEdge())
+            .safeAreaInset(edge: .top, spacing: 0) { header().environment(\.pageBar, page ?? own) }
+            .modifier(NameOverList(bar: page ?? own, name: page == nil ? name : nil))
+    }
+}
+
+/// The title of a page at the left of its bar, until the list moves.
+private struct TitledPage: ViewModifier {
+    let title: String
+    @StateObject private var bar = FeedBar(header: 40)
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.pageBar, title.isEmpty ? nil : bar)
+            .modifier(SoftEdge())
+            .modifier(NameOverList(bar: bar, name: title.isEmpty ? nil : title))
+            .navigationTitle(Text(verbatim: title))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { if !title.isEmpty { PageTitle { Text(verbatim: title).modifier(LeavesInTurn(bar: bar, turn: 0)) } } }
+            .modifier(BarGoesAway())
     }
 }
 
@@ -930,18 +924,10 @@ struct PageTitle<Words: View>: ToolbarContent {
 
 extension View {
     /// Every page names itself the same way, at the leading edge of the bar.
-    func centeredTitle(_ title: LocalizedStringKey) -> some View {
-        modifier(SoftEdge()).navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { PageTitle { Text(title) } }
-    }
+    func centeredTitle(_ title: LocalizedStringResource) -> some View { modifier(TitledPage(title: String(localized: title))) }
 
     /// The same for a title that is not translated, such as a person's name.
-    func centeredTitle(verbatim title: String) -> some View {
-        modifier(SoftEdge()).navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { if !title.isEmpty { PageTitle { Text(verbatim: title) } } }
-    }
+    func centeredTitle(verbatim title: String) -> some View { modifier(TitledPage(title: title)) }
 
     /// A bar of controls above a list (a search field, pills) that does not end in a hard edge: the list slides under
     /// the system's soft edge of glass (iOS 26 and later; before that it is a plain inset).
@@ -953,10 +939,13 @@ extension View {
         }
     }
 
-    /// The same, but it goes out of the way while the list runs down and comes back as soon as it is moved up.
-    func hidingHeader<Header: View>(@ViewBuilder _ header: @escaping () -> Header) -> some View {
-        modifier(HidingHeader(header: header))
+    /// The same, but it goes away with the first movement of the list, and the name of the page takes its place.
+    func hidingHeader<Header: View>(_ name: String, @ViewBuilder _ header: @escaping () -> Header) -> some View {
+        modifier(HidingHeader(name: name, header: header))
     }
+
+    /// A part of such a header, and when it goes.
+    func leaves(_ turn: Int) -> some View { modifier(LeavesWithPage(turn: turn)) }
 
     /// The same at the bottom, for a field to write in: what scrolls under it fades out instead of showing through.
     @ViewBuilder func softFooter<Footer: View>(@ViewBuilder _ footer: () -> Footer) -> some View {
