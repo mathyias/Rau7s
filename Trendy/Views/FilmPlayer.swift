@@ -41,7 +41,15 @@ final class FilmStage: ObservableObject {
         loud = before
     }
 
-    func show(_ id: String?) { if current != id { current = id } }
+    /// A page over the feed has the stage to itself. What the feed asks for meanwhile is kept for when it is gone.
+    private var front: String?, behind: String?
+    func take(_ key: String) { behind = current; front = key }
+    func giveBack() { front = nil; show(behind) }
+
+    func show(_ id: String?) {
+        if let front, id?.hasPrefix(front) != true { behind = id; return }
+        if current != id { current = id }
+    }
     func cover(_ on: Bool) { if covered != on { covered = on } }
 }
 
@@ -114,6 +122,8 @@ struct FilmPlayer: View {
     let key: String
     /// For whom its song plays, see PhotoSong.
     var owner: String?
+    /// It goes on from there instead of from its beginning.
+    var from: CMTime?
     private var listener: String { owner ?? post.id }
 
     @ObservedObject private var stage = FilmStage.shared
@@ -185,7 +195,9 @@ struct FilmPlayer: View {
                 return
             }
             file = place
-            loop = FilmLoop(place)
+            let made = FilmLoop(place)
+            if let from { await made.player.seek(to: from) }
+            loop = made
         } catch {
             // The first picture stays; the next time the feed stops here it is tried again.
             if !Task.isCancelled { failed = true }

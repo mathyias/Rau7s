@@ -2,7 +2,8 @@ import XCTest
 
 /// What pictures cannot show: that a tap goes where it should. The debug build signs the test account in and opens the
 /// screen by itself (Trendy/ScreenTour.swift). The credentials come from TEST_RUNNER_UITEST_EMAIL and
-/// TEST_RUNNER_UITEST_PASSWORD; without them the tests are skipped. Nothing here posts, likes or invites.
+/// TEST_RUNNER_UITEST_PASSWORD; without them the tests are skipped. Nothing here posts or invites, and a heart
+/// that is given is taken away again.
 final class TapTests: XCTestCase {
     @MainActor
     private func open(_ screen: String) throws -> XCUIApplication {
@@ -75,6 +76,42 @@ final class TapTests: XCTestCase {
         XCTAssertTrue(report.waitForExistence(timeout: 5))
         report.tap()
         XCTAssertTrue(app.buttons["Spam"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// One tap opens the picture alone, and the way back leads to the feed.
+    @MainActor
+    func testTapOpensThePicture() throws {
+        let app = try open("post")
+        XCTAssertTrue(app.buttons["Opcje posta"].firstMatch.waitForExistence(timeout: 90))
+        sleep(5)
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.4)).tap()
+        let pictures = app.descendants(matching: .any).matching(identifier: "full-picture")
+        XCTAssertTrue(pictures.firstMatch.waitForExistence(timeout: 8), "A tap does not open the picture")
+        sleep(2)
+        let first = pictures.firstMatch.label
+        app.swipeUp()
+        sleep(2)
+        let window = app.windows.firstMatch.frame
+        let now = pictures.allElementsBoundByIndex.first { $0.frame.midY > window.minY && $0.frame.midY < window.maxY }
+        print("SHOW \(first) -> \(now?.label ?? "nothing") \(now?.frame ?? .zero)")
+        XCTAssertNotNil(now)
+        app.buttons["Wstecz"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Opcje posta"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// Two quick taps give a heart, which is taken away again here.
+    @MainActor
+    func testTwoTapsAreAHeart() throws {
+        let app = try open("post")
+        XCTAssertTrue(app.buttons["Opcje posta"].firstMatch.waitForExistence(timeout: 90))
+        sleep(5)
+        let liked = app.buttons["Cofnij polubienie"].firstMatch
+        if liked.exists, liked.isHittable { liked.tap(); sleep(3) }
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.4)).doubleTap()
+        XCTAssertTrue(liked.waitForExistence(timeout: 8), "Two taps give no heart")
+        XCTAssertFalse(app.descendants(matching: .any)["full-picture"].exists, "Two taps open the picture as well")
+        liked.tap()
+        XCTAssertTrue(app.buttons["Polub"].firstMatch.waitForExistence(timeout: 8))
     }
 
     /// What cannot be undone still asks in a window, after the menu has gone.
