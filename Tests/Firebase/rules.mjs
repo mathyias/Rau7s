@@ -401,12 +401,12 @@ try {
   await assertFails(setDoc(item(charlie), body));
   await assertSucceeds(setDoc(item(bob), body));
   // What somebody has done under all posts is theirs to list, and nobody else's.
-  const own = (who, group, field, uid = who.uid) =>
+  const deeds = (who, group, field, uid = who.uid) =>
     getDocsFromServer(query(collectionGroup(who.db, group), where(field, '==', uid), orderBy(group === 'likes' ? 'at' : 'created', 'desc'), limit(30)));
-  await assertSucceeds(own(bob, 'comments', 'author'));
-  await assertSucceeds(own(bob, 'likes', 'uid'));
-  await assertFails(own(charlie, 'comments', 'author', 'bob'));
-  await assertFails(own(charlie, 'likes', 'uid', 'bob'));
+  await assertSucceeds(deeds(bob, 'comments', 'author'));
+  await assertSucceeds(deeds(bob, 'likes', 'uid'));
+  await assertFails(deeds(charlie, 'comments', 'author', 'bob'));
+  await assertFails(deeds(charlie, 'likes', 'uid', 'bob'));
   await assertFails(getDocsFromServer(query(collectionGroup(charlie.db, 'likes'), limit(5))));
   // The author closes the conversation and opens it again; nobody else can.
   const written = (who) => setDoc(doc(who.db, 'posts', id, 'comments', randomUUID().toUpperCase()), { author: who.uid, text: 'Hej', created: serverTimestamp() });
