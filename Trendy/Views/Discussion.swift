@@ -235,7 +235,9 @@ struct DiscussionPanel: View {
 struct CommentsWindow: View {
     @EnvironmentObject private var store: SocialStore
     @ObservedObject private var clock = ClockColumn.shared
-    @Environment(\.colorScheme) private var scheme
+    /// The look of the page it lies over. Read in here, it would change with what the window itself asks for: over a dark
+    /// page of a light phone the two went round for ever.
+    let scheme: ColorScheme
     let id: String
     /// Somebody tapped the invitation to write: the cursor is in the field at once.
     let writes: Bool
@@ -269,6 +271,7 @@ struct CommentsOver: ViewModifier {
     let talks: Bool
     @Binding var open: Bool
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var scheme
     @State private var talked = false
     /// What was tapped in the window. It opens once the window is gone.
     @State private var going: URL?
@@ -284,7 +287,7 @@ struct CommentsOver: ViewModifier {
             }
             .onChange(of: beside) { _, now in if now { open = false } }
             .sheet(isPresented: $open, onDismiss: leave) {
-                CommentsWindow(id: post.id, writes: post.commentsCount == 0 && !post.closed && !talks) { open = false }
+                CommentsWindow(scheme: scheme, id: post.id, writes: post.commentsCount == 0 && !post.closed && !talks) { open = false }
                     .environment(\.openURL, OpenURLAction { url in
                         going = url
                         open = false
