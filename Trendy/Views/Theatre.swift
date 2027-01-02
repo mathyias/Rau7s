@@ -13,7 +13,7 @@ struct Show: Identifiable {
     var endless = false
 }
 
-/// Nothing but what was posted, one after another. A tap turns the sound on or off, two quick ones are a heart, and a
+/// What was posted and little else, one after another. A tap turns the sound on or off, two quick ones are a heart, and a
 /// finger to the side closes it.
 struct Theatre: View {
     let show: Show
@@ -21,14 +21,17 @@ struct Theatre: View {
     @EnvironmentObject private var store: SocialStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.railColumn) private var column
+    @Environment(\.openURL) private var openURL
     @ObservedObject private var stage = FilmStage.shared
     @State private var posts: [String] = []
     @State private var current: String?
     @State private var since = Date()
     @State private var bringing = false
+    /// The post whose conversation is listened to.
+    @State private var listening: String?
     private static let key = "full:"
 
-    private var shown: [Post] { posts.compactMap { store.library.post($0) } }
+    private var shown: [Post] { posts.compactMap { store.library.post($0) }.filter { !store.isHidden($0) } }
 
     var body: some View {
         NavigationStack {
@@ -39,7 +42,7 @@ struct Theatre: View {
                     LazyVStack(spacing: 0) {
                         ForEach(shown) { post in
                             ShowPage(post: post, plan: plan, key: Self.key + post.id,
-                                     moment: post.id == show.first ? show.moment : nil) { visit(post.author) }
+                                     moment: post.id == show.first ? show.moment : nil, seen: post.id == current)
                                 .frame(width: plan.screen.width, height: plan.screen.height, alignment: .topLeading)
                         }
                     }
@@ -67,6 +70,14 @@ struct Theatre: View {
             .backTile()
             .environment(\.railShade, true)
         }
+        // Names and tags lead to pages under this one.
+        .environment(\.openURL, OpenURLAction { url in
+            store.leaveShow { openURL(url) }
+            return .handled
+        })
+        .notice("Zgłoszenie wysłane", $store.notice)
+        .modifier(SocialError(over: true))
+        .savesToPhone()
         .environment(\.colorScheme, .dark)
         .onAppear {
             guard posts.isEmpty else { return }
@@ -79,22 +90,37 @@ struct Theatre: View {
         }
         .onDisappear {
             if let current { store.watched(current, seconds: Date().timeIntervalSince(since)) }
+            listen(to: nil)
             MusicPlayer.shared.stop()
             stage.giveBack()
         }
         .onChange(of: current) { old, now in
-            guard let now else { return }
+            guard let now, now != old else { return }
             if let old { store.watched(old, seconds: Date().timeIntervalSince(since)) }
             since = Date()
             stage.show(Self.key + now)
             ahead(of: now)
         }
+        // Once it rests: whoever goes past does not read it.
+        .task(id: current) {
+            try? await Task.sleep(for: .milliseconds(350))
+            if !Task.isCancelled { listen(to: current) }
+        }
+        // Reported or deleted, it gives its place to the next one.
+        .onChange(of: shown.map(\.id)) { old, now in
+            guard let current, !now.contains(current) else { return }
+            guard !now.isEmpty else { return dismiss() }
+            self.current = now[min(old.firstIndex(of: current) ?? 0, now.count - 1)]
+        }
         // What lies under a cover may not hear of a link before the cover is gone.
         .onReceive(PushCenter.shared.$link) { if $0 != nil { dismiss() } }
     }
 
-    private func visit(_ person: Person) {
-        PushCenter.shared.link = .person(String(store.handle(person).dropFirst()).lowercased())
+    private func listen(to id: String?) {
+        guard listening != id else { return }
+        if let listening { store.hideComments(listening) }
+        listening = id
+        if let id { store.showComments(id) }
     }
 
     /// The next pictures are there before the finger, and the list grows before it ends.
@@ -113,7 +139,7 @@ struct Theatre: View {
 }
 
 /// Where the picture stands: on the folded Duo as wide as the screen and at its very top, elsewhere in the middle, as
-/// large as it goes. Who posted it stands below, never on it.
+/// large as it goes. Who posted it and the signs of the post stand below, never on it.
 private struct ShowPlan {
     let screen: CGSize
     let picture: CGRect
@@ -146,58 +172,78 @@ private struct ShowPage: View {
     let plan: ShowPlan
     let key: String
     let moment: CMTime?
-    let visit: () -> Void
+    /// It is the one on the screen.
+    let seen: Bool
+    @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var reading = false
+    @State private var talking = false
+
+    private var caption: String {
+        #if DEBUG
+        return ScreenTour.caption(post.caption)
+        #else
+        return post.caption
+        #endif
+    }
+    private func read(_ on: Bool) { withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { reading = on } }
 
     var body: some View {
-        let liked = post.liked(by: store.viewer)
         ZStack(alignment: .topLeading) {
             Color.black
-            Photo(url: store.photo(post), preview: store.preview(post))
-                .overlay {
-                    if let film = post.film, let url = store.filmFile(post) {
-                        FilmPlayer(post: post, film: film, url: url, key: key, owner: key, from: moment)
-                    } else if let music = post.music {
-                        PhotoSong(post: post, music: music, key: key, owner: key)
-                    }
+            picture
+                .overlay(alignment: .bottomLeading) {
+                    PictureCaption(text: caption, lines: 2, room: plan.picture.height * 0.6,
+                                   reading: Binding(get: { reading }, set: { read($0) }))
                 }
-                .overlay { if let music = post.music, music.words { SongWords(music: music, owner: key) } }
-                .contentShape(Rectangle())
-                .modifier(PictureTaps(like: { store.like(post) }) { FilmStage.shared.loud.toggle() })
-                .frame(width: plan.picture.width, height: plan.picture.height)
                 .clipShape(RoundedRectangle(cornerRadius: plan.over ? 0 : 18, style: .continuous))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(post.caption.isEmpty ? String(localized: "Zdjęcie: \(store.nick(post.author))") : post.caption)
-                .accessibilityIdentifier("full-picture")
                 .placed(plan.picture)
-            HStack(spacing: 9) {
-                Button(action: visit) {
+            HStack(spacing: 0) {
+                Button { if let page = store.link(to: post.author) { openURL(page) } } label: {
                     HStack(spacing: 9) {
                         Avatar(person: post.author, size: 32)
                         PersonText(person: post.author).font(.subheadline.weight(.bold)).lineLimit(1)
                     }
                     .frame(height: 50).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel("Profil \(store.name(post.author))")
                 Spacer(minLength: 8)
-                Button { store.toggleLike(post.id) } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: liked ? "heart.fill" : "heart").font(.system(size: 22, weight: .semibold))
-                            .foregroundStyle(liked ? Color.liked : .white).contentTransition(.symbolEffect(.replace))
-                        if post.likeCount > 0 {
-                            Text(post.likeCount, format: .number.notation(.compactName)).font(.caption.weight(.semibold)).monospacedDigit()
-                                .contentTransition(.numericText())
-                        }
-                    }
-                    .frame(minWidth: 44, minHeight: 50).contentShape(Rectangle())
-                }
-                .symbolEffect(.bounce, value: liked)
-                .accessibilityLabel(liked ? LocalizedStringKey("Cofnij polubienie") : LocalizedStringKey("Polub"))
-                .accessibilityValue("\(post.likeCount)")
+                PostTools(post: post, pose: seen ? "theatremenu" : "") { talking = true }.layoutPriority(1)
             }
-            .buttonStyle(RailPress()).foregroundStyle(.white)
+            .foregroundStyle(.white)
             .dynamicTypeSize(...DynamicTypeSize.large)
             .placed(plan.foot)
         }
+        .modifier(CommentsOver(post: post, beside: false, talks: false, open: $talking))
+        .onChange(of: seen) { _, on in if !on { reading = false } }
+        #if DEBUG
+        .task {
+            guard seen, ScreenTour.screen == "theatretalk", !ScreenTour.posed else { return }
+            ScreenTour.posed = true
+            try? await Task.sleep(for: .seconds(2))
+            talking = true
+        }
+        #endif
+    }
+
+    private var picture: some View {
+        Photo(url: store.photo(post), preview: store.preview(post))
+            .overlay {
+                if let film = post.film, let url = store.filmFile(post) {
+                    FilmPlayer(post: post, film: film, url: url, key: key, owner: key, from: moment)
+                } else if let music = post.music {
+                    PhotoSong(post: post, music: music, key: key, owner: key)
+                }
+            }
+            .overlay { if let music = post.music, music.words { SongWords(music: music, owner: key) } }
+            .contentShape(Rectangle())
+            .modifier(PictureTaps(like: { store.like(post) }) { if reading { read(false) } else { FilmStage.shared.loud.toggle() } })
+            .frame(width: plan.picture.width, height: plan.picture.height)
+            .clipped()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(post.caption.isEmpty ? String(localized: "Zdjęcie: \(store.nick(post.author))") : post.caption)
+            .accessibilityIdentifier("full-picture")
     }
 }
 

@@ -267,7 +267,7 @@ struct FeedView: View {
         .fullScreenCover(item: $store.watching) { queue in
             DropViewer(queue: queue).measuresRail()
         }
-        .fullScreenCover(item: $store.show) { Theatre(show: $0).measuresRail() }
+        .fullScreenCover(item: $store.show, onDismiss: { store.showGone() }) { Theatre(show: $0).measuresRail() }
         .onChange(of: store.lastPublished) { _, id in
             guard id != nil else { return }
             // The new post waits at the start of the feed. Whoever is in the middle of something else by now (writing a
@@ -277,7 +277,7 @@ struct FeedView: View {
         }
 
         .modifier(SocialError())
-        .notice("Zgłoszenie wysłane", $store.notice)
+        .notice("Zgłoszenie wysłane", store.show == nil ? $store.notice : .constant(nil))
         .notice("Nie można otworzyć linku", $deadLink)
         // A tagged @handle anywhere in the app opens that person's profile in the tab being used.
         .environment(\.openURL, OpenURLAction { url in
@@ -397,7 +397,7 @@ struct FeedView: View {
             selected = .messages
             if let person = store.messaging.conversations.first?.other ?? friend { messagesPath = [.chat(person)] }
         case "profile": selected = .profile
-        case "theatre":
+        case "theatre", "theatremenu", "theatretalk":
             let posts = store.feedPosts.prefix(8).map(\.id)
             if let first = posts.first { store.show = Show(posts: posts, first: first) }
         case "friendopen":

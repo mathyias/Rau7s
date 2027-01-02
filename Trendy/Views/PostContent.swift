@@ -36,8 +36,6 @@ struct PostPage: View {
     @State private var chosen: String?
     /// The post whose conversation this page listens to.
     @State private var listening: String?
-    @State private var editing = false
-    @State private var deleting = false
     @State private var pinch: CGFloat = 1
     @State private var pan: CGSize = .zero
     /// The caption is opened.
@@ -65,9 +63,6 @@ struct PostPage: View {
         return item.caption
         #endif
     }
-    private var mine: Bool { post.author == store.viewer }
-    private var liked: Bool { post.liked(by: store.viewer) }
-    private var saved: Bool { post.saved(by: store.viewer) }
     private var song: Song? { post.music.flatMap { SongBook.song($0) } }
 
     /// How high the line with the author is, the ladder, and the line about how the trend stands.
@@ -156,22 +151,9 @@ struct PostPage: View {
         }
         .sensoryFeedback(.selection, trigger: chosen) { old, _ in old != nil }
         .modifier(CommentsOver(post: post, beside: beside, talks: talks, open: $talking))
-        .fullScreenCover(isPresented: $editing) {
-            EditCaptionView(caption: post.caption, place: post.place) { text, unplaced in try await store.edit(post.id, caption: text, unplaced: unplaced) }
-        }
-        .choice("Usunąć ten post?", message: "Usuniesz też komentarze i polubienia. Tej operacji nie można cofnąć.",
-                isPresented: $deleting) {
-            Choice("Usuń post", nil, .destructive) { store.remove(post.id) }
-        }
         #if DEBUG
         .task {
             if ScreenTour.screen == "caption-long-open" { try? await Task.sleep(for: .seconds(2)); read(true) }
-        }
-        .task {
-            guard ScreenTour.screen == "ask", !ScreenTour.posed else { return }
-            ScreenTour.posed = true
-            try? await Task.sleep(for: .seconds(2))
-            deleting = true
         }
         #endif
     }
@@ -295,7 +277,7 @@ struct PostPage: View {
             InviteTile(person: post.author, size: 28).padding(.leading, 8)
             Spacer(minLength: 0)
             // A long nick gives way, the numbers do not.
-            tools.layoutPriority(1)
+            PostTools(post: post) { if let onTalk { onTalk() } else { talking = true } }.layoutPriority(1)
             Color.clear.frame(width: 6, height: 1)
         }
         .frame(width: media.width, height: 54)
@@ -392,8 +374,23 @@ struct PostPage: View {
         .switchedOff(store.isPrivate)
         .accessibilityHidden(true)
     }
+}
 
-    private var tools: some View {
+/// What can be done with a post: a heart, the comments, an answer in the trend, and the menu with everything else.
+struct PostTools: View {
+    @EnvironmentObject private var store: SocialStore
+    let post: Post
+    var pose = "postmenu"
+    let onTalk: () -> Void
+    @State private var editing = false
+    @State private var deleting = false
+
+    private var mine: Bool { post.author == store.viewer }
+    private var liked: Bool { post.liked(by: store.viewer) }
+    private var saved: Bool { post.saved(by: store.viewer) }
+    private var song: Song? { post.music.flatMap { SongBook.song($0) } }
+
+    var body: some View {
         HStack(spacing: 0) {
             Button { store.toggleLike(post.id) } label: {
                 tool(liked ? "heart.fill" : "heart", count: post.likeCount, tint: liked ? Color.liked : Color.textPrimary)
@@ -403,12 +400,27 @@ struct PostPage: View {
             .accessibilityLabel(liked ? LocalizedStringKey("Cofnij polubienie") : LocalizedStringKey("Polub"))
             .accessibilityValue("\(post.likeCount)")
             .accessibilityIdentifier("like-\(post.id)")
-            Button { if let onTalk { onTalk() } else { talking = true } } label: { tool("text.bubble", count: post.commentsCount) }
+            Button { onTalk() } label: { tool("text.bubble", count: post.commentsCount) }
             .accessibilityLabel("Komentarze, \(post.commentsCount)")
             if store.offersTrend(post) { challenge }
             options
         }
         .buttonStyle(RailPress())
+        .fullScreenCover(isPresented: $editing) {
+            EditCaptionView(caption: post.caption, place: post.place) { text, unplaced in try await store.edit(post.id, caption: text, unplaced: unplaced) }
+        }
+        .choice("Usunąć ten post?", message: "Usuniesz też komentarze i polubienia. Tej operacji nie można cofnąć.",
+                isPresented: $deleting) {
+            Choice("Usuń post", nil, .destructive) { store.remove(post.id) }
+        }
+        #if DEBUG
+        .task {
+            guard ScreenTour.screen == "ask", !ScreenTour.posed else { return }
+            ScreenTour.posed = true
+            try? await Task.sleep(for: .seconds(2))
+            deleting = true
+        }
+        #endif
     }
 
     private func tool(_ symbol: String, count: Int, tint: Color = .textPrimary) -> some View {
@@ -430,7 +442,7 @@ struct PostPage: View {
 
     /// Save and share for everybody, edit and delete for the author, report for the others.
     private var options: some View {
-        ChoiceMenu(pose: "postmenu") {
+        ChoiceMenu(pose: pose) {
             Choice(saved ? "Usuń z zapisanych" : "Zapisz post", saved ? "bookmark.fill" : "bookmark", quick: true) { store.toggleSave(post.id) }
             // The link opens the post in the app. Of what is for friends only, others pass nothing on.
             if !post.friendsOnly || mine {
@@ -511,7 +523,7 @@ struct InviteTile: View {
 }
 
 /// What the author wrote, on the soft foot of the picture. A long caption opens there.
-private struct PictureCaption: View {
+struct PictureCaption: View {
     let text: String
     let lines: Int
     /// How high it may be when it is open.

@@ -460,9 +460,11 @@ extension Photo {
 }
 
 struct SocialError: ViewModifier {
+    /// On the page that lies over everything. What is under it stays quiet meanwhile.
+    var over = false
     @EnvironmentObject private var store: SocialStore
     func body(content: Content) -> some View {
-        content.notice("Coś poszło nie tak", $store.problem)
+        content.notice("Coś poszło nie tak", over || store.show == nil ? $store.problem : .constant(nil))
     }
 }
 

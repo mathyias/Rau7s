@@ -95,6 +95,19 @@ final class TapTests: XCTestCase {
         let now = pictures.allElementsBoundByIndex.first { $0.frame.midY > window.minY && $0.frame.midY < window.maxY }
         print("SHOW \(first) -> \(now?.label ?? "nothing") \(now?.frame ?? .zero)")
         XCTAssertNotNil(now)
+        // The comments open over it, and the menu leads to a report.
+        let onScreen = { (name: String) in app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name))
+            .allElementsBoundByIndex.last { $0.isHittable } }
+        try XCTUnwrap(onScreen("Opcje posta"), "No menu").tap()
+        XCTAssertTrue(app.buttons["Zgłoś post"].firstMatch.waitForExistence(timeout: 5))
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.1)).tap()
+        sleep(1)
+        try XCTUnwrap(onScreen("Komentarze,"), "No comments").tap()
+        let close = app.buttons["Zamknij"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        sleep(1)
+        close.tap()
+        sleep(2)
         app.buttons["Wstecz"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Opcje posta"].firstMatch.waitForExistence(timeout: 5))
     }

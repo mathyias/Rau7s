@@ -26,6 +26,18 @@ final class SocialStore: ObservableObject {
     @Published var watching: DropQueue?
     /// Pictures and films on the whole screen.
     @Published var show: Show?
+    /// What was asked for on the whole screen and opens somewhere else: once that page is gone.
+    private var afterShow: (() -> Void)?
+    func leaveShow(_ then: @escaping () -> Void) {
+        guard show != nil else { return then() }
+        afterShow = then
+        show = nil
+    }
+    func showGone() {
+        let then = afterShow
+        afterShow = nil
+        then?()
+    }
     /// Drops the viewer has seen on this phone.
     @Published private(set) var seenDrops: Set<String> = []
     /// False while the songs of Apple are turned off for everybody.
@@ -444,6 +456,7 @@ final class SocialStore: ObservableObject {
         apply { try await $0.relation(relation, to: person) }
     }
 
+    func isHidden(_ post: Post) -> Bool { hiddenPosts.contains(post.id) }
     /// Two quick taps only ever give a heart; they never take it away.
     func like(_ post: Post) { if !post.liked(by: viewer) { toggleLike(post.id) } }
 
@@ -498,6 +511,7 @@ final class SocialStore: ObservableObject {
     /// The camera for an answer that competes with a post.
     func challenge(_ post: Post) {
         guard offersTrend(post), !isPrivate else { return }
+        guard show == nil else { return leaveShow { self.challenge(post) } }
         openCamera()
         guard cameraPresented else { return }
         challengeTarget = library.post(library.root(of: post.id)) ?? post
@@ -506,6 +520,7 @@ final class SocialStore: ObservableObject {
 
     /// The camera for an ordinary post with this music under it.
     func use(_ music: PostMusic) {
+        guard show == nil else { return leaveShow { self.use(music) } }
         openCamera()
         if cameraPresented { offeredMusic = music }
     }
