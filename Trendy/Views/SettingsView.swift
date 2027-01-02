@@ -17,7 +17,7 @@ private struct SettingsTile: View {
 }
 
 /// One line of a settings list: icon, title, optional explanation and optional value on the right.
-private struct SettingsRow: View {
+struct SettingsRow: View {
     let icon: String
     let title: LocalizedStringKey
     var detail: LocalizedStringKey? = nil
@@ -98,6 +98,9 @@ struct SettingsView: View {
         Section {
             NavigationLink { AccountSettings() } label: {
                 SettingsRow(icon: "person.crop.circle", title: "Konto", detail: "Nick i e-mail")
+            }
+            NavigationLink(value: Route.activity(.all)) {
+                SettingsRow(icon: "chart.bar", title: "Aktywność", detail: "Czas, polubienia, komentarze i historia")
             }
             NavigationLink { SecuritySettings() } label: {
                 SettingsRow(icon: "key", title: "Bezpieczeństwo", detail: "Klucz dostępu, hasło i urządzenia")

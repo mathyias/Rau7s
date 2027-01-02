@@ -459,6 +459,7 @@ struct ProfileView: View {
     @State private var total = 0
     /// Opened from the buttons at the side.
     @State private var page: OwnPage?
+    @Environment(\.openURL) private var openURL
     let person: Person
 
     private var isOwn: Bool { person == store.viewer }
@@ -515,7 +516,10 @@ struct ProfileView: View {
         }
         .rail {
             if isOwn {
-                OwnTiles(notifications: store.notifications) { page = $0 }
+                OwnTiles(notifications: store.notifications) { next in
+                    // A page of its own on the way: from the settings it goes on to posts.
+                    if next == .settings, let settings = URL(string: "trendy-text://settings") { openURL(settings) } else { page = next }
+                }
             } else {
                 ChoiceMenu {
                     Choice("Udostępnij profil", "square.and.arrow.up") { shareProfile() }
@@ -870,7 +874,7 @@ private struct Mosaic: View {
     }
 }
 
-private struct PhotoGrid<Content: View>: View {
+struct PhotoGrid<Content: View>: View {
     @EnvironmentObject private var store: SocialStore
     let posts: [Post]
     var least: CGFloat = 112

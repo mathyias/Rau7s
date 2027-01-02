@@ -456,6 +456,15 @@ service cloud.firestore {
       }
     }
 
+    // Somebody's own hearts and comments under all posts, for the page with what they have done. A question has to ask for
+    // their own ones only, or it is refused.
+    match /{path=**}/likes/{uid} {
+      allow list: if signedIn() && self(resource.data.uid);
+    }
+    match /{path=**}/comments/{commentID} {
+      allow list: if signedIn() && self(resource.data.author);
+    }
+
     // How often each tag has been used. Only the Cloud Functions write it; "name" repeats the document id so that a
     // prefix search can use a range query.
     match /tags/{tag} {

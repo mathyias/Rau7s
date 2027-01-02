@@ -15,6 +15,8 @@ enum Route: Hashable {
     case notifications
     case security
     case verification
+    case settings
+    case activity(ActivityPart)
 }
 
 /// Whether the feed is being scrolled. Read by the pages when they want to start work: a page that only passes by
@@ -285,6 +287,10 @@ struct FeedView: View {
                 open(.tag(url.lastPathComponent.lowercased()))
                 return .handled
             }
+            if url.scheme == "trendy-text", url.host == "settings" {
+                open(.settings)
+                return .handled
+            }
             if let link = AppLink(url) {
                 follow(link)
                 return .handled
@@ -397,6 +403,10 @@ struct FeedView: View {
             selected = .messages
             if let person = store.messaging.conversations.first?.other ?? friend { messagesPath = [.chat(person)] }
         case "profile": selected = .profile
+        case "activity": selected = .profile; profilePath = [.settings, .activity(.all)]
+        case "activity-hearts": selected = .profile; profilePath = [.settings, .activity(.all), .activity(.hearts)]
+        case "activity-comments": selected = .profile; profilePath = [.settings, .activity(.all), .activity(.comments)]
+        case "activity-watched": selected = .profile; profilePath = [.settings, .activity(.all), .activity(.watched)]
         case "theatre", "theatremenu", "theatretalk":
             let posts = store.feedPosts.prefix(8).map(\.id)
             if let first = posts.first { store.show = Show(posts: posts, first: first) }
@@ -515,6 +525,8 @@ struct FeedView: View {
             case .notifications: NotificationsView()
             case .security: SecuritySettings()
             case .verification: VerificationPage()
+            case .settings: SettingsView()
+            case .activity(let part): ActivityPage(part: part)
             }
         }
         .backTile()

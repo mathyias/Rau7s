@@ -112,6 +112,22 @@ final class TapTests: XCTestCase {
         XCTAssertTrue(app.buttons["Opcje posta"].firstMatch.waitForExistence(timeout: 5))
     }
 
+    /// The settings lead to what was done here, and each part of it opens.
+    @MainActor
+    func testActivityOpens() throws {
+        let app = try open("activity-watched")
+        let back = app.buttons["Wstecz"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 90))
+        sleep(4)
+        back.tap()
+        let comments = app.staticTexts["Twoje komentarze"].firstMatch
+        XCTAssertTrue(comments.waitForExistence(timeout: 8), "The way back does not lead to the activity")
+        sleep(1)
+        comments.tap()
+        sleep(3)
+        XCTAssertFalse(app.staticTexts["Polubione posty"].firstMatch.isHittable, "The comments do not open")
+    }
+
     /// Two quick taps give a heart, which is taken away again here.
     @MainActor
     func testTwoTapsAreAHeart() throws {

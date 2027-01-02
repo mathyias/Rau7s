@@ -193,6 +193,14 @@ final class SocialStore: ObservableObject {
         suited = on
     }
 
+    /// What was watched on this phone, the newest first.
+    var history: [String] { taste.history }
+    func clearHistory() {
+        taste.forget()
+        saveTaste()
+    }
+    func fetch(posts ids: [String]) async { await cloud.fetch(ids) }
+
     private var tasteKey: String { "taste-" + cloud.viewer.id }
     private func saveTaste() { UserDefaults.standard.set(try? JSONEncoder().encode(taste), forKey: tasteKey) }
 

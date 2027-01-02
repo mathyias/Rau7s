@@ -116,6 +116,7 @@ struct TrendyApp: App {
 
 private struct SignedInView: View {
     @ObservedObject var store: SocialStore
+    @Environment(\.scenePhase) private var scene
 
     @ViewBuilder private var content: some View {
         #if DEBUG
@@ -129,6 +130,8 @@ private struct SignedInView: View {
         content
             .savesToPhone()
             .id(store.viewer)
+            .onChange(of: scene, initial: true) { _, now in DayClock.shared.run(now == .active ? store.viewer.id : nil) }
+            .onDisappear { DayClock.shared.run(nil) }
             .environmentObject(store)
     }
 }

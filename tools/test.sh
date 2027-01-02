@@ -15,6 +15,8 @@ swiftc -swift-version 5 -warnings-as-errors Trendy/Model/Library.swift Trendy/Mo
 "$temp/song"
 swiftc -swift-version 5 -warnings-as-errors Trendy/Model/Library.swift Trendy/Model/Handle.swift Trendy/Model/Tags.swift Trendy/Model/Taste.swift Tests/TasteTests.swift -o "$temp/taste"
 "$temp/taste"
+swiftc -swift-version 5 -warnings-as-errors Trendy/Model/DayLog.swift Tests/DayLogTests.swift -o "$temp/days"
+"$temp/days"
 swiftc -swift-version 5 -warnings-as-errors Trendy/Model/Library.swift Trendy/Model/Handle.swift Trendy/Model/Song.swift Trendy/Model/WordRoom.swift Tests/WordRoomTests.swift -o "$temp/words"
 "$temp/words"
 swiftc -swift-version 5 -warnings-as-errors Trendy/Model/AppLink.swift Tests/AppLinkTests.swift -o "$temp/links"

@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import {
-  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, documentId, getDocFromServer, getDocsFromServer, limit, orderBy, query, where,
+  arrayRemove, arrayUnion, collection, collectionGroup, deleteDoc, deleteField, doc, documentId, getDocFromServer, getDocsFromServer, limit, orderBy, query, where,
   serverTimestamp, setDoc, setLogLevel, Timestamp, updateDoc, writeBatch,
 } from 'firebase/firestore';
 import { deleteObject, getBytes, ref, uploadBytes } from 'firebase/storage';
@@ -400,6 +400,14 @@ try {
   const body = { author: 'bob', text: 'Hej', created: serverTimestamp() };
   await assertFails(setDoc(item(charlie), body));
   await assertSucceeds(setDoc(item(bob), body));
+  // What somebody has done under all posts is theirs to list, and nobody else's.
+  const own = (who, group, field, uid = who.uid) =>
+    getDocsFromServer(query(collectionGroup(who.db, group), where(field, '==', uid), orderBy(group === 'likes' ? 'at' : 'created', 'desc'), limit(30)));
+  await assertSucceeds(own(bob, 'comments', 'author'));
+  await assertSucceeds(own(bob, 'likes', 'uid'));
+  await assertFails(own(charlie, 'comments', 'author', 'bob'));
+  await assertFails(own(charlie, 'likes', 'uid', 'bob'));
+  await assertFails(getDocsFromServer(query(collectionGroup(charlie.db, 'likes'), limit(5))));
   // The author closes the conversation and opens it again; nobody else can.
   const written = (who) => setDoc(doc(who.db, 'posts', id, 'comments', randomUUID().toUpperCase()), { author: who.uid, text: 'Hej', created: serverTimestamp() });
   await assertFails(updateDoc(post(bob), { closed: true }));

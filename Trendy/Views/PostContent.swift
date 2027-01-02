@@ -195,12 +195,12 @@ struct PostPage: View {
             // The empty tap lets a scroll that starts on the picture through.
             photo.scaleEffect(pinch).offset(pan)
                 .background { PinchZoomLayer(scale: $pinch, offset: $pan) }
-                .modifier(PictureTaps(like: { store.like(item) }) { open(item) })
+                .modifier(PictureTaps(liked: item.liked(by: store.viewer), like: { store.like(item) }) { open(item) })
         } else if item.film != nil {
-            photo.modifier(PictureTaps(like: { store.like(item) }) { open(item) })
+            photo.modifier(PictureTaps(liked: item.liked(by: store.viewer), like: { store.like(item) }) { open(item) })
                 .accessibilityElement(children: .contain)
         } else {
-            photo.modifier(PictureTaps(like: { store.like(item) }) { open(item) })
+            photo.modifier(PictureTaps(liked: item.liked(by: store.viewer), like: { store.like(item) }) { open(item) })
                 .accessibilityElement(children: .ignore).accessibilityLabel(item.caption.isEmpty
                 ? String(localized: "Zdjęcie: \(store.nick(item.author))") : item.caption)
         }

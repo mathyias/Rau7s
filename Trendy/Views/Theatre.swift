@@ -238,7 +238,7 @@ private struct ShowPage: View {
             }
             .overlay { if let music = post.music, music.words { SongWords(music: music, owner: key) } }
             .contentShape(Rectangle())
-            .modifier(PictureTaps(like: { store.like(post) }) { if reading { read(false) } else { FilmStage.shared.loud.toggle() } })
+            .modifier(PictureTaps(liked: post.liked(by: store.viewer), like: { store.like(post) }) { if reading { read(false) } else { FilmStage.shared.loud.toggle() } })
             .frame(width: plan.picture.width, height: plan.picture.height)
             .clipped()
             .accessibilityElement(children: .ignore)
@@ -250,6 +250,8 @@ private struct ShowPage: View {
 /// A tap on a picture, and two quick ones, which give it a heart where the finger was.
 struct PictureTaps: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// It has a heart already: two taps do nothing until that one is taken back.
+    let liked: Bool
     let like: () -> Void
     let tap: () -> Void
     @State private var hearts: [Heart] = []
@@ -268,11 +270,12 @@ struct PictureTaps: ViewModifier {
                 .allowsHitTesting(false).accessibilityHidden(true)
             }
             .onTapGesture(count: 2) { place in
+                guard !liked else { return }
                 like()
                 let heart = Heart(place: place)
                 hearts.append(heart)
                 Task {
-                    try? await Task.sleep(for: .milliseconds(900))
+                    try? await Task.sleep(for: .milliseconds(1100))
                     hearts.removeAll { $0.id == heart.id }
                 }
             }
@@ -282,28 +285,62 @@ struct PictureTaps: ViewModifier {
     }
 }
 
-/// It springs up under the finger, stands for a moment and rises away.
+/// It springs up under the finger a little aslant, throws off a ring and some small ones, beats once and flies away.
 private struct BigHeart: View {
     let still: Bool
-    private enum Step { case hidden, large, rest, gone }
+    private enum Step { case hidden, large, rest, beat, gone }
     @State private var step = Step.hidden
+    @State private var burst = false
+    @State private var lean = Double.random(in: -16...16)
+    private static let sparks: [(angle: Double, far: CGFloat, size: CGFloat)] =
+        [(-100, 92, 15), (-58, 78, 11), (-18, 94, 14), (28, 76, 10), (152, 76, 11), (198, 94, 14), (238, 80, 10)]
 
     var body: some View {
-        heart.task {
-            withAnimation(.spring(duration: 0.22, bounce: 0.45)) { step = .large }
-            try? await Task.sleep(for: .milliseconds(220))
-            withAnimation(.easeOut(duration: 0.28)) { step = .rest }
-            try? await Task.sleep(for: .milliseconds(360))
-            withAnimation(.easeIn(duration: 0.24)) { step = .gone }
+        ZStack {
+            if !still {
+                Circle().strokeBorder(Color.liked, lineWidth: burst ? 0.5 : 9)
+                    .frame(width: 170, height: 170).scaleEffect(burst ? 1 : 0.25).opacity(burst ? 0 : 0.8)
+                ForEach(Self.sparks.indices, id: \.self) { index in
+                    let spark = Self.sparks[index], angle = spark.angle * .pi / 180
+                    Image(systemName: "heart.fill").font(.system(size: spark.size, weight: .bold))
+                        .foregroundStyle(index.isMultiple(of: 2) ? Color.liked : .white)
+                        .scaleEffect(burst ? 0.35 : 1).opacity(burst ? 0 : 1)
+                        .offset(x: burst ? cos(angle) * spark.far : 0, y: burst ? sin(angle) * spark.far : 0)
+                }
+                .opacity(step == .hidden ? 0 : 1)
+            }
+            heart
+        }
+        .frame(width: 200, height: 200)
+        .task {
+            withAnimation(.spring(duration: 0.3, bounce: 0.5)) { step = .large }
+            withAnimation(.easeOut(duration: 0.6).delay(0.05)) { burst = true }
+            try? await Task.sleep(for: .milliseconds(260))
+            withAnimation(.easeInOut(duration: 0.14)) { step = .rest }
+            try? await Task.sleep(for: .milliseconds(150))
+            withAnimation(.spring(duration: 0.22, bounce: 0.4)) { step = .beat }
+            try? await Task.sleep(for: .milliseconds(270))
+            withAnimation(.easeIn(duration: 0.28)) { step = .gone }
+        }
+    }
+
+    private var size: CGFloat {
+        switch step {
+        case .hidden: 0.2
+        case .large: 1.1
+        case .rest: 0.96
+        case .beat: 1.06
+        case .gone: 0.7
         }
     }
 
     private var heart: some View {
-        Image(systemName: "heart.fill").font(.system(size: 92, weight: .bold))
+        Image(systemName: "heart.fill").font(.system(size: 88, weight: .bold))
             .foregroundStyle(Color.liked)
-            .shadow(color: .black.opacity(0.28), radius: 10, y: 3)
-            .scaleEffect(still ? 1 : step == .hidden ? 0.3 : step == .large ? 1.12 : step == .rest ? 1 : 0.9)
-            .offset(y: !still && step == .gone ? -46 : 0)
+            .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+            .scaleEffect(still ? 1 : size)
+            .rotationEffect(.degrees(still ? 0 : step == .gone ? -lean : step == .hidden ? lean * 2.4 : lean))
+            .offset(y: !still && step == .gone ? -90 : 0)
             .opacity(step == .hidden || step == .gone ? 0 : 1)
     }
 }

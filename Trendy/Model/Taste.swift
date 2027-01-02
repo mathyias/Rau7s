@@ -59,6 +59,10 @@ struct Taste: Codable, Equatable {
         }
     }
 
+    /// The newest first.
+    var history: [String] { seen.sorted { $0.value > $1.value }.map(\.key) }
+    mutating func forget() { seen = [:] }
+
     /// Somebody did more than watch: wrote a comment, say.
     mutating func add(_ amount: Double, for post: Post, now: Date = Date()) {
         add(amount, to: Self.keys(of: post), now: now)

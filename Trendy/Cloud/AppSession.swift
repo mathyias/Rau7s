@@ -202,6 +202,8 @@ final class AppSession: ObservableObject {
             throw CloudFailure(CloudFailure.describe(error))
         }
         UserDefaults.standard.removeObject(forKey: "taste-" + user.uid)
+        DayClock.shared.run(nil)
+        UserDefaults.standard.removeObject(forKey: DayClock.key(user.uid))
         Drafts.shared.wipe(user.uid)
         await cover()
         try? Auth.auth().signOut()

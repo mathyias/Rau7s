@@ -773,7 +773,7 @@ final class FirebaseLibrary {
         }
     }
 
-    nonisolated private static func comment(_ row: DocumentSnapshot) -> Comment? {
+    nonisolated static func comment(_ row: DocumentSnapshot) -> Comment? {
         guard let data = row.data(), let uuid = UUID(uuidString: row.documentID),
               let author = data["author"] as? String, let text = data["text"] as? String else { return nil }
         let likers = (data["likedBy"] as? [String] ?? []).map { Person(rawValue: $0) }
