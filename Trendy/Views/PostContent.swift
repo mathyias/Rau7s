@@ -213,30 +213,28 @@ struct PostPage: View {
             // The empty tap lets a scroll that starts on the picture through.
             photo.scaleEffect(pinch).offset(pan)
                 .background { PinchZoomLayer(scale: $pinch, offset: $pan) }
-                .onTapGesture { sound(item) }
+                .modifier(PictureTaps(like: { store.like(item) }) { open(item) })
         } else if item.film != nil {
-            photo.onTapGesture { sound(item) }
+            photo.modifier(PictureTaps(like: { store.like(item) }) { open(item) })
                 .accessibilityElement(children: .contain)
         } else {
-            photo.onTapGesture { sound(item) }
+            photo.modifier(PictureTaps(like: { store.like(item) }) { open(item) })
                 .accessibilityElement(children: .ignore).accessibilityLabel(item.caption.isEmpty
                 ? String(localized: "Zdjęcie: \(store.nick(item.author))") : item.caption)
         }
     }
 
-    /// A tap on the picture turns the sound of the post on or off: that of the film, or the song of a photo.
-    private func sound(_ item: Post) {
+    /// A tap opens it on the whole screen, where the rest of the list goes on. The sound has its button on the picture.
+    private func open(_ item: Post) {
         if reading { read(false); return }
-        let stage = FilmStage.shared, player = MusicPlayer.shared
-        if item.film != nil { stage.loud.toggle(); return }
-        guard let music = item.music, let song = SongBook.song(music) else { return }
-        if player.owner == item.id {
-            stage.loud = false
-            player.stop(for: item.id)
-        } else {
-            stage.loud = true
-            player.play(song, from: music.start, for: item.id, span: music.span)
+        let library = store.library
+        let pages = focus.order.compactMap { id -> String? in
+            if id == root { return item.id }
+            guard library.post(id) != nil else { return nil }
+            return store.opening(id) ?? library.trend(of: id).first?.id ?? id
         }
+        store.show = Show(posts: pages.contains(item.id) ? pages : [item.id], first: item.id,
+                          moment: FilmStage.shared.reel(of: focus.key + item.id)?.currentTime(), endless: chances)
     }
 
     /// The song or the sound, at the top, where it is in nobody's way.

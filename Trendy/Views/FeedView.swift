@@ -267,6 +267,7 @@ struct FeedView: View {
         .fullScreenCover(item: $store.watching) { queue in
             DropViewer(queue: queue).measuresRail()
         }
+        .fullScreenCover(item: $store.show) { Theatre(show: $0).measuresRail() }
         .onChange(of: store.lastPublished) { _, id in
             guard id != nil else { return }
             // The new post waits at the start of the feed. Whoever is in the middle of something else by now (writing a
@@ -396,6 +397,9 @@ struct FeedView: View {
             selected = .messages
             if let person = store.messaging.conversations.first?.other ?? friend { messagesPath = [.chat(person)] }
         case "profile": selected = .profile
+        case "theatre":
+            let posts = store.feedPosts.prefix(8).map(\.id)
+            if let first = posts.first { store.show = Show(posts: posts, first: first) }
         case "friendopen":
             selected = .profile
             if let friend { profilePath = [.friends(store.viewer), .profile(friend)] }

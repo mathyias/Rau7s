@@ -24,6 +24,8 @@ final class SocialStore: ObservableObject {
     @Published private(set) var dropping = false
     /// The Drops being watched.
     @Published var watching: DropQueue?
+    /// Pictures and films on the whole screen.
+    @Published var show: Show?
     /// Drops the viewer has seen on this phone.
     @Published private(set) var seenDrops: Set<String> = []
     /// False while the songs of Apple are turned off for everybody.
@@ -441,6 +443,9 @@ final class SocialStore: ObservableObject {
     func setRelation(_ relation: Relation, to person: Person) {
         apply { try await $0.relation(relation, to: person) }
     }
+
+    /// Two quick taps only ever give a heart; they never take it away.
+    func like(_ post: Post) { if !post.liked(by: viewer) { toggleLike(post.id) } }
 
     func toggleLike(_ id: String) {
         guard let post = library.post(id) else { return }
